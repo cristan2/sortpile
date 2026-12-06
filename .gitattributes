@@ -1,0 +1,9 @@
+# Text files are LF in the repository and on disk, on every OS, whatever core.autocrlf says.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary

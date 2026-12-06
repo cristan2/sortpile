@@ -16,7 +16,7 @@ Read these in parts, as the work needs them, not whole:
 
 Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 
-- Find a Ready step with `npm run step -- ready`, and claim it on `main` with `npm run step -- claim <ID>`. Until S2 is Done there is no npm setup: read `docs/milestones/setup.md` instead.
+- Find a Ready step with `npm run step -- ready`, and claim it on `main` with `npm run step -- claim <ID>`.
 - Work on its branch, `step/<ID>-<slug>`.
 - Finish with the done checklist, which ends with `npm run step -- done <ID>` and an open pull request.
 - Never merge your own branch. Don't start a step that isn't Ready.
@@ -38,4 +38,17 @@ Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 
 ## Commands
 
-S2 sets these up and fills in this section.
+All of these work.
+
+```
+npm install
+npm run check          # typecheck + lint + tests: must pass before asking for a merge
+npm run e2e            # Playwright tests of the web app (uses Edge; not part of check)
+npm run dev            # the web app on Vite (T1 adds the server)
+npm run format         # prettier --write
+npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one on main, mark one Done
+```
+
+## Environment
+
+Windows 10. Node 26 runs `.ts` files directly. The e2e tests use Microsoft Edge; set `SORTPILE_E2E_CHANNEL` to use another browser.

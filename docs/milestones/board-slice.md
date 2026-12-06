@@ -8,7 +8,7 @@ The first thing the owner can use: Boards, Lists and Cards made from pasted text
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| B1 | [Domain model and operations](../build-log/B1.md) | Core | Agent | S2 | Blocked |
+| B1 | [Domain model and operations](../build-log/B1.md) | Core | Agent | S2 | Ready |
 | B2 | [Storage: interface, in-memory and IndexedDB](../build-log/B2.md) | Shared | Agent | B1 | Blocked |
 | B3 | [Undo and redo](../build-log/B3.md) | Core | Agent | B1 | Blocked |
 | B4a | [Board shell: Boards and Lists](../build-log/B4a.md) | Web | Agent | B2, B3 | Blocked |
