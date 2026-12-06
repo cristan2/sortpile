@@ -1,0 +1,15 @@
+# Deploy and share
+
+Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+
+Its steps' IDs start with `D`.
+
+**Unrefined.** This is an outline.
+
+sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §12.5, §12.6, §13.
+
+Intended steps:
+- Dockerfile and fly.io config: one machine, a volume for `data/cache.db`, secrets.
+- Production hardening: the SSRF checks of §12.5 reviewed, request limits, logs without user data.
+- Share links: encode, decode, preview and "Import as a new Board".
+- Owner trial on the deployed app.

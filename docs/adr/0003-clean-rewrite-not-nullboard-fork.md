@@ -1,0 +1,3 @@
+# Clean rewrite, not a fork of Nullboard
+
+The predecessor board (`steam-wishlist-demos/static/board.html`) is a 6,000-line single-file jQuery fork of Nullboard. We rewrite from scratch and keep only its UX: fast, plain, legible, almost no animation. Three reasons. Nullboard's license (BSD-2 with the Commons Clause) would carry over into derived code. Nullboard stores its data model in the DOM (`saveBoard` reads data back from the page), which doesn't fit Piles, shared Items and filters. And it relies on localStorage, which has a quota the predecessor already hit. Do not port code from board.html or Nullboard. Reading them for UX reference is fine.

@@ -1,0 +1,119 @@
+# sortpile
+
+sortpile gathers Items from external Sources into Piles, from which the user distributes them as Cards onto the Lists of their Boards.
+
+## Gathering
+
+**Source**:
+A configured origin of Items, such as "Steam wishlist of profile X" or "uploaded file games.csv". It has a Type and default metadata settings.
+_Avoid_: Provider (that word is for Catalogs), feed, import, connection
+
+**Pile**:
+The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it.
+_Avoid_: Shelf, backlog, base list, library, deck
+
+**My pile**:
+The built-in Pile that no external Source fills. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited.
+_Avoid_: Added by hand, manual list
+
+**Orphan**:
+An Item that has lost its last Source but still has at least one Card. It moves to My pile and remembers its original Source.
+_Avoid_: Stale item, removed item
+
+**Pile order**:
+The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam wishlist order), otherwise the order in which the Source delivered the Items.
+_Avoid_: Priority
+
+## Items
+
+**Item**:
+One thing that can be put on a List: a URL or plain text, with its preview. One record, shared by every Board it appears on.
+_Avoid_: Element, entry, game (an Item need not be a game)
+
+**Plain-text Item**:
+An Item with no URL, just text. A valid Item in its own right, with no catalog entry.
+_Avoid_: Note, to-do
+
+**Type**:
+The kind of thing an Item is: game, film, book, product or other. A Source may also have the type **mixed**, which means each Item gets its own Type.
+_Avoid_: Category, media type
+
+**Target URL**:
+The page that opens when the user clicks the Item.
+_Avoid_: Link, store URL
+
+**Metadata URL**:
+The page an Item's preview comes from. The same as the Target URL unless the user overrides it, either with the catalog entry's URL or with any other URL.
+_Avoid_: Preview source, info link
+
+**Preview**:
+What an Item shows instead of its bare URL: title, site name, image, rating, as read from its Metadata URL.
+_Avoid_: Card face, thumbnail
+
+**Catalog**:
+A shared database of things of one Type, used for identity and metadata across platforms: IGDB for games, TMDB for films.
+_Avoid_: Metadata source, database
+
+**Catalog entry**:
+The Catalog record an Item corresponds to, e.g. "the IGDB catalog entry for Hades". Items on different platforms with the same catalog entry are Duplicates.
+_Avoid_: Work, master, canonical item
+
+**Duplicate**:
+Two or more Items with the same catalog entry, or the same Target URL. They stay separate unless the user merges them.
+_Avoid_: Copy
+
+**Provider tag**:
+A label a Source or Catalog attaches to an Item, such as a Steam store tag or a TMDB genre. Read-only.
+_Avoid_: Genre (it is just one kind), category
+
+**User tag**:
+A label the user attaches to an Item. It is shared across all Boards.
+_Avoid_: Label, category
+
+## Boards
+
+**Board**:
+A named workspace made of Lists. Each Board can hold any Item at most once.
+_Avoid_: Project, workspace, page
+
+**List**:
+A titled column on a Board that holds Cards in an order the user arranges.
+_Avoid_: Column, lane, group
+
+**Card**:
+An Item placed on a List of one Board. It can carry a title override and a note that apply to that Board only.
+_Avoid_: Note, item (when the placement is meant), ticket
+
+**Placed**:
+Said of an Item that has a Card on the current Board. Unplaced Items are what a Pile offers by default.
+_Avoid_: Used, assigned
+
+**Rank on list**:
+A Card's position in its List as the user arranged it, by adding the Card or dragging it.
+_Avoid_: Priority, Pile order (that is the Source's ranking)
+
+**Initial order**:
+The order a Pile, List or Board returns to when its sort is reset: Pile order for a Pile, Rank on list for a List, the user's arrangement of Lists for a Board.
+_Avoid_: Default sort, natural order
+
+## Sharing and data
+
+**Backup**:
+A full copy of all the user's data that the app can restore.
+_Avoid_: Export (that is human-readable output)
+
+**Export**:
+A human-readable copy of a Board, e.g. as text or markdown. It cannot be restored.
+_Avoid_: Backup, dump
+
+**Section** *(after the prototype)*:
+A header row inside a List that groups the Cards below it until the next Section. Lists stay flat: a Section is not a List.
+_Avoid_: Sublist, nested list, group
+
+**Board link** *(after the prototype)*:
+A Card that opens another Board instead of a web page.
+_Avoid_: Sub-board, nested board
+
+**Share link**:
+A link that carries a Board's Lists and Cards inside it. Opening it creates a new copy of that Board for the receiver; it is not a live view.
+_Avoid_: Invite, collaboration link

@@ -1,0 +1,3 @@
+# No scraping; use the user's file exports instead
+
+We never scrape HTML from sites whose terms forbid it or that block bots, even when it would be easier for the user. Where a service has no usable API, the Source reads the export file the user downloads from that service. Letterboxd is the first case: its API is not granted to personal projects, it has no watchlist feeds, and its pages sit behind Cloudflare, so Letterboxd Sources read the user's data-export ZIP. Allowed: official APIs, and the public JSON endpoints a service's own website calls for public profiles (Steam, GOG). Those endpoints are undocumented and may break, so each such Source must fail with a clear message rather than silently.

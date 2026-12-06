@@ -1,0 +1,305 @@
+# sortpile: specification
+
+The current design and the source of truth for what to build. Steps cite it by § number. Vocabulary is in [GLOSSARY.md](../GLOSSARY.md), and the reasons for hard-to-reverse choices are in [adr/](adr/). Numbers marked *(default)* are settings or named constants, never values scattered through the code.
+
+## §1 Purpose and principles
+
+sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
+
+1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
+2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data.
+3. **Non-commercial** (ADR 0001). TMDB attribution is shown wherever TMDB data appears and in the About panel.
+4. **No scraping** (ADR 0004).
+5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
+6. **Desktop first.** Mouse and keyboard. Touch works through pointer events but isn't polished. No phone layout in the prototype.
+
+## §2 Domain model
+
+Plain data, defined once in `packages/core` and shared by the web app and the server. Every entity has a string `id` (nanoid-style, generated on the client) and `createdAt`/`updatedAt` timestamps.
+
+- **Board**: `name`, `listIds` (ordered = the Initial order of Lists), `compact` (boolean), `filter` (§10), `sort` (§10). It holds any Item at most once.
+- **List**: `boardId`, `title`, `cardIds` (ordered = Rank on list), `filter`, `sort`.
+- **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`.
+- **Item**:
+  - `text` (Plain-text Item) **or** `targetUrl`.
+  - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
+  - `type`: `game` | `film` | `book` | `product` | `other` | unset.
+  - `preview?`: `{ title, site, imageUrl?, rating?, releaseDate?, description?, fetchedAt }`, as last fetched.
+  - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
+  - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
+  - `providerTags: string[]`, `userTags: string[]`.
+  - `origins`: one per Source that currently delivers the Item: `{ sourceId, sourceRank?, receivedIndex, addedToSourceAt? }`.
+  - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
+  - `inMyPile` (boolean).
+- **Source**:
+  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`.
+  - `name` (e.g. "Steam wishlist: Ana").
+  - `config`: kind-specific, e.g. a profile identifier or the original file name.
+  - Import options: `type` (one of the Item types, or `mixed`), `metadataProvider?`, `useSharedMetadata`.
+  - `mergeDuplicates?`: `{ enabled, preferSourceId }` (§5.6).
+  - `autoRefresh` (default **off**), `lastRefreshedAt`, `lastError?`.
+  - `itemIds` in Pile order.
+- **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
+
+Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`.
+
+Deleting an Item removes its Cards everywhere. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
+
+## §3 Boards, Lists, Cards
+
+1. Boards: create, rename, delete (with confirmation), switch, reorder in the boards menu. Deleting the active Board opens the first remaining one, or an empty "create a board" state.
+2. Lists: add (at the end), rename inline, delete, reorder by dragging the List header. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+3. Cards:
+   - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
+   - **Moved** by dragging, within a List or to another List of the same Board.
+   - **Deleted** with a hover control or the Delete key on a focused Card. The Item stays in its Pile.
+   - **Editable**: double-click opens the Card editor (title override, note). Editing the Item's own fields (§5.4) is in the same editor, in a separate section.
+4. **Once per Board.** Placing an Item that already has a Card on this Board moves that Card instead. The Piles panel shows placed Items dimmed when "show placed" is on.
+5. Board names and List titles are plain text, at most 200 characters *(default)*.
+
+## §4 Piles and Sources
+
+1. **Adding a Source** opens a dialog: kind, kind-specific fields (profile, file), name (prefilled), import options (§5.5), and the duplicate option (§5.6, from milestone G on). The first fetch fills its Pile.
+2. **Pile order**: the Source's own ranking when it has one (Steam wishlist priority, Letterboxd list position), otherwise the order of delivery (`receivedIndex`).
+3. **Refreshing a Source** fetches again and compares by Item identity (the normalized Target URL, §5.2, or the text for plain-text rows):
+   - New Items are added at their rank.
+   - Items still present get their rank and `addedToSourceAt` updated.
+   - An Item no longer delivered loses this Source's origin. If it has no origins left:
+     - with a Card on any Board, it becomes an **Orphan**: `inMyPile = true`, with `originalSourceId` kept;
+     - with no Cards, it is deleted.
+   - Previews are re-fetched for Items whose cached metadata is older than the cache age (§12.3).
+4. **Refresh controls**: a button per Pile, and "Refresh all" at the top of the Piles panel. Automatic refresh is per Source and **off by default**. When on, the Source refreshes when the app opens if it is older than 24 h *(default)*. File Sources refresh only when a new file is uploaded to them.
+5. **Deleting a Source** asks: "Delete its N Cards from your Boards too?" with **Delete Cards** / **Keep Cards** / Cancel. Kept Cards' Items become Orphans in My pile (rule 3). Items with no Cards are deleted.
+6. **My pile** is always first in the Piles panel. It is never refreshed. It has its own add box (§7.4). Deleting an Item from My pile asks for confirmation when the Item has Cards.
+7. A failed fetch keeps the Pile as it was and shows the error on the Pile header (`lastError`). Each failure says what to do, e.g. "This Steam profile's game details are private".
+
+## §5 Items and metadata
+
+### §5.1 Preview
+
+A Card and a Pile row show the Item's preview. It is the `manualPreview` if one is set, otherwise the `preview` fetched from the Metadata URL. Without either, the row shows the bare URL's host and path. A Plain-text Item shows its text.
+
+### §5.2 Identity and normalization
+
+`core/urls` normalizes known URLs into a stable key, used as the cache key and as Item identity within a Source:
+- `store.steampowered.com/app/<id>/...` → `steam:app:<id>`
+- `gog.com/<lang>/game/<slug>` / GOG product id → `gog:product:<id>` when the id is known, otherwise `gog:slug:<slug>`
+- `boxd.it/<code>` and `letterboxd.com/film/<slug>/` → `letterboxd:<code-or-slug>`
+- TMDB and IGDB URLs → `tmdb:movie:<id>`, `igdb:game:<id>`
+- other URLs → lower-case host without `www.`, path without a trailing slash, query without tracking parameters (`utm_*`, `ref`, `fbclid`, `gclid`)
+
+### §5.3 Metadata providers (server, §12)
+
+The server picks a provider by the normalized key:
+- Steam: `IStoreBrowseService/GetItems`
+- GOG: `api.gog.com/products`
+- TMDB: details by id
+- IGDB: games by id
+- **generic**: fetches the page, reads Open Graph tags, `<title>`, and JSON-LD (`Product`, `Movie`, `VideoGame`, `Book`)
+
+Every provider returns the same `Preview` shape plus `providerTags`.
+
+### §5.4 When a preview fails
+
+1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator.
+2. In the Item editor the user can set a **custom Metadata URL** (`metadataMode = custom`). Clicking still goes to the Target URL. Example: the Target URL is an Amazon page and the preview comes from IGDB.
+3. As a last resort the user can type a title and an image URL (`manualPreview`). This is allowed for every Item, not only those in My pile, and the Item editor offers "clear manual preview".
+
+### §5.5 Types, Catalogs and catalog entries
+
+1. Types: `game`, `film`, `book`, `product`, `other`. A Source may also be `mixed`: each Item's type then comes from its URL (Steam and GOG → game, Letterboxd, TMDB and IMDb → film) or stays unset.
+2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
+3. **Import options** per Source are defaults for its Items:
+   - **type**;
+   - **metadata provider** (the Catalog preset for that type);
+   - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`.
+
+   Each Item can override these in its editor, and the Pile header menu has "apply to all Items of this Pile".
+4. **Catalog entries are set only by an exact match**, never by fuzzy search:
+   - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG);
+   - IMDb tt-id → TMDB `/find`;
+   - Letterboxd row → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively.
+
+   Anything else has no catalog entry. "Hades" typed by hand is a Plain-text Item.
+5. Catalog data never silently replaces a Source's preview. It shows only when `metadataMode = catalog`.
+
+### §5.6 Duplicates (milestone G)
+
+1. Duplicates are Items with the same `catalogEntry`, or the same normalized Target URL from different Sources. By default they stay separate Items.
+2. At import, the Source dialog offers "merge duplicates with existing Items" and "which Source wins" (its Target URL and preview are kept). A merged Item gets an origin per Source.
+3. Unmerged duplicates show a small duplicate marker. Its tooltip lists the other copies ("also in: GOG library").
+4. The Item editor has **Merge with…** (choose a duplicate, choose which one wins) and **Unmerge** (split one origin back into its own Item). A Card stays with the Item whose Target URL it showed.
+
+## §6 Source kinds
+
+| Kind | How | Pile order | Notes |
+|---|---|---|---|
+| `steam-wishlist` | Server: `IWishlistService/GetWishlist/v1?steamid=` (no key) | `priority` | The profile identifier is resolved as in steam-wishlist-demos' `resolve_steam_id` (steamID64, `/profiles/` URL, vanity URL or name; vanity resolution needs `STEAM_API_KEY`). Wishlist user tags are used if an endpoint exposes them (spike T2) |
+| `steam-library` | Server: `IPlayerService/GetOwnedGames/v1` (needs `STEAM_API_KEY`, public game details) | delivery order | Private profile → a clear error |
+| `letterboxd-zip` | Browser: the user uploads the Letterboxd export ZIP, which is unzipped and parsed client-side. The user picks `watchlist.csv` and/or files from `lists/`, and each choice becomes its own Source | list `Position`, otherwise row order | Columns `Name, Year, Letterboxd URI` (and `Position` in lists). Preview "Name (Year)" from the row. TMDB catalog entry only by the exact rule in §5.5 |
+| `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile) | delivery order | 50 per page |
+| `gog-wishlist` | Server: the JSON in the public `gog.com/u/<user>/wishlist` page | delivery order | Paging is unsolved (spike in G). If only the first page is reachable, show "GOG returned only 100 of N" |
+| `text-file` | Browser: one Item per non-empty line, a URL or plain text | line order | Also used by multi-line paste (§7.4) |
+| `csv-file` | Browser: the user maps columns (URL, title, rank, tags) in a preview dialog | rank column, otherwise row order | |
+
+Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, never silently (ADR 0004).
+
+## §7 UI
+
+### §7.1 Layout
+
+- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), and the compact toggle.
+- Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
+- List width 260 px *(default)*.
+- System font stack, plain CSS with custom properties, light and dark themes.
+
+### §7.2 Piles panel
+
+- Each Pile is a row: name, Item count, unplaced count, refresh button, error indicator, and a menu (rename, settings, delete Source).
+- **One Pile is open at a time**. Its Items show as a compact list (small image + title) that you can drag from.
+- "Show placed" toggle, off by default.
+- "Add Source" button at the bottom.
+- The panel's own filter and sort controls (§10).
+
+### §7.3 Card face
+
+- **Normal**: a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps), title (the override if set), a small site label, rating if any, a `#N` Rank-on-list badge, a note icon when there is a note. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
+- **Compact** (per Board): title only, one line, with the badge.
+
+### §7.4 Adding by hand
+
+- An "add card" box at the bottom of every List, and one at the top of My pile.
+- Enter adds. Shift+Enter adds a new line.
+- Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
+- Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
+
+### §7.5 Keyboard
+
+| Key | Action |
+|---|---|
+| Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) | Undo / redo |
+| `/` | Focus the Board's text search |
+| Enter | Submit an add box |
+| Esc | Cancel editing, a drag, or a dialog |
+| Delete | Delete the focused Card |
+
+## §8 Drag
+
+1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
+2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
+3. Drop targets: positions between Cards in any List of the Board. A thin line shows the insertion point.
+4. Sources of a drag: Cards in Lists, and Item rows in the open Pile. Dropping a Pile Item creates a Card. If the Item is already on the Board, its Card moves (§3.4).
+5. List headers drag to reorder Lists, with the same module.
+6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.
+7. Esc or a drop outside every target cancels, and nothing changes.
+8. A drag in progress must not re-render the Lists. Only the ghost and the indicator move.
+9. While a List is sorted (§10.5), reordering within it is disabled with a hint, and a Card dropped into it lands where the sort puts it.
+
+## §9 Undo and redo
+
+1. Every operation that changes Boards, Lists, Cards, Items or Sources goes through one `apply(operation)` function in `core`. Each operation records what it needs to undo itself.
+2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone.
+3. A multi-line paste, a List delete and a Source delete are each one operation.
+
+## §10 Filtering and sorting (milestone V)
+
+### §10.1 Fields
+
+- **origin**: current Pile, original Source
+- **Type**, **site**
+- **source rank**, **date added to Source**, **Rank on list**
+- **rating**, **release date**
+- **Placed** (on this Board), **Orphan**
+- **Provider tags**, **User tags**
+- **text**: matches the title, title override, note and text
+
+### §10.2 Controls
+
+- Values appear as chips with three states: off / **include** / **exclude**.
+- Included values within one field are combined with OR. Different fields are combined with AND.
+- Ranges (rating, dates, ranks) use min/max inputs.
+- This design may be refined when the milestone starts.
+
+### §10.3 Levels
+
+- **Board filter**: hides Cards in every List.
+- **List filter**: a List shows the Cards that pass the Board filter AND its own filter.
+- **Pile filter**: in the Piles panel.
+
+Each level shows its active-filter count and a clear control, and the Board has "reset all". Every filter is saved with its Board, List or Pile and survives reloads. Named views come after the prototype.
+
+### §10.4 Sorting
+
+Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, the user's arrangement of Lists). Any sort is a temporary view of that order and is saved with its Pile, List or Board. **Reset** returns to the Initial order.
+
+- A Pile or a List sorts its Items by any field in §10.1, ascending or descending.
+- **Sorting a Board rearranges its Lists**, not the Cards in them: by title, number of Cards, or dominant Type.
+
+### §10.5 Sorting and dragging
+
+- While a List is sorted, reordering within it is disabled with the hint "Reset sort to reorder", and a Card dropped into it lands where the sort puts it.
+- **Keep this order** turns the sorted order into the new Rank on list (one undoable operation) and clears the sort.
+- The same rules apply to a sorted Board and List dragging.
+
+## §11 Storage, Backup, Export
+
+1. A `Storage` interface in `core`. One implementation is in memory, for tests. The other is in `web` on IndexedDB through the `idb` wrapper. Each operation is written through at once, and there is no save button.
+2. On first run the app calls `navigator.storage.persist()`. If the browser refuses, the About panel says so, with advice to make regular Backups.
+3. A `schemaVersion` is stored, and migrations run on load.
+4. **Backup**: download all data as one JSON file (`sortpile-backup-YYYY-MM-DD.json`) with `schemaVersion`. **Restore** replaces all data after a confirmation. It runs migrations when the backup is older and refuses a newer `schemaVersion`.
+5. **Export** of the active Board:
+   - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link);
+   - **Text**: the same without markdown syntax;
+   - **CSV**: milestone I.
+
+   Exports cannot be restored.
+
+## §12 Server
+
+1. Node + TypeScript with **Hono** (`packages/server`). It serves the built web app and `/api/*`. In development, Vite proxies `/api` to it.
+2. **Endpoints** (shapes in `core/api`):
+   - `GET /api/steam/resolve?profile=` → `{ steamId }`
+   - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`
+   - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
+   - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error }> }`
+   - later: `GET /api/gog/...`, `POST /api/catalog/match` (exact-match lookups, §5.5)
+3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
+4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches.
+5. **Generic fetch safety (SSRF)**:
+   - only `http`/`https` on ports 80 and 443;
+   - the hostname is resolved, and private, loopback and link-local addresses are refused, including after redirects (at most 3);
+   - 5 s timeout *(default)*;
+   - only the first 1 MB *(default)* of HTML is read;
+   - a `User-Agent` naming sortpile, with no user data.
+6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned. A feature whose key is missing answers with a clear error, and the rest still works.
+
+## §13 Share links (milestone D)
+
+1. The link carries the Board's name, Lists and Cards as compact references: Target URL (or text), title as a fallback, title override, and note. Item metadata and Piles are not included.
+2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
+3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to My pile, previews are fetched, and nothing stays linked to the sender.
+4. Links over 8,000 characters *(default)* get a warning that some apps cut long links.
+
+## §14 Quality
+
+1. **Performance budget**: a Board of 1,000 Cards in 10 Lists renders within 200 ms *(default)* of the data being loaded. A drag moves the ghost at 60 fps on that Board. Both are measured by a Playwright test (B8).
+2. TypeScript strict everywhere. `packages/core` contains no browser-only or Node-only code.
+3. Tests:
+   - Vitest for `core` (operations, refresh algorithm, filters, normalization, codecs) and `server` (with recorded provider responses; tests never call real external services);
+   - Playwright for user flows in `web`.
+4. Accessibility basics: real buttons and inputs, visible focus, labels on icon buttons, and colour contrast that meets WCAG AA in both themes.
+
+## §15 After the prototype
+
+Recorded so nothing is forgotten. None of it is planned yet:
+- Sections and Board links (GLOSSARY)
+- User tags (the field exists from the start)
+- IMDb CSV and Trakt Sources
+- books with Open Library
+- itch.io
+- price ("at last refresh")
+- named filter views
+- Board groups (word to be decided)
+- user accounts with Postgres or the user's cloud storage
+- short share links
+- revisiting "once per Board"

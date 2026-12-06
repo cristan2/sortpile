@@ -1,0 +1,41 @@
+# CLAUDE.md
+
+sortpile: gather Items from Sources (Steam, GOG, Letterboxd, files, any URL, plain text) into Piles, then distribute them as Cards across the Lists of your Boards. Local-first: user data lives in the browser. A small Node server fetches Sources and previews.
+
+## Read before working
+
+Read these in parts, as the work needs them, not whole:
+
+- [docs/SPEC.md](docs/SPEC.md): the current design and the source of truth. Read the § sections your step cites.
+- [GLOSSARY.md](GLOSSARY.md): the domain vocabulary. Use these terms in code, comments and docs, and avoid the words listed under _Avoid_.
+- [docs/adr/](docs/adr/): why the hard-to-reverse decisions were made. Don't undo one without a new ADR.
+- [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md): the working rules and the milestones. Each milestone file in `docs/milestones/` holds its table of steps, and each step's details are in `docs/build-log/<ID>.md`.
+- `docs/grilling/` is history. Don't build from it.
+
+## Working on a step
+
+Follow "How to work a step" in `docs/BUILD_PLAN.md`:
+
+- Find a Ready step with `npm run step -- ready`, and claim it on `main` with `npm run step -- claim <ID>`. Until S2 is Done there is no npm setup: read `docs/milestones/setup.md` instead.
+- Work on its branch, `step/<ID>-<slug>`.
+- Finish with the done checklist, which ends with `npm run step -- done <ID>` and an open pull request.
+- Never merge your own branch. Don't start a step that isn't Ready.
+- Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its milestone's table.
+- One step per session: stop when its pull request is open.
+
+## Rules that are easy to break
+
+- **TypeScript strict, everywhere.**
+- **`packages/core` has no browser-only or Node-only code.** The web app and the server both use it.
+- **No code ported from Nullboard or steam-wishlist-demos' `board.html`** (ADR 0003). Use them for UX reference only.
+- **No scraping** (ADR 0004): official APIs, public JSON endpoints that a service's own site calls, or the user's export files.
+- **User data never goes to the server** (ADR 0002). The server keeps only the shared metadata cache.
+- **API keys come only from the environment** (`.env` locally, fly secrets in production). Never write them to code, logs, errors, fixtures or docs, and never commit personal Steam ids.
+- **Tests never call real external services.** Replay recorded fixtures.
+- **No hard-coded tuning numbers.** Every number SPEC marks *(default)* is a named constant or a setting.
+- **Performance and legibility first** (SPEC §1, §14.1): no animations beyond the drag ghost, no UI kit, and the B8 performance tests stay green.
+- **Non-commercial** (ADR 0001), with TMDB attribution wherever TMDB data shows.
+
+## Commands
+
+S2 sets these up and fills in this section.
