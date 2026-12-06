@@ -15,9 +15,9 @@ Read a step's file only for the step you are working on, a step it depends on, o
 
 | Milestone | Status |
 |---|---|
-| [Setup](milestones/setup.md) | ready |
-| [Board slice](milestones/board-slice.md) | blocked |
-| [Server and Steam](milestones/server-and-steam.md) | blocked |
+| [Setup](milestones/setup.md) | done |
+| [Board slice](milestones/board-slice.md) | ready |
+| [Server and Steam](milestones/server-and-steam.md) | ready |
 | [Films](milestones/films.md) | unrefined |
 | [Filtering and sorting](milestones/filtering-and-sorting.md) | unrefined |
 | [Files and generic Items](milestones/files-and-generic-items.md) | unrefined |

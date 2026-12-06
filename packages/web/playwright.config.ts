@@ -1,0 +1,30 @@
+import { defineConfig } from "@playwright/test";
+
+/** A port of its own, so a running `npm run dev` is left alone. */
+const PORT = 4173;
+
+/**
+ * User-flow tests of the web app (SPEC §14.3). Run them with `npm run e2e`.
+ *
+ * The browser is Microsoft Edge, which Windows ships with, so no browser download is needed. To
+ * use another one, set `SORTPILE_E2E_CHANNEL` (for example `chrome`), or `bundled` for the
+ * Chromium that `npx playwright install chromium` fetches.
+ */
+const channel = process.env["SORTPILE_E2E_CHANNEL"] ?? "msedge";
+
+export default defineConfig({
+  testDir: "./e2e",
+  fullyParallel: true,
+  forbidOnly: Boolean(process.env["CI"]),
+  reporter: "list",
+  use: {
+    baseURL: `http://127.0.0.1:${PORT}`,
+    ...(channel === "bundled" ? {} : { channel }),
+    trace: "retain-on-failure",
+  },
+  webServer: {
+    command: `npm run dev -- --port ${PORT} --strictPort`,
+    url: `http://127.0.0.1:${PORT}`,
+    reuseExistingServer: false,
+  },
+});
