@@ -1,4 +1,4 @@
-import type { Item, ItemContent } from "./types.ts";
+import type { Card, Item, ItemContent, Preview } from "./types.ts";
 
 const urlPattern = /^https?:\/\//i;
 
@@ -32,4 +32,43 @@ export function metadataUrl(item: Item): string | undefined {
     case "custom":
       return item.customMetadataUrl ?? item.targetUrl;
   }
+}
+
+/** A URL without its scheme, user info, query and fragment: what shows when there is no preview (§5.1). */
+export function hostAndPath(url: string): string {
+  const bare = url
+    .replace(urlPattern, "")
+    .replace(/[?#].*$/, "")
+    .replace(/^[^/]*@/, "")
+    .replace(/\/+$/, "");
+  return bare === "" ? url : bare;
+}
+
+/**
+ * The preview an Item shows (§5.1): field by field, what was typed by hand, else what was fetched. A blank
+ * manual title counts as none.
+ */
+export function itemPreview(item: Item): Partial<Preview> {
+  const { preview, manualPreview } = item;
+  const title = [manualPreview?.title, preview?.title].find(
+    (value) => value !== undefined && value.trim() !== "",
+  );
+  const imageUrl = manualPreview?.imageUrl ?? preview?.imageUrl;
+  return {
+    ...preview,
+    ...(title === undefined ? {} : { title }),
+    ...(imageUrl === undefined ? {} : { imageUrl }),
+  };
+}
+
+/** What an Item is called (§5.1): its preview's title, else its text, else its Target URL's host and path. */
+export function itemTitle(item: Item): string {
+  const { title } = itemPreview(item);
+  if (title !== undefined) return title;
+  return item.text ?? hostAndPath(item.targetUrl);
+}
+
+/** What a Card is called (§7.3): its title override if set, else its Item's title. */
+export function cardTitle(card: Card, item: Item): string {
+  return card.titleOverride ?? itemTitle(item);
 }
