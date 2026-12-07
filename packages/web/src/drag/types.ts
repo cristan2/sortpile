@@ -12,6 +12,20 @@ export type DragSource =
 
 export type DragSourceKind = DragSource["kind"];
 
+/** The id a source has among a drop zone's entries. */
+export function sourceId(source: DragSource): Id {
+  switch (source.kind) {
+    case "card":
+      return source.cardId;
+    case "item":
+      return source.itemId;
+    case "list":
+      return source.listId;
+    case "board":
+      return source.boardId;
+  }
+}
+
 /** Where it can be dropped: among a List's Cards, among a Board's Lists, or among the Boards. */
 export type DropTarget =
   | { readonly kind: "list"; readonly listId: Id }
@@ -22,8 +36,8 @@ export type DropTarget =
 export interface Drop {
   readonly source: DragSource;
   readonly target: DropTarget;
-  /** The gap among the zone's items as they were shown: 0 is before the first. */
-  readonly index: number;
-  /** The ids of the zone's items as they were shown when the drag started, in order. */
+  /** The gap among the zone's entries as they were shown: 0 is before the first. */
+  readonly gap: number;
+  /** The ids of the zone's entries as they were shown when the drag started, in order. */
   readonly shownIds: readonly Id[];
 }

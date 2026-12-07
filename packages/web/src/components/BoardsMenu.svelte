@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Board, Id, Theme } from "@sortpile/core";
+  import { tick } from "svelte";
   import { getDrag } from "../drag/context.ts";
+  import { reorderShortcut } from "../keyboard.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import Menu from "./Menu.svelte";
@@ -8,7 +10,8 @@
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme setting. A Board's row drags to reorder (§8). Backup, Export and About come in B7.
+   * the theme setting. A Board's row drags to reorder (§8), or moves with Alt+↑/↓. Backup, Export and
+   * About come in B7.
    */
   const store = getStore();
   const drag = getDrag();
@@ -45,6 +48,24 @@
       store.do({ kind: "renameBoard", boardId: board.id, name });
   }
 
+  let list: HTMLUListElement | undefined = $state();
+
+  /** Alt+↑/↓ moves a Board one place, and its name keeps the focus. */
+  async function onkeydown(event: KeyboardEvent, board: Board, index: number) {
+    const step = reorderShortcut(event, "vertical");
+    if (step === null) return;
+    event.preventDefault();
+    const toIndex = index + step;
+    if (toIndex < 0 || toIndex >= boards.length) return;
+    store.do({ kind: "reorderBoards", boardId: board.id, toIndex });
+    await tick();
+    list
+      ?.querySelector<HTMLElement>(
+        `[data-drag-id="${CSS.escape(board.id)}"] .name`,
+      )
+      ?.focus();
+  }
+
   function remove(board: Board): void {
     confirmingDelete = null;
     store.do({ kind: "deleteBoard", boardId: board.id });
@@ -57,17 +78,21 @@
     {#if boards.length > 0}
       <ul
         class="boards"
+        bind:this={list}
         use:drag.dropzone={{
           target: { kind: "boards" },
           accepts: ["board"],
           axis: "vertical",
         }}
       >
-        {#each boards as board (board.id)}
+        {#each boards as board, index (board.id)}
+          <!-- Keys come from the row's buttons; Alt+↑/↓ reorders. -->
+          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
           <li
             use:drag.draggable={{
               source: { kind: "board", boardId: board.id },
             }}
+            onkeydown={(event) => onkeydown(event, board, index)}
           >
             {#if renaming === board.id}
               <TextField
@@ -87,6 +112,7 @@
               <button
                 class="plain name"
                 aria-current={board.id === settings.activeBoardId}
+                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                 onclick={() => open(board, close)}
               >
                 {displayName(board.name)}

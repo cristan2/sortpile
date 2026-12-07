@@ -3,6 +3,7 @@
   import { tick } from "svelte";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
+  import { reorderShortcut } from "../keyboard.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -13,7 +14,8 @@
 
   /**
    * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
-   * Its header drags it among the Board's Lists, and its Cards drop anywhere on it (§8.3, §8.5).
+   * Its header drags it among the Board's Lists (or Alt+←/→ moves it), and Cards drop anywhere on it
+   * (§8.3, §8.5).
    */
   let { list }: { list: List } = $props();
 
@@ -34,11 +36,14 @@
     }),
   );
 
-  // For the test that a drag re-renders no List (§8.8).
-  $effect.pre(() => {
-    void shown;
-    countRender("list");
-  });
+  // Development only, for the test that a drag re-renders no List (§8.8): counts each new `shown`,
+  // which is each time the List's {#each} gets new Cards to render.
+  if (import.meta.env.DEV) {
+    $effect.pre(() => {
+      void shown;
+      countRender("list");
+    });
+  }
 
   let cardList: HTMLUListElement | undefined = $state();
   let editingId: Id | null = $state(null);
@@ -61,6 +66,21 @@
     return true;
   }
 
+  let section: HTMLElement | undefined = $state();
+
+  /** Alt+←/→ in the header moves the List one place, and its title keeps the focus. */
+  async function onheaderkeydown(event: KeyboardEvent): Promise<void> {
+    const step = reorderShortcut(event, "horizontal");
+    if (step === null) return;
+    event.preventDefault();
+    const order = store.state.boards[list.boardId]?.listIds ?? [];
+    const toIndex = order.indexOf(list.id) + step;
+    if (toIndex < 0 || toIndex >= order.length) return;
+    store.do({ kind: "reorderLists", listId: list.id, toIndex });
+    await tick();
+    section?.querySelector<HTMLElement>("header .name")?.focus();
+  }
+
   /** Deletes a Card. When it had the focus, the next one (or the previous) takes it. */
   async function remove(cardId: Id): Promise<void> {
     const index = shown.findIndex(({ card }) => card.id === cardId);
@@ -77,6 +97,7 @@
 </script>
 
 <section
+  bind:this={section}
   class="list"
   aria-label={title}
   use:drag.draggable={{
@@ -88,14 +109,17 @@
     target: { kind: "list", listId: list.id },
     accepts: ["card", "item"],
     axis: "vertical",
-    items: ".cards",
+    entries: ".cards",
   }}
 >
-  <header>
+  <!-- Keys come from the header's buttons; Alt+←/→ reorders. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <header onkeydown={onheaderkeydown}>
     <h2>
       <InlineEdit
         value={list.title}
         label="List title"
+        keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
         onsave={(title) =>
           store.do({ kind: "renameList", listId: list.id, title })}
       />

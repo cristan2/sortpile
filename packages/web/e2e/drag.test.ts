@@ -1,5 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { dragTo, moveTo, startDrag } from "./pointer.ts";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { dragTo, moveTo, pointAt, startDrag } from "./pointer.ts";
 
 /**
  * User flows of B5: dragging Cards and Lists (SPEC §8). Each test starts with a Board whose List "One"
@@ -192,4 +192,103 @@ test("auto-scrolls the Board near its edge, and still drops in the right place",
   await moveTo(page, card(page, "Echo"), "after");
   await page.mouse.up();
   await expect(titles(page, "Five")).toHaveText(["Echo", "Alpha"]);
+});
+
+test("auto-scrolls a List's Cards near its bottom edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  const more = Array.from({ length: 12 }, (_, i) => `Card ${i + 1}`);
+  await addCards(page, "One", ...more);
+  const scroller = list(page, "One").locator(".cards");
+  // Adding scrolled the List to its end.
+  await scroller.evaluate((el) => (el.scrollTop = 0));
+
+  await startDrag(page, card(page, "Delta"));
+  const box = (await scroller.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 5, {
+    steps: 8,
+  });
+  await expect
+    .poll(() =>
+      scroller.evaluate(
+        (el) => el.scrollTop >= el.scrollHeight - el.clientHeight - 1,
+      ),
+    )
+    .toBe(true);
+  await moveTo(page, card(page, "Card 12"), "after");
+  await page.mouse.up();
+  await expect(titles(page, "One").last()).toHaveText("Delta");
+});
+
+test("Alt+arrows on a List's header reorder Lists from the keyboard", async ({
+  page,
+}) => {
+  const two = list(page, "Two").getByRole("button", {
+    name: "Two",
+    exact: true,
+  });
+  await two.focus();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect(listTitles(page)).toHaveText(["Two", "One"]);
+  await expect(two).toBeFocused();
+  // Already first: nothing moves.
+  await page.keyboard.press("Alt+ArrowLeft");
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(listTitles(page)).toHaveText(["One", "Two"]);
+  await page.keyboard.press("Control+z");
+  await expect(listTitles(page)).toHaveText(["Two", "One"]);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  /** Real touch input, which Playwright's own touchscreen offers only as taps. */
+  async function touch(page: Page) {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (
+      type: "touchStart" | "touchMove" | "touchEnd",
+      x = 0,
+      y = 0,
+    ) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    return {
+      /** Puts a finger down on an element, optionally rests it, and slides it onto a spot of another. */
+      async slide(
+        from: Locator,
+        to: Locator,
+        spot: "before" | "after",
+        restMs: number,
+      ): Promise<void> {
+        const start = await pointAt(from);
+        const end = await pointAt(to, spot);
+        await send("touchStart", start.x, start.y);
+        if (restMs > 0) await page.waitForTimeout(restMs);
+        const steps = 12;
+        for (let i = 1; i <= steps; i += 1) {
+          await send(
+            "touchMove",
+            start.x + ((end.x - start.x) * i) / steps,
+            start.y + ((end.y - start.y) * i) / steps,
+          );
+        }
+        await send("touchEnd");
+      },
+    };
+  }
+
+  test("a finger that rests on a Card drags it; a quick swipe doesn't", async ({
+    page,
+  }) => {
+    const finger = await touch(page);
+    // Vertical, since a quick sideways swipe is the browser's own "back" gesture.
+    await finger.slide(card(page, "Alpha"), card(page, "Charlie"), "after", 0);
+    await expect(ghost(page)).toHaveCount(0);
+    await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+
+    await finger.slide(card(page, "Alpha"), card(page, "Delta"), "after", 600);
+    await expect(titles(page, "Two")).toHaveText(["Delta", "Alpha"]);
+    await expect(titles(page, "One")).toHaveText(["Bravo", "Charlie"]);
+  });
 });

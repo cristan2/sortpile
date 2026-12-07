@@ -116,11 +116,11 @@ describe("Session", () => {
       .createdIds[0] as Id;
     session.do({ kind: "addItemsFromLines", text: "a\nb", listId: list });
     const [a, b] = session.state.lists[list]!.cardIds as [Id, Id];
-    const drop = (index: number) =>
+    const drop = (gap: number) =>
       session.drop({
         source: { kind: "card", cardId: a },
         target: { kind: "list", listId: list },
-        index,
+        gap,
         shownIds: [a, b],
       });
     onChange.mockClear();

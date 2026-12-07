@@ -182,6 +182,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Enter | Submit an add box; on a focused Card, open the Card editor |
 | Esc | Cancel editing, a drag, or a dialog |
 | Delete | Delete the focused Card |
+| Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
+| Alt+← / Alt+→ | In a List's header, move the List left / right |
 
 ## §8 Drag
 

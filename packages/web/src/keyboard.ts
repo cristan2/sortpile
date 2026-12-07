@@ -33,6 +33,26 @@ export function historyShortcut(event: KeyInfo): HistoryShortcut | null {
   return null;
 }
 
+/**
+ * The keyboard's way to reorder what is otherwise dragged (§3.1, §3.2): Alt+↑/↓ moves a Board in the
+ * boards menu, Alt+←/→ a List by its header. Returns the step, or null for any other key or while typing.
+ */
+export function reorderShortcut(
+  event: KeyInfo,
+  direction: "vertical" | "horizontal",
+): -1 | 1 | null {
+  if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+    return null;
+  if (isTyping(event.target)) return null;
+  const [back, forward] =
+    direction === "vertical"
+      ? ["ArrowUp", "ArrowDown"]
+      : ["ArrowLeft", "ArrowRight"];
+  if (event.key === back) return -1;
+  if (event.key === forward) return 1;
+  return null;
+}
+
 /** The `type`s of an <input> that takes typed text, which has its own undo. */
 const textInputTypes = new Set([
   "text",

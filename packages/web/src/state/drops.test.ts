@@ -75,10 +75,10 @@ function setup() {
 describe("dropOperation", () => {
   it("moves a Card within its List, and makes nothing for a drop where it was", () => {
     const { state, one, a, b, c } = setup();
-    const drop = (index: number): Drop => ({
+    const drop = (gap: number): Drop => ({
       source: { kind: "card", cardId: a },
       target: { kind: "list", listId: one },
-      index,
+      gap,
       shownIds: [a, b, c],
     });
     expect(dropOperation(state, drop(3))).toEqual({
@@ -98,7 +98,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source,
         target: { kind: "list", listId: two },
-        index: 0,
+        gap: 0,
         shownIds: [d],
       }),
     ).toEqual({ kind: "moveCard", cardId: b, toListId: two, toIndex: 0 });
@@ -106,7 +106,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source,
         target: { kind: "list", listId: far },
-        index: 0,
+        gap: 0,
         shownIds: [],
       }),
     ).toBeNull();
@@ -120,7 +120,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "item", itemId: itemOf(d) },
         target: { kind: "list", listId: two },
-        index: 1,
+        gap: 1,
         shownIds: [d],
       }),
     ).toBeNull();
@@ -128,7 +128,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "item", itemId: itemOf(d) },
         target: { kind: "list", listId: one },
-        index: 1,
+        gap: 1,
         shownIds: [a, b, c],
       }),
     ).toEqual({ kind: "placeItem", itemId: itemOf(d), listId: one, index: 1 });
@@ -140,7 +140,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "list", listId: one },
         target: { kind: "board", boardId: board },
-        index: 2,
+        gap: 2,
         shownIds: [one, two],
       }),
     ).toEqual({ kind: "reorderLists", listId: one, toIndex: 1 });
@@ -148,7 +148,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "board", boardId: other },
         target: { kind: "boards" },
-        index: 0,
+        gap: 0,
         shownIds: [board, other],
       }),
     ).toEqual({ kind: "reorderBoards", boardId: other, toIndex: 0 });
@@ -160,7 +160,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "list", listId: one },
         target: { kind: "list", listId: one },
-        index: 0,
+        gap: 0,
         shownIds: [],
       }),
     ).toBeNull();
@@ -168,7 +168,7 @@ describe("dropOperation", () => {
       dropOperation(state, {
         source: { kind: "board", boardId: board },
         target: { kind: "board", boardId: board },
-        index: 0,
+        gap: 0,
         shownIds: [],
       }),
     ).toBeNull();

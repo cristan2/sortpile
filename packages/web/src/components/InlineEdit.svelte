@@ -7,12 +7,15 @@
     value,
     label,
     onsave,
+    keyshortcuts,
   }: {
     value: string;
     /** The accessible name of the input, e.g. "List title". */
     label: string;
     /** Called with the new name, only when it changed. */
     onsave: (value: string) => void;
+    /** Keys that act on the name's button, for `aria-keyshortcuts`. */
+    keyshortcuts?: string;
   } = $props();
 
   let editing = $state(false);
@@ -35,6 +38,7 @@
   <button
     class="plain name"
     title="Click to rename"
+    aria-keyshortcuts={keyshortcuts}
     onclick={() => (editing = true)}
   >
     {displayName(value)}
