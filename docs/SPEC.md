@@ -43,7 +43,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
 
 Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`.
 
-Deleting an Item removes its Cards everywhere. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
+Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
 ## §3 Boards, Lists, Cards
 
@@ -53,6 +53,7 @@ Deleting an Item removes its Cards everywhere. An Item exists as long as it is i
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
    - **Deleted** with a hover control or the Delete key on a focused Card. The Item stays in its Pile.
+   - **Item deleted** with Ctrl+click on the same control or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), whatever Pile it is in, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
    - **Editable**: double-click opens the Card editor (title override, note). Editing the Item's own fields (§5.4) is in the same editor, in a separate section.
 4. **Once per Board.** Placing an Item that already has a Card on this Board moves that Card instead. The Piles panel shows placed Items dimmed when "show placed" is on.
 5. Board names and List titles are plain text, at most 200 characters *(default)*.
@@ -182,6 +183,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Enter | Submit an add box; on a focused Card, open the Card editor |
 | Esc | Cancel editing, a drag, or a dialog |
 | Delete | Delete the focused Card |
+| Ctrl+Delete | Delete the focused Card's Item everywhere (§3.3) |
 | Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
 | Alt+← / Alt+→ | In a List's header, move the List left / right |
 
@@ -189,7 +191,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
 2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
-3. Drop targets: positions between Cards in any List of the Board. A thin line shows the insertion point.
+3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point.
 4. Sources of a drag: Cards in Lists, and Item rows in the open Pile. Dropping a Pile Item creates a Card. If the Item is already on the Board, its Card moves (§3.4).
 5. List headers drag to reorder Lists, with the same module.
 6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.
@@ -305,3 +307,4 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - user accounts with Postgres or the user's cloud storage
 - short share links
 - revisiting "once per Board"
+- a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)

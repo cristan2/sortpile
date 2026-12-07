@@ -9,7 +9,7 @@ A configured origin of Items, such as "Steam wishlist of profile X" or "uploaded
 _Avoid_: Provider (that word is for Catalogs), feed, import, connection
 
 **Pile**:
-The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it.
+The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
 _Avoid_: Shelf, backlog, base list, library, deck
 
 **My pile**:
@@ -95,6 +95,14 @@ _Avoid_: Priority, Pile order (that is the Source's ranking)
 **Initial order**:
 The order a Pile, List or Board returns to when its sort is reset: Pile order for a Pile, Rank on list for a List, the user's arrangement of Lists for a Board.
 _Avoid_: Default sort, natural order
+
+**Ghost**:
+The copy of a Card, Pile Item or List header that follows the pointer during a drag.
+_Avoid_: Drag image, preview (that word is for an Item's metadata)
+
+**Drop indicator**:
+The thin line that shows where a dragged Card or List would land if dropped now.
+_Avoid_: Insertion line, drop line, anchor, placeholder
 
 ## Sharing and data
 

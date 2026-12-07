@@ -18,3 +18,4 @@ The first thing the owner can use: Boards, Lists and Cards made from pasted text
 | B7 | [Backup and Export](../build-log/B7.md) | Shared | Agent | B4a | Done |
 | B8 | [Performance test](../build-log/B8.md) | Web | Agent | B6 | Done |
 | B9 | [Owner trial of the slice](../build-log/B9.md) | Shared | Human | B6, B7, B8 | Ready |
+| B10 | [Improvement - Ctrl+click deletes an Item everywhere](../build-log/B10.md) | Web | Agent | B6 | Ready |

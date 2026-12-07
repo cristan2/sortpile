@@ -15,3 +15,4 @@ Its steps' IDs start with `A`.
 - Board groups (word to be decided; not "category").
 - User accounts (managed Postgres or the user's cloud storage); short share links.
 - Revisiting "once per Board".
+- Full drag mode (a B9 finding): an app-wide setting, stored and never undone like the Piles panel's state. Off, a drag shows the ghost and the drop indicator, as now. On, the Cards or Lists under the ghost move aside to make room for the dragged one, as in Nullboard, and a List's ghost is the whole List, not just its header. Needs a new SPEC §8.8, which today forbids re-rendering the Lists during a drag, and must keep the B8 drag budget.
