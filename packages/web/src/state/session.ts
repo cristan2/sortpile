@@ -104,6 +104,16 @@ export class Session {
     this.#setSettings({ activeBoardId: boardId });
   }
 
+  /** Opens or collapses the Piles panel (§7.1). */
+  setPilesPanelOpen(pilesPanelOpen: boolean): void {
+    this.#setSettings({ pilesPanelOpen });
+  }
+
+  /** Opens a Pile in the Piles panel, which shows one at a time (§7.2). */
+  openPile(openPileId: Id): void {
+    this.#setSettings({ openPileId });
+  }
+
   setTheme(theme: Theme): void {
     this.#setSettings({ theme });
   }

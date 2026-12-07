@@ -48,6 +48,10 @@
   /* SPEC §7.1: List width (default). */
   --list-width: 260px;
   --menu-width: 280px;
+  --piles-width: 240px;
+  --pile-image-width: 32px;
+  /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
+  --placed-image-opacity: 0.4;
   --search-width: 260px;
   --dialog-width: 28rem;
   --card-image-width: 64px;

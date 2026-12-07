@@ -2,15 +2,17 @@
   import { parseLines } from "@sortpile/core";
 
   /**
-   * The "add card" box of §7.4: Enter adds what is in it, one Item per line; Shift+Enter starts a new
+   * The add box of §7.4, under a List and atop My pile: Enter adds what is in it, one Item per line; Shift+Enter starts a new
    * line; Esc empties it. Pasting several lines adds them at once, and leaves what was typed.
    */
   let {
     label,
+    placeholder = "Add card…",
     onadd,
   }: {
     /** The accessible name. */
     label: string;
+    placeholder?: string;
     /** Resolves false when nothing could be added, and the text then stays. */
     onadd: (text: string) => Promise<boolean>;
   } = $props();
@@ -46,7 +48,7 @@
 <textarea
   bind:value={text}
   aria-label={label}
-  placeholder="Add card…"
+  {placeholder}
   rows="1"
   {onkeydown}
   {onpaste}></textarea>

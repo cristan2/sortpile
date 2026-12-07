@@ -156,6 +156,19 @@ describe("Session.restore", () => {
     expect(session.canRedo).toBe(false);
   });
 
+  it("takes the Backup's Piles panel settings, not the current ones", async () => {
+    const { session: source, reload } = await setup();
+    source.setPilesPanelOpen(false);
+    const backup = await reload();
+    const { session } = await setup();
+    session.openPile("my-pile");
+    await session.restore(backup);
+    expect(session.state.settings).toMatchObject({
+      pilesPanelOpen: false,
+      openPileId: null,
+    });
+  });
+
   it("changes nothing when the Backup can't be stored", async () => {
     const backup = await other();
     const storage = new MemoryStorage();
@@ -166,5 +179,18 @@ describe("Session.restore", () => {
     await expect(session.restore(backup)).rejects.toThrow("full");
     expect(session.state).toBe(before);
     expect(session.canUndo).toBe(true);
+  });
+});
+
+describe("the Piles panel's settings", () => {
+  it("are stored at once and are not undone", async () => {
+    const { session, reload } = await setup();
+    session.setPilesPanelOpen(false);
+    session.openPile("my-pile");
+    expect(session.canUndo).toBe(false);
+    expect((await reload()).settings).toMatchObject({
+      pilesPanelOpen: false,
+      openPileId: "my-pile",
+    });
   });
 });
