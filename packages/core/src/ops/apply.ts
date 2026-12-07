@@ -1,0 +1,328 @@
+import type { Context } from "../model/ids.ts";
+import { parseLines } from "../model/item.ts";
+import type { State } from "../model/state.ts";
+import type { Card, Id, Item, ItemContent, List } from "../model/types.ts";
+import { OperationError } from "./errors.ts";
+import {
+  cardOnBoard,
+  checkName,
+  clampIndex,
+  insertAt,
+  moveTo,
+  removeCard,
+  removeItem,
+  without,
+} from "./helpers.ts";
+import type { Operation, RestoreOperation, RestorePatch } from "./operation.ts";
+import { Transaction } from "./transaction.ts";
+
+export interface ApplyResult {
+  /** The new state. The given state is never mutated. */
+  readonly state: State;
+  /** Applying it to `state` gives back the given state (§9.1). */
+  readonly inverse: RestoreOperation;
+  /** The ids of the records the operation created, in order: new Boards, Lists, Items, then Cards. */
+  readonly createdIds: readonly Id[];
+}
+
+/**
+ * The one way to change user data (§9.1). Throws an `OperationError`, and changes nothing,
+ * when the operation is impossible.
+ */
+export function apply(state: State, op: Operation, ctx: Context): ApplyResult {
+  const tx = new Transaction(state, ctx);
+  const createdIds: Id[] = [];
+  run(tx, op, createdIds);
+  return { ...tx.finish(), createdIds };
+}
+
+function run(tx: Transaction, op: Operation, created: Id[]): void {
+  const now = tx.ctx.now();
+  switch (op.kind) {
+    case "createBoard": {
+      checkName(op.name, "A Board name");
+      const id = tx.newId("boards");
+      tx.put("boards", {
+        id,
+        createdAt: now,
+        updatedAt: now,
+        name: op.name,
+        listIds: [],
+        compact: false,
+        filter: null,
+        sort: null,
+      });
+      tx.settings = {
+        ...tx.settings,
+        boardOrder: [...tx.settings.boardOrder, id],
+        activeBoardId: tx.settings.activeBoardId ?? id,
+      };
+      created.push(id);
+      return;
+    }
+    case "renameBoard": {
+      checkName(op.name, "A Board name");
+      tx.update("boards", {
+        ...tx.require("boards", op.boardId),
+        name: op.name,
+      });
+      return;
+    }
+    case "deleteBoard": {
+      const board = tx.require("boards", op.boardId);
+      for (const listId of board.listIds)
+        deleteList(tx, tx.require("lists", listId));
+      tx.remove("boards", board.id);
+      const boardOrder = without(tx.settings.boardOrder, board.id);
+      const activeBoardId =
+        tx.settings.activeBoardId === board.id
+          ? (boardOrder[0] ?? null)
+          : tx.settings.activeBoardId;
+      tx.settings = { ...tx.settings, boardOrder, activeBoardId };
+      return;
+    }
+    case "reorderBoards": {
+      tx.require("boards", op.boardId);
+      tx.settings = {
+        ...tx.settings,
+        boardOrder: moveTo(tx.settings.boardOrder, op.boardId, op.toIndex),
+      };
+      return;
+    }
+    case "addList": {
+      checkName(op.title, "A List title");
+      const board = tx.require("boards", op.boardId);
+      const id = tx.newId("lists");
+      tx.put("lists", {
+        id,
+        createdAt: now,
+        updatedAt: now,
+        boardId: board.id,
+        title: op.title,
+        cardIds: [],
+        filter: null,
+        sort: null,
+      });
+      tx.update("boards", { ...board, listIds: [...board.listIds, id] });
+      created.push(id);
+      return;
+    }
+    case "renameList": {
+      checkName(op.title, "A List title");
+      tx.update("lists", {
+        ...tx.require("lists", op.listId),
+        title: op.title,
+      });
+      return;
+    }
+    case "deleteList": {
+      const list = tx.require("lists", op.listId);
+      const board = tx.require("boards", list.boardId);
+      tx.update("boards", {
+        ...board,
+        listIds: without(board.listIds, list.id),
+      });
+      deleteList(tx, list);
+      return;
+    }
+    case "reorderLists": {
+      const list = tx.require("lists", op.listId);
+      const board = tx.require("boards", list.boardId);
+      tx.update("boards", {
+        ...board,
+        listIds: moveTo(board.listIds, list.id, op.toIndex),
+      });
+      return;
+    }
+    case "addItemsFromLines": {
+      const list =
+        op.listId === undefined ? undefined : tx.require("lists", op.listId);
+      const itemIds: Id[] = [];
+      for (const content of parseLines(op.text)) {
+        const id = tx.newId("items");
+        tx.put("items", newItem(id, now, content));
+        itemIds.push(id);
+      }
+      created.push(...itemIds);
+      if (list === undefined || itemIds.length === 0) return;
+      const cardIds = itemIds.map((itemId) => {
+        const id = tx.newId("cards");
+        tx.put("cards", {
+          id,
+          createdAt: now,
+          updatedAt: now,
+          listId: list.id,
+          itemId,
+        });
+        return id;
+      });
+      tx.update("lists", {
+        ...list,
+        cardIds: insertAt(list.cardIds, op.index, ...cardIds),
+      });
+      created.push(...cardIds);
+      return;
+    }
+    case "placeItem": {
+      tx.require("items", op.itemId);
+      const list = tx.require("lists", op.listId);
+      const existing = cardOnBoard(tx, list.boardId, op.itemId);
+      if (existing !== undefined) {
+        moveCard(tx, existing, list, op.index);
+        return;
+      }
+      const id = tx.newId("cards");
+      tx.put("cards", {
+        id,
+        createdAt: now,
+        updatedAt: now,
+        listId: list.id,
+        itemId: op.itemId,
+      });
+      tx.update("lists", {
+        ...list,
+        cardIds: insertAt(list.cardIds, op.index, id),
+      });
+      created.push(id);
+      return;
+    }
+    case "moveCard": {
+      const card = tx.require("cards", op.cardId);
+      const toList = tx.require("lists", op.toListId);
+      if (toList.boardId !== tx.require("lists", card.listId).boardId) {
+        throw new OperationError(
+          "other-board",
+          "A Card can only move to a List of its own Board.",
+        );
+      }
+      moveCard(tx, card, toList, op.toIndex);
+      return;
+    }
+    case "deleteCard": {
+      removeCard(tx, tx.require("cards", op.cardId));
+      return;
+    }
+    case "editCard": {
+      tx.update(
+        "cards",
+        editCard(tx.require("cards", op.cardId), op.titleOverride, op.note),
+      );
+      return;
+    }
+    case "editItem": {
+      const item = tx.require("items", op.itemId);
+      if (op.text !== undefined && op.targetUrl !== undefined) {
+        throw new OperationError(
+          "invalid",
+          "An Item has text or a Target URL, not both.",
+        );
+      }
+      if (op.text === undefined && op.targetUrl === undefined) return;
+      const content: ItemContent =
+        op.text !== undefined
+          ? { text: op.text }
+          : { targetUrl: op.targetUrl! };
+      tx.update("items", withContent(item, content));
+      return;
+    }
+    case "deleteItem": {
+      removeItem(tx, op.itemId);
+      return;
+    }
+    case "restore": {
+      restore(tx, op.patch);
+      return;
+    }
+  }
+}
+
+function newItem(id: Id, now: number, content: ItemContent): Item {
+  return {
+    id,
+    createdAt: now,
+    updatedAt: now,
+    metadataMode: "target",
+    providerTags: [],
+    userTags: [],
+    origins: [],
+    inMyPile: true,
+    ...content,
+  };
+}
+
+/** Deletes a List's Cards and the List. The caller updates the Board. The Items stay in their Piles (§3.2). */
+function deleteList(tx: Transaction, list: List): void {
+  for (const cardId of list.cardIds) tx.remove("cards", cardId);
+  tx.remove("lists", list.id);
+}
+
+/** Moves a Card to `toIndex` of a List of the same Board. */
+function moveCard(
+  tx: Transaction,
+  card: Card,
+  toList: List,
+  toIndex: number,
+): void {
+  if (card.listId === toList.id) {
+    tx.update("lists", {
+      ...toList,
+      cardIds: moveTo(toList.cardIds, card.id, toIndex),
+    });
+    return;
+  }
+  const fromList = tx.require("lists", card.listId);
+  tx.update("lists", {
+    ...fromList,
+    cardIds: without(fromList.cardIds, card.id),
+  });
+  tx.update("lists", {
+    ...toList,
+    cardIds: insertAt(
+      toList.cardIds,
+      clampIndex(toIndex, toList.cardIds.length),
+      card.id,
+    ),
+  });
+  tx.update("cards", { ...card, listId: toList.id });
+}
+
+function editCard(
+  card: Card,
+  titleOverride: string | null | undefined,
+  note: string | null | undefined,
+): Card {
+  const { titleOverride: oldTitle, note: oldNote, ...rest } = card;
+  const nextTitle =
+    titleOverride === undefined ? oldTitle : (titleOverride ?? undefined);
+  const nextNote = note === undefined ? oldNote : (note ?? undefined);
+  return {
+    ...rest,
+    ...(nextTitle === undefined ? {} : { titleOverride: nextTitle }),
+    ...(nextNote === undefined ? {} : { note: nextNote }),
+  };
+}
+
+function withContent(item: Item, content: ItemContent): Item {
+  const next: Partial<Record<"text" | "targetUrl", string>> = { ...item };
+  delete next.text;
+  delete next.targetUrl;
+  return { ...(next as Omit<Item, "text" | "targetUrl">), ...content } as Item;
+}
+
+function restore(tx: Transaction, patch: RestorePatch): void {
+  for (const collection of [
+    "boards",
+    "lists",
+    "cards",
+    "items",
+    "sources",
+  ] as const) {
+    const records = patch[collection];
+    if (records === undefined) continue;
+    for (const [id, record] of Object.entries(records)) {
+      if (record === null) tx.remove(collection, id);
+      else tx.put(collection, record);
+    }
+  }
+  if (patch.settings !== undefined) tx.settings = patch.settings;
+}

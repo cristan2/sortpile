@@ -1,0 +1,162 @@
+/**
+ * The domain model of SPEC §2: plain, serializable data shared by `web` and `server`.
+ * Fields that later milestones fill (`catalogEntry`, `providerTags`, `filter`, …) are already here,
+ * so later steps add behaviour, not fields.
+ */
+
+/** A record id: a nanoid-style string generated on the client. */
+export type Id = string;
+
+/** Milliseconds since the Unix epoch. */
+export type Timestamp = number;
+
+/** What every stored entity carries. */
+export interface Entity {
+  readonly id: Id;
+  readonly createdAt: Timestamp;
+  readonly updatedAt: Timestamp;
+}
+
+/** The filter of a Board or List (§10). Always `null` until milestone V defines it. */
+export type Filter = null;
+
+/** The sort of a Board or List (§10). Always `null` until milestone V defines it. */
+export type Sort = null;
+
+export interface Board extends Entity {
+  readonly name: string;
+  /** The Lists in their Initial order. */
+  readonly listIds: readonly Id[];
+  readonly compact: boolean;
+  readonly filter: Filter;
+  readonly sort: Sort;
+}
+
+export interface List extends Entity {
+  readonly boardId: Id;
+  readonly title: string;
+  /** The Cards by Rank on list. */
+  readonly cardIds: readonly Id[];
+  readonly filter: Filter;
+  readonly sort: Sort;
+}
+
+export interface Card extends Entity {
+  readonly listId: Id;
+  readonly itemId: Id;
+  /** Applies to this Board only. */
+  readonly titleOverride?: string;
+  /** Applies to this Board only. */
+  readonly note?: string;
+}
+
+/** The Types of §5.5. */
+export const itemTypes = ["game", "film", "book", "product", "other"] as const;
+export type ItemType = (typeof itemTypes)[number];
+
+/** The Catalogs of §5.5. */
+export type Catalog = "igdb" | "tmdb";
+
+/** Where an Item's preview comes from (§5.4): its Target URL, its catalog entry's URL, or `customMetadataUrl`. */
+export type MetadataMode = "target" | "catalog" | "custom";
+
+/** A preview as last fetched from the Metadata URL (§5.1, §5.3). */
+export interface Preview {
+  readonly title: string;
+  readonly site: string;
+  readonly imageUrl?: string;
+  readonly rating?: number;
+  readonly releaseDate?: string;
+  readonly description?: string;
+  readonly fetchedAt: Timestamp;
+}
+
+/** A title and image typed by hand. It wins over `preview` (§5.4). */
+export interface ManualPreview {
+  readonly title: string;
+  readonly imageUrl?: string;
+}
+
+export interface CatalogEntry {
+  readonly catalog: Catalog;
+  readonly id: string;
+  readonly url: string;
+}
+
+/** One per Source that currently delivers the Item. */
+export interface Origin {
+  readonly sourceId: Id;
+  readonly sourceRank?: number;
+  readonly receivedIndex: number;
+  readonly addedToSourceAt?: Timestamp;
+}
+
+interface ItemFields extends Entity {
+  readonly metadataMode: MetadataMode;
+  /** The Metadata URL when `metadataMode` is `custom`. */
+  readonly customMetadataUrl?: string;
+  readonly type?: ItemType;
+  readonly preview?: Preview;
+  readonly manualPreview?: ManualPreview;
+  readonly catalogEntry?: CatalogEntry;
+  readonly providerTags: readonly string[];
+  readonly userTags: readonly string[];
+  readonly origins: readonly Origin[];
+  /** The first Source that delivered the Item, kept when it becomes an Orphan. */
+  readonly originalSourceId?: Id;
+  readonly inMyPile: boolean;
+}
+
+/** What an Item is: a Plain-text Item's text, or a Target URL. Exactly one of the two. */
+export type ItemContent =
+  | { readonly text: string; readonly targetUrl?: never }
+  | { readonly targetUrl: string; readonly text?: never };
+
+export type Item = ItemFields & ItemContent;
+
+export type SourceKind =
+  | "steam-wishlist"
+  | "steam-library"
+  | "letterboxd-zip"
+  | "gog-wishlist"
+  | "gog-library"
+  | "text-file"
+  | "csv-file";
+
+export interface Source extends Entity {
+  readonly kind: SourceKind;
+  /** E.g. "Steam wishlist: Ana". */
+  readonly name: string;
+  /** Kind-specific, e.g. a profile identifier or the original file name. */
+  readonly config: Readonly<Record<string, string>>;
+  /** Import option: the Type of its Items, or `mixed` (§5.5). */
+  readonly type: ItemType | "mixed";
+  /** Import option: the Catalog preset for that type. */
+  readonly metadataProvider?: Catalog;
+  /** Import option: `metadataMode = catalog` when a catalog entry exists. */
+  readonly useSharedMetadata: boolean;
+  readonly mergeDuplicates?: {
+    readonly enabled: boolean;
+    readonly preferSourceId: Id;
+  };
+  readonly autoRefresh: boolean;
+  readonly lastRefreshedAt: Timestamp | null;
+  readonly lastError?: string;
+  /** The Source's Pile, in Pile order. */
+  readonly itemIds: readonly Id[];
+}
+
+export type Theme = "light" | "dark" | "system";
+
+/** Identifies My pile wherever a Pile is named by id (`Settings.openPileId`). Other Piles use their Source's id. */
+export const MY_PILE_ID = "my-pile";
+
+/** The one Settings record. */
+export interface Settings {
+  readonly theme: Theme;
+  readonly pilesPanelOpen: boolean;
+  /** A Source id, or `MY_PILE_ID`. */
+  readonly openPileId: Id | null;
+  readonly activeBoardId: Id | null;
+  readonly boardOrder: readonly Id[];
+}
