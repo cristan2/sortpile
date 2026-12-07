@@ -2,12 +2,15 @@
   import type { Board, Id, Theme } from "@sortpile/core";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import AboutDialog from "./AboutDialog.svelte";
+  import DataCommands from "./DataCommands.svelte";
   import Menu from "./Menu.svelte";
+  import RestoreDialog from "./RestoreDialog.svelte";
   import TextField from "./TextField.svelte";
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme setting. B5 adds reordering by dragging; Backup, Export and About come in B7.
+   * the theme setting, then Backup, Restore, Export and About. B5 adds reordering by dragging.
    */
   const store = getStore();
 
@@ -20,6 +23,10 @@
   let renaming: Id | null = $state(null);
   let confirmingDelete: Id | null = $state(null);
   let creating = $state(false);
+
+  // The dialogs live outside the menu, so that they stay when it closes.
+  let restoreDialog: RestoreDialog;
+  let aboutDialog: AboutDialog;
 
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: "System" },
@@ -142,8 +149,15 @@
         {/each}
       </select>
     </label>
+    <DataCommands
+      {close}
+      onrestore={() => restoreDialog.pick()}
+      onabout={() => aboutDialog.show()}
+    />
   {/snippet}
 </Menu>
+<RestoreDialog bind:this={restoreDialog} />
+<AboutDialog bind:this={aboutDialog} />
 
 <style>
   .boards {

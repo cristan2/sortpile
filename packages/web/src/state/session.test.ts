@@ -110,3 +110,39 @@ describe("Session", () => {
     expect(session.error).toMatch(/could not be saved \(Quota exceeded\)/);
   });
 });
+
+describe("Session.restore", () => {
+  const other = async () => {
+    const { session, reload } = await setup();
+    session.createBoard("Films");
+    return reload();
+  };
+
+  it("replaces all data and clears the history", async () => {
+    const backup = await other();
+    const { session, reload } = await setup();
+    session.createBoard("Games");
+    session.createBoard("Books");
+    session.undo();
+    const restored = session.restore(backup);
+    // Ignored: it belongs to the data being replaced.
+    session.do({ kind: "createBoard", name: "Late" });
+    await restored;
+    expect(session.state).toEqual(backup);
+    expect(await reload()).toEqual(backup);
+    expect(session.canUndo).toBe(false);
+    expect(session.canRedo).toBe(false);
+  });
+
+  it("changes nothing when the Backup can't be stored", async () => {
+    const backup = await other();
+    const storage = new MemoryStorage();
+    const { session } = await setup(storage);
+    session.createBoard("Games");
+    const before = session.state;
+    vi.spyOn(storage, "replaceAll").mockRejectedValue(new Error("full"));
+    await expect(session.restore(backup)).rejects.toThrow("full");
+    expect(session.state).toBe(before);
+    expect(session.canUndo).toBe(true);
+  });
+});

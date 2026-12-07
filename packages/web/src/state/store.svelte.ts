@@ -56,6 +56,10 @@ export class AppStore {
     this.#session.setTheme(theme);
   }
 
+  restore(state: State): Promise<void> {
+    return this.#session.restore(state);
+  }
+
   dismissError(): void {
     this.#session.dismissError();
   }

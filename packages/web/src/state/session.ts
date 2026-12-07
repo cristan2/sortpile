@@ -21,7 +21,10 @@ import {
  * becomes `error`, a message for the user, and the rest of the app keeps going.
  */
 export class Session {
-  readonly #history: History;
+  #history: History;
+  readonly #ctx: Context;
+  /** While a Restore is being stored, other changes are ignored: they belong to the data replaced. */
+  #restoring = false;
   readonly #storage: Storage;
   readonly #onChange: () => void;
   #error: string | null = null;
@@ -34,6 +37,7 @@ export class Session {
     onChange: () => void = () => {},
   ) {
     this.#history = new History(state, ctx);
+    this.#ctx = ctx;
     this.#storage = storage;
     this.#onChange = onChange;
   }
@@ -57,6 +61,7 @@ export class Session {
 
   /** Applies an operation. Returns its result, or `undefined` when it was impossible (and `error` says why). */
   do(op: Operation): ApplyResult | undefined {
+    if (this.#restoring) return undefined;
     let result: ApplyResult;
     try {
       result = this.#history.do(op);
@@ -71,11 +76,11 @@ export class Session {
   }
 
   undo(): void {
-    this.#store(this.#history.undo());
+    if (!this.#restoring) this.#store(this.#history.undo());
   }
 
   redo(): void {
-    this.#store(this.#history.redo());
+    if (!this.#restoring) this.#store(this.#history.redo());
   }
 
   /** Creates a Board and opens it. Returns its id, or `undefined` when it was impossible. */
@@ -94,6 +99,22 @@ export class Session {
     this.#setSettings({ theme });
   }
 
+  /**
+   * Replaces all data with a Backup's (§11.4) and starts a new History, so the Restore can't be undone.
+   * Rejects when it can't be stored, and then nothing has changed.
+   */
+  async restore(state: State): Promise<void> {
+    this.#restoring = true;
+    try {
+      await this.#storage.replaceAll(state);
+      this.#history = new History(state, this.#ctx);
+      this.#error = null;
+      this.#onChange();
+    } finally {
+      this.#restoring = false;
+    }
+  }
+
   dismissError(): void {
     this.#error = null;
     this.#onChange();
@@ -101,6 +122,7 @@ export class Session {
 
   /** Changes Settings outside the history, and stores the fields changed. Unchanged fields do nothing. */
   #setSettings(fields: Partial<Settings>): void {
+    if (this.#restoring) return;
     const state = this.#history.state;
     const changed = (Object.keys(fields) as (keyof Settings)[]).some(
       (key) => !Object.is(fields[key], state.settings[key]),

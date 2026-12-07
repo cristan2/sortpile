@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { sequentialIds } from "../model/ids.ts";
+import { emptyState, type State } from "../model/state.ts";
+import type { Item, Source } from "../model/types.ts";
+import { apply } from "../ops/apply.ts";
+import type { Operation } from "../ops/operation.ts";
+import type { Schema } from "../storage/schema.ts";
+import { fromBackup, toBackup } from "./backup.ts";
+import { BackupError } from "./errors.ts";
+
+const ctx = { newId: sequentialIds(), now: () => 1 };
+
+/** A State with a record of every kind, and every optional field of an Item and a Source. */
+function fullState(): State {
+  let state = emptyState();
+  const run = (op: Operation) => {
+    const result = apply(state, op, ctx);
+    state = result.state;
+    return result.createdIds;
+  };
+  const board = run({ kind: "createBoard", name: "Games" })[0]!;
+  const list = run({ kind: "addList", boardId: board, title: "Next" })[0]!;
+  const [urlItem, , card] = run({
+    kind: "addItemsFromLines",
+    text: "https://example.com/a\nbuy milk",
+    listId: list,
+  });
+  run({ kind: "editCard", cardId: card!, titleOverride: "A", note: "n" });
+  const item: Item = {
+    ...state.items[urlItem!]!,
+    type: "game",
+    customMetadataUrl: "https://example.com/m",
+    preview: {
+      title: "T",
+      site: "S",
+      imageUrl: "https://example.com/i.png",
+      rating: 5,
+      releaseDate: "2020",
+      description: "d",
+      fetchedAt: 1,
+    },
+    manualPreview: { title: "M" },
+    catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
+    origins: [{ sourceId: "s", receivedIndex: 0, sourceRank: 1 }],
+    originalSourceId: "s",
+  };
+  const source: Source = {
+    id: "s",
+    createdAt: 1,
+    updatedAt: 1,
+    kind: "text-file",
+    name: "File",
+    config: { file: "a.txt" },
+    type: "mixed",
+    useSharedMetadata: false,
+    mergeDuplicates: { enabled: true, preferSourceId: "s" },
+    autoRefresh: false,
+    lastRefreshedAt: null,
+    itemIds: [item.id],
+  };
+  return {
+    ...state,
+    items: { ...state.items, [item.id]: item },
+    sources: { s: source },
+  };
+}
+
+// The tests damage Backups in ways the types forbid.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** The Backup of `fullState`, changed by hand. */
+function edited(change: (file: any) => void): string {
+  const file = JSON.parse(toBackup(fullState()));
+  change(file);
+  return JSON.stringify(file);
+}
+
+const first = (records: object): any => Object.values(records)[0];
+
+describe("Backup", () => {
+  it("round-trips all data", () => {
+    const state = fullState();
+    expect(fromBackup(toBackup(state))).toEqual(state);
+    expect(fromBackup(toBackup(emptyState()))).toEqual(emptyState());
+  });
+
+  it("refuses a newer schemaVersion, saying so", () => {
+    const text = edited((file) => (file.schemaVersion = 2));
+    expect(() => fromBackup(text)).toThrow(/newer version of sortpile/);
+  });
+
+  it("migrates an older Backup", () => {
+    const schema: Schema = {
+      version: 2,
+      migrations: [
+        {
+          from: 1,
+          to: 2,
+          migrate: (data) => ({
+            ...data,
+            settings: { ...data.settings, theme: "dark" },
+          }),
+        },
+      ],
+    };
+    const restored = fromBackup(toBackup(fullState()), schema);
+    expect(restored.settings.theme).toBe("dark");
+  });
+
+  it.each([
+    ["not JSON", "# Games"],
+    ["another JSON file", `{"name":"x"}`],
+    ["no data", `{"app":"sortpile","schemaVersion":1}`],
+    ["no migration", edited((f) => (f.schemaVersion = 0))],
+    ["a missing collection", edited((f) => delete f.data.cards)],
+    ["a wrong field", edited((f) => (first(f.data.boards).compact = "yes"))],
+    ["a wrong id", edited((f) => (first(f.data.lists).id = "other"))],
+    [
+      "a script URL",
+      edited((f) => (first(f.data.items).targetUrl = "javascript:1")),
+    ],
+    ["a missing Item", edited((f) => (f.data.items = {}))],
+    ["a stray List", edited((f) => (first(f.data.boards).listIds = []))],
+    ["a Board out of order", edited((f) => (f.data.settings.boardOrder = []))],
+    [
+      "an Item twice on a Board",
+      edited((f) => {
+        const [a, b] = Object.values<any>(f.data.cards);
+        b.itemId = a.itemId;
+      }),
+    ],
+  ])("refuses %s", (_, text) => {
+    expect(() => fromBackup(text)).toThrow(BackupError);
+  });
+});

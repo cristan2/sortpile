@@ -1,0 +1,274 @@
+import { isUrl } from "../model/item.ts";
+import type { State } from "../model/state.ts";
+import {
+  itemTypes,
+  type Board,
+  type Card,
+  type CatalogEntry,
+  type Item,
+  type List,
+  type ManualPreview,
+  type Origin,
+  type Preview,
+  type Settings,
+  type Source,
+} from "../model/types.ts";
+import { BackupError } from "./errors.ts";
+
+/**
+ * Checks that a Backup's data, already migrated to today's schema, really has the shape of `State`.
+ * A file can be edited by hand or damaged, and bad data stored by a Restore would break the app on
+ * every later load.
+ */
+export function checkState(data: unknown): State {
+  state(data, "data");
+  // The cast is safe: `state` has checked every field.
+  const checked = data as State;
+  checkReferences(checked);
+  return checked;
+}
+
+/** Throws a `BackupError` naming `path` when the value is wrong. */
+type Check = (value: unknown, path: string) => void;
+
+/** One check per field of `T`, so a field added to the model can't be forgotten here. */
+type Shape<T> = { readonly [K in keyof Required<T>]: Check };
+
+function fail(path: string): never {
+  throw new BackupError(`The backup is damaged: ${path} is not valid.`);
+}
+
+const is =
+  (test: (value: unknown) => boolean): Check =>
+  (value, path) => {
+    if (!test(value)) fail(path);
+  };
+
+const string = is((v) => typeof v === "string");
+const number = is((v) => typeof v === "number" && Number.isFinite(v));
+const boolean = is((v) => typeof v === "boolean");
+const nothing = is((v) => v === null);
+const url = is((v) => typeof v === "string" && isUrl(v));
+
+const oneOf = (...allowed: string[]): Check =>
+  is((v) => allowed.includes(v as string));
+
+const optional =
+  (check: Check): Check =>
+  (value, path) => {
+    if (value !== undefined) check(value, path);
+  };
+
+const nullable =
+  (check: Check): Check =>
+  (value, path) => {
+    if (value !== null) check(value, path);
+  };
+
+export function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+const array =
+  (check: Check): Check =>
+  (value, path) => {
+    if (!Array.isArray(value)) fail(path);
+    value.forEach((entry, index) => check(entry, `${path}[${index}]`));
+  };
+
+const object =
+  <T>(shape: Shape<T>): Check =>
+  (value, path) => {
+    if (!isObject(value)) fail(path);
+    for (const [key, check] of Object.entries<Check>(shape))
+      check(value[key], `${path}.${key}`);
+  };
+
+/** Records keyed by their own id. */
+const records =
+  (check: Check): Check =>
+  (value, path) => {
+    if (!isObject(value)) fail(path);
+    for (const [id, record] of Object.entries(value)) {
+      check(record, `${path}.${id}`);
+      if ((record as { id: unknown }).id !== id) fail(`${path}.${id}.id`);
+    }
+  };
+
+const entity = { id: string, createdAt: number, updatedAt: number };
+const ids = array(string);
+const catalog = oneOf("igdb", "tmdb");
+
+const board = object<Board>({
+  ...entity,
+  name: string,
+  listIds: ids,
+  compact: boolean,
+  filter: nothing,
+  sort: nothing,
+});
+
+const list = object<List>({
+  ...entity,
+  boardId: string,
+  title: string,
+  cardIds: ids,
+  filter: nothing,
+  sort: nothing,
+});
+
+const card = object<Card>({
+  ...entity,
+  listId: string,
+  itemId: string,
+  titleOverride: optional(string),
+  note: optional(string),
+});
+
+const itemFields = object<Item>({
+  ...entity,
+  text: optional(string),
+  targetUrl: optional(url),
+  metadataMode: oneOf("target", "catalog", "custom"),
+  customMetadataUrl: optional(string),
+  type: optional(oneOf(...itemTypes)),
+  preview: optional(
+    object<Preview>({
+      title: string,
+      site: string,
+      imageUrl: optional(string),
+      rating: optional(number),
+      releaseDate: optional(string),
+      description: optional(string),
+      fetchedAt: number,
+    }),
+  ),
+  manualPreview: optional(
+    object<ManualPreview>({ title: string, imageUrl: optional(string) }),
+  ),
+  catalogEntry: optional(
+    object<CatalogEntry>({ catalog, id: string, url: string }),
+  ),
+  providerTags: array(string),
+  userTags: array(string),
+  origins: array(
+    object<Origin>({
+      sourceId: string,
+      sourceRank: optional(number),
+      receivedIndex: number,
+      addedToSourceAt: optional(number),
+    }),
+  ),
+  originalSourceId: optional(string),
+  inMyPile: boolean,
+});
+
+/** An Item has text or a Target URL, exactly one of the two. */
+const item: Check = (value, path) => {
+  itemFields(value, path);
+  const { text, targetUrl } = value as Record<string, unknown>;
+  if ((text === undefined) === (targetUrl === undefined)) fail(path);
+};
+
+const stringValues: Check = (value, path) => {
+  if (!isObject(value)) fail(path);
+  for (const [key, entry] of Object.entries(value))
+    string(entry, `${path}.${key}`);
+};
+
+const source = object<Source>({
+  ...entity,
+  kind: oneOf(
+    "steam-wishlist",
+    "steam-library",
+    "letterboxd-zip",
+    "gog-wishlist",
+    "gog-library",
+    "text-file",
+    "csv-file",
+  ),
+  name: string,
+  config: stringValues,
+  type: oneOf(...itemTypes, "mixed"),
+  metadataProvider: optional(catalog),
+  useSharedMetadata: boolean,
+  mergeDuplicates: optional(
+    object<NonNullable<Source["mergeDuplicates"]>>({
+      enabled: boolean,
+      preferSourceId: string,
+    }),
+  ),
+  autoRefresh: boolean,
+  lastRefreshedAt: nullable(number),
+  lastError: optional(string),
+  itemIds: ids,
+});
+
+const state = object<State>({
+  boards: records(board),
+  lists: records(list),
+  cards: records(card),
+  items: records(item),
+  sources: records(source),
+  settings: object<Settings>({
+    theme: oneOf("light", "dark", "system"),
+    pilesPanelOpen: boolean,
+    openPileId: nullable(string),
+    activeBoardId: nullable(string),
+    boardOrder: ids,
+  }),
+});
+
+/**
+ * The links between records that the operations rely on: every Board is in `boardOrder`, every List on
+ * its Board and every Card on its List exactly once, every Item referred to exists, and a Board holds an
+ * Item at most once (§3.4).
+ */
+function checkReferences(state: State): void {
+  const { boards, lists, cards, items, sources, settings } = state;
+  const get = <T>(
+    map: Readonly<Record<string, T>>,
+    id: string,
+    path: string,
+  ) => (Object.hasOwn(map, id) ? map[id]! : fail(path));
+  /** Every record of `map` is listed once, and nothing else is. */
+  const once = (listed: string[], map: object, path: string) => {
+    if (
+      new Set(listed).size !== listed.length ||
+      listed.length !== Object.keys(map).length
+    )
+      fail(path);
+  };
+
+  const { boardOrder, activeBoardId } = settings;
+  for (const id of boardOrder) get(boards, id, "data.settings.boardOrder");
+  once([...boardOrder], boards, "data.settings.boardOrder");
+  if (activeBoardId !== null)
+    get(boards, activeBoardId, "data.settings.activeBoardId");
+
+  const listed: string[] = [];
+  const placed: string[] = [];
+  for (const board of Object.values(boards)) {
+    const onBoard = new Set<string>();
+    for (const listId of board.listIds) {
+      const path = `data.boards.${board.id}.listIds`;
+      const list = get(lists, listId, path);
+      if (list.boardId !== board.id) fail(path);
+      listed.push(listId);
+      for (const cardId of list.cardIds) {
+        const path = `data.lists.${listId}.cardIds`;
+        const card = get(cards, cardId, path);
+        if (card.listId !== listId || onBoard.has(card.itemId)) fail(path);
+        get(items, card.itemId, `data.cards.${cardId}.itemId`);
+        onBoard.add(card.itemId);
+        placed.push(cardId);
+      }
+    }
+  }
+  once(listed, lists, "data.lists");
+  once(placed, cards, "data.cards");
+
+  for (const source of Object.values(sources))
+    for (const id of source.itemIds)
+      get(items, id, `data.sources.${source.id}.itemIds`);
+}
