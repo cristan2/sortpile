@@ -6,3 +6,5 @@ test-results/
 playwright-report/
 docs/
 *.md
+# Recorded pages and responses stay exactly as recorded.
+**/fixtures/

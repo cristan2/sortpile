@@ -101,6 +101,9 @@ export class MetadataCache<P = unknown> {
    * The fresh entry for `key`, or the result of `load`, which is cached.
    * Concurrent calls for the same key share one `load`. A `load` that throws is cached as a failure,
    * so providers need not repeat any of this.
+   *
+   * `load` is called before `getOrFetch` returns, or not at all. The previews endpoint relies on this to
+   * learn which keys it must fetch.
    */
   getOrFetch(key: string, load: () => Promise<P>): Promise<CacheEntry<P>> {
     const cached = this.get(key);
