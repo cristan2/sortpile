@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { historyShortcut } from "./keyboard.ts";
+import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
 
 const key = (
   key: string,
@@ -47,5 +47,33 @@ describe("historyShortcut", () => {
     expect(key("z", { ctrl: true }, input("checkbox"))).toBe("undo");
     expect(key("z", { ctrl: true }, input("radio"))).toBe("undo");
     expect(key("y", { ctrl: true }, element("SELECT"))).toBe("redo");
+  });
+});
+
+describe("shortcuts in a dialog, and the search key", () => {
+  const inDialog = {
+    tagName: "BUTTON",
+    closest: () => ({}),
+  } as unknown as EventTarget;
+  const slash = (target: EventTarget | null, ctrlKey = false) =>
+    isSearchShortcut({
+      key: "/",
+      ctrlKey,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+      target,
+    });
+
+  it("leaves a dialog alone", () => {
+    expect(key("z", { ctrl: true }, inDialog)).toBeNull();
+    expect(slash(inDialog)).toBe(false);
+  });
+
+  it("takes / for search except while typing or with a modifier", () => {
+    expect(slash(element("BUTTON"))).toBe(true);
+    expect(slash(input("text"))).toBe(false);
+    expect(slash(element("TEXTAREA"))).toBe(false);
+    expect(slash(null, true)).toBe(false);
   });
 });

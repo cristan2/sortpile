@@ -178,4 +178,37 @@ describe("History", () => {
     history.redo();
     expect(history.state.settings.activeBoardId).toBe(second);
   });
+
+  it("undoes a batch in one step, and applies none of an impossible one", () => {
+    const { history, list } = withList();
+    const [item, card] = history.do({
+      kind: "addItemsFromLines",
+      text: "Hades",
+      listId: list,
+    }).createdIds as [Id, Id];
+    const before = history.state;
+    expect(() =>
+      history.do({
+        kind: "batch",
+        operations: [
+          { kind: "editCard", cardId: card, note: "n" },
+          { kind: "editItem", itemId: item, targetUrl: "no" },
+        ],
+      }),
+    ).toThrow(OperationError);
+    expect(history.state).toBe(before);
+
+    history.do({
+      kind: "batch",
+      operations: [
+        { kind: "editCard", cardId: card, note: "n" },
+        { kind: "editItem", itemId: item, text: "Hades II" },
+      ],
+    });
+    expect(history.state.cards[card]!.note).toBe("n");
+    expect(history.state.items[item]!.text).toBe("Hades II");
+    history.undo();
+    expect(history.state.cards[card]).toBe(before.cards[card]);
+    expect(history.state.items[item]).toBe(before.items[item]);
+  });
 });

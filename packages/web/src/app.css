@@ -46,6 +46,10 @@
   /* SPEC §7.1: List width (default). */
   --list-width: 260px;
   --menu-width: 280px;
+  --dialog-width: 28rem;
+  --card-image-width: 64px;
+  --card-image-ratio: 16 / 9;
+  --add-box-max-height: 8rem;
   --menu-min-width: 160px;
   /* The longest comfortable line of running text. */
   --text-max-width: 40rem;
@@ -81,7 +85,8 @@ h3 {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -109,7 +114,8 @@ button.plain:hover {
 }
 
 input,
-select {
+select,
+textarea {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);

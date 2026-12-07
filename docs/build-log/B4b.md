@@ -15,5 +15,13 @@
   6. Search: a text input in the top bar, focused by `/`, that hides Cards whose title, override, note or text doesn't contain the query (case-insensitive). Esc clears it. This is the first piece of §10. Keep its matching function in core, so that milestone V extends it rather than replacing it.
   7. Add Playwright tests: paste 3 lines (2 URLs, 1 text) → 3 Cards; edit a note; delete with the key; search hides and Esc restores; undo the paste.
 - **Done when:**
-  - [ ] The Playwright tests above pass, and `npm run check` passes.
+  - [x] The Playwright tests above pass, and `npm run check` passes.
 - **Notes:**
+  - `batch` is new in core: Save changes a Card and its Item, and §3.3 plus Do item 4 want one operation; its parts apply all or none.
+  - Pasting only fills the add box and Enter adds, so a paste can be checked first. Question for the owner: should a multi-line paste add at once?
+  - Enter on a focused Card opens the editor (added to SPEC §7.5), since double-click has no keyboard equivalent.
+  - `matchesText`, `itemTitle` and `cardTitle` are in core; V extends the first, B5/B6 should show Items with the others.
+  - `store.search` isn't stored and clears when another Board opens, because §7.5 calls it the Board's search.
+  - No history or search shortcut acts while a dialog has the focus; later dialogs get this by being a `<dialog>`.
+  - A Card added while a search hides it stays hidden: the search is not cleared for the user.
+  - As in B4a, Ctrl+Z is left to the field while the add box has the focus, even when it is empty.

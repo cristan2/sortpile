@@ -1,0 +1,165 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** User flows of B4b: Cards (SPEC §3.3, §7.3, §7.4, §7.5). Each test starts with one empty List. */
+
+const cards = (page: Page) => page.locator(".card");
+const titles = (page: Page) => page.locator(".card .title");
+const addBox = (page: Page) =>
+  page.getByRole("textbox", { name: "Add card to Next" });
+const search = (page: Page) =>
+  page.getByRole("searchbox", { name: "Search cards" });
+const noteIcon = (page: Page) => page.getByRole("img", { name: "Has a note" });
+
+const threeLines = [
+  "https://example.com/games/hades?utm_source=x",
+  "https://example.org/celeste/",
+  "Hollow Knight",
+].join("\n");
+const threeTitles = [
+  "example.com/games/hades",
+  "example.org/celeste",
+  "Hollow Knight",
+];
+
+/** Puts several lines in the add box at once, as a paste does, adds them and leaves the box. */
+async function add(page: Page, text: string): Promise<void> {
+  await addBox(page).focus();
+  await page.keyboard.insertText(text);
+  await page.keyboard.press("Enter");
+  await expect(addBox(page)).toHaveValue("");
+  await addBox(page).blur();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByRole("textbox", { name: "Board name" });
+  await name.fill("Games");
+  await name.press("Enter");
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const title = page.getByRole("textbox", { name: "New list title" });
+  await title.fill("Next");
+  await title.press("Enter");
+  await title.press("Escape");
+});
+
+test("adds one Card per pasted line, and undoes them in one step", async ({
+  page,
+}) => {
+  await add(page, threeLines);
+  await expect(titles(page)).toHaveText(threeTitles);
+  await expect(page.locator(".card .rank")).toHaveText(["#1", "#2", "#3"]);
+
+  const link = page.getByRole("link", { name: "example.org/celeste" });
+  await expect(link).toHaveAttribute("href", "https://example.org/celeste/");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", "noopener");
+  await expect(page.getByRole("link")).toHaveCount(2);
+
+  await page.keyboard.press("Control+z");
+  await expect(cards(page)).toHaveCount(0);
+  await page.keyboard.press("Control+y");
+  await expect(titles(page)).toHaveText(threeTitles);
+
+  await page.reload();
+  await expect(titles(page)).toHaveText(threeTitles);
+});
+
+test("Shift+Enter starts a new line in the add box", async ({ page }) => {
+  await addBox(page).pressSequentially("One");
+  await addBox(page).press("Shift+Enter");
+  await addBox(page).pressSequentially("Two / three");
+  await expect(cards(page)).toHaveCount(0);
+  await addBox(page).press("Enter");
+  await expect(titles(page)).toHaveText(["One", "Two / three"]);
+});
+
+test("edits a Card's title override and note, and its Item", async ({
+  page,
+}) => {
+  await add(page, "Hades");
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+
+  // Esc discards.
+  await cards(page).dblclick();
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Nope");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(noteIcon(page)).toBeHidden();
+
+  await cards(page).dblclick();
+  await dialog.getByRole("textbox", { name: "Title override" }).fill("Mine");
+  await dialog.getByRole("textbox", { name: "Note" }).fill("On sale");
+  await dialog.getByRole("textbox", { name: "Text" }).fill("Hades II");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(titles(page)).toHaveText(["Mine"]);
+  await expect(noteIcon(page)).toBeVisible();
+
+  // Enter on a focused Card opens the editor too.
+  await cards(page).press("Enter");
+  await expect(dialog.getByRole("textbox", { name: "Text" })).toHaveValue(
+    "Hades II",
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(cards(page)).toBeFocused();
+
+  // One Save is one undo step.
+  await page.keyboard.press("Control+z");
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await expect(noteIcon(page)).toBeHidden();
+});
+
+test("refuses a Target URL that isn't one", async ({ page }) => {
+  await add(page, "https://example.com/a");
+  await cards(page).press("Enter");
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByRole("textbox", { name: "Target URL" });
+  await field.fill("example.com");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("http://");
+  await field.fill("https://example.com/b");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(titles(page)).toHaveText(["example.com/b"]);
+});
+
+test("deletes with the Delete key and with the ✕", async ({ page }) => {
+  await add(page, "One\nTwo\nThree");
+  await cards(page).nth(1).focus();
+  await page.keyboard.press("Delete");
+  await expect(titles(page)).toHaveText(["One", "Three"]);
+  // The next Card takes the focus.
+  await expect(cards(page).nth(1)).toBeFocused();
+  await page.keyboard.press("Delete");
+  await expect(titles(page)).toHaveText(["One"]);
+
+  await cards(page).hover();
+  await cards(page).getByRole("button", { name: "Delete card" }).click();
+  await expect(cards(page)).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(titles(page)).toHaveText(["One"]);
+});
+
+test("/ searches, hiding other Cards, and Esc restores them", async ({
+  page,
+}) => {
+  await add(page, threeLines);
+  await page.keyboard.press("/");
+  await expect(search(page)).toBeFocused();
+  await page.keyboard.type("KNIGHT");
+  await expect(titles(page)).toHaveText(["Hollow Knight"]);
+  // The badge keeps the Rank on list.
+  await expect(page.locator(".card .rank")).toHaveText(["#3"]);
+  await page.keyboard.press("Escape");
+  await expect(search(page)).toHaveValue("");
+  await expect(titles(page)).toHaveText(threeTitles);
+});
+
+test("shows the compact face: the title and the badge", async ({ page }) => {
+  await add(page, "Hades");
+  await cards(page).dblclick();
+  await page.getByRole("textbox", { name: "Note" }).fill("On sale");
+  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await expect(page.locator(".card .rank")).toBeVisible();
+  await expect(noteIcon(page)).toBeHidden();
+});

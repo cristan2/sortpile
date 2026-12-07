@@ -68,6 +68,14 @@ export type Operation =
       readonly targetUrl?: string;
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
+  | {
+      /**
+       * Several operations as one: undone in one step, and none applies when one is impossible. The Card
+       * editor's Save uses it to change a Card and its Item together.
+       */
+      readonly kind: "batch";
+      readonly operations: readonly Operation[];
+    }
   | RestoreOperation;
 
 /** The previous value of every record an operation changed: `null` for one that didn't exist. */

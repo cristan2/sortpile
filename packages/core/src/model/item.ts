@@ -1,4 +1,4 @@
-import type { Item, ItemContent } from "./types.ts";
+import type { Card, Item, ItemContent } from "./types.ts";
 
 const urlPattern = /^https?:\/\//i;
 
@@ -32,4 +32,30 @@ export function metadataUrl(item: Item): string | undefined {
     case "custom":
       return item.customMetadataUrl ?? item.targetUrl;
   }
+}
+
+/** A URL without its scheme, user info, query and fragment: what shows when there is no preview (§5.1). */
+export function hostAndPath(url: string): string {
+  const bare = url
+    .replace(urlPattern, "")
+    .replace(/[?#].*$/, "")
+    .replace(/^[^/]*@/, "")
+    .replace(/\/+$/, "");
+  return bare === "" ? url : bare;
+}
+
+/**
+ * What an Item is called (§5.1): the title of its manual preview, else of its fetched preview, else a
+ * Plain-text Item's text or a Target URL's host and path.
+ */
+export function itemTitle(item: Item): string {
+  const preview = item.manualPreview ?? item.preview;
+  if (preview !== undefined && preview.title.trim() !== "")
+    return preview.title;
+  return item.text ?? hostAndPath(item.targetUrl);
+}
+
+/** What a Card is called (§7.3): its title override if set, else its Item's title. */
+export function cardTitle(card: Card, item: Item): string {
+  return card.titleOverride ?? itemTitle(item);
 }

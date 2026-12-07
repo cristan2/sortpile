@@ -1,4 +1,5 @@
 /** The app-wide shortcuts of SPEC §7.5 that act on the history. */
+// The other app-wide shortcut, `/`, is `isSearchShortcut`.
 export type HistoryShortcut = "undo" | "redo";
 
 type KeyInfo = Pick<
@@ -6,13 +7,26 @@ type KeyInfo = Pick<
   "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey" | "target"
 >;
 
+/** A dialog edits a draft, so no shortcut may act on what is behind it while it has the focus. */
+function inDialog(target: EventTarget | null): boolean {
+  if (target === null || !("closest" in target)) return false;
+  return (target as Element).closest("dialog") !== null;
+}
+
+/** `/` focuses the Board's text search, except while typing, where it is a character. */
+export function isSearchShortcut(event: KeyInfo): boolean {
+  if (event.key !== "/") return false;
+  if (event.ctrlKey || event.metaKey || event.altKey) return false;
+  return !isTyping(event.target) && !inDialog(event.target);
+}
+
 /**
  * Ctrl+Z undoes; Ctrl+Y and Ctrl+Shift+Z redo (Cmd on a Mac). None of them act while typing, where the
- * field's own undo applies.
+ * field's own undo applies, nor in a dialog.
  */
 export function historyShortcut(event: KeyInfo): HistoryShortcut | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  if (isTyping(event.target)) return null;
+  if (isTyping(event.target) || inDialog(event.target)) return null;
   const key = event.key.toLowerCase();
   if (key === "z") return event.shiftKey ? "redo" : "undo";
   if (key === "y" && !event.shiftKey) return "redo";

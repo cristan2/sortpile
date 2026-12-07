@@ -4,10 +4,23 @@
   import BoardsMenu from "./BoardsMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
 
-  /** The top bar of §7.1: the boards menu, the Board name and the compact toggle. B4b adds search. */
+  /** The top bar of §7.1: the boards menu, the Board name, the text search and the compact toggle. */
   let { board }: { board: Board | undefined } = $props();
 
   const store = getStore();
+  let searchInput: HTMLInputElement | undefined = $state();
+
+  export function focusSearch(): void {
+    searchInput?.focus();
+    searchInput?.select();
+  }
+
+  function onsearchkeydown(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    store.search = "";
+    searchInput?.blur();
+  }
 </script>
 
 <header class="top-bar">
@@ -21,6 +34,16 @@
           store.do({ kind: "renameBoard", boardId: board.id, name })}
       />
     </h1>
+    <input
+      bind:this={searchInput}
+      bind:value={store.search}
+      class="search"
+      type="search"
+      aria-label="Search cards"
+      aria-keyshortcuts="/"
+      placeholder="Search ( / )"
+      onkeydown={onsearchkeydown}
+    />
     <label class="compact">
       <input
         type="checkbox"
@@ -53,11 +76,16 @@
     font-size: var(--font-size-title);
   }
 
+  .search {
+    width: var(--list-width);
+    min-width: 0;
+    margin-inline-start: auto;
+  }
+
   .compact {
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin-inline-start: auto;
     color: var(--color-text-muted);
   }
 </style>

@@ -249,6 +249,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       removeItems(tx, new Set([op.itemId]));
       return;
     }
+    case "batch": {
+      for (const part of op.operations) run(tx, part, created);
+      return;
+    }
     case "restore": {
       restore(tx, op.patch);
       return;

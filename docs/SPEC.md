@@ -179,7 +179,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 |---|---|
 | Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) | Undo / redo |
 | `/` | Focus the Board's text search |
-| Enter | Submit an add box |
+| Enter | Submit an add box; on a focused Card, open the Card editor |
 | Esc | Cancel editing, a drag, or a dialog |
 | Delete | Delete the focused Card |
 

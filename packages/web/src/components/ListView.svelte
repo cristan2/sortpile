@@ -1,15 +1,59 @@
 <script lang="ts">
-  import type { List } from "@sortpile/core";
+  import { matchesText, type Id, type List } from "@sortpile/core";
+  import { tick } from "svelte";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import AddBox from "./AddBox.svelte";
+  import CardEditor from "./CardEditor.svelte";
+  import CardView from "./CardView.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Menu from "./Menu.svelte";
 
-  /** One List of the Board: its header, and the space its Cards fill in B4b. */
+  /** One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4). */
   let { list }: { list: List } = $props();
 
   const store = getStore();
   const title = $derived(displayName(list.title));
+
+  /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
+  const shown = $derived(
+    list.cardIds.flatMap((id, index) => {
+      const card = store.state.cards[id];
+      const item = card && store.state.items[card.itemId];
+      return card && item && matchesText(card, item, store.search)
+        ? [{ card, item, rank: index + 1 }]
+        : [];
+    }),
+  );
+
+  let cardList: HTMLUListElement | undefined = $state();
+  let editingId: Id | null = $state(null);
+  const editing = $derived(shown.find(({ card }) => card.id === editingId));
+
+  async function add(text: string): Promise<boolean> {
+    const added = store.do({
+      kind: "addItemsFromLines",
+      text,
+      listId: list.id,
+    });
+    if (added === undefined) return false;
+    await tick();
+    cardList?.scrollTo({ top: cardList.scrollHeight });
+    return true;
+  }
+
+  /** Deletes a Card. When it had the focus, the next one (or the previous) takes it. */
+  async function remove(cardId: Id): Promise<void> {
+    const index = shown.findIndex(({ card }) => card.id === cardId);
+    const hadFocus = cardList?.children[index]?.contains(
+      document.activeElement,
+    );
+    store.do({ kind: "deleteCard", cardId });
+    if (!hadFocus) return;
+    await tick();
+    const next = cardList?.children[Math.min(index, shown.length - 1)];
+    if (next instanceof HTMLElement) next.focus();
+  }
 </script>
 
 <section class="list" aria-label={title}>
@@ -37,6 +81,25 @@
       {/snippet}
     </Menu>
   </header>
+  <ul class="cards" bind:this={cardList}>
+    {#each shown as { card, item, rank } (card.id)}
+      <CardView
+        {card}
+        {item}
+        {rank}
+        onedit={() => (editingId = card.id)}
+        ondelete={() => remove(card.id)}
+      />
+    {/each}
+  </ul>
+  <AddBox label="Add card to {title}" onadd={add} />
+  {#if editing !== undefined}
+    <CardEditor
+      card={editing.card}
+      item={editing.item}
+      onclose={() => (editingId = null)}
+    />
+  {/if}
 </section>
 
 <style>
@@ -62,5 +125,13 @@
   h2 {
     flex: 1;
     min-width: 0;
+  }
+
+  .cards {
+    min-height: 0;
+    margin: 0;
+    padding: var(--space-1);
+    overflow-y: auto;
+    list-style: none;
   }
 </style>
