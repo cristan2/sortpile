@@ -19,14 +19,25 @@ export function historyShortcut(event: KeyInfo): HistoryShortcut | null {
   return null;
 }
 
-/** Whether keys sent to this element type text. */
+/** The `type`s of an <input> that takes typed text, which has its own undo. */
+const textInputTypes = new Set([
+  "text",
+  "search",
+  "url",
+  "tel",
+  "email",
+  "password",
+  "number",
+]);
+
+/**
+ * Whether keys sent to this element type text. A checkbox, radio, button or select doesn't, so Ctrl+Z
+ * still undoes after one is clicked.
+ */
 export function isTyping(target: EventTarget | null): boolean {
   if (target === null || !("tagName" in target)) return false;
   const element = target as HTMLElement;
-  return (
-    element.tagName === "INPUT" ||
-    element.tagName === "TEXTAREA" ||
-    element.tagName === "SELECT" ||
-    element.isContentEditable
-  );
+  if (element.tagName === "INPUT")
+    return textInputTypes.has((element as HTMLInputElement).type);
+  return element.tagName === "TEXTAREA" || element.isContentEditable;
 }

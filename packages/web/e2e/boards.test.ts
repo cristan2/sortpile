@@ -13,8 +13,9 @@ const listTitles = (page: Page) =>
   page.getByRole("heading", { level: 2 }).allInnerTexts();
 
 async function createFirstBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("textbox", { name: "Board name" }).fill(name);
-  await page.getByRole("button", { name: "Create board" }).click();
+  const field = page.getByRole("textbox", { name: "Board name" });
+  await field.fill(name);
+  await field.press("Enter");
   await expect(boardName(page)).toHaveText(name);
 }
 
@@ -141,6 +142,17 @@ test("adds, renames and deletes Lists, and undoes a List delete", async ({
   ]);
 });
 
+test("Ctrl+Z undoes the compact toggle while the checkbox has focus", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  const compact = page.getByRole("checkbox", { name: "Compact" });
+  await compact.check();
+  await expect(compact).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(compact).not.toBeChecked();
+});
+
 test("undo is left to the field while typing", async ({ page }) => {
   await createFirstBoard(page, "Games");
   await addLists(page, "Next");
@@ -174,4 +186,18 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await openBoard(page, "Films");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Tonight"]);
+});
+
+test("a rename in the boards menu is kept when a click outside closes the menu", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "Rename Games" }).click();
+  await page.getByRole("textbox", { name: "Board name" }).fill("Video games");
+  await page.mouse.click(600, 300);
+  await expect(
+    page.getByRole("button", { name: "Rename Video games" }),
+  ).toBeHidden();
+  await expect(boardName(page)).toHaveText("Video games");
 });

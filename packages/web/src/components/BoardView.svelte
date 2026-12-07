@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Board } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
-  import ListColumn from "./ListColumn.svelte";
+  import ListView from "./ListView.svelte";
   import TextField from "./TextField.svelte";
 
   /** The open Board: its Lists side by side, scrolling horizontally, and the "add list" control (§3.2, §7.1). */
@@ -17,7 +17,7 @@
 
 <div class="board" class:compact={board.compact}>
   {#each lists as list (list.id)}
-    <ListColumn {list} />
+    <ListView {list} />
   {/each}
   <div class="add-list">
     {#if lists.length === 0 && !adding}
@@ -27,7 +27,7 @@
       <TextField
         label="New list title"
         placeholder="List title"
-        clearOnSubmit
+        stayOpen
         onsubmit={(title) =>
           store.do({ kind: "addList", boardId: board.id, title })}
         oncancel={() => (adding = false)}

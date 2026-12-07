@@ -11,7 +11,7 @@
 
 <style>
   .startup-error {
-    max-width: 40rem;
+    max-width: var(--text-max-width);
     padding: var(--space-4);
   }
 </style>

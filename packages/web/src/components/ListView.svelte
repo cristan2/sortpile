@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { List } from "@sortpile/core";
+  import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import InlineEdit from "./InlineEdit.svelte";
   import Menu from "./Menu.svelte";
@@ -8,9 +9,10 @@
   let { list }: { list: List } = $props();
 
   const store = getStore();
+  const title = $derived(displayName(list.title));
 </script>
 
-<section class="list" aria-label={list.title}>
+<section class="list" aria-label={title}>
   <header>
     <h2>
       <InlineEdit
@@ -20,7 +22,7 @@
           store.do({ kind: "renameList", listId: list.id, title })}
       />
     </h2>
-    <Menu label="List menu: {list.title}" align="end">
+    <Menu label="List menu: {title}" align="end">
       {#snippet trigger()}⋯{/snippet}
       {#snippet children(close)}
         <button

@@ -44,6 +44,10 @@ export class AppStore {
     this.#session.redo();
   }
 
+  createBoard(name: string): Id | undefined {
+    return this.#session.createBoard(name);
+  }
+
   openBoard(boardId: Id): void {
     this.#session.openBoard(boardId);
   }

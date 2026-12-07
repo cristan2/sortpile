@@ -19,12 +19,13 @@
   - [x] The Playwright tests above pass, and `npm run check` passes.
   - [x] No component imports `Storage` or calls `apply` directly.
 - **Notes:**
-  - The compact toggle is a new core operation, `setBoardCompact`, so it is undoable like any change to a Board (§9.1). Opening a Board and the theme are Settings changes outside the history (§9.2), stored with `write({ settings })`.
-  - The store is two layers: `Session` (plain TypeScript, tested in Vitest with `MemoryStorage`) and `AppStore` (runes), because Vitest doesn't compile runes. Later UI state that needs storing goes into `Session` first.
+  - `setBoardCompact` is new in core because Do item 2 needs the compact toggle stored on the Board, and §9.1 requires every change to a Board to go through `apply`; so it is also undoable.
+  - Opening a Board and the theme are Settings changes outside the history, stored with `write({ settings })`. This step added that rule to SPEC §9.2, which core's `restore` fallback already assumed.
+  - The store is two layers: `Session` (plain TypeScript, tested in Vitest with `MemoryStorage`) and `AppStore` (runes), because Vitest doesn't compile runes. Later UI state that needs storing goes into `Session` first. `AppStore` forwards each method by hand: kept, because a generic proxy would hide the store's API from readers and types for a few lines saved.
   - Components build `Operation` objects and pass them to `store.do`; the store has no method per operation, since operations are already plain data.
   - Creating a Board from the UI also opens it; the `createBoard` operation opens only the first Board.
   - The theme setting sits in the boards menu until a settings panel exists.
   - Errors: an impossible operation or a failed write shows a dismissable banner, and a failed `load` shows `StartupError` instead of the app. After a failed write the screen stays ahead of the store, with no retry.
-  - Not done: the About panel's persistence notice (§11.2), which belongs with the About panel.
+  - Not done: the About panel and its persistence notice (§11.2). No step owned it, so it is added to B7's Do list.
   - Open: undo can change a Board that isn't open (e.g. undoing a List delete after switching Boards), with nothing on screen showing it.
-  - Menus are plain panels of buttons reached with Tab, not ARIA menus with arrow keys.
+  - Menus are plain panels of buttons reached with Tab, not ARIA menus with arrow keys. Opening one focuses its first control.

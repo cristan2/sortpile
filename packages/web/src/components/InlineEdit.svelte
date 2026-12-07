@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from "../names.ts";
   import TextField from "./TextField.svelte";
 
   /** A name shown as text; clicking it edits it in place (§3.2). Enter or leaving saves, Esc cancels. */
@@ -36,7 +37,7 @@
     title="Click to rename"
     onclick={() => (editing = true)}
   >
-    {value || "Untitled"}
+    {displayName(value)}
   </button>
 {/if}
 
@@ -45,7 +46,7 @@
     max-width: 100%;
     overflow: hidden;
     padding-inline: var(--space-2);
-    font-weight: 600;
+    font-weight: var(--font-weight-bold);
     text-align: start;
     text-overflow: ellipsis;
     white-space: nowrap;

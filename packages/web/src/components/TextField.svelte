@@ -11,7 +11,7 @@
     label,
     placeholder = "",
     submitOnBlur = false,
-    clearOnSubmit = false,
+    stayOpen = false,
     onsubmit,
     oncancel,
   }: {
@@ -21,14 +21,17 @@
     placeholder?: string;
     /** Leaving the field submits it, as an inline rename does; otherwise leaving cancels. */
     submitOnBlur?: boolean;
-    /** Stay open and empty after a submit, to add several in a row. */
-    clearOnSubmit?: boolean;
+    /** The field stays after a submit, emptied, to add several in a row; and after a cancel. */
+    stayOpen?: boolean;
     onsubmit: (text: string) => void;
     oncancel: () => void;
   } = $props();
 
   let text = $state(untrack(() => value));
-  /** Set once the field has submitted or cancelled for good, so a blur during removal does nothing. */
+  /**
+   * Set once a one-time field has submitted or cancelled, so that the blur or key that follows (as its
+   * parent removes it) can't submit or cancel it a second time. A `stayOpen` field never finishes.
+   */
   let finished = false;
 
   function focus(input: HTMLInputElement): void {
@@ -40,14 +43,14 @@
     if (finished) return;
     const trimmed = text.trim();
     if (trimmed === "") return cancel();
-    if (clearOnSubmit) text = "";
+    if (stayOpen) text = "";
     else finished = true;
     onsubmit(trimmed);
   }
 
   function cancel(): void {
     if (finished) return;
-    finished = true;
+    if (!stayOpen) finished = true;
     oncancel();
   }
 

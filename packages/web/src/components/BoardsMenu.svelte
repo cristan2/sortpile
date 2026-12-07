@@ -1,12 +1,13 @@
 <script lang="ts">
   import type { Board, Id, Theme } from "@sortpile/core";
+  import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import Menu from "./Menu.svelte";
   import TextField from "./TextField.svelte";
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme setting. B5 adds reordering by dragging; Backup, Export and About come in later steps.
+   * the theme setting. B5 adds reordering by dragging; Backup, Export and About come in B7.
    */
   const store = getStore();
 
@@ -28,8 +29,7 @@
 
   function create(name: string): void {
     creating = false;
-    const id = store.do({ kind: "createBoard", name })?.createdIds[0];
-    if (id !== undefined) store.openBoard(id);
+    store.createBoard(name);
   }
 
   function open(board: Board, close: () => void): void {
@@ -80,7 +80,7 @@
                 aria-current={board.id === settings.activeBoardId}
                 onclick={() => open(board, close)}
               >
-                {board.name || "Untitled"}
+                {displayName(board.name)}
               </button>
               <button
                 class="plain"
@@ -173,7 +173,7 @@
   }
 
   .name[aria-current="true"] {
-    font-weight: 600;
+    font-weight: var(--font-weight-bold);
   }
 
   .question {

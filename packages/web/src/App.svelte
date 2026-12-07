@@ -41,7 +41,7 @@
       <button onclick={() => store.dismissError()}>Dismiss</button>
     </div>
   {/if}
-  <div class="workspace">
+  <div class="main-area">
     <!-- B6: the Piles panel goes here, in the `piles` grid area. -->
     <main>
       {#if board !== undefined}
@@ -68,7 +68,7 @@
     background: var(--color-error-bg);
   }
 
-  .workspace {
+  .main-area {
     display: grid;
     flex: 1;
     grid-template-areas: "piles board";

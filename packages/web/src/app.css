@@ -32,6 +32,7 @@
   --font-size-small: 12px;
   --font-size-title: 15px;
   --line-height: 1.35;
+  --font-weight-bold: 600;
 
   /* Spacing. */
   --space-1: 2px;
@@ -46,6 +47,11 @@
   --list-width: 260px;
   --menu-width: 280px;
   --menu-min-width: 160px;
+  /* The longest comfortable line of running text. */
+  --text-max-width: 40rem;
+
+  /* Stacking: what floats above the Board. */
+  --z-menu: 10;
 
   font-family: var(--font-family);
   font-size: var(--font-size);

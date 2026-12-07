@@ -1,34 +1,27 @@
 <script lang="ts">
-  import { MAX_NAME_LENGTH } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
+  import TextField from "./TextField.svelte";
 
   /** What shows when there are no Boards: the first run, or after the last one is deleted (§3.1). */
   const store = getStore();
-
-  let name = $state("");
-
-  function create(event: SubmitEvent): void {
-    event.preventDefault();
-    const trimmed = name.trim();
-    if (trimmed === "") return;
-    const id = store.do({ kind: "createBoard", name: trimmed })?.createdIds[0];
-    if (id !== undefined) store.openBoard(id);
-  }
 </script>
 
-<form class="no-boards" onsubmit={create}>
+<div class="no-boards">
   <h2>Create your first board</h2>
-  <p>A board holds lists, and you sort cards across them.</p>
-  <div class="row">
-    <input
-      bind:value={name}
-      aria-label="Board name"
+  <p>
+    A board holds lists, and you sort cards across them. Type a name and press
+    Enter.
+  </p>
+  <div class="field">
+    <TextField
+      label="Board name"
       placeholder="Board name"
-      maxlength={MAX_NAME_LENGTH}
+      stayOpen
+      onsubmit={(name) => store.createBoard(name)}
+      oncancel={() => {}}
     />
-    <button type="submit">Create board</button>
   </div>
-</form>
+</div>
 
 <style>
   .no-boards {
@@ -43,14 +36,7 @@
     color: var(--color-text-muted);
   }
 
-  .row {
-    display: flex;
-    gap: var(--space-2);
+  .field {
     width: var(--menu-width);
-  }
-
-  input {
-    flex: 1;
-    min-width: 0;
   }
 </style>

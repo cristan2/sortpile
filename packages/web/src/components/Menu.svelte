@@ -2,8 +2,9 @@
   import type { Snippet } from "svelte";
 
   /**
-   * A button that opens a small panel below it. Esc, a click outside, or `close` from inside shuts it.
-   * The panel holds ordinary buttons and fields, reached with Tab.
+   * A button that opens a small panel below it, and moves focus to the panel's first control. Esc, a
+   * click outside, or `close` from inside shuts it. The panel holds ordinary buttons and fields, reached
+   * with Tab.
    */
   let {
     label,
@@ -20,6 +21,7 @@
     children: Snippet<[close: () => void]>;
   } = $props();
 
+  const panelId = $props.id();
   let open = $state(false);
   let root: HTMLElement | undefined = $state();
   let button: HTMLButtonElement | undefined = $state();
@@ -28,8 +30,18 @@
     open = false;
   }
 
+  function focusFirst(panel: HTMLElement): void {
+    panel.querySelector<HTMLElement>("button, input, select")?.focus();
+  }
+
   function onpointerdown(event: PointerEvent): void {
-    if (open && !root?.contains(event.target as Node)) close();
+    if (!open || root?.contains(event.target as Node)) return;
+    // A field inside, such as a rename, saves on blur: blur it before it is removed, since not every
+    // browser fires blur for a removed element.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && root?.contains(focused))
+      focused.blur();
+    close();
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -48,12 +60,18 @@
     class="plain"
     aria-label={label}
     aria-expanded={open}
+    aria-controls={panelId}
     onclick={() => (open = !open)}
   >
     {@render trigger()}
   </button>
   {#if open}
-    <div class="panel" class:end={align === "end"}>
+    <div
+      id={panelId}
+      class="panel"
+      class:end={align === "end"}
+      {@attach focusFirst}
+    >
       {@render children(close)}
     </div>
   {/if}
@@ -68,7 +86,7 @@
     position: absolute;
     top: 100%;
     left: 0;
-    z-index: 10;
+    z-index: var(--z-menu);
     box-sizing: border-box;
     min-width: var(--menu-min-width);
     max-width: var(--menu-width);

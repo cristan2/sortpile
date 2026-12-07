@@ -78,6 +78,13 @@ export class Session {
     this.#store(this.#history.redo());
   }
 
+  /** Creates a Board and opens it. Returns its id, or `undefined` when it was impossible. */
+  createBoard(name: string): Id | undefined {
+    const id = this.do({ kind: "createBoard", name })?.createdIds[0];
+    if (id !== undefined) this.openBoard(id);
+    return id;
+  }
+
   /** Opens a Board. Switching isn't an operation (§9.2), so it isn't undone. */
   openBoard(boardId: Id): void {
     this.#setSettings({ activeBoardId: boardId });
@@ -92,9 +99,13 @@ export class Session {
     this.#onChange();
   }
 
-  /** Changes Settings outside the history, and stores the fields changed. */
+  /** Changes Settings outside the history, and stores the fields changed. Unchanged fields do nothing. */
   #setSettings(fields: Partial<Settings>): void {
     const state = this.#history.state;
+    const changed = (Object.keys(fields) as (keyof Settings)[]).some(
+      (key) => !Object.is(fields[key], state.settings[key]),
+    );
+    if (!changed) return;
     this.#history.replaceState({
       ...state,
       settings: { ...state.settings, ...fields },

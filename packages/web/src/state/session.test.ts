@@ -64,6 +64,28 @@ describe("Session", () => {
     expect(session.state.settings.theme).toBe("dark");
   });
 
+  it("undoing a Board created and opened from the menu opens the first Board again", async () => {
+    const { session, reload } = await setup();
+    const first = session.createBoard("A");
+    const second = session.createBoard("B");
+    expect(session.state.settings.activeBoardId).toBe(second);
+    session.undo();
+    expect(session.state.boards[second!]).toBeUndefined();
+    expect(session.state.settings.activeBoardId).toBe(first);
+    expect((await reload()).settings.activeBoardId).toBe(first);
+  });
+
+  it("does nothing when a Settings change changes nothing", async () => {
+    const { session, storage, onChange } = await setup();
+    const board = session.createBoard("A")!;
+    const write = vi.spyOn(storage, "write");
+    onChange.mockClear();
+    session.openBoard(board);
+    session.setTheme("system");
+    expect(write).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("reports an impossible operation instead of throwing, and stores nothing", async () => {
     const { session, reload, onChange } = await setup();
     const result = session.do({
