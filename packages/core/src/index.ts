@@ -8,6 +8,7 @@ export * from "./model/item.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";
 export { apply, type ApplyResult } from "./ops/apply.ts";
+export { History, HISTORY_LIMIT } from "./ops/history.ts";
 export { MAX_NAME_LENGTH } from "./ops/helpers.ts";
 export type { Changes, Storage } from "./storage/storage.ts";
 export { changesOf } from "./storage/changes.ts";
