@@ -342,6 +342,19 @@ describe("Lists", () => {
 });
 
 describe("addItemsFromLines", () => {
+  it("assigns one operation's ids ascending in line order, as plain strings", () => {
+    const ids = ["b", "c", "B", "a"];
+    const { state } = apply(
+      emptyState(),
+      { kind: "addItemsFromLines", text: "1\n2\n3\n4" },
+      { newId: () => ids.shift()!, now: () => 1 },
+    );
+    const byLine = Object.values(state.items).sort((x, y) =>
+      x.text!.localeCompare(y.text!),
+    );
+    expect(byLine.map((item) => item.id)).toEqual(["B", "a", "b", "c"]);
+  });
+
   it("adds Items to My pile only, from the My pile box", () => {
     const f = fixture();
     const { state, createdIds } = run(f.state, {

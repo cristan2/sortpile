@@ -2,8 +2,9 @@
   import { parseLines } from "@sortpile/core";
 
   /**
-   * The add box of §7.4, under a List and atop My pile: Enter adds what is in it, one Item per line; Shift+Enter starts a new
-   * line; Esc empties it. Pasting several lines adds them at once, and leaves what was typed.
+   * The add box of §7.4, under a List and atop My pile, which overrides the placeholder. Enter adds
+   * what is in it, one Item per line; Shift+Enter starts a new line; Esc empties it. Pasting several
+   * lines adds them at once, and leaves what was typed.
    */
   let {
     label,
