@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board } from "@sortpile/core";
+  import { getDrag } from "../drag/context.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ListView from "./ListView.svelte";
   import TextField from "./TextField.svelte";
@@ -8,6 +9,7 @@
   let { board }: { board: Board } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const lists = $derived(
     board.listIds.flatMap((id) => store.state.lists[id] ?? []),
   );
@@ -15,7 +17,18 @@
   let adding = $state(false);
 </script>
 
-<div class="board" class:compact={board.compact}>
+<!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
+<div
+  class="board"
+  class:compact={board.compact}
+  data-drag-host
+  use:drag.dropzone={{
+    target: { kind: "board", boardId: board.id },
+    accepts: ["list"],
+    axis: "horizontal",
+  }}
+  use:drag.autoscroll={{ axis: "horizontal" }}
+>
   {#each lists as list (list.id)}
     <ListView {list} />
   {/each}

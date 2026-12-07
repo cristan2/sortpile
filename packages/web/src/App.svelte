@@ -1,15 +1,23 @@
 <script lang="ts">
   import BoardView from "./components/BoardView.svelte";
   import NoBoards from "./components/NoBoards.svelte";
+  import { setDrag } from "./drag/context.ts";
+  import { DragController } from "./drag/controller.ts";
   import TopBar from "./components/TopBar.svelte";
   import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
+  import { onDestroy } from "svelte";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
   let { store }: { store: AppStore } = $props();
   // The store is made once in main.ts and never replaced.
   // svelte-ignore state_referenced_locally
   setStore(store);
+
+  /** The one drag controller (§8): a drop becomes an operation in the store. */
+  const drag = new DragController((drop) => store.drop(drop));
+  setDrag(drag);
+  onDestroy(() => drag.destroy());
 
   const settings = $derived(store.state.settings);
   const board = $derived(

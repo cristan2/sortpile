@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board, Id, Theme } from "@sortpile/core";
+  import { getDrag } from "../drag/context.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import Menu from "./Menu.svelte";
@@ -7,9 +8,10 @@
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme setting. B5 adds reordering by dragging; Backup, Export and About come in B7.
+   * the theme setting. A Board's row drags to reorder (§8). Backup, Export and About come in B7.
    */
   const store = getStore();
+  const drag = getDrag();
 
   const settings = $derived(store.state.settings);
   const boards = $derived(
@@ -43,10 +45,6 @@
       store.do({ kind: "renameBoard", boardId: board.id, name });
   }
 
-  function move(board: Board, toIndex: number): void {
-    store.do({ kind: "reorderBoards", boardId: board.id, toIndex });
-  }
-
   function remove(board: Board): void {
     confirmingDelete = null;
     store.do({ kind: "deleteBoard", boardId: board.id });
@@ -57,9 +55,20 @@
   {#snippet trigger()}☰ Boards{/snippet}
   {#snippet children(close)}
     {#if boards.length > 0}
-      <ul class="boards">
-        {#each boards as board, index (board.id)}
-          <li>
+      <ul
+        class="boards"
+        use:drag.dropzone={{
+          target: { kind: "boards" },
+          accepts: ["board"],
+          axis: "vertical",
+        }}
+      >
+        {#each boards as board (board.id)}
+          <li
+            use:drag.draggable={{
+              source: { kind: "board", boardId: board.id },
+            }}
+          >
             {#if renaming === board.id}
               <TextField
                 value={board.name}
@@ -81,22 +90,6 @@
                 onclick={() => open(board, close)}
               >
                 {displayName(board.name)}
-              </button>
-              <button
-                class="plain"
-                aria-label="Move {board.name} up"
-                disabled={index === 0}
-                onclick={() => move(board, index - 1)}
-              >
-                ↑
-              </button>
-              <button
-                class="plain"
-                aria-label="Move {board.name} down"
-                disabled={index === boards.length - 1}
-                onclick={() => move(board, index + 1)}
-              >
-                ↓
               </button>
               <button
                 class="plain"

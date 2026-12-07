@@ -4,7 +4,8 @@
   /**
    * A button that opens a small panel below it, and moves focus to the panel's first control. Esc, a
    * click outside, or `close` from inside shuts it. The panel holds ordinary buttons and fields, reached
-   * with Tab.
+   * with Tab. A drag never starts from the panel when the menu sits in something draggable, such as a
+   * List's header; a draggable inside the panel, such as a Board's row, still drags.
    */
   let {
     label,
@@ -70,6 +71,7 @@
       id={panelId}
       class="panel"
       class:end={align === "end"}
+      data-no-drag
       {@attach focusFirst}
     >
       {@render children(close)}

@@ -1,0 +1,195 @@
+import { expect, test, type Page } from "@playwright/test";
+import { dragTo, moveTo, startDrag } from "./pointer.ts";
+
+/**
+ * User flows of B5: dragging Cards and Lists (SPEC §8). Each test starts with a Board whose List "One"
+ * holds Alpha, Bravo and Charlie, and whose List "Two" holds Delta.
+ */
+
+const list = (page: Page, title: string) =>
+  page.getByRole("region", { name: title, exact: true });
+/** A List's Cards, without the drag ghost, which is a copy outside the Lists. */
+const cards = (page: Page, title: string) =>
+  list(page, title).locator(".cards > .card");
+const card = (page: Page, title: string) =>
+  page.locator(".cards > .card").filter({ hasText: title });
+const titles = (page: Page, title: string) =>
+  cards(page, title).locator(".title");
+const header = (page: Page, title: string) =>
+  list(page, title).locator("header");
+const listTitles = (page: Page) => page.getByRole("heading", { level: 2 });
+const ghost = (page: Page) => page.locator(".drag-ghost");
+const indicator = (page: Page) => page.locator(".drag-indicator");
+
+async function addList(page: Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  await field.fill(title);
+  await field.press("Enter");
+  await field.press("Escape");
+}
+
+async function addCards(page: Page, listTitle: string, ...names: string[]) {
+  const box = page.getByRole("textbox", { name: `Add card to ${listTitle}` });
+  for (const name of names) {
+    await box.fill(name);
+    await box.press("Enter");
+  }
+  await box.blur();
+}
+
+/** How often the Lists have re-rendered, from the app's development-only counter. */
+const listRenders = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as { __sortpileRenders?: Record<string, number> })
+        .__sortpileRenders?.["list"] ?? 0,
+  );
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByRole("textbox", { name: "Board name" });
+  await name.fill("Games");
+  await name.press("Enter");
+  await addList(page, "One");
+  await addList(page, "Two");
+  await addCards(page, "One", "Alpha", "Bravo", "Charlie");
+  await addCards(page, "Two", "Delta");
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+});
+
+test("moves a Card within its List, and undoes the move", async ({ page }) => {
+  await dragTo(page, card(page, "Charlie"), card(page, "Alpha"), "before");
+  await expect(titles(page, "One")).toHaveText(["Charlie", "Alpha", "Bravo"]);
+  await expect(list(page, "One").locator(".rank")).toHaveText([
+    "#1",
+    "#2",
+    "#3",
+  ]);
+  await expect(ghost(page)).toHaveCount(0);
+
+  await page.keyboard.press("Control+z");
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+  await page.keyboard.press("Control+y");
+  await expect(titles(page, "One")).toHaveText(["Charlie", "Alpha", "Bravo"]);
+
+  await page.reload();
+  await expect(titles(page, "One")).toHaveText(["Charlie", "Alpha", "Bravo"]);
+});
+
+test("moves a Card to another List", async ({ page }) => {
+  await dragTo(page, card(page, "Alpha"), card(page, "Delta"), "after");
+  await expect(titles(page, "One")).toHaveText(["Bravo", "Charlie"]);
+  await expect(titles(page, "Two")).toHaveText(["Delta", "Alpha"]);
+
+  // Anywhere on a List counts, such as its add box, below its Cards: the Card lands at the end.
+  await dragTo(
+    page,
+    card(page, "Bravo"),
+    list(page, "Two").getByRole("textbox"),
+  );
+  await expect(titles(page, "Two")).toHaveText(["Delta", "Alpha", "Bravo"]);
+});
+
+test("a drop where the Card was makes no operation", async ({ page }) => {
+  await dragTo(page, card(page, "Bravo"), card(page, "Bravo"), "after");
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+  // Nothing to undo: the first undo takes back the last Card added.
+  await page.keyboard.press("Control+z");
+  await expect(titles(page, "Two")).toHaveText([]);
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+});
+
+test("reorders Lists by their headers", async ({ page }) => {
+  await dragTo(
+    page,
+    header(page, "Two"),
+    list(page, "One"),
+    "before",
+    "horizontal",
+  );
+  await expect(listTitles(page)).toHaveText(["Two", "One"]);
+  await page.keyboard.press("Control+z");
+  await expect(listTitles(page)).toHaveText(["One", "Two"]);
+});
+
+test("Esc cancels a drag, and so does a drop outside every List", async ({
+  page,
+}) => {
+  await startDrag(page, card(page, "Alpha"));
+  await moveTo(page, card(page, "Delta"), "after");
+  await expect(ghost(page)).toBeVisible();
+  await expect(ghost(page)).toHaveCSS("pointer-events", "none");
+  await expect(indicator(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(ghost(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+  await expect(titles(page, "Two")).toHaveText(["Delta"]);
+
+  await startDrag(page, card(page, "Alpha"));
+  await moveTo(page, page.getByRole("heading", { level: 1 }));
+  await expect(indicator(page)).toBeHidden();
+  await page.mouse.up();
+  await expect(ghost(page)).toHaveCount(0);
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+});
+
+test("a drag re-renders no List until the drop", async ({ page }) => {
+  const before = await listRenders(page);
+  await startDrag(page, card(page, "Alpha"));
+  await moveTo(page, card(page, "Delta"), "before");
+  await moveTo(page, card(page, "Charlie"), "after");
+  await moveTo(page, card(page, "Delta"), "after");
+  expect(await listRenders(page)).toBe(before);
+  await page.mouse.up();
+  await expect(titles(page, "Two")).toHaveText(["Delta", "Alpha"]);
+  expect(await listRenders(page)).toBeGreaterThan(before);
+});
+
+test("a click and a double-click on a Card still work", async ({ page }) => {
+  await card(page, "Bravo").locator(".details").dblclick();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("a Card dropped among Cards a search hides lands next to the ones shown", async ({
+  page,
+}) => {
+  // "l" hides Bravo.
+  await page.getByRole("searchbox", { name: "Search cards" }).fill("l");
+  await expect(titles(page, "One")).toHaveText(["Alpha", "Charlie"]);
+  await dragTo(page, card(page, "Delta"), card(page, "Charlie"), "before");
+  await page.getByRole("searchbox", { name: "Search cards" }).fill("");
+  await expect(titles(page, "One")).toHaveText([
+    "Alpha",
+    "Bravo",
+    "Delta",
+    "Charlie",
+  ]);
+});
+
+test("auto-scrolls the Board near its edge, and still drops in the right place", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 600 });
+  for (const title of ["Three", "Four", "Five"]) await addList(page, title);
+  await addCards(page, "Five", "Echo");
+  const board = page.locator(".board");
+  // Adding a List scrolled the Board to its end.
+  await board.evaluate((el) => (el.scrollLeft = 0));
+
+  await startDrag(page, card(page, "Alpha"));
+  const box = (await board.boundingBox())!;
+  const y = box.y + box.height / 3;
+  await page.mouse.move(box.x + box.width - 5, y, { steps: 6 });
+  await expect
+    .poll(() =>
+      board.evaluate(
+        (el) => el.scrollLeft >= el.scrollWidth - el.clientWidth - 1,
+      ),
+    )
+    .toBe(true);
+  await moveTo(page, card(page, "Echo"), "after");
+  await page.mouse.up();
+  await expect(titles(page, "Five")).toHaveText(["Echo", "Alpha"]);
+});

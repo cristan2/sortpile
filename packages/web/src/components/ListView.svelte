@@ -1,6 +1,8 @@
 <script lang="ts">
   import { textMatcher, type Id, type List } from "@sortpile/core";
   import { tick } from "svelte";
+  import { countRender } from "../devCounters.ts";
+  import { getDrag } from "../drag/context.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -9,10 +11,14 @@
   import InlineEdit from "./InlineEdit.svelte";
   import Menu from "./Menu.svelte";
 
-  /** One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4). */
+  /**
+   * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
+   * Its header drags it among the Board's Lists, and its Cards drop anywhere on it (§8.3, §8.5).
+   */
   let { list }: { list: List } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const title = $derived(displayName(list.title));
 
   const matches = $derived(textMatcher(store.search));
@@ -27,6 +33,12 @@
         : [];
     }),
   );
+
+  // For the test that a drag re-renders no List (§8.8).
+  $effect.pre(() => {
+    void shown;
+    countRender("list");
+  });
 
   let cardList: HTMLUListElement | undefined = $state();
   let editingId: Id | null = $state(null);
@@ -64,7 +76,21 @@
   }
 </script>
 
-<section class="list" aria-label={title}>
+<section
+  class="list"
+  aria-label={title}
+  use:drag.draggable={{
+    source: { kind: "list", listId: list.id },
+    handle: "header",
+    ghost: "header",
+  }}
+  use:drag.dropzone={{
+    target: { kind: "list", listId: list.id },
+    accepts: ["card", "item"],
+    axis: "vertical",
+    items: ".cards",
+  }}
+>
   <header>
     <h2>
       <InlineEdit
@@ -89,7 +115,11 @@
       {/snippet}
     </Menu>
   </header>
-  <ul class="cards" bind:this={cardList}>
+  <ul
+    class="cards"
+    bind:this={cardList}
+    use:drag.autoscroll={{ axis: "vertical" }}
+  >
     {#each shown as { card, item, rank } (card.id)}
       <CardView
         {card}
@@ -126,6 +156,7 @@
 
   header {
     display: flex;
+    cursor: grab;
     align-items: center;
     gap: var(--space-1);
   }
