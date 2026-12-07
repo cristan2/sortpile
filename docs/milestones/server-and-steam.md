@@ -10,7 +10,7 @@ The server with its metadata cache, previews on Cards, Sources and their Piles, 
 |---|---|---|---|---|---|
 | T1 | [Server scaffold and metadata cache](../build-log/T1.md) | Server | Agent | S2 | Done |
 | T2 | [Spike: Steam GetItems and wishlist tags](../build-log/T2.md) | Server | Agent, Human review | S2 | Ready |
-| T3 | [Previews endpoint and the generic provider](../build-log/T3.md) | Server | Agent | T1 | In progress (step/T3-previews-endpoint-and-the) |
+| T3 | [Previews endpoint and the generic provider](../build-log/T3.md) | Server | Agent | T1 | Done |
 | T4 | [Steam metadata provider](../build-log/T4.md) | Server | Agent | T2, T3 | Blocked |
 | T5 | [Sources and Piles](../build-log/T5.md) | Shared | Agent | B9, T3 | Blocked |
 | T6 | [Steam wishlist Source](../build-log/T6.md) | Shared | Agent | T4, T5 | Blocked |
