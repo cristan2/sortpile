@@ -1,8 +1,44 @@
+import { createIdGenerator, type Context } from "@sortpile/core";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
+import { DATA_LOADED_MARK, markBoardRendered } from "./perfMarks.ts";
+import StartupError from "./StartupError.svelte";
+import { AppStore } from "./state/store.svelte.ts";
+import { IndexedDbStorage } from "./storage/indexedDb.ts";
+import { requestPersistence } from "./storage/persistence.ts";
 
 const target = document.getElementById("app");
 if (target === null) throw new Error("index.html has no #app element.");
 
-mount(App, { target });
+const ctx: Context = {
+  newId: createIdGenerator((count) =>
+    crypto.getRandomValues(new Uint8Array(count)),
+  ),
+  now: () => Date.now(),
+};
+
+/** Opens the app's one storage, loads the data and shows it; or says why it can't. */
+async function start(target: HTMLElement): Promise<void> {
+  try {
+    const storage = await IndexedDbStorage.open();
+    requestPersistence(storage).catch((error: unknown) => {
+      console.error("sortpile could not ask to keep its data.", error);
+    });
+    if (import.meta.env.DEV) {
+      const { seedIfAsked } = await import("./dev/seed.ts");
+      await seedIfAsked(storage);
+    }
+    const state = await storage.load();
+    if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
+    const store = new AppStore(state, storage, ctx, () => storage.persisted());
+    mount(App, { target, props: { store } });
+    if (import.meta.env.DEV) markBoardRendered();
+  } catch (error) {
+    console.error("sortpile could not load its data.", error);
+    const message = error instanceof Error ? error.message : String(error);
+    mount(StartupError, { target, props: { message } });
+  }
+}
+
+void start(target);

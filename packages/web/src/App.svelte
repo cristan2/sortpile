@@ -1,8 +1,99 @@
 <script lang="ts">
-  import { version } from "@sortpile/core";
+  import BoardView from "./components/BoardView.svelte";
+  import NoBoards from "./components/NoBoards.svelte";
+  import PilesPanel from "./components/PilesPanel.svelte";
+  import { setDrag } from "./drag/context.ts";
+  import { DragController } from "./drag/controller.ts";
+  import TopBar from "./components/TopBar.svelte";
+  import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
+  import { setStore, type AppStore } from "./state/store.svelte.ts";
+  import { onDestroy } from "svelte";
+
+  /** The whole app (§7.1). It provides the store to every component below it. */
+  let { store }: { store: AppStore } = $props();
+  // The store is made once in main.ts and never replaced.
+  // svelte-ignore state_referenced_locally
+  setStore(store);
+
+  /** The one drag controller (§8): a drop becomes an operation in the store. */
+  const drag = new DragController((drop) => store.drop(drop));
+  setDrag(drag);
+  onDestroy(() => drag.destroy());
+
+  const settings = $derived(store.state.settings);
+  const board = $derived(
+    settings.activeBoardId === null
+      ? undefined
+      : store.state.boards[settings.activeBoardId],
+  );
+
+  $effect(() => {
+    document.documentElement.dataset["theme"] = settings.theme;
+  });
+
+  let topBar: TopBar | undefined = $state();
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (board !== undefined && isSearchShortcut(event)) {
+      event.preventDefault();
+      topBar?.focusSearch();
+      return;
+    }
+    const shortcut = historyShortcut(event);
+    if (shortcut === null) return;
+    event.preventDefault();
+    if (shortcut === "undo") store.undo();
+    else store.redo();
+  }
 </script>
 
-<main>
-  <h1>sortpile</h1>
-  <p>Version {version}.</p>
-</main>
+<svelte:window {onkeydown} />
+
+<div class="app">
+  <TopBar bind:this={topBar} {board} />
+  {#if store.error !== null}
+    <div class="error" role="alert">
+      <span>{store.error}</span>
+      <button onclick={() => store.dismissError()}>Dismiss</button>
+    </div>
+  {/if}
+  <div class="main-area">
+    <PilesPanel {board} />
+    <main>
+      {#if board !== undefined}
+        <BoardView {board} />
+      {:else}
+        <NoBoards />
+      {/if}
+    </main>
+  </div>
+</div>
+
+<style>
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+
+  .error {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-error-bg);
+  }
+
+  .main-area {
+    display: grid;
+    flex: 1;
+    grid-template-areas: "piles board";
+    grid-template-columns: auto minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  main {
+    grid-area: board;
+    min-height: 0;
+  }
+</style>

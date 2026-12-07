@@ -1,0 +1,176 @@
+import {
+  apply,
+  emptyState,
+  sequentialIds,
+  type Context,
+  type Id,
+  type Operation,
+  type State,
+} from "@sortpile/core";
+import { describe, expect, it } from "vitest";
+import type { Drop } from "../drag/types.ts";
+import { dropOperation, gapToIndex } from "./drops.ts";
+
+describe("gapToIndex", () => {
+  const order = ["a", "b", "c"];
+
+  it("gives the position in the resulting order for a move within the order", () => {
+    expect(gapToIndex(order, order, 0, "b")).toBe(0);
+    expect(gapToIndex(order, order, 3, "b")).toBe(2);
+    expect(gapToIndex(order, order, 3, "a")).toBe(2);
+    expect(gapToIndex(order, order, 0, "c")).toBe(0);
+  });
+
+  it("is null on either side of where the moved id already is", () => {
+    expect(gapToIndex(order, order, 1, "b")).toBeNull();
+    expect(gapToIndex(order, order, 2, "b")).toBeNull();
+    expect(gapToIndex(order, order, 0, "a")).toBeNull();
+  });
+
+  it("inserts a new id at the gap", () => {
+    expect(gapToIndex(order, order, 0, undefined)).toBe(0);
+    expect(gapToIndex(order, order, 3, undefined)).toBe(3);
+    expect(gapToIndex([], [], 0, undefined)).toBe(0);
+  });
+
+  it("lands next to the shown ids when some are hidden", () => {
+    const all = ["a", "h1", "b", "h2"];
+    const shown = ["a", "b"];
+    // Before b: right before it, after the hidden h1.
+    expect(gapToIndex(all, shown, 1, undefined)).toBe(2);
+    // After the last shown: right after b, before the hidden h2.
+    expect(gapToIndex(all, shown, 2, undefined)).toBe(3);
+    expect(gapToIndex(all, shown, 2, "a")).toBe(2);
+  });
+
+  it("goes to the end when nothing is shown, and changes nothing when only the moved id is", () => {
+    expect(gapToIndex(["h1", "h2"], [], 0, undefined)).toBe(2);
+    expect(gapToIndex(["h1", "a", "h2"], ["a"], 0, "a")).toBeNull();
+    expect(gapToIndex(["h1", "a", "h2"], ["a"], 1, "a")).toBeNull();
+  });
+});
+
+/** A Board with Lists "one" (Cards a, b, c) and "two" (Card d), and a second Board. */
+function setup() {
+  const ctx: Context = { newId: sequentialIds(), now: () => 1 };
+  let state: State = emptyState();
+  const run = (op: Operation): readonly Id[] => {
+    const result = apply(state, op, ctx);
+    state = result.state;
+    return result.createdIds;
+  };
+  const [board] = run({ kind: "createBoard", name: "Games" }) as [Id];
+  const [one] = run({ kind: "addList", boardId: board, title: "One" }) as [Id];
+  const [two] = run({ kind: "addList", boardId: board, title: "Two" }) as [Id];
+  run({ kind: "addItemsFromLines", text: "a\nb\nc", listId: one });
+  run({ kind: "addItemsFromLines", text: "d", listId: two });
+  const [other] = run({ kind: "createBoard", name: "Films" }) as [Id];
+  const [far] = run({ kind: "addList", boardId: other, title: "Far" }) as [Id];
+  const cardIds = (listId: Id) => state.lists[listId]!.cardIds;
+  const [a, b, c] = cardIds(one) as [Id, Id, Id];
+  const [d] = cardIds(two) as [Id];
+  return { state, board, other, one, two, far, a, b, c, d, cardIds };
+}
+
+describe("dropOperation", () => {
+  it("moves a Card within its List, and makes nothing for a drop where it was", () => {
+    const { state, one, a, b, c } = setup();
+    const drop = (gap: number): Drop => ({
+      source: { kind: "card", cardId: a },
+      target: { kind: "list", listId: one },
+      gap,
+      shownIds: [a, b, c],
+    });
+    expect(dropOperation(state, drop(3))).toEqual({
+      kind: "moveCard",
+      cardId: a,
+      toListId: one,
+      toIndex: 2,
+    });
+    expect(dropOperation(state, drop(0))).toBeNull();
+    expect(dropOperation(state, drop(1))).toBeNull();
+  });
+
+  it("moves a Card to another List of its Board, but not to another Board's", () => {
+    const { state, two, far, b, d } = setup();
+    const source = { kind: "card", cardId: b } as const;
+    expect(
+      dropOperation(state, {
+        source,
+        target: { kind: "list", listId: two },
+        gap: 0,
+        shownIds: [d],
+      }),
+    ).toEqual({ kind: "moveCard", cardId: b, toListId: two, toIndex: 0 });
+    expect(
+      dropOperation(state, {
+        source,
+        target: { kind: "list", listId: far },
+        gap: 0,
+        shownIds: [],
+      }),
+    ).toBeNull();
+  });
+
+  it("places an Item, counting its Card on the Board as the one that moves", () => {
+    const { state, one, two, a, b, c, d } = setup();
+    const itemOf = (cardId: Id) => state.cards[cardId]!.itemId;
+    // The Item of d already has a Card in "two": dropping it right after d changes nothing.
+    expect(
+      dropOperation(state, {
+        source: { kind: "item", itemId: itemOf(d) },
+        target: { kind: "list", listId: two },
+        gap: 1,
+        shownIds: [d],
+      }),
+    ).toBeNull();
+    expect(
+      dropOperation(state, {
+        source: { kind: "item", itemId: itemOf(d) },
+        target: { kind: "list", listId: one },
+        gap: 1,
+        shownIds: [a, b, c],
+      }),
+    ).toEqual({ kind: "placeItem", itemId: itemOf(d), listId: one, index: 1 });
+  });
+
+  it("reorders Lists and Boards", () => {
+    const { state, board, other, one, two } = setup();
+    expect(
+      dropOperation(state, {
+        source: { kind: "list", listId: one },
+        target: { kind: "board", boardId: board },
+        gap: 2,
+        shownIds: [one, two],
+      }),
+    ).toEqual({ kind: "reorderLists", listId: one, toIndex: 1 });
+    expect(
+      dropOperation(state, {
+        source: { kind: "board", boardId: other },
+        target: { kind: "boards" },
+        gap: 0,
+        shownIds: [board, other],
+      }),
+    ).toEqual({ kind: "reorderBoards", boardId: other, toIndex: 0 });
+  });
+
+  it("ignores a drop on a target of the wrong kind", () => {
+    const { state, board, one } = setup();
+    expect(
+      dropOperation(state, {
+        source: { kind: "list", listId: one },
+        target: { kind: "list", listId: one },
+        gap: 0,
+        shownIds: [],
+      }),
+    ).toBeNull();
+    expect(
+      dropOperation(state, {
+        source: { kind: "board", boardId: board },
+        target: { kind: "board", boardId: board },
+        gap: 0,
+        shownIds: [],
+      }),
+    ).toBeNull();
+  });
+});

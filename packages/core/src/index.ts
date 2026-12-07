@@ -1,2 +1,20 @@
-/** The domain model and its operations, shared by `web` and `server`. Placeholder until B1. */
+/** The domain model and its operations, shared by `web` and `server`. */
 export const version = "0.0.0";
+
+export * from "./model/types.ts";
+export * from "./model/state.ts";
+export * from "./model/ids.ts";
+export * from "./model/item.ts";
+export { textMatcher } from "./filter/text.ts";
+export * from "./ops/operation.ts";
+export * from "./ops/errors.ts";
+export { apply, type ApplyResult } from "./ops/apply.ts";
+export { History, HISTORY_LIMIT } from "./ops/history.ts";
+export { MAX_NAME_LENGTH } from "./ops/helpers.ts";
+export type { Changes, Storage } from "./storage/storage.ts";
+export { changesOf } from "./storage/changes.ts";
+export * from "./storage/schema.ts";
+export { MemoryStorage } from "./storage/memory.ts";
+export { BackupError } from "./backup/errors.ts";
+export { fromBackup, toBackup } from "./backup/backup.ts";
+export { exportMarkdown, exportText } from "./export/export.ts";

@@ -1,0 +1,234 @@
+import { expect, test, type Page } from "@playwright/test";
+import { dragTo } from "./pointer.ts";
+
+/**
+ * User flows of B6: the Piles panel and My pile (SPEC §4.6, §7.2, §8.4), and of B10: deleting an Item
+ * from its Card (§3.3, §7.5). Each test starts with a Board
+ * with the Lists "One" and "Two", and Alpha and Bravo in My pile.
+ */
+
+const panel = (page: Page) =>
+  page.getByRole("complementary", { name: "Piles" });
+const header = (page: Page) =>
+  panel(page).getByRole("button", { name: /^My pile/ });
+const addBox = (page: Page) =>
+  page.getByRole("textbox", { name: "Add to My pile" });
+/** The rows, without the drag ghost, which is a copy outside the panel. */
+const rows = (page: Page) => panel(page).locator(".items > .item");
+const rowTitles = (page: Page) => rows(page).locator(".title");
+const row = (page: Page, title: string) =>
+  rows(page).filter({ hasText: title });
+const list = (page: Page, title: string) =>
+  page.getByRole("region", { name: title, exact: true });
+const cardTitles = (page: Page, title: string) =>
+  list(page, title).locator(".cards > .card .title");
+const dropOnto = (page: Page, item: string, listTitle: string) =>
+  dragTo(page, row(page, item), list(page, listTitle).getByRole("textbox"));
+const showPlaced = (page: Page) =>
+  page.getByRole("checkbox", { name: "Show placed" });
+
+async function addList(page: Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  await field.fill(title);
+  await field.press("Enter");
+  await field.press("Escape");
+}
+
+async function deleteItem(page: Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: `Item menu: ${title}` }).click();
+  await page.getByRole("button", { name: "Delete item" }).click();
+}
+
+/** Switches Boards from the boards menu. */
+async function openBoard(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+}
+
+/**
+ * Gives Alpha a Card on two Boards, each between or above others, and leaves the first Board open with
+ * "show placed" on.
+ */
+async function placeOnTwoBoards(page: Page): Promise<void> {
+  const addCard = async (listTitle: string, title: string) => {
+    const field = list(page, listTitle).getByRole("textbox");
+    await field.fill(title);
+    await field.press("Enter");
+    await field.blur();
+  };
+  await addCard("One", "Charlie");
+  await dropOnto(page, "Alpha", "One");
+  await addCard("One", "Delta");
+
+  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "+ New board" }).click();
+  await page.getByRole("textbox", { name: "New board name" }).fill("Later");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await addList(page, "Three");
+  await dropOnto(page, "Alpha", "Three");
+  await addCard("Three", "Echo");
+
+  await openBoard(page, "Games");
+  await showPlaced(page).check();
+  await expectAlphaEverywhere(page);
+}
+
+async function expectAlphaEverywhere(page: Page): Promise<void> {
+  await expect(cardTitles(page, "One")).toHaveText([
+    "Charlie",
+    "Alpha",
+    "Delta",
+  ]);
+  await expect(row(page, "Alpha")).toHaveCount(1);
+  await openBoard(page, "Later");
+  await expect(cardTitles(page, "Three")).toHaveText(["Alpha", "Echo"]);
+  await openBoard(page, "Games");
+}
+
+async function expectAlphaNowhere(page: Page): Promise<void> {
+  await expect(cardTitles(page, "One")).toHaveText(["Charlie", "Delta"]);
+  await expect(row(page, "Alpha")).toHaveCount(0);
+  await openBoard(page, "Later");
+  await expect(cardTitles(page, "Three")).toHaveText(["Echo"]);
+  await openBoard(page, "Games");
+}
+
+const card = (page: Page, title: string) =>
+  page.locator(".cards > .card").filter({ hasText: title });
+const deleteControl = (page: Page, title: string) =>
+  card(page, title).getByRole("button", { name: "Delete card" });
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+  const name = page.getByRole("textbox", { name: "Board name" });
+  await name.fill("Games");
+  await name.press("Enter");
+  await addList(page, "One");
+  await addList(page, "Two");
+  for (const title of ["Alpha", "Bravo"]) {
+    await addBox(page).fill(title);
+    await addBox(page).press("Enter");
+  }
+  await addBox(page).blur();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
+});
+
+test("adds Items with no Card; a placed one leaves the panel and comes back when its Card goes", async ({
+  page,
+}) => {
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(header(page)).toContainText("2 items · 2 unplaced");
+
+  await dropOnto(page, "Alpha", "One");
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+  await expect(rowTitles(page)).toHaveText(["Bravo"]);
+  await expect(header(page)).toContainText("2 items · 1 unplaced");
+
+  await list(page, "One").getByRole("button", { name: "Delete card" }).click();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
+  await expect(header(page)).toContainText("2 items · 2 unplaced");
+});
+
+test("shows placed Items dimmed on demand, and dropping one moves its Card", async ({
+  page,
+}) => {
+  await dropOnto(page, "Alpha", "One");
+  await expect(rowTitles(page)).toHaveText(["Bravo"]);
+
+  await showPlaced(page).check();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
+  await expect(row(page, "Alpha")).toHaveClass(/placed/);
+  await expect(row(page, "Bravo")).not.toHaveClass(/placed/);
+
+  await dropOnto(page, "Alpha", "Two");
+  await expect(cardTitles(page, "One")).toHaveText([]);
+  await expect(cardTitles(page, "Two")).toHaveText(["Alpha"]);
+
+  await showPlaced(page).uncheck();
+  await expect(rowTitles(page)).toHaveText(["Bravo"]);
+});
+
+test("deletes an Item, asking first when it has Cards, and undoes it", async ({
+  page,
+}) => {
+  await deleteItem(page, "Bravo");
+  await expect(rowTitles(page)).toHaveText(["Alpha"]);
+
+  await dropOnto(page, "Alpha", "One");
+  await showPlaced(page).check();
+  await deleteItem(page, "Alpha");
+  await expect(panel(page)).toContainText("Also removes 1 Card");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+
+  await deleteItem(page, "Alpha");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(cardTitles(page, "One")).toHaveText([]);
+
+  await page.keyboard.press("Control+z");
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+  await expect(rowTitles(page)).toHaveText(["Alpha"]);
+});
+
+test("collapses the panel, and a reload keeps it collapsed and the order of a paste", async ({
+  page,
+}) => {
+  await addBox(page).fill("Charlie\nDelta\nEcho");
+  await addBox(page).press("Enter");
+  const all = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"];
+  await expect(rowTitles(page)).toHaveText(all);
+
+  await showPlaced(page).check();
+  await page.getByRole("button", { name: "Hide piles" }).click();
+  await expect(rows(page)).toHaveCount(0);
+  await page.reload();
+  await page.getByRole("button", { name: "Show piles" }).click();
+  // Off by default (§7.2).
+  await expect(showPlaced(page)).not.toBeChecked();
+  await expect(rowTitles(page)).toHaveText(all);
+});
+
+test("Ctrl+click on a Card's delete control deletes its Item everywhere, and undoes it", async ({
+  page,
+}) => {
+  await placeOnTwoBoards(page);
+  await expect(deleteControl(page, "Alpha")).toHaveAttribute(
+    "title",
+    "Delete card (Ctrl+click: delete item everywhere)",
+  );
+  await deleteControl(page, "Alpha").click({ modifiers: ["Control"] });
+  // The next Card takes the focus, and nothing asks first.
+  await expect(card(page, "Delta")).toBeFocused();
+  await expectAlphaNowhere(page);
+
+  await page.keyboard.press("Control+z");
+  await expectAlphaEverywhere(page);
+});
+
+test("Ctrl+Delete on a focused Card deletes its Item everywhere", async ({
+  page,
+}) => {
+  await placeOnTwoBoards(page);
+  await card(page, "Alpha").focus();
+  await page.keyboard.press("Control+Delete");
+  await expect(card(page, "Delta")).toBeFocused();
+  await expectAlphaNowhere(page);
+
+  await page.keyboard.press("Control+z");
+  await expectAlphaEverywhere(page);
+});
+
+test("a plain click on a Card's delete control keeps the Item", async ({
+  page,
+}) => {
+  await placeOnTwoBoards(page);
+  await deleteControl(page, "Alpha").click();
+  await expect(cardTitles(page, "One")).toHaveText(["Charlie", "Delta"]);
+  await expect(row(page, "Alpha")).toHaveCount(1);
+  await openBoard(page, "Later");
+  await expect(cardTitles(page, "Three")).toHaveText(["Alpha", "Echo"]);
+});

@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test("the page says sortpile", async ({ page }) => {
+test("a first run offers to create a board", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "sortpile" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Create your first board" }),
+  ).toBeVisible();
 });

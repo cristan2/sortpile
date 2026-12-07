@@ -58,7 +58,10 @@ A milestone is **done** when every step in it is Done, **ready** when at least o
 - **Do:** a numbered list, one instruction per item, each starting with a verb. Group items under a bold label when the list is long.
 - **Conditions and reasons inline:** an instruction says when it applies and, where it could be misread, why. The reason is what lets the implementer handle a case the step doesn't name.
 - **Done when:** a checklist of items that can each be tested.
-- **Notes:** short prose for a later reader: decisions and their reasons, deviations from the Do list, open review findings, questions for the owner, and what dependent steps must know. What was built, file by file, goes in the pull request description, not here.
+- **Notes:** what a later reader can't get from the code: decisions and their reasons, deviations from the Do list, open review findings, questions for the owner, and what dependent steps must know.
+  - Write one line per Note: the fact or decision, with its reason as a clause. Aim for about 200 words in all.
+  - Keep a Note only if it stays useful once the code exists: a choice between plausible alternatives, a constraint that shaped the code, a contract a later step relies on, or an open question.
+  - Leave out what the code, its doc comments or the pull request already say: what was built, how it works, measurements, and review findings that were fixed. Put an explanation of how something works in a doc comment, where it stays next to the code.
 - **Words:** only the terms of `GLOSSARY.md`, the same word for the same thing every time.
 
 **Done checklist**, for every step before asking for a merge:

@@ -16,6 +16,16 @@
   6. Add plain CSS with custom properties, light and dark themes following `prefers-color-scheme` plus a setting, the system font stack, and no transitions.
   7. Add Playwright tests: create two Boards, switch, rename, delete; add, rename and delete Lists; undo a List delete; reload and see everything kept.
 - **Done when:**
-  - [ ] The Playwright tests above pass, and `npm run check` passes.
-  - [ ] No component imports `Storage` or calls `apply` directly.
+  - [x] The Playwright tests above pass, and `npm run check` passes.
+  - [x] No component imports `Storage` or calls `apply` directly.
 - **Notes:**
+  - `setBoardCompact` is new in core because Do item 2 needs the compact toggle stored on the Board, and §9.1 requires every change to a Board to go through `apply`; so it is also undoable.
+  - Opening a Board and the theme are Settings changes outside the history, stored with `write({ settings })`. This step added that rule to SPEC §9.2, which core's `restore` fallback already assumed.
+  - The store is two layers: `Session` (plain TypeScript, tested in Vitest with `MemoryStorage`) and `AppStore` (runes), because Vitest doesn't compile runes. Later UI state that needs storing goes into `Session` first. `AppStore` forwards each method by hand: kept, because a generic proxy would hide the store's API from readers and types for a few lines saved.
+  - Components build `Operation` objects and pass them to `store.do`; the store has no method per operation, since operations are already plain data.
+  - Creating a Board from the UI also opens it; the `createBoard` operation opens only the first Board.
+  - The theme setting sits in the boards menu until a settings panel exists.
+  - Errors: an impossible operation or a failed write shows a dismissable banner, and a failed `load` shows `StartupError` instead of the app. After a failed write the screen stays ahead of the store, with no retry.
+  - Not done: the About panel and its persistence notice (§11.2). No step owned it, so it is added to B7's Do list.
+  - Open: undo can change a Board that isn't open (e.g. undoing a List delete after switching Boards), with nothing on screen showing it.
+  - Menus are plain panels of buttons reached with Tab, not ARIA menus with arrow keys. Opening one focuses its first control.

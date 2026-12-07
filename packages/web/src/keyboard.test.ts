@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  deleteScope,
+  historyShortcut,
+  isSearchShortcut,
+  reorderShortcut,
+} from "./keyboard.ts";
+
+const key = (
+  key: string,
+  modifiers: { ctrl?: boolean; meta?: boolean; shift?: boolean; alt?: boolean },
+  target: EventTarget | null = null,
+) =>
+  historyShortcut({
+    key,
+    ctrlKey: modifiers.ctrl ?? false,
+    metaKey: modifiers.meta ?? false,
+    shiftKey: modifiers.shift ?? false,
+    altKey: modifiers.alt ?? false,
+    target,
+  });
+
+/** Stands in for a DOM element, which Node lacks. */
+const element = (tagName: string, isContentEditable = false, type = "") =>
+  ({ tagName, isContentEditable, type }) as unknown as EventTarget;
+const input = (type: string) => element("INPUT", false, type);
+
+describe("historyShortcut", () => {
+  it("maps Ctrl+Z to undo, and Ctrl+Y and Ctrl+Shift+Z to redo", () => {
+    expect(key("z", { ctrl: true })).toBe("undo");
+    expect(key("y", { ctrl: true })).toBe("redo");
+    expect(key("Z", { ctrl: true, shift: true })).toBe("redo");
+    expect(key("z", { meta: true })).toBe("undo");
+  });
+
+  it("ignores other keys and plain letters", () => {
+    expect(key("z", {})).toBeNull();
+    expect(key("x", { ctrl: true })).toBeNull();
+    expect(key("z", { ctrl: true, alt: true })).toBeNull();
+    expect(key("y", { ctrl: true, shift: true })).toBeNull();
+  });
+
+  it("is ignored while typing", () => {
+    expect(key("z", { ctrl: true }, input("text"))).toBeNull();
+    expect(key("z", { ctrl: true }, input("search"))).toBeNull();
+    expect(key("z", { ctrl: true }, element("TEXTAREA"))).toBeNull();
+    expect(key("y", { ctrl: true }, element("DIV", true))).toBeNull();
+  });
+
+  it("still acts on controls that take no text", () => {
+    expect(key("z", { ctrl: true }, element("BUTTON"))).toBe("undo");
+    expect(key("z", { ctrl: true }, input("checkbox"))).toBe("undo");
+    expect(key("z", { ctrl: true }, input("radio"))).toBe("undo");
+    expect(key("y", { ctrl: true }, element("SELECT"))).toBe("redo");
+  });
+});
+
+describe("shortcuts in a dialog, and the search key", () => {
+  const inDialog = {
+    tagName: "BUTTON",
+    closest: () => ({}),
+  } as unknown as EventTarget;
+  const slash = (target: EventTarget | null, ctrlKey = false) =>
+    isSearchShortcut({
+      key: "/",
+      ctrlKey,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+      target,
+    });
+
+  it("leaves a dialog alone", () => {
+    expect(key("z", { ctrl: true }, inDialog)).toBeNull();
+    expect(slash(inDialog)).toBe(false);
+  });
+
+  it("takes / for search except while typing or with a modifier", () => {
+    expect(slash(element("BUTTON"))).toBe(true);
+    expect(slash(input("text"))).toBe(false);
+    expect(slash(element("TEXTAREA"))).toBe(false);
+    expect(slash(null, true)).toBe(false);
+  });
+});
+
+describe("reorderShortcut", () => {
+  const press = (
+    key: string,
+    direction: "vertical" | "horizontal",
+    modifiers: { alt?: boolean; shift?: boolean } = { alt: true },
+    target: EventTarget | null = null,
+  ) =>
+    reorderShortcut(
+      {
+        key,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: modifiers.shift ?? false,
+        altKey: modifiers.alt ?? false,
+        target,
+      },
+      direction,
+    );
+
+  it("maps Alt+arrows along the direction to a step", () => {
+    expect(press("ArrowUp", "vertical")).toBe(-1);
+    expect(press("ArrowDown", "vertical")).toBe(1);
+    expect(press("ArrowLeft", "horizontal")).toBe(-1);
+    expect(press("ArrowRight", "horizontal")).toBe(1);
+  });
+
+  it("ignores other arrows, a missing Alt, other modifiers, and typing", () => {
+    expect(press("ArrowLeft", "vertical")).toBeNull();
+    expect(press("ArrowUp", "vertical", {})).toBeNull();
+    expect(press("ArrowUp", "vertical", { alt: true, shift: true })).toBeNull();
+    expect(
+      press("ArrowUp", "vertical", { alt: true }, input("text")),
+    ).toBeNull();
+  });
+});
+
+describe("deleteScope", () => {
+  it("deletes the Item with Ctrl or Cmd, else only the Card", () => {
+    expect(deleteScope({ ctrlKey: false, metaKey: false })).toBe("card");
+    expect(deleteScope({ ctrlKey: true, metaKey: false })).toBe("item");
+    expect(deleteScope({ ctrlKey: false, metaKey: true })).toBe("item");
+  });
+});
