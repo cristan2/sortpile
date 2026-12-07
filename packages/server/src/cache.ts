@@ -1,0 +1,128 @@
+// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews only, never user data.
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
+
+/** How long a successful preview stays fresh: 7 days. */
+export const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** How long a failure is remembered, so a broken URL isn't fetched on every request: 1 day. */
+export const FAILURE_FRESH_MS = 24 * 60 * 60 * 1000;
+/** The cache file, git-ignored. */
+export const DEFAULT_CACHE_PATH = "data/cache.db";
+
+/**
+ * Removes anything shaped like a query string. Steam's key travels in one, so an error that quotes
+ * its request URL would otherwise carry the key into the database and into responses.
+ */
+function withoutQueryStrings(message: string): string {
+  return message.replace(/\?[^\s"'<>]*=[^\s"'<>]*/g, "");
+}
+
+/** A preview, or why there is none. */
+export type CacheEntry<P> =
+  | { readonly ok: true; readonly preview: P }
+  | { readonly ok: false; readonly error: string };
+
+export interface CacheOptions {
+  /** A file path, or ":memory:" for tests. */
+  readonly path?: string;
+  /** The clock in milliseconds, replaceable in tests. */
+  readonly now?: () => number;
+  readonly freshMs?: number;
+  readonly failureFreshMs?: number;
+}
+
+/**
+ * One row per key. `status` is `ok` or `error`, and `preview` holds the preview or the error message,
+ * as JSON text either way.
+ *
+ * Error messages are stored and returned with their query strings removed. That is the only
+ * redaction, so a provider must never put a secret anywhere else in a message it throws.
+ */
+export class MetadataCache<P = unknown> {
+  readonly #db: DatabaseSync;
+  readonly #select: StatementSync;
+  readonly #upsert: StatementSync;
+  readonly #now: () => number;
+  readonly #freshMs: number;
+  readonly #failureFreshMs: number;
+  readonly #inFlight = new Map<string, Promise<CacheEntry<P>>>();
+
+  constructor(options: CacheOptions = {}) {
+    const path = options.path ?? DEFAULT_CACHE_PATH;
+    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+    this.#db = new DatabaseSync(path);
+    this.#db.exec(
+      `CREATE TABLE IF NOT EXISTS metadata (
+         key TEXT PRIMARY KEY,
+         preview TEXT NOT NULL,
+         fetched_at INTEGER NOT NULL,
+         status TEXT NOT NULL CHECK (status IN ('ok', 'error'))
+       )`,
+    );
+    this.#select = this.#db.prepare(
+      "SELECT preview, fetched_at, status FROM metadata WHERE key = ?",
+    );
+    this.#upsert = this.#db.prepare(
+      "INSERT OR REPLACE INTO metadata (key, preview, fetched_at, status) VALUES (?, ?, ?, ?)",
+    );
+    this.#now = options.now ?? Date.now;
+    this.#freshMs = options.freshMs ?? FRESH_MS;
+    this.#failureFreshMs = options.failureFreshMs ?? FAILURE_FRESH_MS;
+  }
+
+  /** The entry for `key`, or undefined when it is missing or stale. */
+  get(key: string): CacheEntry<P> | undefined {
+    const row = this.#select.get(key) as
+      { preview: string; fetched_at: number; status: string } | undefined;
+    if (row === undefined) return undefined;
+    const ok = row.status === "ok";
+    if (
+      this.#now() - row.fetched_at >=
+      (ok ? this.#freshMs : this.#failureFreshMs)
+    ) {
+      return undefined;
+    }
+    const value: unknown = JSON.parse(row.preview);
+    return ok ? { ok, preview: value as P } : { ok, error: value as string };
+  }
+
+  put(key: string, entry: CacheEntry<P>): void {
+    const ok = entry.ok;
+    this.#upsert.run(
+      key,
+      JSON.stringify(ok ? entry.preview : withoutQueryStrings(entry.error)),
+      this.#now(),
+      ok ? "ok" : "error",
+    );
+  }
+
+  /**
+   * The fresh entry for `key`, or the result of `load`, which is cached.
+   * Concurrent calls for the same key share one `load`. A `load` that throws is cached as a failure,
+   * so providers need not repeat any of this.
+   */
+  getOrFetch(key: string, load: () => Promise<P>): Promise<CacheEntry<P>> {
+    const cached = this.get(key);
+    if (cached !== undefined) return Promise.resolve(cached);
+    const pending = this.#inFlight.get(key);
+    if (pending !== undefined) return pending;
+    const request = (async (): Promise<CacheEntry<P>> => {
+      let entry: CacheEntry<P>;
+      try {
+        entry = { ok: true, preview: await load() };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        entry = { ok: false, error: withoutQueryStrings(message) };
+      }
+      this.put(key, entry);
+      return entry;
+    })().finally(() => this.#inFlight.delete(key));
+    this.#inFlight.set(key, request);
+    return request;
+  }
+
+  close(): void {
+    this.#db.close();
+  }
+}
