@@ -3,7 +3,7 @@ import {
   autoScrollStep,
   contains,
   indicatorBox,
-  insertionIndex,
+  gapAt,
   pastThreshold,
   zoneAt,
   type Box,
@@ -35,10 +35,13 @@ describe("contains and zoneAt", () => {
     expect(contains(box(0, 0, 10, 10), { x: 11, y: 5 })).toBe(false);
   });
 
-  it("finds the zone under the point, or -1", () => {
-    const zones = [box(0, 0, 100, 100), box(110, 0, 210, 100)];
-    expect(zoneAt(zones, { x: 150, y: 50 })).toBe(1);
-    expect(zoneAt(zones, { x: 105, y: 50 })).toBe(-1);
+  it("finds the zone under the point, if any", () => {
+    const zones = [
+      { name: "one", box: box(0, 0, 100, 100) },
+      { name: "two", box: box(110, 0, 210, 100) },
+    ];
+    expect(zoneAt(zones, { x: 150, y: 50 })?.name).toBe("two");
+    expect(zoneAt(zones, { x: 105, y: 50 })).toBeUndefined();
   });
 });
 
@@ -49,34 +52,34 @@ describe("pastThreshold", () => {
   });
 });
 
-describe("insertionIndex", () => {
-  it("changes gap at each item's midpoint", () => {
-    expect(insertionIndex(cards, { x: 50, y: 95 }, "vertical")).toBe(0);
-    expect(insertionIndex(cards, { x: 50, y: 109 }, "vertical")).toBe(0);
-    expect(insertionIndex(cards, { x: 50, y: 111 }, "vertical")).toBe(1);
-    expect(insertionIndex(cards, { x: 50, y: 155 }, "vertical")).toBe(2);
-    expect(insertionIndex(cards, { x: 50, y: 250 }, "vertical")).toBe(3);
+describe("gapAt", () => {
+  it("changes gap at each entry's midpoint", () => {
+    expect(gapAt(cards, { x: 50, y: 95 }, "vertical")).toBe(0);
+    expect(gapAt(cards, { x: 50, y: 109 }, "vertical")).toBe(0);
+    expect(gapAt(cards, { x: 50, y: 111 }, "vertical")).toBe(1);
+    expect(gapAt(cards, { x: 50, y: 155 }, "vertical")).toBe(2);
+    expect(gapAt(cards, { x: 50, y: 250 }, "vertical")).toBe(3);
   });
 
   it("reads x for a horizontal zone", () => {
     const lists = [box(0, 0, 100, 500), box(110, 0, 210, 500)];
-    expect(insertionIndex(lists, { x: 40, y: 400 }, "horizontal")).toBe(0);
-    expect(insertionIndex(lists, { x: 170, y: 0 }, "horizontal")).toBe(2);
+    expect(gapAt(lists, { x: 40, y: 400 }, "horizontal")).toBe(0);
+    expect(gapAt(lists, { x: 170, y: 0 }, "horizontal")).toBe(2);
   });
 
   it("is 0 in an empty zone", () => {
-    expect(insertionIndex([], { x: 0, y: 0 }, "vertical")).toBe(0);
+    expect(gapAt([], { x: 0, y: 0 }, "vertical")).toBe(0);
   });
 });
 
 describe("indicatorBox", () => {
-  it("sits halfway between two items, across the container", () => {
+  it("sits halfway between two entries, across the container", () => {
     expect(indicatorBox(container, cards, 1, "vertical", 2)).toEqual(
       box(0, 124, 200, 126),
     );
   });
 
-  it("sits on the first item's top, and the last item's bottom", () => {
+  it("sits on the first entry's top, and the last entry's bottom", () => {
     expect(indicatorBox(container, cards, 0, "vertical", 2).top).toBe(99);
     expect(indicatorBox(container, cards, 3, "vertical", 2).top).toBe(179);
   });

@@ -79,6 +79,15 @@ test("creates two Boards, switches, renames and deletes them", async ({
   await dragTo(page, names.nth(1), names.nth(0), "before");
   await expect(names).toHaveText(["Movies", "Video games"]);
 
+  // And from the keyboard: Alt+↓ and Alt+↑ on a Board's name, which keeps the focus.
+  const movies = page.getByRole("button", { name: "Movies", exact: true });
+  await movies.focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(names).toHaveText(["Video games", "Movies"]);
+  await expect(movies).toBeFocused();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(names).toHaveText(["Movies", "Video games"]);
+
   // Deleting asks first; Cancel keeps the Board.
   await page.getByRole("button", { name: "Delete Video games" }).click();
   await page.getByRole("button", { name: "Cancel" }).click();

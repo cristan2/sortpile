@@ -3,6 +3,15 @@
 /** §8.2: how far the pointer moves, with the button held, before a drag starts (default). */
 export const DRAG_THRESHOLD_PX = 5;
 
+/**
+ * On touch, a drag starts when a finger rests this long on something draggable, so that a swipe still
+ * scrolls the Board and its Lists (§1.6: touch works, unpolished).
+ */
+export const TOUCH_HOLD_MS = 300;
+
+/** How far a resting finger may wander during the hold before it counts as a swipe. */
+export const TOUCH_HOLD_TOLERANCE_PX = 10;
+
 /** §8.6: how near an edge of a scroller the pointer must be to auto-scroll it (default). */
 export const AUTO_SCROLL_EDGE_PX = 40;
 

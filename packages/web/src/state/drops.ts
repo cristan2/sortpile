@@ -47,7 +47,7 @@ function cardOfItemOnBoard(
  * already was, or a drop that doesn't fit (a Card on another Board's List, a target that's gone).
  */
 export function dropOperation(state: State, drop: Drop): Operation | null {
-  const { source, target, index: gap, shownIds } = drop;
+  const { source, target, gap, shownIds } = drop;
   switch (source.kind) {
     case "card":
     case "item": {

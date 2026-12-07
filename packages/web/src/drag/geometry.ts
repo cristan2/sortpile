@@ -16,7 +16,7 @@ export interface Box {
   readonly bottom: number;
 }
 
-/** The direction a drop zone's items run in: Cards stack vertically, Lists sit side by side. */
+/** The direction a drop zone's entries run in: Cards stack vertically, Lists sit side by side. */
 export type Axis = "vertical" | "horizontal";
 
 export function contains(box: Box, point: Point): boolean {
@@ -37,46 +37,49 @@ export function pastThreshold(
   return Math.hypot(point.x - start.x, point.y - start.y) >= threshold;
 }
 
-/** The first of `zones` whose box contains the point, or -1. Zones are not nested, so order is free. */
-export function zoneAt(zones: readonly Box[], point: Point): number {
-  return zones.findIndex((box) => contains(box, point));
+/** The first zone whose box contains the point. The zones of one drag don't overlap, so order is free. */
+export function zoneAt<Z extends { readonly box: Box }>(
+  zones: readonly Z[],
+  point: Point,
+): Z | undefined {
+  return zones.find((zone) => contains(zone.box, point));
 }
 
 /**
- * The gap the point falls into among a zone's items, in display order: 0 is before the first item and
- * `items.length` after the last. An item's gap changes at its midpoint.
+ * The gap the point falls into among a zone's entries, in display order: 0 is before the first entry and
+ * `entries.length` after the last. The gap changes at each entry's midpoint.
  */
-export function insertionIndex(
-  items: readonly Box[],
+export function gapAt(
+  entries: readonly Box[],
   point: Point,
   axis: Axis,
 ): number {
   const at = axis === "vertical" ? point.y : point.x;
-  let index = 0;
-  for (const box of items) {
+  let gap = 0;
+  for (const box of entries) {
     const middle =
       axis === "vertical"
         ? (box.top + box.bottom) / 2
         : (box.left + box.right) / 2;
     if (at < middle) break;
-    index += 1;
+    gap += 1;
   }
-  return index;
+  return gap;
 }
 
 /**
  * Where to draw the insertion line for a gap: a thin box across the zone's `container`, halfway
- * between the items on either side, kept inside the container so it shows when the gap is scrolled out.
+ * between the entries on either side, kept inside the container so it shows when the gap is scrolled out.
  */
 export function indicatorBox(
   container: Box,
-  items: readonly Box[],
-  index: number,
+  entries: readonly Box[],
+  gap: number,
   axis: Axis,
   thickness: number,
 ): Box {
-  const before = items[index - 1];
-  const after = items[index];
+  const before = entries[gap - 1];
+  const after = entries[gap];
   const [start, end] =
     axis === "vertical"
       ? (["top", "bottom"] as const)
