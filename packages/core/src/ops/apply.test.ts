@@ -1,0 +1,785 @@
+import { describe, expect, it } from "vitest";
+import { sequentialIds, type Context } from "../model/ids.ts";
+import { metadataUrl } from "../model/item.ts";
+import { emptyState, type State } from "../model/state.ts";
+import type { Id, Item, Source } from "../model/types.ts";
+import { apply } from "./apply.ts";
+import { OperationError } from "./errors.ts";
+import { MAX_NAME_LENGTH, removeItemsInNoPile } from "./helpers.ts";
+import type { Operation } from "./operation.ts";
+import { Transaction } from "./transaction.ts";
+
+function testContext(): Context {
+  let clock = 1000;
+  return { newId: sequentialIds("id"), now: () => ++clock };
+}
+
+/** One context for the whole file, so ids and timestamps never repeat. */
+const ctx = testContext();
+
+/** Checks the cross-references every State must keep. */
+function expectConsistent(state: State): void {
+  const { boards, lists, cards, items, sources, settings } = state;
+  expect([...settings.boardOrder].sort()).toEqual(Object.keys(boards).sort());
+  if (settings.activeBoardId !== null)
+    expect(boards[settings.activeBoardId]).toBeDefined();
+  const listsSeen: Id[] = [];
+  for (const board of Object.values(boards)) {
+    for (const listId of board.listIds) {
+      expect(lists[listId]?.boardId).toBe(board.id);
+      listsSeen.push(listId);
+    }
+    // Once per Board (§3.4).
+    const itemIds = board.listIds.flatMap((listId) =>
+      lists[listId]!.cardIds.map((cardId) => cards[cardId]!.itemId),
+    );
+    expect(new Set(itemIds).size).toBe(itemIds.length);
+  }
+  expect(listsSeen.sort()).toEqual(Object.keys(lists).sort());
+  const cardsSeen: Id[] = [];
+  for (const list of Object.values(lists)) {
+    for (const cardId of list.cardIds) {
+      expect(cards[cardId]?.listId).toBe(list.id);
+      cardsSeen.push(cardId);
+    }
+  }
+  expect(cardsSeen.sort()).toEqual(Object.keys(cards).sort());
+  for (const card of Object.values(cards))
+    expect(items[card.itemId]).toBeDefined();
+  for (const source of Object.values(sources))
+    for (const itemId of source.itemIds) expect(items[itemId]).toBeDefined();
+  for (const item of Object.values(items))
+    expect(item.inMyPile || item.origins.length > 0).toBe(true);
+}
+
+/**
+ * Applies an operation and checks the result: consistent, the old state untouched, the inverse
+ * restoring it exactly (also after a JSON round trip), and the inverse of the inverse redoing it.
+ */
+function run(state: State, op: Operation) {
+  const before = structuredClone(state);
+  const result = apply(state, op, ctx);
+  expect(state).toEqual(before);
+  expectConsistent(result.state);
+  const inverse = JSON.parse(JSON.stringify(result.inverse)) as Operation;
+  const undone = apply(result.state, inverse, ctx);
+  expect(undone.state).toEqual(state);
+  const redone = apply(undone.state, undone.inverse, ctx);
+  expect(redone.state).toEqual(result.state);
+  return result;
+}
+
+/** A State with one Board "B" (Lists "L1", "L2") and a second Board "Other" (List "L3"). */
+function fixture() {
+  let state = emptyState();
+  const step = (op: Operation) => {
+    const result = apply(state, op, ctx);
+    state = result.state;
+    return result.createdIds;
+  };
+  const [board] = step({ kind: "createBoard", name: "B" }) as [Id];
+  const [l1] = step({ kind: "addList", boardId: board, title: "L1" }) as [Id];
+  const [l2] = step({ kind: "addList", boardId: board, title: "L2" }) as [Id];
+  const [other] = step({ kind: "createBoard", name: "Other" }) as [Id];
+  const [l3] = step({ kind: "addList", boardId: other, title: "L3" }) as [Id];
+  return { state, board, l1, l2, other, l3, step, get: () => state };
+}
+
+const cardItems = (state: State, listId: Id) =>
+  state.lists[listId]!.cardIds.map((id) => {
+    const item = state.items[state.cards[id]!.itemId]!;
+    return item.text ?? item.targetUrl;
+  });
+
+const expectError = (fn: () => unknown, code: OperationError["code"]) => {
+  try {
+    fn();
+  } catch (error) {
+    expect(error).toBeInstanceOf(OperationError);
+    expect((error as OperationError).code).toBe(code);
+    return;
+  }
+  throw new Error(`Expected an OperationError "${code}".`);
+};
+
+describe("Boards", () => {
+  it("createBoard appends to the board order and opens the first Board", () => {
+    const first = run(emptyState(), { kind: "createBoard", name: "Games" });
+    const [id] = first.createdIds as [Id];
+    expect(first.state.boards[id]).toMatchObject({
+      name: "Games",
+      listIds: [],
+      compact: false,
+      filter: null,
+      sort: null,
+    });
+    expect(first.state.settings).toMatchObject({
+      boardOrder: [id],
+      activeBoardId: id,
+    });
+    const second = run(first.state, { kind: "createBoard", name: "Films" });
+    expect(second.state.settings.boardOrder).toEqual([
+      id,
+      second.createdIds[0],
+    ]);
+    expect(second.state.settings.activeBoardId).toBe(id);
+  });
+
+  it("renameBoard changes the name and stamps updatedAt", () => {
+    const f = fixture();
+    const { state } = run(f.state, {
+      kind: "renameBoard",
+      boardId: f.board,
+      name: "Renamed",
+    });
+    expect(state.boards[f.board]!.name).toBe("Renamed");
+    expect(state.boards[f.board]!.updatedAt).toBeGreaterThan(
+      f.state.boards[f.board]!.updatedAt,
+    );
+  });
+
+  it("deleteBoard deletes its Lists and Cards in one operation and keeps the Items", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
+    f.step({ kind: "addItemsFromLines", text: "c", listId: f.l3 });
+    const { state, inverse } = run(f.get(), {
+      kind: "deleteBoard",
+      boardId: f.board,
+    });
+    expect(Object.keys(state.boards)).toEqual([f.other]);
+    expect(Object.keys(state.lists)).toEqual([f.l3]);
+    expect(Object.keys(state.cards)).toHaveLength(1);
+    expect(Object.values(state.items).map((i) => i.text)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+    expect(state.settings.activeBoardId).toBe(f.other);
+    expect(inverse.kind).toBe("restore");
+  });
+
+  it("deleteBoard of the last Board leaves no active Board", () => {
+    const first = apply(
+      emptyState(),
+      { kind: "createBoard", name: "Only" },
+      ctx,
+    );
+    const { state } = run(first.state, {
+      kind: "deleteBoard",
+      boardId: first.createdIds[0]!,
+    });
+    expect(state.settings).toMatchObject({
+      boardOrder: [],
+      activeBoardId: null,
+    });
+  });
+
+  it("deleteBoard of an inactive Board keeps the active one", () => {
+    const f = fixture();
+    const { state } = run(f.state, { kind: "deleteBoard", boardId: f.other });
+    expect(state.settings.activeBoardId).toBe(f.board);
+  });
+
+  it("reorderBoards moves a Board, clamping the index", () => {
+    const f = fixture();
+    const [third] = f.step({ kind: "createBoard", name: "Third" }) as [Id];
+    expect(
+      run(f.get(), { kind: "reorderBoards", boardId: third, toIndex: 0 }).state
+        .settings.boardOrder,
+    ).toEqual([third, f.board, f.other]);
+    expect(
+      run(f.get(), { kind: "reorderBoards", boardId: f.board, toIndex: 99 })
+        .state.settings.boardOrder,
+    ).toEqual([f.other, third, f.board]);
+    expect(
+      run(f.get(), { kind: "reorderBoards", boardId: third, toIndex: -5 }).state
+        .settings.boardOrder,
+    ).toEqual([third, f.board, f.other]);
+  });
+
+  it("undo restores only the Settings fields the operation changed", () => {
+    const f = fixture();
+    const [third] = f.step({ kind: "createBoard", name: "Third" }) as [Id];
+    const result = apply(
+      f.get(),
+      { kind: "reorderBoards", boardId: third, toIndex: 0 },
+      ctx,
+    );
+    expect(result.inverse.patch.settings).toEqual({
+      boardOrder: [f.board, f.other, third],
+    });
+    // Settings changed outside operations after it (theme, panel, active Board) survive its undo.
+    const later: State = {
+      ...result.state,
+      settings: {
+        ...result.state.settings,
+        theme: "dark",
+        pilesPanelOpen: false,
+        openPileId: "my-pile",
+        activeBoardId: third,
+      },
+    };
+    const undone = apply(later, result.inverse, ctx).state;
+    expect(undone.settings).toEqual({
+      ...later.settings,
+      boardOrder: [f.board, f.other, third],
+    });
+  });
+
+  it(`rejects names over ${MAX_NAME_LENGTH} characters`, () => {
+    const f = fixture();
+    const long = "x".repeat(MAX_NAME_LENGTH + 1);
+    expectError(
+      () => apply(f.state, { kind: "createBoard", name: long }, ctx),
+      "name-too-long",
+    );
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "renameBoard", boardId: f.board, name: long },
+          ctx,
+        ),
+      "name-too-long",
+    );
+    run(f.state, {
+      kind: "renameBoard",
+      boardId: f.board,
+      name: "x".repeat(MAX_NAME_LENGTH),
+    });
+  });
+});
+
+describe("Lists", () => {
+  it("addList appends a List to its Board", () => {
+    const f = fixture();
+    const { state, createdIds } = run(f.state, {
+      kind: "addList",
+      boardId: f.board,
+      title: "L4",
+    });
+    expect(state.boards[f.board]!.listIds).toEqual([f.l1, f.l2, createdIds[0]]);
+    expect(state.lists[createdIds[0]!]).toMatchObject({
+      boardId: f.board,
+      title: "L4",
+      cardIds: [],
+    });
+  });
+
+  it("renameList changes the title", () => {
+    const f = fixture();
+    const { state } = run(f.state, {
+      kind: "renameList",
+      listId: f.l2,
+      title: "Later",
+    });
+    expect(state.lists[f.l2]!.title).toBe("Later");
+  });
+
+  it("deleteList deletes its Cards and leaves its Items in My pile", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
+    const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
+    expect(state.boards[f.board]!.listIds).toEqual([f.l2]);
+    expect(state.lists[f.l1]).toBeUndefined();
+    expect(Object.keys(state.cards)).toHaveLength(0);
+    expect(Object.values(state.items).map((i) => [i.text, i.inMyPile])).toEqual(
+      [
+        ["a", true],
+        ["b", true],
+      ],
+    );
+  });
+
+  it("reorderLists moves a List within its Board", () => {
+    const f = fixture();
+    const { state } = run(f.state, {
+      kind: "reorderLists",
+      listId: f.l2,
+      toIndex: 0,
+    });
+    expect(state.boards[f.board]!.listIds).toEqual([f.l2, f.l1]);
+  });
+
+  it("rejects List titles over the limit and unknown ids", () => {
+    const f = fixture();
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "addList", boardId: f.board, title: "x".repeat(201) },
+          ctx,
+        ),
+      "name-too-long",
+    );
+    expectError(
+      () =>
+        apply(f.state, { kind: "addList", boardId: "nope", title: "x" }, ctx),
+      "unknown-id",
+    );
+    expectError(
+      () => apply(f.state, { kind: "deleteList", listId: "nope" }, ctx),
+      "unknown-id",
+    );
+  });
+});
+
+describe("addItemsFromLines", () => {
+  it("adds Items to My pile only, from the My pile box", () => {
+    const f = fixture();
+    const { state, createdIds } = run(f.state, {
+      kind: "addItemsFromLines",
+      text: " Hades \n\nhttps://store.steampowered.com/app/1145360/\n",
+    });
+    expect(createdIds).toHaveLength(2);
+    const [a, b] = createdIds.map((id) => state.items[id]!);
+    expect(a).toMatchObject({
+      text: "Hades",
+      inMyPile: true,
+      metadataMode: "target",
+      origins: [],
+      providerTags: [],
+      userTags: [],
+    });
+    expect(a!.targetUrl).toBeUndefined();
+    expect(b).toMatchObject({
+      targetUrl: "https://store.steampowered.com/app/1145360/",
+    });
+    expect(Object.keys(state.cards)).toHaveLength(0);
+  });
+
+  it("adds Items with Cards at an index of a List, in one operation", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "x\ny", listId: f.l1 });
+    const { state, createdIds } = run(f.get(), {
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+      index: 1,
+    });
+    expect(createdIds).toHaveLength(4);
+    expect(cardItems(state, f.l1)).toEqual(["x", "a", "b", "y"]);
+  });
+
+  it("appends at the end without an index, and clamps an index out of range", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "x", listId: f.l1 });
+    expect(
+      cardItems(
+        run(f.get(), { kind: "addItemsFromLines", text: "a", listId: f.l1 })
+          .state,
+        f.l1,
+      ),
+    ).toEqual(["x", "a"]);
+    expect(
+      cardItems(
+        run(f.get(), {
+          kind: "addItemsFromLines",
+          text: "a",
+          listId: f.l1,
+          index: -3,
+        }).state,
+        f.l1,
+      ),
+    ).toEqual(["a", "x"]);
+  });
+
+  it("changes nothing for blank text", () => {
+    const f = fixture();
+    const { state, createdIds } = run(f.state, {
+      kind: "addItemsFromLines",
+      text: "\n  \n",
+      listId: f.l1,
+    });
+    expect(createdIds).toEqual([]);
+    expect(state).toEqual(f.state);
+  });
+});
+
+describe("Cards", () => {
+  it("placeItem creates a Card when the Item is not on the Board", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];
+    const { state, createdIds } = run(f.get(), {
+      kind: "placeItem",
+      itemId: item,
+      listId: f.l2,
+      index: 0,
+    });
+    expect(createdIds).toHaveLength(1);
+    expect(state.cards[createdIds[0]!]).toMatchObject({
+      listId: f.l2,
+      itemId: item,
+    });
+    expect(state.lists[f.l2]!.cardIds).toEqual(createdIds);
+  });
+
+  it("placeItem moves the existing Card when the Item is on the Board already (once per Board)", () => {
+    const f = fixture();
+    const [item, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    f.step({ kind: "addItemsFromLines", text: "b", listId: f.l2 });
+    const { state, createdIds } = run(f.get(), {
+      kind: "placeItem",
+      itemId: item,
+      listId: f.l2,
+      index: 1,
+    });
+    expect(createdIds).toEqual([]);
+    expect(state.lists[f.l1]!.cardIds).toEqual([]);
+    expect(cardItems(state, f.l2)).toEqual(["b", "a"]);
+    expect(state.cards[card]!.listId).toBe(f.l2);
+  });
+
+  it("placeItem puts the same Item on another Board as a second Card", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id];
+    const { state, createdIds } = run(f.get(), {
+      kind: "placeItem",
+      itemId: item,
+      listId: f.l3,
+      index: 0,
+    });
+    expect(createdIds).toHaveLength(1);
+    expect(Object.keys(state.cards)).toHaveLength(2);
+  });
+
+  it("moveCard moves within a List and to another List of the same Board", () => {
+    const f = fixture();
+    const ids = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb\nc",
+      listId: f.l1,
+    });
+    const cardA = ids[3]!;
+    const within = run(f.get(), {
+      kind: "moveCard",
+      cardId: cardA,
+      toListId: f.l1,
+      toIndex: 2,
+    });
+    expect(cardItems(within.state, f.l1)).toEqual(["b", "c", "a"]);
+    const across = run(f.get(), {
+      kind: "moveCard",
+      cardId: cardA,
+      toListId: f.l2,
+      toIndex: 5,
+    });
+    expect(cardItems(across.state, f.l1)).toEqual(["b", "c"]);
+    expect(cardItems(across.state, f.l2)).toEqual(["a"]);
+    expect(across.state.cards[cardA]!.listId).toBe(f.l2);
+  });
+
+  it("moveCard refuses a List of another Board", () => {
+    const f = fixture();
+    const ids = f.step({ kind: "addItemsFromLines", text: "a", listId: f.l1 });
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "moveCard", cardId: ids[1]!, toListId: f.l3, toIndex: 0 },
+          ctx,
+        ),
+      "other-board",
+    );
+  });
+
+  it("deleteCard removes the Card and keeps the Item in its Pile", () => {
+    const f = fixture();
+    const [item, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    const { state } = run(f.get(), { kind: "deleteCard", cardId: card });
+    expect(state.cards[card]).toBeUndefined();
+    expect(state.lists[f.l1]!.cardIds).toEqual([]);
+    expect(state.items[item]!.inMyPile).toBe(true);
+  });
+
+  it("editCard sets, keeps and clears the title override and note", () => {
+    const f = fixture();
+    const [, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    const set = run(f.get(), {
+      kind: "editCard",
+      cardId: card,
+      titleOverride: "A!",
+      note: "buy on sale",
+    });
+    expect(set.state.cards[card]).toMatchObject({
+      titleOverride: "A!",
+      note: "buy on sale",
+    });
+    const cleared = run(set.state, {
+      kind: "editCard",
+      cardId: card,
+      titleOverride: null,
+    });
+    expect(cleared.state.cards[card]!.note).toBe("buy on sale");
+    expect("titleOverride" in cleared.state.cards[card]!).toBe(false);
+  });
+});
+
+describe("Items", () => {
+  it("editItem changes the text or the Target URL", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "Hades" }) as [Id];
+    const renamed = run(f.get(), {
+      kind: "editItem",
+      itemId: item,
+      text: "Hades II",
+    });
+    expect(renamed.state.items[item]!.text).toBe("Hades II");
+    const url = run(renamed.state, {
+      kind: "editItem",
+      itemId: item,
+      targetUrl: "https://example.com/hades",
+    });
+    expect(url.state.items[item]!.targetUrl).toBe("https://example.com/hades");
+    expect("text" in url.state.items[item]!).toBe(false);
+  });
+
+  it("editItem drops what was read from the old content", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://store.steampowered.com/app/1/",
+    }) as [Id];
+    const read: State = {
+      ...f.get(),
+      items: {
+        ...f.get().items,
+        [item]: {
+          ...f.get().items[item]!,
+          metadataMode: "custom",
+          customMetadataUrl: "https://www.igdb.com/games/x",
+          preview: { title: "X", site: "Steam", fetchedAt: 1 },
+          manualPreview: { title: "Mine" },
+          catalogEntry: { catalog: "igdb", id: "7", url: "https://igdb/x" },
+          userTags: ["coop"],
+        },
+      },
+    };
+    const moved = run(read, {
+      kind: "editItem",
+      itemId: item,
+      targetUrl: "https://store.steampowered.com/app/2/",
+    }).state.items[item]!;
+    expect(moved).toMatchObject({
+      metadataMode: "custom",
+      customMetadataUrl: "https://www.igdb.com/games/x",
+      manualPreview: { title: "Mine" },
+      userTags: ["coop"],
+    });
+    expect(moved.preview).toBeUndefined();
+    expect(moved.catalogEntry).toBeUndefined();
+    const text = run(read, { kind: "editItem", itemId: item, text: "X" }).state
+      .items[item]!;
+    expect(text.metadataMode).toBe("target");
+    expect(text.customMetadataUrl).toBeUndefined();
+    expect(metadataUrl(text)).toBeUndefined();
+    expect(text.manualPreview).toEqual({ title: "Mine" });
+  });
+
+  it("editItem refuses a Target URL that is not http(s)", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "editItem", itemId: item, targetUrl: "not a url" },
+          ctx,
+        ),
+      "invalid",
+    );
+  });
+
+  it("editItem refuses text and a Target URL together", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "editItem", itemId: item, text: "a", targetUrl: "https://x" },
+          ctx,
+        ),
+      "invalid",
+    );
+  });
+
+  it("deleteItem removes its Cards on every Board and its place in every Pile", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+    }) as [Id];
+    f.step({ kind: "placeItem", itemId: item, listId: f.l3, index: 0 });
+    const withSource = addSource(f.get(), [item]);
+    const { state } = run(withSource, { kind: "deleteItem", itemId: item });
+    expect(state.items[item]).toBeUndefined();
+    expect(cardItems(state, f.l1)).toEqual(["b"]);
+    expect(state.lists[f.l3]!.cardIds).toEqual([]);
+    expect(state.sources.s1!.itemIds).toEqual([]);
+  });
+});
+
+describe("removeItemsInNoPile (§2)", () => {
+  it("deletes an Item in no Pile, with its Cards, and keeps one still in a Pile", () => {
+    const f = fixture();
+    const [a, b] = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+    }) as [Id, Id];
+    const state = addSource(f.get(), [b]);
+    const tx = new Transaction(
+      {
+        ...state,
+        items: {
+          ...state.items,
+          [a]: { ...state.items[a]!, inMyPile: false },
+          [b]: {
+            ...state.items[b]!,
+            inMyPile: false,
+            origins: [{ sourceId: "s1", receivedIndex: 0 }],
+          },
+        },
+      },
+      ctx,
+    );
+    expect(removeItemsInNoPile(tx, [a, b])).toEqual(new Set([a]));
+    const next = tx.finish().state;
+    expectConsistent(next);
+    expect(Object.keys(next.items)).toEqual([b]);
+    expect(cardItems(next, f.l1)).toEqual(["b"]);
+  });
+});
+
+describe("apply", () => {
+  it("leaves untouched records and collections as they were", () => {
+    const f = fixture();
+    const { state } = apply(
+      f.state,
+      { kind: "renameList", listId: f.l1, title: "x" },
+      ctx,
+    );
+    expect(state.boards).toBe(f.state.boards);
+    expect(state.lists[f.l2]).toBe(f.state.lists[f.l2]);
+  });
+
+  it("reports an operation that changes nothing, with an empty inverse", () => {
+    const f = fixture();
+    const ids = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+    });
+    const noOps: Operation[] = [
+      { kind: "addItemsFromLines", text: " \n " },
+      { kind: "moveCard", cardId: ids[2]!, toListId: f.l1, toIndex: 0 },
+      { kind: "placeItem", itemId: ids[1]!, listId: f.l1, index: 1 },
+      { kind: "renameList", listId: f.l1, title: "L1" },
+      { kind: "editItem", itemId: ids[0]!, text: "a" },
+      { kind: "editItem", itemId: ids[0]! },
+      { kind: "reorderBoards", boardId: f.board, toIndex: 0 },
+    ];
+    for (const op of noOps) {
+      const result = apply(f.get(), op, ctx);
+      expect(result.changed).toBe(false);
+      expect(result.state).toEqual(f.get());
+      expect(result.inverse.patch).toEqual({});
+    }
+    expect(
+      apply(f.get(), { kind: "renameList", listId: f.l1, title: "x" }, ctx)
+        .changed,
+    ).toBe(true);
+  });
+
+  it("stamps every record of one operation with the same time", () => {
+    const f = fixture();
+    const { state, createdIds } = apply(
+      f.get(),
+      { kind: "addItemsFromLines", text: "a\nb", listId: f.l1 },
+      ctx,
+    );
+    const times = new Set([
+      ...createdIds.map(
+        (id) => (state.items[id] ?? state.cards[id])!.createdAt,
+      ),
+      state.lists[f.l1]!.updatedAt,
+    ]);
+    expect(times.size).toBe(1);
+  });
+
+  it("refuses a new id that is already in use", () => {
+    const f = fixture();
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "createBoard", name: "Again" },
+          { newId: () => f.board, now: () => 0 },
+        ),
+      "invalid",
+    );
+  });
+
+  it("throws unknown-id for every kind of missing record", () => {
+    const f = fixture();
+    const ops: Operation[] = [
+      { kind: "renameBoard", boardId: "x", name: "n" },
+      { kind: "deleteBoard", boardId: "x" },
+      { kind: "reorderBoards", boardId: "x", toIndex: 0 },
+      { kind: "renameList", listId: "x", title: "t" },
+      { kind: "reorderLists", listId: "x", toIndex: 0 },
+      { kind: "addItemsFromLines", text: "a", listId: "x" },
+      { kind: "placeItem", itemId: "x", listId: f.l1, index: 0 },
+      { kind: "moveCard", cardId: "x", toListId: f.l1, toIndex: 0 },
+      { kind: "deleteCard", cardId: "x" },
+      { kind: "editCard", cardId: "x", note: "n" },
+      { kind: "editItem", itemId: "x", text: "t" },
+      { kind: "deleteItem", itemId: "x" },
+    ];
+    for (const op of ops)
+      expectError(() => apply(f.state, op, ctx), "unknown-id");
+  });
+});
+
+function addSource(state: State, itemIds: Id[]): State {
+  const source: Source = {
+    id: "s1",
+    createdAt: 0,
+    updatedAt: 0,
+    kind: "text-file",
+    name: "games.txt",
+    config: { fileName: "games.txt" },
+    type: "game",
+    useSharedMetadata: false,
+    autoRefresh: false,
+    lastRefreshedAt: null,
+    itemIds,
+  };
+  const items: Record<Id, Item> = { ...state.items };
+  itemIds.forEach((id, receivedIndex) => {
+    items[id] = {
+      ...items[id]!,
+      origins: [{ sourceId: "s1", receivedIndex }],
+      originalSourceId: "s1",
+    };
+  });
+  return { ...state, items, sources: { s1: source } };
+}
