@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { matchesText, type Id, type List } from "@sortpile/core";
+  import { textMatcher, type Id, type List } from "@sortpile/core";
   import { tick } from "svelte";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
@@ -15,12 +15,14 @@
   const store = getStore();
   const title = $derived(displayName(list.title));
 
+  const matches = $derived(textMatcher(store.search));
+
   /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
   const shown = $derived(
     list.cardIds.flatMap((id, index) => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
-      return card && item && matchesText(card, item, store.search)
+      return card && item && matches(card, item)
         ? [{ card, item, rank: index + 1 }]
         : [];
     }),
@@ -28,7 +30,12 @@
 
   let cardList: HTMLUListElement | undefined = $state();
   let editingId: Id | null = $state(null);
-  const editing = $derived(shown.find(({ card }) => card.id === editingId));
+  // Looked up in the State, not in `shown`: an edit can make the Card stop matching the search.
+  const editing = $derived.by(() => {
+    const card = editingId === null ? undefined : store.state.cards[editingId];
+    const item = card && store.state.items[card.itemId];
+    return card && item ? { card, item } : undefined;
+  });
 
   async function add(text: string): Promise<boolean> {
     const added = store.do({
@@ -45,14 +52,15 @@
   /** Deletes a Card. When it had the focus, the next one (or the previous) takes it. */
   async function remove(cardId: Id): Promise<void> {
     const index = shown.findIndex(({ card }) => card.id === cardId);
-    const hadFocus = cardList?.children[index]?.contains(
-      document.activeElement,
-    );
+    const nextId = (shown[index + 1] ?? shown[index - 1])?.card.id;
+    const focused = document.activeElement?.closest("[data-card-id]");
+    const hadFocus = focused?.getAttribute("data-card-id") === cardId;
     store.do({ kind: "deleteCard", cardId });
-    if (!hadFocus) return;
+    if (!hadFocus || nextId === undefined) return;
     await tick();
-    const next = cardList?.children[Math.min(index, shown.length - 1)];
-    if (next instanceof HTMLElement) next.focus();
+    cardList
+      ?.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(nextId)}"]`)
+      ?.focus();
   }
 </script>
 

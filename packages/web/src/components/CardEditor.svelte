@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    isUrl,
     itemTitle,
     type Card,
     type Item,
@@ -48,31 +47,39 @@
       });
     }
     if (next !== before) {
-      // The add box's rule (§7.4): what starts like a URL is a Target URL.
+      // The Item keeps its kind: a Plain-text Item stays one, whatever is typed.
       operations.push({
         kind: "editItem",
         itemId: item.id,
-        ...(isUrl(next) ? { targetUrl: next } : { text: next }),
+        ...(isUrlItem ? { targetUrl: next } : { text: next }),
       });
     }
     return operations;
   }
 
+  function close(): void {
+    dialog?.close();
+    onclose();
+  }
+
   function save(event: SubmitEvent): void {
     event.preventDefault();
     const next = content.trim();
-    // Checked here because the app's error banner is out of reach behind the dialog.
-    if (isUrlItem && !isUrl(next)) {
-      problem = "A Target URL starts with http:// or https://.";
-      return;
-    }
-    if (next === "") {
+    if (!isUrlItem && next === "") {
       problem = "An Item needs some text.";
       return;
     }
     const operations = changes(next);
-    if (operations.length > 0) store.do({ kind: "batch", operations });
-    dialog?.close();
+    if (
+      operations.length > 0 &&
+      store.do({ kind: "batch", operations }) === undefined
+    ) {
+      // Shown here, because the app's error banner is out of reach behind the dialog.
+      problem = store.error ?? "";
+      store.dismissError();
+      return;
+    }
+    close();
   }
 </script>
 
@@ -106,7 +113,7 @@
     {/if}
     <div class="buttons">
       <button type="submit">Save</button>
-      <button type="button" onclick={() => dialog?.close()}>Cancel</button>
+      <button type="button" onclick={close}>Cancel</button>
     </div>
   </form>
 </dialog>

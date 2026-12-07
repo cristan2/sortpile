@@ -1,4 +1,4 @@
-import type { Card, Item, ItemContent } from "./types.ts";
+import type { Card, Item, ItemContent, Preview } from "./types.ts";
 
 const urlPattern = /^https?:\/\//i;
 
@@ -45,13 +45,26 @@ export function hostAndPath(url: string): string {
 }
 
 /**
- * What an Item is called (§5.1): the title of its manual preview, else of its fetched preview, else a
- * Plain-text Item's text or a Target URL's host and path.
+ * The preview an Item shows (§5.1): field by field, what was typed by hand, else what was fetched. A blank
+ * manual title counts as none.
  */
+export function itemPreview(item: Item): Partial<Preview> {
+  const { preview, manualPreview } = item;
+  const title = [manualPreview?.title, preview?.title].find(
+    (value) => value !== undefined && value.trim() !== "",
+  );
+  const imageUrl = manualPreview?.imageUrl ?? preview?.imageUrl;
+  return {
+    ...preview,
+    ...(title === undefined ? {} : { title }),
+    ...(imageUrl === undefined ? {} : { imageUrl }),
+  };
+}
+
+/** What an Item is called (§5.1): its preview's title, else its text, else its Target URL's host and path. */
 export function itemTitle(item: Item): string {
-  const preview = item.manualPreview ?? item.preview;
-  if (preview !== undefined && preview.title.trim() !== "")
-    return preview.title;
+  const { title } = itemPreview(item);
+  if (title !== undefined) return title;
   return item.text ?? hostAndPath(item.targetUrl);
 }
 

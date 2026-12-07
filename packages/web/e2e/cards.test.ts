@@ -8,7 +8,7 @@ const addBox = (page: Page) =>
   page.getByRole("textbox", { name: "Add card to Next" });
 const search = (page: Page) =>
   page.getByRole("searchbox", { name: "Search cards" });
-const noteIcon = (page: Page) => page.getByRole("img", { name: "Has a note" });
+const noteIcon = (page: Page) => page.locator(".card .note");
 
 const threeLines = [
   "https://example.com/games/hades?utm_source=x",
@@ -21,11 +21,22 @@ const threeTitles = [
   "Hollow Knight",
 ];
 
-/** Puts several lines in the add box at once, as a paste does, adds them and leaves the box. */
-async function add(page: Page, text: string): Promise<void> {
+/** Pastes from the clipboard, as the user's Ctrl+V does. */
+async function paste(page: Page, text: string): Promise<void> {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text);
   await addBox(page).focus();
-  await page.keyboard.insertText(text);
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+v");
+}
+
+/** Adds Cards (several lines by pasting them) and leaves the add box. */
+async function add(page: Page, text: string): Promise<void> {
+  if (text.includes("\n")) {
+    await paste(page, text);
+  } else {
+    await addBox(page).fill(text);
+    await addBox(page).press("Enter");
+  }
   await expect(addBox(page)).toHaveValue("");
   await addBox(page).blur();
 }
@@ -52,7 +63,7 @@ test("adds one Card per pasted line, and undoes them in one step", async ({
   const link = page.getByRole("link", { name: "example.org/celeste" });
   await expect(link).toHaveAttribute("href", "https://example.org/celeste/");
   await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("rel", "noopener");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
   await expect(page.getByRole("link")).toHaveCount(2);
 
   await page.keyboard.press("Control+z");
@@ -162,4 +173,40 @@ test("shows the compact face: the title and the badge", async ({ page }) => {
   await expect(titles(page)).toHaveText(["Hades"]);
   await expect(page.locator(".card .rank")).toBeVisible();
   await expect(noteIcon(page)).toBeHidden();
+});
+
+test("a single pasted line only fills the add box", async ({ page }) => {
+  await paste(page, "Hades");
+  await expect(addBox(page)).toHaveValue("Hades");
+  await expect(cards(page)).toHaveCount(0);
+});
+
+test("an edit that stops a Card matching the search closes the editor for good", async ({
+  page,
+}) => {
+  await add(page, "Hades");
+  await search(page).fill("hades");
+  await cards(page).dblclick();
+  await page.getByRole("textbox", { name: "Text" }).fill("Celeste");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(cards(page)).toHaveCount(0);
+  await search(page).press("Escape");
+  await expect(titles(page)).toHaveText(["Celeste"]);
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
+test("Esc on a focused Card clears the search, and the Card describes itself", async ({
+  page,
+}) => {
+  await add(page, "Hades");
+  await cards(page).press("Enter");
+  await page.getByRole("textbox", { name: "Note" }).fill("On sale");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(cards(page)).toHaveAccessibleName("Hades");
+  await expect(cards(page)).toHaveAccessibleDescription(/#1.*Note: On sale/);
+
+  await search(page).fill("had");
+  await cards(page).focus();
+  await page.keyboard.press("Escape");
+  await expect(search(page)).toHaveValue("");
 });

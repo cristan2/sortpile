@@ -71,7 +71,7 @@ export type Operation =
   | {
       /**
        * Several operations as one: undone in one step, and none applies when one is impossible. The Card
-       * editor's Save uses it to change a Card and its Item together.
+       * editor's Save uses it to change a Card and its Item together. It can't hold a `batch` or a `restore`.
        */
       readonly kind: "batch";
       readonly operations: readonly Operation[];

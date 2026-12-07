@@ -211,4 +211,17 @@ describe("History", () => {
     expect(history.state.cards[card]).toBe(before.cards[card]);
     expect(history.state.items[item]).toBe(before.items[item]);
   });
+
+  it("refuses a batch or a restore inside a batch", () => {
+    const { history } = withList();
+    const inner: Operation[] = [
+      { kind: "batch", operations: [] },
+      { kind: "restore", patch: {} },
+    ];
+    for (const part of inner) {
+      expect(() => history.do({ kind: "batch", operations: [part] })).toThrow(
+        OperationError,
+      );
+    }
+  });
 });

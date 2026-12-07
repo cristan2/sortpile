@@ -5,7 +5,7 @@ export * from "./model/types.ts";
 export * from "./model/state.ts";
 export * from "./model/ids.ts";
 export * from "./model/item.ts";
-export { matchesText } from "./filter/text.ts";
+export { textMatcher } from "./filter/text.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";
 export { apply, type ApplyResult } from "./ops/apply.ts";

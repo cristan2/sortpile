@@ -17,10 +17,10 @@
 - **Done when:**
   - [x] The Playwright tests above pass, and `npm run check` passes.
 - **Notes:**
-  - `batch` is new in core: Save changes a Card and its Item, and §3.3 plus Do item 4 want one operation; its parts apply all or none.
-  - Pasting only fills the add box and Enter adds, so a paste can be checked first. Question for the owner: should a multi-line paste add at once?
+  - `batch` is a new core operation, because Do 4 wants one operation for a Save that changes a Card and its Item; its parts apply all or none, and it holds no `batch` or `restore`.
+  - A paste of 2+ lines adds at once (Do 3, §9.3). Option for the owner's trial (B9): fill the box first, so the lines can be checked before Enter.
   - Enter on a focused Card opens the editor (added to SPEC §7.5), since double-click has no keyboard equivalent.
-  - `matchesText`, `itemTitle` and `cardTitle` are in core; V extends the first, B5/B6 should show Items with the others.
+  - `textMatcher`, `itemPreview`, `itemTitle` and `cardTitle` are in core; V extends the first, B5/B6 should show Items with the others.
   - `store.search` isn't stored and clears when another Board opens, because §7.5 calls it the Board's search.
   - No history or search shortcut acts while a dialog has the focus; later dialogs get this by being a `<dialog>`.
   - A Card added while a search hides it stays hidden: the search is not cleared for the user.

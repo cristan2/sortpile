@@ -250,7 +250,15 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "batch": {
-      for (const part of op.operations) run(tx, part, created);
+      for (const part of op.operations) {
+        if (part.kind === "batch" || part.kind === "restore") {
+          throw new OperationError(
+            "invalid",
+            `A batch can't hold a ${part.kind}.`,
+          );
+        }
+        run(tx, part, created);
+      }
       return;
     }
     case "restore": {

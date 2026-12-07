@@ -18,7 +18,7 @@
   function onsearchkeydown(event: KeyboardEvent): void {
     if (event.key !== "Escape") return;
     event.preventDefault();
-    store.search = "";
+    store.clearSearch();
     searchInput?.blur();
   }
 </script>
@@ -36,7 +36,8 @@
     </h1>
     <input
       bind:this={searchInput}
-      bind:value={store.search}
+      value={store.search}
+      oninput={(event) => store.setSearch(event.currentTarget.value)}
       class="search"
       type="search"
       aria-label="Search cards"
@@ -77,7 +78,7 @@
   }
 
   .search {
-    width: var(--list-width);
+    width: var(--search-width);
     min-width: 0;
     margin-inline-start: auto;
   }

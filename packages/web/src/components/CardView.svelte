@@ -1,9 +1,17 @@
 <script lang="ts">
-  import { cardTitle, isUrl, type Card, type Item } from "@sortpile/core";
+  import {
+    cardTitle,
+    isUrl,
+    itemPreview,
+    type Card,
+    type Item,
+  } from "@sortpile/core";
+  import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Card face of §7.3. The compact face is the same markup, restyled under the Board's `.compact`
-   * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes.
+   * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes, and
+   * Esc clears the search.
    */
   let {
     card,
@@ -20,11 +28,10 @@
     ondelete: () => void;
   } = $props();
 
+  const store = getStore();
+  const id = $props.id();
   const title = $derived(cardTitle(card, item));
-  const preview = $derived(item.preview);
-  const imageUrl = $derived(
-    item.manualPreview?.imageUrl ?? item.preview?.imageUrl,
-  );
+  const preview = $derived(itemPreview(item));
   // Checked again here so that no other scheme can ever become a link.
   const href = $derived(
     item.targetUrl !== undefined && isUrl(item.targetUrl)
@@ -47,36 +54,47 @@
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
       onedit();
+    } else if (event.key === "Escape" && store.search !== "") {
+      event.preventDefault();
+      store.clearSearch();
     }
   }
 </script>
 
 <!-- Cards are focusable (§3.3), for the Delete key. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-<li class="card" tabindex="0" aria-label={title} {ondblclick} {onkeydown}>
-  {#if imageUrl !== undefined}
-    <img class="image" src={imageUrl} alt="" loading="lazy" />
+<li
+  class="card"
+  tabindex="0"
+  data-card-id={card.id}
+  aria-labelledby="{id}-title"
+  aria-describedby="{id}-details"
+  {ondblclick}
+  {onkeydown}
+>
+  {#if preview.imageUrl !== undefined}
+    <img class="image" src={preview.imageUrl} alt="" loading="lazy" />
   {/if}
   <div class="body">
-    <div class="title">
+    <div class="title" id="{id}-title">
       {#if href !== undefined}
-        <a {href} target="_blank" rel="noopener">{title}</a>
+        <a {href} target="_blank" rel="noopener noreferrer">{title}</a>
       {:else}
         {title}
       {/if}
     </div>
-    <div class="details">
+    <div class="details" id="{id}-details">
       <span class="rank" title="Rank on list">#{rank}</span>
-      {#if preview?.site}
+      {#if preview.site}
         <span class="site">{preview.site}</span>
       {/if}
-      {#if preview?.rating !== undefined}
+      {#if preview.rating !== undefined}
         <span class="rating">★ {preview.rating}</span>
       {/if}
       {#if card.note !== undefined}
-        <span class="note" role="img" aria-label="Has a note" title={card.note}>
-          ✎
-        </span>
+        <span class="note" aria-hidden="true" title={card.note}>✎</span>
+        <!-- Apart from the icon, so that the compact face still reads it out. -->
+        <span class="visually-hidden">Note: {card.note}</span>
       {/if}
     </div>
   </div>

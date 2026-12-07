@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { cardTitle, hostAndPath } from "../model/item.ts";
 import type { Card, Item } from "../model/types.ts";
-import { matchesText } from "./text.ts";
+import { textMatcher } from "./text.ts";
+
+const matchesText = (c: Card, i: Item, query: string) =>
+  textMatcher(query)(c, i);
 
 const base = {
   id: "i",
@@ -44,10 +47,13 @@ describe("cardTitle", () => {
       cardTitle(card, { ...url, preview, manualPreview: { title: "Typed" } }),
     ).toBe("Typed");
     expect(cardTitle({ ...card, titleOverride: "Mine" }, url)).toBe("Mine");
+    expect(
+      cardTitle(card, { ...url, preview, manualPreview: { title: " " } }),
+    ).toBe("Fetched");
   });
 });
 
-describe("matchesText", () => {
+describe("textMatcher", () => {
   it("matches the Item's title and text, the title override and the note", () => {
     expect(matchesText(card, text, "knight")).toBe(true);
     expect(matchesText(card, url, "HADES")).toBe(true);
