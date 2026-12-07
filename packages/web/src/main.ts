@@ -2,6 +2,7 @@ import { createIdGenerator, type Context } from "@sortpile/core";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
+import { DATA_LOADED_MARK, markBoardRendered } from "./perfMarks.ts";
 import StartupError from "./StartupError.svelte";
 import { AppStore } from "./state/store.svelte.ts";
 import { IndexedDbStorage } from "./storage/indexedDb.ts";
@@ -24,10 +25,15 @@ async function start(target: HTMLElement): Promise<void> {
     requestPersistence(storage).catch((error: unknown) => {
       console.error("sortpile could not ask to keep its data.", error);
     });
-    const store = new AppStore(await storage.load(), storage, ctx, () =>
-      storage.persisted(),
-    );
+    if (import.meta.env.DEV) {
+      const { seedIfAsked } = await import("./dev/seed.ts");
+      await seedIfAsked(storage);
+    }
+    const state = await storage.load();
+    if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
+    const store = new AppStore(state, storage, ctx, () => storage.persisted());
     mount(App, { target, props: { store } });
+    if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);
     const message = error instanceof Error ? error.message : String(error);
