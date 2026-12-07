@@ -249,6 +249,18 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       removeItems(tx, new Set([op.itemId]));
       return;
     }
+    case "batch": {
+      for (const part of op.operations) {
+        if (part.kind === "batch" || part.kind === "restore") {
+          throw new OperationError(
+            "invalid",
+            `A batch can't hold a ${part.kind}.`,
+          );
+        }
+        run(tx, part, created);
+      }
+      return;
+    }
     case "restore": {
       restore(tx, op.patch);
       return;

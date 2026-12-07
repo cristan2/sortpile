@@ -8,11 +8,12 @@ import type {
   Theme,
 } from "@sortpile/core";
 import { createContext } from "svelte";
+import type { Drop } from "../drag/types.ts";
 import { Session } from "./session.ts";
 
 /**
  * The app's one store: a `Session` made reactive. Components read `state`, `canUndo`, `canRedo` and
- * `error`, and change data only through its methods, never through `apply` or `Storage`.
+ * `error` and `search`, and change them only through its methods, never through `apply` or `Storage`.
  */
 export class AppStore {
   /** Replaced whole after each change, never mutated, so `$state.raw` suffices. */
@@ -20,6 +21,8 @@ export class AppStore {
   canUndo: boolean;
   canRedo: boolean;
   error: string | null;
+  /** The text search of the open Board (§7.5). Never stored, and cleared when another Board opens. */
+  #search = $state("");
 
   readonly #session: Session;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
@@ -40,8 +43,24 @@ export class AppStore {
     this.error = $state(session.error);
   }
 
+  get search(): string {
+    return this.#search;
+  }
+
+  setSearch(query: string): void {
+    this.#search = query;
+  }
+
+  clearSearch(): void {
+    this.#search = "";
+  }
+
   do(op: Operation): ApplyResult | undefined {
     return this.#session.do(op);
+  }
+
+  drop(drop: Drop): void {
+    this.#session.drop(drop);
   }
 
   undo(): void {
@@ -73,6 +92,8 @@ export class AppStore {
   }
 
   #sync(): void {
+    const { activeBoardId } = this.#session.state.settings;
+    if (activeBoardId !== this.state.settings.activeBoardId) this.clearSearch();
     this.state = this.#session.state;
     this.canUndo = this.#session.canUndo;
     this.canRedo = this.#session.canRedo;

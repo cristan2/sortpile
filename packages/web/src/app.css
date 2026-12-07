@@ -4,7 +4,8 @@
  * Conventions every component follows:
  * - A component styles itself in its own <style> block, which Svelte scopes, using only the tokens below
  *   for colours, spacing, sizes and fonts. A new token goes here, never a literal value in a component.
- * - No transitions or animations (SPEC §1): the drag ghost (B5) is the one exception.
+ * - No transitions or animations (SPEC §1): the drag ghost is the one exception, and it is moved by
+ *   `transform` from the drag module, not by a CSS animation.
  * - Themes: `color-scheme` picks light or dark, from `prefers-color-scheme` or the theme setting that
  *   `App` writes to `data-theme` on <html>, and each colour is a `light-dark()` pair.
  */
@@ -47,12 +48,22 @@
   /* SPEC §7.1: List width (default). */
   --list-width: 260px;
   --menu-width: 280px;
+  --search-width: 260px;
+  --dialog-width: 28rem;
+  --card-image-width: 64px;
+  --card-image-ratio: 16 / 9;
+  --add-box-max-height: 8rem;
   --menu-min-width: 160px;
   /* The longest comfortable line of running text. */
   --text-max-width: 40rem;
 
   /* Stacking: what floats above the Board. */
   --z-menu: 10;
+  --z-drag: 20;
+
+  /* Drag (SPEC §8): the ghost, the element it was dragged from, and the insertion line. */
+  --drag-ghost-opacity: 0.85;
+  --drag-source-opacity: 0.4;
 
   font-family: var(--font-family);
   font-size: var(--font-size);
@@ -82,7 +93,8 @@ h3 {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -110,7 +122,8 @@ button.plain:hover {
 }
 
 input,
-select {
+select,
+textarea {
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
@@ -125,7 +138,7 @@ select {
 /* A modal dialog: a question or a small panel over the Board. */
 dialog {
   box-sizing: border-box;
-  width: var(--text-max-width);
+  width: var(--dialog-width);
   max-width: calc(100% - 2 * var(--space-4));
   padding: var(--space-4);
   border: 1px solid var(--color-border);
@@ -161,4 +174,40 @@ dialog p {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * The drag module's own elements (SPEC §8, packages/web/src/drag/), global because it creates them
+ * outside any component. The layer never takes the pointer, so it can't steal a click (§8.2).
+ */
+.drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drag);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  opacity: var(--drag-ghost-opacity);
+  will-change: transform;
+}
+
+.drag-indicator {
+  position: absolute;
+  background: var(--color-accent);
+}
+
+.drag-source {
+  opacity: var(--drag-source-opacity);
+}
+
+:root.dragging {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-touch-callout: none;
 }

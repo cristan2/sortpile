@@ -109,6 +109,28 @@ describe("Session", () => {
     await settle();
     expect(session.error).toMatch(/could not be saved \(Quota exceeded\)/);
   });
+  it("applies a drop as one undoable operation, and nothing for a drop where the Card was", async () => {
+    const { session, onChange } = await setup();
+    const board = session.createBoard("Games") as Id;
+    const list = session.do({ kind: "addList", boardId: board, title: "Next" })!
+      .createdIds[0] as Id;
+    session.do({ kind: "addItemsFromLines", text: "a\nb", listId: list });
+    const [a, b] = session.state.lists[list]!.cardIds as [Id, Id];
+    const drop = (gap: number) =>
+      session.drop({
+        source: { kind: "card", cardId: a },
+        target: { kind: "list", listId: list },
+        gap,
+        shownIds: [a, b],
+      });
+    onChange.mockClear();
+    expect(drop(1)).toBeUndefined();
+    expect(onChange).not.toHaveBeenCalled();
+    drop(2);
+    expect(session.state.lists[list]!.cardIds).toEqual([b, a]);
+    session.undo();
+    expect(session.state.lists[list]!.cardIds).toEqual([a, b]);
+  });
 });
 
 describe("Session.restore", () => {

@@ -1,3 +1,4 @@
+import { itemPreview } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import type { Card, Id, Item } from "../model/types.ts";
 
@@ -83,11 +84,11 @@ function exportBoard(state: State, boardId: Id, format: Format): string {
 }
 
 function cardLine(card: Card, item: Item, format: Format): string {
-  // The override, then the preview's title (a hand-typed one wins, §5.4), then the URL or text.
+  // Not `cardTitle`: without a preview, an Export names a URL Item by its whole URL (§11.5), not by
+  // the host and path a Card shows.
   const title = oneLine(
     card.titleOverride ||
-      item.manualPreview?.title ||
-      item.preview?.title ||
+      itemPreview(item).title ||
       (item.targetUrl ?? item.text),
   );
   const line = `- ${format.card(title, item.targetUrl)}`;

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { historyShortcut } from "./keyboard.ts";
+import {
+  historyShortcut,
+  isSearchShortcut,
+  reorderShortcut,
+} from "./keyboard.ts";
 
 const key = (
   key: string,
@@ -47,5 +51,69 @@ describe("historyShortcut", () => {
     expect(key("z", { ctrl: true }, input("checkbox"))).toBe("undo");
     expect(key("z", { ctrl: true }, input("radio"))).toBe("undo");
     expect(key("y", { ctrl: true }, element("SELECT"))).toBe("redo");
+  });
+});
+
+describe("shortcuts in a dialog, and the search key", () => {
+  const inDialog = {
+    tagName: "BUTTON",
+    closest: () => ({}),
+  } as unknown as EventTarget;
+  const slash = (target: EventTarget | null, ctrlKey = false) =>
+    isSearchShortcut({
+      key: "/",
+      ctrlKey,
+      metaKey: false,
+      shiftKey: false,
+      altKey: false,
+      target,
+    });
+
+  it("leaves a dialog alone", () => {
+    expect(key("z", { ctrl: true }, inDialog)).toBeNull();
+    expect(slash(inDialog)).toBe(false);
+  });
+
+  it("takes / for search except while typing or with a modifier", () => {
+    expect(slash(element("BUTTON"))).toBe(true);
+    expect(slash(input("text"))).toBe(false);
+    expect(slash(element("TEXTAREA"))).toBe(false);
+    expect(slash(null, true)).toBe(false);
+  });
+});
+
+describe("reorderShortcut", () => {
+  const press = (
+    key: string,
+    direction: "vertical" | "horizontal",
+    modifiers: { alt?: boolean; shift?: boolean } = { alt: true },
+    target: EventTarget | null = null,
+  ) =>
+    reorderShortcut(
+      {
+        key,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: modifiers.shift ?? false,
+        altKey: modifiers.alt ?? false,
+        target,
+      },
+      direction,
+    );
+
+  it("maps Alt+arrows along the direction to a step", () => {
+    expect(press("ArrowUp", "vertical")).toBe(-1);
+    expect(press("ArrowDown", "vertical")).toBe(1);
+    expect(press("ArrowLeft", "horizontal")).toBe(-1);
+    expect(press("ArrowRight", "horizontal")).toBe(1);
+  });
+
+  it("ignores other arrows, a missing Alt, other modifiers, and typing", () => {
+    expect(press("ArrowLeft", "vertical")).toBeNull();
+    expect(press("ArrowUp", "vertical", {})).toBeNull();
+    expect(press("ArrowUp", "vertical", { alt: true, shift: true })).toBeNull();
+    expect(
+      press("ArrowUp", "vertical", { alt: true }, input("text")),
+    ).toBeNull();
   });
 });

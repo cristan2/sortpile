@@ -1,15 +1,23 @@
 <script lang="ts">
   import BoardView from "./components/BoardView.svelte";
   import NoBoards from "./components/NoBoards.svelte";
+  import { setDrag } from "./drag/context.ts";
+  import { DragController } from "./drag/controller.ts";
   import TopBar from "./components/TopBar.svelte";
-  import { historyShortcut } from "./keyboard.ts";
+  import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
+  import { onDestroy } from "svelte";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
   let { store }: { store: AppStore } = $props();
   // The store is made once in main.ts and never replaced.
   // svelte-ignore state_referenced_locally
   setStore(store);
+
+  /** The one drag controller (§8): a drop becomes an operation in the store. */
+  const drag = new DragController((drop) => store.drop(drop));
+  setDrag(drag);
+  onDestroy(() => drag.destroy());
 
   const settings = $derived(store.state.settings);
   const board = $derived(
@@ -22,7 +30,14 @@
     document.documentElement.dataset["theme"] = settings.theme;
   });
 
+  let topBar: TopBar | undefined = $state();
+
   function onkeydown(event: KeyboardEvent): void {
+    if (board !== undefined && isSearchShortcut(event)) {
+      event.preventDefault();
+      topBar?.focusSearch();
+      return;
+    }
     const shortcut = historyShortcut(event);
     if (shortcut === null) return;
     event.preventDefault();
@@ -34,7 +49,7 @@
 <svelte:window {onkeydown} />
 
 <div class="app">
-  <TopBar {board} />
+  <TopBar bind:this={topBar} {board} />
   {#if store.error !== null}
     <div class="error" role="alert">
       <span>{store.error}</span>

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dragTo } from "./pointer.ts";
 
 /** User flows of B4a: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
 
@@ -73,9 +74,18 @@ test("creates two Boards, switches, renames and deletes them", async ({
   await page.getByRole("textbox", { name: "Board name" }).fill("Movies");
   await page.keyboard.press("Enter");
 
-  // Reorder: Movies moves above Video games.
-  await page.getByRole("button", { name: "Move Movies up" }).click();
+  // Reorder by dragging: Movies moves above Video games, and the menu stays open.
   const names = page.locator("li button[aria-current]");
+  await dragTo(page, names.nth(1), names.nth(0), "before");
+  await expect(names).toHaveText(["Movies", "Video games"]);
+
+  // And from the keyboard: Alt+↓ and Alt+↑ on a Board's name, which keeps the focus.
+  const movies = page.getByRole("button", { name: "Movies", exact: true });
+  await movies.focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(names).toHaveText(["Video games", "Movies"]);
+  await expect(movies).toBeFocused();
+  await page.keyboard.press("Alt+ArrowUp");
   await expect(names).toHaveText(["Movies", "Video games"]);
 
   // Deleting asks first; Cancel keeps the Board.
