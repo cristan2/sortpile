@@ -12,7 +12,7 @@ The first thing the owner can use: Boards, Lists and Cards made from pasted text
 | B2 | [Storage: interface, in-memory and IndexedDB](../build-log/B2.md) | Shared | Agent | B1 | Done |
 | B3 | [Undo and redo](../build-log/B3.md) | Core | Agent | B1 | Done |
 | B4a | [Board shell: Boards and Lists](../build-log/B4a.md) | Web | Agent | B2, B3 | Done |
-| B4b | [Cards: face, add box, editor, search](../build-log/B4b.md) | Web | Agent | B4a | Ready |
+| B4b | [Cards: face, add box, editor, search](../build-log/B4b.md) | Web | Agent | B4a | In progress (step/B4b-cards-face-add-box) |
 | B5 | [Drag module](../build-log/B5.md) | Web | Agent | B4b | Blocked |
 | B6 | [Piles panel with My pile](../build-log/B6.md) | Web | Agent | B5 | Blocked |
 | B7 | [Backup and Export](../build-log/B7.md) | Shared | Agent | B4a | Ready |
