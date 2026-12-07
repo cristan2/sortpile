@@ -1,6 +1,7 @@
 /**
  * The marks that bound the render budget of SPEC §14.1: from the data being loaded to the Board on
- * screen. The performance test (`e2e/performance.test.ts`) measures between them.
+ * screen. The performance test (`e2e/performance.test.ts`) measures between them. Only development
+ * builds set them: `main.ts` gates each behind `import.meta.env.DEV`.
  */
 export const DATA_LOADED_MARK = "sortpile:data-loaded";
 export const BOARD_RENDERED_MARK = "sortpile:board-rendered";

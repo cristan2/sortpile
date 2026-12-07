@@ -4,6 +4,7 @@ import {
   SEED_LIST_COUNT,
   SEED_QUERY,
 } from "../src/dev/seed.ts";
+import { AUTO_SCROLL_EDGE_PX } from "../src/drag/constants.ts";
 import { BOARD_RENDERED_MARK, DATA_LOADED_MARK } from "../src/perfMarks.ts";
 import { pointAt, startDrag } from "./pointer.ts";
 
@@ -24,8 +25,8 @@ const FRAME_PERCENTILE = 0.95;
 const MOVES_PER_LEG = 40;
 /** Frames the pointer rests at an edge, while the Board or a List auto-scrolls under it. */
 const FRAMES_AT_EDGE = 60;
-/** Inside the drag module's auto-scroll zone (§8.6). */
-const EDGE_INSET_PX = 10;
+/** How far from an edge the pointer rests: well inside the drag module's auto-scroll zone (§8.6). */
+const EDGE_INSET_PX = AUTO_SCROLL_EDGE_PX / 4;
 
 const board = (page: Page) => page.locator(".board");
 const lists = (page: Page) => board(page).locator("section.list");
@@ -55,6 +56,54 @@ const nextFrame = (page: Page) =>
     () => new Promise<void>((done) => requestAnimationFrame(() => done())),
   );
 
+interface FrameRecorder {
+  /** Stops recording and returns the time each active frame took. */
+  stop(): number[];
+}
+
+/**
+ * Times the active frames: those in which the pointer moved or something scrolled, as it does under an
+ * auto-scroll. The idle frames of a drag, such as while the test is between two moves, would only
+ * show the display's refresh rate, and enough of them would hide slow frames from the percentile.
+ */
+async function recordActiveFrames(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const durations: number[] = [];
+    let active = false;
+    let wasActive = false;
+    let previous = 0;
+    const mark = () => (active = true);
+    const options = { capture: true, passive: true };
+    window.addEventListener("pointermove", mark, options);
+    document.addEventListener("scroll", mark, options);
+    const record = (time: number) => {
+      // A frame's cost shows in how late the next one comes.
+      if (wasActive) durations.push(time - previous);
+      wasActive = active;
+      active = false;
+      previous = time;
+      frame = requestAnimationFrame(record);
+    };
+    let frame = requestAnimationFrame(record);
+    const recorder: FrameRecorder = {
+      stop: () => {
+        cancelAnimationFrame(frame);
+        window.removeEventListener("pointermove", mark, options);
+        document.removeEventListener("scroll", mark, options);
+        return durations;
+      },
+    };
+    Object.assign(window, { __frameRecorder: recorder });
+  });
+}
+
+const stopRecording = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as { __frameRecorder: FrameRecorder }
+    ).__frameRecorder.stop(),
+  );
+
 test(`renders ${SEED_CARD_COUNT} Cards within ${RENDER_BUDGET_MS} ms of loading them`, async ({
   page,
 }) => {
@@ -79,53 +128,45 @@ test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percent
   await startDrag(page, lists(page).first().locator(".card").first());
   await expect(page.locator(".drag-ghost")).toBeVisible();
 
-  // Record every frame from here until the drop.
-  await page.evaluate(() => {
-    const times: number[] = [];
-    const record = (time: number) => {
-      times.push(time);
-      requestAnimationFrame(record);
-    };
-    requestAnimationFrame(record);
-    Object.assign(window, { __frameTimes: times });
-  });
+  await recordActiveFrames(page);
 
-  let from = await pointAt(lists(page).first().locator(".card").nth(2));
-  const moveTo = async (x: number, y: number) => {
+  type Point = { x: number; y: number };
+  /** Moves the pointer in a straight line, one step per frame, and returns where it ended. */
+  const moveFrom = async (from: Point, to: Point): Promise<Point> => {
     for (let move = 1; move <= MOVES_PER_LEG; move++) {
       const share = move / MOVES_PER_LEG;
       await page.mouse.move(
-        from.x + (x - from.x) * share,
-        from.y + (y - from.y) * share,
+        from.x + (to.x - from.x) * share,
+        from.y + (to.y - from.y) * share,
       );
       await nextFrame(page);
     }
-    from = { x, y };
+    return to;
   };
   const rest = async () => {
     for (let frame = 0; frame < FRAMES_AT_EDGE; frame++) await nextFrame(page);
   };
 
   // Across the Lists in view, to the right edge, where the Board scrolls sideways.
-  await moveTo(view.width - EDGE_INSET_PX, view.height / 2);
+  let pointer = await pointAt(lists(page).first().locator(".card").nth(2));
+  pointer = await moveFrom(pointer, {
+    x: view.width - EDGE_INSET_PX,
+    y: view.height / 2,
+  });
   await rest();
   // Down to the bottom edge of the cards of a List, which scrolls too.
   const list = lists(page).nth(SEED_LIST_COUNT / 2);
   const cards = (await list.locator(".cards").boundingBox())!;
   const listBox = (await list.boundingBox())!;
-  await moveTo(
-    listBox.x + listBox.width / 2,
-    cards.y + cards.height - EDGE_INSET_PX,
-  );
+  pointer = await moveFrom(pointer, {
+    x: listBox.x + listBox.width / 2,
+    y: cards.y + cards.height - EDGE_INSET_PX,
+  });
   await rest();
   // And back across.
-  await moveTo(view.width / 3, view.height / 3);
+  await moveFrom(pointer, { x: view.width / 3, y: view.height / 3 });
 
-  const frames = await page.evaluate(() => {
-    const times = (window as unknown as { __frameTimes: number[] })
-      .__frameTimes;
-    return times.slice(1).map((time, i) => time - times[i]!);
-  });
+  const frames = await stopRecording(page);
 
   // The drag did what was meant to be measured.
   await expect(page.locator(".drag-ghost")).toBeVisible();
@@ -140,10 +181,14 @@ test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percent
   await page.mouse.up();
 
   const sorted = [...frames].sort((a, b) => a - b);
-  const at = (share: number) => sorted[Math.ceil(sorted.length * share) - 1]!;
-  const percentile = at(FRAME_PERCENTILE);
+  const durationAt = (share: number) =>
+    sorted[Math.ceil(sorted.length * share) - 1]!;
+  const percentile = durationAt(FRAME_PERCENTILE);
+  const overBudget = sorted.filter((time) => time >= FRAME_BUDGET_MS).length;
   console.log(
-    `drag: ${frames.length} frames, median ${at(0.5).toFixed(1)} ms, p${FRAME_PERCENTILE * 100} ${percentile.toFixed(1)} ms, worst ${at(1).toFixed(1)} ms (budget ${FRAME_BUDGET_MS} ms)`,
+    `drag: ${frames.length} active frames, median ${durationAt(0.5).toFixed(1)} ms, p${FRAME_PERCENTILE * 100} ${percentile.toFixed(1)} ms, worst ${durationAt(1).toFixed(1)} ms, ${overBudget} over budget (budget ${FRAME_BUDGET_MS} ms)`,
   );
+  // Without this, a recorder that saw nothing would pass.
+  expect(frames.length).toBeGreaterThan(MOVES_PER_LEG * 3);
   expect(percentile).toBeLessThan(FRAME_BUDGET_MS);
 });

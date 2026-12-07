@@ -25,14 +25,15 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "flows", testIgnore: PERFORMANCE_TESTS },
-    // Timed tests run after the others and one at a time, so nothing competes with what they measure,
-    // and with no trace, whose recording would be measured too. To run them alone:
-    // `npm run e2e -- --project=performance --no-deps`.
+    // `teardown` rather than `dependencies` on the other side: it starts the timed tests once the
+    // flows have finished, whether they passed or not.
+    { name: "flows", testIgnore: PERFORMANCE_TESTS, teardown: "performance" },
+    // Timed tests run alone and one at a time, so nothing competes with what they measure, and with
+    // no trace, whose recording would be measured too. To run only them:
+    // `npm run e2e -- --project=performance`.
     {
       name: "performance",
       testMatch: PERFORMANCE_TESTS,
-      dependencies: ["flows"],
       fullyParallel: false,
       workers: 1,
       use: { trace: "off" },

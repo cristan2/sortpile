@@ -14,7 +14,9 @@ import {
  * with `?seed=perf` to get the Board.
  */
 
-export const SEED_QUERY = "seed=perf";
+const SEED_PARAM = "seed";
+const SEED_VALUE = "perf";
+export const SEED_QUERY = `${SEED_PARAM}=${SEED_VALUE}`;
 export const SEED_LIST_COUNT = 10;
 export const SEED_CARD_COUNT = 1000;
 /** Every Nth Card is a Plain-text Item; the rest are URLs. */
@@ -66,7 +68,8 @@ export function seedState(): State {
  * replace data typed into a development build.
  */
 export async function seedIfAsked(storage: Storage): Promise<void> {
-  if (location.search !== `?${SEED_QUERY}`) return;
+  const query = new URLSearchParams(location.search);
+  if (!query.has(SEED_PARAM, SEED_VALUE)) return;
   const { boards, items } = await storage.load();
   if (Object.keys(boards).length + Object.keys(items).length > 0) return;
   await storage.replaceAll(seedState());

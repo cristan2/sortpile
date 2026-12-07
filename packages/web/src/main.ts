@@ -30,10 +30,10 @@ async function start(target: HTMLElement): Promise<void> {
       await seedIfAsked(storage);
     }
     const state = await storage.load();
-    performance.mark(DATA_LOADED_MARK);
+    if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
     mount(App, { target, props: { store } });
-    markBoardRendered();
+    if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);
     const message = error instanceof Error ? error.message : String(error);
