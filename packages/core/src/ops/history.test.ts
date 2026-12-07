@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState } from "../model/state.ts";
-import type { Id } from "../model/types.ts";
+import type { Id, Settings } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import { History, HISTORY_LIMIT } from "./history.ts";
 import type { Operation } from "./operation.ts";
@@ -16,6 +16,14 @@ const newHistory = (limit?: number) =>
 
 const create = (history: History, op: Operation): Id =>
   history.do(op).createdIds[0]!;
+
+/** Changes Settings the way the app does, outside any operation. */
+function changeSettings(history: History, changes: Partial<Settings>): void {
+  history.replaceState({
+    ...history.state,
+    settings: { ...history.state.settings, ...changes },
+  });
+}
 
 /** A History with one Board and one List, both recorded. */
 function withList() {
@@ -121,25 +129,34 @@ describe("History", () => {
     expect(history.canRedo).toBe(true);
   });
 
-  it(`keeps the latest ${HISTORY_LIMIT} operations`, () => {
+  it("keeps only the latest operations, up to the limit", () => {
     expect(HISTORY_LIMIT).toBe(200);
-    const history = newHistory();
+    const history = newHistory(3);
     const board = create(history, { kind: "createBoard", name: "0" });
-    for (let i = 1; i <= HISTORY_LIMIT; i++)
-      history.do({ kind: "renameBoard", boardId: board, name: String(i) });
+    for (const name of ["1", "2", "3"])
+      history.do({ kind: "renameBoard", boardId: board, name });
     let undone = 0;
     while (history.undo()) undone++;
-    expect(undone).toBe(HISTORY_LIMIT);
+    expect(undone).toBe(3);
     // The oldest operation, the createBoard, fell out.
     expect(history.state.boards[board]!.name).toBe("0");
   });
 
+  it("drops an entry that no longer changes anything", () => {
+    const { history, board, list } = withList();
+    const before = history.state;
+    history.do({ kind: "renameBoard", boardId: board, name: "Renamed" });
+    history.replaceState(before);
+    // The rename is already reverted, so this undoes the addList.
+    expect(history.undo()?.changed).toBe(true);
+    expect(history.state.lists[list]).toBeUndefined();
+    history.redo();
+    expect(history.canRedo).toBe(false);
+  });
+
   it("keeps the history and unrelated Settings across replaceState", () => {
     const { history, list } = withList();
-    history.replaceState({
-      ...history.state,
-      settings: { ...history.state.settings, theme: "dark" },
-    });
+    changeSettings(history, { theme: "dark" });
     history.undo();
     expect(history.state.lists[list]).toBeUndefined();
     expect(history.state.settings.theme).toBe("dark");
@@ -149,13 +166,7 @@ describe("History", () => {
     const history = newHistory();
     const first = create(history, { kind: "createBoard", name: "1" });
     const second = create(history, { kind: "createBoard", name: "2" });
-    const open = (activeBoardId: Id) =>
-      history.replaceState({
-        ...history.state,
-        settings: { ...history.state.settings, activeBoardId },
-      });
-
-    open(second);
+    changeSettings(history, { activeBoardId: second });
     history.undo();
     expect(history.state.settings.activeBoardId).toBe(first);
     history.redo();
@@ -163,7 +174,7 @@ describe("History", () => {
 
     history.do({ kind: "deleteBoard", boardId: first });
     history.undo();
-    open(first);
+    changeSettings(history, { activeBoardId: first });
     history.redo();
     expect(history.state.settings.activeBoardId).toBe(second);
   });

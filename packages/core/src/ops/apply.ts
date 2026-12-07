@@ -357,6 +357,8 @@ function restore(tx: Transaction, patch: RestorePatch): void {
     const records = patch[collection];
     if (records === undefined) continue;
     for (const [id, record] of Object.entries(records)) {
+      // A record already as wanted is left alone, so a restore with nothing to do reports no change.
+      if (tx.get(collection, id) === (record ?? undefined)) continue;
       if (record === null) tx.remove(collection, id);
       else tx.put(collection, record);
     }

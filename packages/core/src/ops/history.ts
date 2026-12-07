@@ -54,12 +54,12 @@ export class History {
     return result;
   }
 
-  /** Undoes the latest operation, or returns `undefined` when there is none. */
+  /** Undoes the latest operation, or returns `undefined` when there is nothing to undo. */
   undo(): ApplyResult | undefined {
     return this.#step(this.#undo, this.#redo);
   }
 
-  /** Redoes the latest undone operation, or returns `undefined` when there is none. */
+  /** Redoes the latest undone operation, or returns `undefined` when there is nothing to redo. */
   redo(): ApplyResult | undefined {
     return this.#step(this.#redo, this.#undo);
   }
@@ -84,11 +84,14 @@ export class History {
     from: RestoreOperation[],
     to: RestoreOperation[],
   ): ApplyResult | undefined {
-    const op = from.at(-1);
-    if (op === undefined) return undefined;
-    const result = this.#apply(op);
-    from.pop();
-    to.push(result.inverse);
-    return result;
+    // An entry that no longer changes anything is dropped, and the one before it is taken instead.
+    for (let op = from.at(-1); op !== undefined; op = from.at(-1)) {
+      const result = this.#apply(op);
+      from.pop();
+      if (!result.changed) continue;
+      to.push(result.inverse);
+      return result;
+    }
+    return undefined;
   }
 }
