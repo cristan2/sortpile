@@ -362,4 +362,8 @@ function restore(tx: Transaction, patch: RestorePatch): void {
     }
   }
   if (patch.settings !== undefined) tx.setSettings(patch.settings);
+  // Switching Boards isn't an operation, so undo or redo can remove the Board opened since.
+  const { activeBoardId, boardOrder } = tx.settings;
+  if (activeBoardId !== null && tx.get("boards", activeBoardId) === undefined)
+    tx.setSettings({ activeBoardId: boardOrder[0] ?? null });
 }

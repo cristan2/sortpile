@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { sequentialIds, type Context } from "../model/ids.ts";
+import { emptyState } from "../model/state.ts";
+import type { Id } from "../model/types.ts";
+import { OperationError } from "./errors.ts";
+import { History, HISTORY_LIMIT } from "./history.ts";
+import type { Operation } from "./operation.ts";
+
+function testContext(): Context {
+  let clock = 1000;
+  return { newId: sequentialIds("id"), now: () => ++clock };
+}
+
+const newHistory = (limit?: number) =>
+  new History(emptyState(), testContext(), limit);
+
+const create = (history: History, op: Operation): Id =>
+  history.do(op).createdIds[0]!;
+
+/** A History with one Board and one List, both recorded. */
+function withList() {
+  const history = newHistory();
+  const board = create(history, { kind: "createBoard", name: "B" });
+  const list = create(history, {
+    kind: "addList",
+    boardId: board,
+    title: "L",
+  });
+  return { history, board, list };
+}
+
+describe("History", () => {
+  it("starts with nothing to undo or redo", () => {
+    const history = newHistory();
+    expect(history.canUndo).toBe(false);
+    expect(history.canRedo).toBe(false);
+    expect(history.undo()).toBeUndefined();
+    expect(history.redo()).toBeUndefined();
+    expect(history.state).toEqual(emptyState());
+  });
+
+  it("undoes and redoes a sequence of several kinds", () => {
+    const history = newHistory();
+    const states = [history.state];
+    const run = (op: Operation) => {
+      const result = history.do(op);
+      states.push(history.state);
+      return result.createdIds;
+    };
+    const [board] = run({ kind: "createBoard", name: "B" }) as [Id];
+    const [l1] = run({ kind: "addList", boardId: board, title: "1" }) as [Id];
+    const [l2] = run({ kind: "addList", boardId: board, title: "2" }) as [Id];
+    const [item, card] = run({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: l1,
+    }) as [Id, Id];
+    run({ kind: "moveCard", cardId: card, toListId: l2, toIndex: 0 });
+    run({ kind: "editCard", cardId: card, note: "n" });
+    run({ kind: "editItem", itemId: item, text: "b" });
+    run({ kind: "renameList", listId: l2, title: "Two" });
+    run({ kind: "reorderLists", listId: l2, toIndex: 0 });
+    run({ kind: "deleteList", listId: l2 });
+    run({ kind: "deleteItem", itemId: item });
+    run({ kind: "deleteBoard", boardId: board });
+
+    for (let i = states.length - 2; i >= 0; i--) {
+      expect(history.undo()?.state).toBe(history.state);
+      expect(history.state).toEqual(states[i]);
+    }
+    expect(history.canUndo).toBe(false);
+    for (let i = 1; i < states.length; i++) {
+      expect(history.redo()?.state).toBe(history.state);
+      expect(history.state).toEqual(states[i]);
+    }
+    expect(history.canRedo).toBe(false);
+    history.undo();
+    expect(history.state).toEqual(states.at(-2));
+  });
+
+  it("undoes a multi-line add as one step", () => {
+    const { history, list } = withList();
+    const before = history.state;
+    history.do({ kind: "addItemsFromLines", text: "a\nb\nc", listId: list });
+    expect(history.state.lists[list]!.cardIds).toHaveLength(3);
+    history.undo();
+    expect(history.state).toEqual(before);
+  });
+
+  it("clears the redo stack on a new operation", () => {
+    const { history, list } = withList();
+    history.undo();
+    expect(history.canRedo).toBe(true);
+    expect(history.state.lists[list]).toBeUndefined();
+    history.do({ kind: "createBoard", name: "New" });
+    expect(history.canRedo).toBe(false);
+  });
+
+  it("skips an operation that changes nothing, keeping the redo stack", () => {
+    const { history, board } = withList();
+    history.undo();
+    const result = history.do({
+      kind: "renameBoard",
+      boardId: board,
+      name: "B",
+    });
+    expect(result.changed).toBe(false);
+    expect(history.canRedo).toBe(true);
+    history.undo();
+    expect(history.canUndo).toBe(false);
+  });
+
+  it("records nothing for an impossible operation", () => {
+    const { history } = withList();
+    history.undo();
+    const before = history.state;
+    expect(() => history.do({ kind: "deleteList", listId: "no" })).toThrow(
+      OperationError,
+    );
+    expect(history.state).toBe(before);
+    expect(history.canRedo).toBe(true);
+  });
+
+  it(`keeps the latest ${HISTORY_LIMIT} operations`, () => {
+    expect(HISTORY_LIMIT).toBe(200);
+    const history = newHistory();
+    const board = create(history, { kind: "createBoard", name: "0" });
+    for (let i = 1; i <= HISTORY_LIMIT; i++)
+      history.do({ kind: "renameBoard", boardId: board, name: String(i) });
+    let undone = 0;
+    while (history.undo()) undone++;
+    expect(undone).toBe(HISTORY_LIMIT);
+    // The oldest operation, the createBoard, fell out.
+    expect(history.state.boards[board]!.name).toBe("0");
+  });
+
+  it("keeps the history and unrelated Settings across replaceState", () => {
+    const { history, list } = withList();
+    history.replaceState({
+      ...history.state,
+      settings: { ...history.state.settings, theme: "dark" },
+    });
+    history.undo();
+    expect(history.state.lists[list]).toBeUndefined();
+    expect(history.state.settings.theme).toBe("dark");
+  });
+
+  it("never leaves the active Board naming a Board that is gone", () => {
+    const history = newHistory();
+    const first = create(history, { kind: "createBoard", name: "1" });
+    const second = create(history, { kind: "createBoard", name: "2" });
+    const open = (activeBoardId: Id) =>
+      history.replaceState({
+        ...history.state,
+        settings: { ...history.state.settings, activeBoardId },
+      });
+
+    open(second);
+    history.undo();
+    expect(history.state.settings.activeBoardId).toBe(first);
+    history.redo();
+    expect(history.state.settings.activeBoardId).toBe(second);
+
+    history.do({ kind: "deleteBoard", boardId: first });
+    history.undo();
+    open(first);
+    history.redo();
+    expect(history.state.settings.activeBoardId).toBe(second);
+  });
+});
