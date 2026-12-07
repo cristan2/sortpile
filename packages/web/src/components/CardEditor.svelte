@@ -119,17 +119,6 @@
 </dialog>
 
 <style>
-  dialog {
-    box-sizing: border-box;
-    width: var(--dialog-width);
-    max-width: 100%;
-    padding: var(--space-4);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    color: var(--color-text);
-    background: var(--color-surface);
-  }
-
   form,
   label,
   fieldset {

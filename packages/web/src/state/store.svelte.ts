@@ -25,8 +25,16 @@ export class AppStore {
   #search = $state("");
 
   readonly #session: Session;
+  /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
+  readonly persisted: () => Promise<boolean | undefined>;
 
-  constructor(state: State, storage: Storage, ctx: Context) {
+  constructor(
+    state: State,
+    storage: Storage,
+    ctx: Context,
+    persisted: () => Promise<boolean | undefined>,
+  ) {
+    this.persisted = persisted;
     const session = new Session(state, storage, ctx, () => this.#sync());
     this.#session = session;
     this.state = $state.raw(session.state);
@@ -81,6 +89,10 @@ export class AppStore {
 
   setTheme(theme: Theme): void {
     this.#session.setTheme(theme);
+  }
+
+  restore(state: State): Promise<void> {
+    return this.#session.restore(state);
   }
 
   dismissError(): void {

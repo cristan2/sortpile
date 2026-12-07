@@ -24,7 +24,9 @@ async function start(target: HTMLElement): Promise<void> {
     requestPersistence(storage).catch((error: unknown) => {
       console.error("sortpile could not ask to keep its data.", error);
     });
-    const store = new AppStore(await storage.load(), storage, ctx);
+    const store = new AppStore(await storage.load(), storage, ctx, () =>
+      storage.persisted(),
+    );
     mount(App, { target, props: { store } });
   } catch (error) {
     console.error("sortpile could not load its data.", error);
