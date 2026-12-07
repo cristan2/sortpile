@@ -138,6 +138,23 @@ describe("Boards", () => {
     );
   });
 
+  it("setBoardCompact sets the flag, and setting it again changes nothing", () => {
+    const f = fixture();
+    const on = run(f.state, {
+      kind: "setBoardCompact",
+      boardId: f.board,
+      compact: true,
+    });
+    expect(on.state.boards[f.board]!.compact).toBe(true);
+    expect(on.changed).toBe(true);
+    const again = run(on.state, {
+      kind: "setBoardCompact",
+      boardId: f.board,
+      compact: true,
+    });
+    expect(again.changed).toBe(false);
+  });
+
   it("deleteBoard deletes its Lists and Cards in one operation and keeps the Items", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
@@ -744,6 +761,7 @@ describe("apply", () => {
       { kind: "renameBoard", boardId: "x", name: "n" },
       { kind: "deleteBoard", boardId: "x" },
       { kind: "reorderBoards", boardId: "x", toIndex: 0 },
+      { kind: "setBoardCompact", boardId: "x", compact: true },
       { kind: "renameList", listId: "x", title: "t" },
       { kind: "reorderLists", listId: "x", toIndex: 0 },
       { kind: "addItemsFromLines", text: "a", listId: "x" },

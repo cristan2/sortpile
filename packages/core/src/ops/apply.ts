@@ -89,6 +89,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.setSettings({ boardOrder, activeBoardId });
       return;
     }
+    case "setBoardCompact": {
+      tx.update("boards", {
+        ...tx.require("boards", op.boardId),
+        compact: op.compact,
+      });
+      return;
+    }
     case "reorderBoards": {
       tx.require("boards", op.boardId);
       tx.setSettings({

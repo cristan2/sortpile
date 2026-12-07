@@ -16,6 +16,15 @@
   6. Add plain CSS with custom properties, light and dark themes following `prefers-color-scheme` plus a setting, the system font stack, and no transitions.
   7. Add Playwright tests: create two Boards, switch, rename, delete; add, rename and delete Lists; undo a List delete; reload and see everything kept.
 - **Done when:**
-  - [ ] The Playwright tests above pass, and `npm run check` passes.
-  - [ ] No component imports `Storage` or calls `apply` directly.
+  - [x] The Playwright tests above pass, and `npm run check` passes.
+  - [x] No component imports `Storage` or calls `apply` directly.
 - **Notes:**
+  - The compact toggle is a new core operation, `setBoardCompact`, so it is undoable like any change to a Board (§9.1). Opening a Board and the theme are Settings changes outside the history (§9.2), stored with `write({ settings })`.
+  - The store is two layers: `Session` (plain TypeScript, tested in Vitest with `MemoryStorage`) and `AppStore` (runes), because Vitest doesn't compile runes. Later UI state that needs storing goes into `Session` first.
+  - Components build `Operation` objects and pass them to `store.do`; the store has no method per operation, since operations are already plain data.
+  - Creating a Board from the UI also opens it; the `createBoard` operation opens only the first Board.
+  - The theme setting sits in the boards menu until a settings panel exists.
+  - Errors: an impossible operation or a failed write shows a dismissable banner, and a failed `load` shows `StartupError` instead of the app. After a failed write the screen stays ahead of the store, with no retry.
+  - Not done: the About panel's persistence notice (§11.2), which belongs with the About panel.
+  - Open: undo can change a Board that isn't open (e.g. undoing a List delete after switching Boards), with nothing on screen showing it.
+  - Menus are plain panels of buttons reached with Tab, not ARIA menus with arrow keys.
