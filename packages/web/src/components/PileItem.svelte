@@ -39,7 +39,7 @@
   }
 
   /** Forgets a question that was left unanswered when the menu closed. */
-  function reset(): () => void {
+  function clearConfirmOnClose(): () => void {
     return () => (confirming = null);
   }
 
@@ -63,7 +63,7 @@
   <Menu label="Item menu: {title}" align="end">
     {#snippet trigger()}⋯{/snippet}
     {#snippet children(close)}
-      <div {@attach reset}>
+      <div {@attach clearConfirmOnClose}>
         {#if confirming === null}
           <button class="plain danger" onclick={() => askDelete(close)}>
             Delete item

@@ -26,12 +26,10 @@
   } = $props();
 
   const store = getStore();
-  const unplaced = $derived(
-    pile.items.filter((item) => !placed.has(item.id)).length,
+  const unplacedItems = $derived(
+    pile.items.filter((item) => !placed.has(item.id)),
   );
-  const shown = $derived(
-    showPlaced ? pile.items : pile.items.filter((item) => !placed.has(item.id)),
-  );
+  const shown = $derived(showPlaced ? pile.items : unplacedItems);
 
   let section: HTMLElement | undefined = $state();
   let itemList: HTMLUListElement | undefined = $state();
@@ -66,7 +64,7 @@
     <span class="name">{pile.name}</span>
     <span class="counts">
       {pile.items.length}
-      {pile.items.length === 1 ? "item" : "items"} · {unplaced} unplaced
+      {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
     </span>
   </button>
   {#if open}

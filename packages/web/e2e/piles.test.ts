@@ -120,9 +120,12 @@ test("collapses the panel, and a reload keeps it collapsed and the order of a pa
   const all = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"];
   await expect(rowTitles(page)).toHaveText(all);
 
+  await showPlaced(page).check();
   await page.getByRole("button", { name: "Hide piles" }).click();
   await expect(rows(page)).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: "Show piles" }).click();
+  // Off by default (§7.2).
+  await expect(showPlaced(page)).not.toBeChecked();
   await expect(rowTitles(page)).toHaveText(all);
 });
