@@ -135,7 +135,7 @@ Every provider returns the same `Preview` shape plus `providerTags`.
 
 | Kind | How | Pile order | Notes |
 |---|---|---|---|
-| `steam-wishlist` | Server: `IWishlistService/GetWishlist/v1?steamid=` (no key) | `priority` | The profile identifier is resolved as in steam-wishlist-demos' `resolve_steam_id` (steamID64, `/profiles/` URL, vanity URL or name; vanity resolution needs `STEAM_API_KEY`). Wishlist user tags are used if an endpoint exposes them (spike T2) |
+| `steam-wishlist` | Server: `IWishlistService/GetWishlist/v1?steamid=` (no key) | `priority`; unranked games (`priority` 0) last, oldest first | The profile identifier is resolved as in steam-wishlist-demos' `resolve_steam_id` (steamID64, `/profiles/` URL, vanity URL or name; vanity resolution needs `STEAM_API_KEY`). Wishlist categories (the user's own tags) are not imported: Steam doesn't show them without the owner's sign-in (T2) |
 | `steam-library` | Server: `IPlayerService/GetOwnedGames/v1` (needs `STEAM_API_KEY`, public game details) | delivery order | Private profile → a clear error |
 | `letterboxd-zip` | Browser: the user uploads the Letterboxd export ZIP, which is unzipped and parsed client-side. The user picks `watchlist.csv` and/or files from `lists/`, and each choice becomes its own Source | list `Position`, otherwise row order | Columns `Name, Year, Letterboxd URI` (and `Position` in lists). Preview "Name (Year)" from the row. TMDB catalog entry only by the exact rule in §5.5 |
 | `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile) | delivery order | 50 per page |

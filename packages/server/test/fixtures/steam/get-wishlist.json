@@ -1,0 +1,31 @@
+{
+  "response": {
+    "items": [
+      {
+        "appid": 620,
+        "priority": 2,
+        "date_added": 1600000000
+      },
+      {
+        "appid": 413150,
+        "priority": 0,
+        "date_added": 1610000000
+      },
+      {
+        "appid": 1145350,
+        "priority": 1,
+        "date_added": 1720000000
+      },
+      {
+        "appid": 1145360,
+        "priority": 3,
+        "date_added": 1650000000
+      },
+      {
+        "appid": 99999999,
+        "priority": 0,
+        "date_added": 1660000000
+      }
+    ]
+  }
+}
