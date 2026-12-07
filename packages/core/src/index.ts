@@ -8,5 +8,4 @@ export * from "./model/item.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";
 export { apply, type ApplyResult } from "./ops/apply.ts";
-export { MAX_NAME_LENGTH, removeItemIfInNoPile } from "./ops/helpers.ts";
-export { Transaction } from "./ops/transaction.ts";
+export { MAX_NAME_LENGTH } from "./ops/helpers.ts";

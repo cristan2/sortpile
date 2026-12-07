@@ -67,7 +67,10 @@ export type Operation =
 /** The previous value of every record an operation changed: `null` for one that didn't exist. */
 export type RestorePatch = {
   readonly [C in Collection]?: Readonly<Record<Id, RecordOf<C> | null>>;
-} & { readonly settings?: Settings };
+} & {
+  /** Only the Settings fields the operation changed. */
+  readonly settings?: Partial<Settings>;
+};
 
 /**
  * Puts records back as they were. `apply` returns one as the inverse of every operation,

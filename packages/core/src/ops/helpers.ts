@@ -61,30 +61,63 @@ export function removeCard(tx: Transaction, card: Card): void {
   tx.remove("cards", card.id);
 }
 
-/** Deletes an Item, its Cards on every Board, and its place in every Source's Pile. */
-export function removeItem(tx: Transaction, itemId: Id): void {
-  tx.require("items", itemId);
+/**
+ * Deletes Items, their Cards on every Board, and their places in every Source's Pile.
+ * One pass over the Cards, Lists and Sources however many Items go, so a refresh or a Source delete
+ * that drops thousands of Items stays linear.
+ */
+export function removeItems(tx: Transaction, itemIds: ReadonlySet<Id>): void {
+  if (itemIds.size === 0) return;
+  for (const itemId of itemIds) tx.require("items", itemId);
+  const cardIds = new Set<Id>();
   for (const card of tx.all("cards"))
-    if (card.itemId === itemId) removeCard(tx, card);
+    if (itemIds.has(card.itemId)) cardIds.add(card.id);
+  if (cardIds.size > 0) {
+    for (const list of tx.all("lists")) {
+      if (list.cardIds.some((id) => cardIds.has(id))) {
+        tx.update("lists", {
+          ...list,
+          cardIds: list.cardIds.filter((id) => !cardIds.has(id)),
+        });
+      }
+    }
+    for (const cardId of cardIds) tx.remove("cards", cardId);
+  }
   for (const source of tx.all("sources")) {
-    if (source.itemIds.includes(itemId)) {
+    if (source.itemIds.some((id) => itemIds.has(id))) {
       tx.update("sources", {
         ...source,
-        itemIds: without(source.itemIds, itemId),
+        itemIds: source.itemIds.filter((id) => !itemIds.has(id)),
       });
     }
   }
-  tx.remove("items", itemId);
+  for (const itemId of itemIds) tx.remove("items", itemId);
 }
 
 /**
- * §2's last rule: an Item in no Pile (no origins, not in My pile) is deleted, with its Cards.
- * Every operation that removes origins or takes an Item out of My pile calls this.
- * Returns whether the Item was deleted.
+ * §2's last rule: of the given Items, those in no Pile (no origins, not in My pile) are deleted, with
+ * their Cards. Every operation that removes origins or takes Items out of My pile calls this once,
+ * with all the Items it touched. Returns the ids deleted.
  */
-export function removeItemIfInNoPile(tx: Transaction, itemId: Id): boolean {
-  const item = tx.require("items", itemId);
-  if (item.inMyPile || item.origins.length > 0) return false;
-  removeItem(tx, itemId);
-  return true;
+export function removeItemsInNoPile(
+  tx: Transaction,
+  itemIds: Iterable<Id>,
+): Set<Id> {
+  const doomed = new Set<Id>();
+  for (const itemId of itemIds) {
+    const item = tx.require("items", itemId);
+    if (!item.inMyPile && item.origins.length === 0) doomed.add(itemId);
+  }
+  removeItems(tx, doomed);
+  return doomed;
+}
+
+/** A copy of an object without some of its keys. */
+export function omit<T extends object, K extends keyof T>(
+  value: T,
+  ...keys: K[]
+): Omit<T, K> {
+  const copy: Partial<T> = { ...value };
+  for (const key of keys) delete copy[key];
+  return copy as Omit<T, K>;
 }

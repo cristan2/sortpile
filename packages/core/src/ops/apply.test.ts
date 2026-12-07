@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
+import { metadataUrl } from "../model/item.ts";
 import { emptyState, type State } from "../model/state.ts";
 import type { Id, Item, Source } from "../model/types.ts";
 import { apply } from "./apply.ts";
 import { OperationError } from "./errors.ts";
-import { MAX_NAME_LENGTH, removeItemIfInNoPile } from "./helpers.ts";
+import { MAX_NAME_LENGTH, removeItemsInNoPile } from "./helpers.ts";
 import type { Operation } from "./operation.ts";
 import { Transaction } from "./transaction.ts";
 
@@ -194,6 +195,35 @@ describe("Boards", () => {
       run(f.get(), { kind: "reorderBoards", boardId: third, toIndex: -5 }).state
         .settings.boardOrder,
     ).toEqual([third, f.board, f.other]);
+  });
+
+  it("undo restores only the Settings fields the operation changed", () => {
+    const f = fixture();
+    const [third] = f.step({ kind: "createBoard", name: "Third" }) as [Id];
+    const result = apply(
+      f.get(),
+      { kind: "reorderBoards", boardId: third, toIndex: 0 },
+      ctx,
+    );
+    expect(result.inverse.patch.settings).toEqual({
+      boardOrder: [f.board, f.other, third],
+    });
+    // Settings changed outside operations after it (theme, panel, active Board) survive its undo.
+    const later: State = {
+      ...result.state,
+      settings: {
+        ...result.state.settings,
+        theme: "dark",
+        pilesPanelOpen: false,
+        openPileId: "my-pile",
+        activeBoardId: third,
+      },
+    };
+    const undone = apply(later, result.inverse, ctx).state;
+    expect(undone.settings).toEqual({
+      ...later.settings,
+      boardOrder: [f.board, f.other, third],
+    });
   });
 
   it(`rejects names over ${MAX_NAME_LENGTH} characters`, () => {
@@ -520,6 +550,62 @@ describe("Items", () => {
     expect("text" in url.state.items[item]!).toBe(false);
   });
 
+  it("editItem drops what was read from the old content", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://store.steampowered.com/app/1/",
+    }) as [Id];
+    const read: State = {
+      ...f.get(),
+      items: {
+        ...f.get().items,
+        [item]: {
+          ...f.get().items[item]!,
+          metadataMode: "custom",
+          customMetadataUrl: "https://www.igdb.com/games/x",
+          preview: { title: "X", site: "Steam", fetchedAt: 1 },
+          manualPreview: { title: "Mine" },
+          catalogEntry: { catalog: "igdb", id: "7", url: "https://igdb/x" },
+          userTags: ["coop"],
+        },
+      },
+    };
+    const moved = run(read, {
+      kind: "editItem",
+      itemId: item,
+      targetUrl: "https://store.steampowered.com/app/2/",
+    }).state.items[item]!;
+    expect(moved).toMatchObject({
+      metadataMode: "custom",
+      customMetadataUrl: "https://www.igdb.com/games/x",
+      manualPreview: { title: "Mine" },
+      userTags: ["coop"],
+    });
+    expect(moved.preview).toBeUndefined();
+    expect(moved.catalogEntry).toBeUndefined();
+    const text = run(read, { kind: "editItem", itemId: item, text: "X" }).state
+      .items[item]!;
+    expect(text.metadataMode).toBe("target");
+    expect(text.customMetadataUrl).toBeUndefined();
+    expect(metadataUrl(text)).toBeUndefined();
+    expect(text.manualPreview).toEqual({ title: "Mine" });
+  });
+
+  it("editItem refuses a Target URL that is not http(s)", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "editItem", itemId: item, targetUrl: "not a url" },
+          ctx,
+        ),
+      "invalid",
+    );
+  });
+
   it("editItem refuses text and a Target URL together", () => {
     const f = fixture();
     const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];
@@ -551,7 +637,7 @@ describe("Items", () => {
   });
 });
 
-describe("removeItemIfInNoPile (§2)", () => {
+describe("removeItemsInNoPile (§2)", () => {
   it("deletes an Item in no Pile, with its Cards, and keeps one still in a Pile", () => {
     const f = fixture();
     const [a, b] = f.step({
@@ -575,8 +661,7 @@ describe("removeItemIfInNoPile (§2)", () => {
       },
       ctx,
     );
-    expect(removeItemIfInNoPile(tx, a)).toBe(true);
-    expect(removeItemIfInNoPile(tx, b)).toBe(false);
+    expect(removeItemsInNoPile(tx, [a, b])).toEqual(new Set([a]));
     const next = tx.finish().state;
     expectConsistent(next);
     expect(Object.keys(next.items)).toEqual([b]);
@@ -594,6 +679,50 @@ describe("apply", () => {
     );
     expect(state.boards).toBe(f.state.boards);
     expect(state.lists[f.l2]).toBe(f.state.lists[f.l2]);
+  });
+
+  it("reports an operation that changes nothing, with an empty inverse", () => {
+    const f = fixture();
+    const ids = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+    });
+    const noOps: Operation[] = [
+      { kind: "addItemsFromLines", text: " \n " },
+      { kind: "moveCard", cardId: ids[2]!, toListId: f.l1, toIndex: 0 },
+      { kind: "placeItem", itemId: ids[1]!, listId: f.l1, index: 1 },
+      { kind: "renameList", listId: f.l1, title: "L1" },
+      { kind: "editItem", itemId: ids[0]!, text: "a" },
+      { kind: "editItem", itemId: ids[0]! },
+      { kind: "reorderBoards", boardId: f.board, toIndex: 0 },
+    ];
+    for (const op of noOps) {
+      const result = apply(f.get(), op, ctx);
+      expect(result.changed).toBe(false);
+      expect(result.state).toEqual(f.get());
+      expect(result.inverse.patch).toEqual({});
+    }
+    expect(
+      apply(f.get(), { kind: "renameList", listId: f.l1, title: "x" }, ctx)
+        .changed,
+    ).toBe(true);
+  });
+
+  it("stamps every record of one operation with the same time", () => {
+    const f = fixture();
+    const { state, createdIds } = apply(
+      f.get(),
+      { kind: "addItemsFromLines", text: "a\nb", listId: f.l1 },
+      ctx,
+    );
+    const times = new Set([
+      ...createdIds.map(
+        (id) => (state.items[id] ?? state.cards[id])!.createdAt,
+      ),
+      state.lists[f.l1]!.updatedAt,
+    ]);
+    expect(times.size).toBe(1);
   });
 
   it("refuses a new id that is already in use", () => {

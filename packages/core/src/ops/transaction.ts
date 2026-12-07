@@ -1,8 +1,8 @@
 import type { Context } from "../model/ids.ts";
 import type { Collection, RecordOf, State } from "../model/state.ts";
-import type { Id, Settings } from "../model/types.ts";
+import type { Id, Settings, Timestamp } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
-import type { RestoreOperation } from "./operation.ts";
+import type { RestoreOperation, RestorePatch } from "./operation.ts";
 
 const singular: Record<Collection, string> = {
   boards: "Board",
@@ -14,23 +14,45 @@ const singular: Record<Collection, string> = {
 
 type Maps = { -readonly [C in Collection]: Record<Id, RecordOf<C>> };
 type Previous = { [C in Collection]: Record<Id, RecordOf<C> | null> };
+type MutableSettings = { -readonly [K in keyof Settings]: Settings[K] };
+
+/** Equal values, comparing arrays element by element (`cardIds`, `boardOrder`, …) and anything else by identity. */
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
+    return false;
+  return a.every((value, index) => value === b[index]);
+}
+
+/** Whether two versions of a record differ only in `updatedAt`. */
+function sameRecord(a: object, b: object): boolean {
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  keys.delete("updatedAt");
+  for (const key of keys) if (!sameValue(left[key], right[key])) return false;
+  return true;
+}
 
 /**
- * Copy-on-write changes to a State. It remembers the first previous value of every record it touches,
- * which becomes the inverse. A collection's map is copied once, on its first write; untouched records
- * keep their identity, so the result is cheap and the old state is never mutated.
+ * Copy-on-write changes to a State. It remembers the first previous value of every record, and of every
+ * Settings field, that it touches: that becomes the inverse. A collection's map is copied once, on its
+ * first write; untouched records keep their identity, so the old state is never mutated.
  */
 export class Transaction {
   readonly ctx: Context;
+  /** The time of this operation: every record it creates or changes gets the same timestamp. */
+  readonly now: Timestamp;
   readonly #base: State;
   readonly #maps: Partial<Maps> = {};
   readonly #previous: Partial<Previous> = {};
   #settings: Settings;
-  #settingsChanged = false;
+  readonly #previousSettings: Partial<MutableSettings> = {};
 
   constructor(base: State, ctx: Context) {
     this.#base = base;
     this.ctx = ctx;
+    this.now = ctx.now();
     this.#settings = base.settings;
   }
 
@@ -97,9 +119,11 @@ export class Transaction {
     this.#write(collection, record.id)[record.id] = record;
   }
 
-  /** Stores a changed copy of a record and stamps its `updatedAt`. */
+  /** Stores a changed copy of a record and stamps its `updatedAt`. A copy with no change is ignored. */
   update<C extends Collection>(collection: C, record: RecordOf<C>): void {
-    this.put(collection, { ...record, updatedAt: this.ctx.now() });
+    const current = this.get(collection, record.id);
+    if (current !== undefined && sameRecord(current, record)) return;
+    this.put(collection, { ...record, updatedAt: this.now });
   }
 
   remove(collection: Collection, id: Id): void {
@@ -110,9 +134,20 @@ export class Transaction {
     return this.#settings;
   }
 
-  set settings(settings: Settings) {
-    this.#settings = settings;
-    this.#settingsChanged = true;
+  /**
+   * Changes some Settings fields. Only those are recorded, so undoing an operation restores the fields
+   * it changed and leaves the rest (the theme, the open Pile, …) as they are by then.
+   */
+  setSettings(changes: Partial<Settings>): void {
+    const next: MutableSettings = { ...this.#settings };
+    const previous = this.#previousSettings as Record<string, unknown>;
+    for (const key of Object.keys(changes) as (keyof Settings)[]) {
+      const value = changes[key];
+      if (value === undefined || sameValue(value, next[key])) continue;
+      if (!Object.hasOwn(previous, key)) previous[key] = next[key];
+      (next as Record<string, unknown>)[key] = value;
+    }
+    this.#settings = next;
   }
 
   /** The new state, and the operation that restores the old one. */
@@ -122,10 +157,19 @@ export class Transaction {
       ...this.#maps,
       settings: this.#settings,
     };
-    const patch = {
+    const patch: RestorePatch = {
       ...this.#previous,
-      ...(this.#settingsChanged ? { settings: this.#base.settings } : {}),
+      ...(Object.keys(this.#previousSettings).length > 0
+        ? { settings: this.#previousSettings }
+        : {}),
     };
     return { state, inverse: { kind: "restore", patch } };
   }
+}
+
+/** Whether a restore patch changes nothing. */
+export function isEmptyPatch(patch: RestorePatch): boolean {
+  return Object.values(patch).every(
+    (part) => part === undefined || Object.keys(part).length === 0,
+  );
 }

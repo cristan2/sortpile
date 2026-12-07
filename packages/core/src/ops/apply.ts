@@ -1,5 +1,5 @@
 import type { Context } from "../model/ids.ts";
-import { parseLines } from "../model/item.ts";
+import { isUrl, parseLines } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import type { Card, Id, Item, ItemContent, List } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
@@ -9,12 +9,13 @@ import {
   clampIndex,
   insertAt,
   moveTo,
+  omit,
   removeCard,
-  removeItem,
+  removeItems,
   without,
 } from "./helpers.ts";
 import type { Operation, RestoreOperation, RestorePatch } from "./operation.ts";
-import { Transaction } from "./transaction.ts";
+import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
   /** The new state. The given state is never mutated. */
@@ -23,6 +24,8 @@ export interface ApplyResult {
   readonly inverse: RestoreOperation;
   /** The ids of the records the operation created, in order: new Boards, Lists, Items, then Cards. */
   readonly createdIds: readonly Id[];
+  /** False when the operation changed nothing (e.g. a Card dropped where it was), so undo can skip it. */
+  readonly changed: boolean;
 }
 
 /**
@@ -33,11 +36,17 @@ export function apply(state: State, op: Operation, ctx: Context): ApplyResult {
   const tx = new Transaction(state, ctx);
   const createdIds: Id[] = [];
   run(tx, op, createdIds);
-  return { ...tx.finish(), createdIds };
+  const { state: next, inverse } = tx.finish();
+  return {
+    state: next,
+    inverse,
+    createdIds,
+    changed: !isEmptyPatch(inverse.patch),
+  };
 }
 
 function run(tx: Transaction, op: Operation, created: Id[]): void {
-  const now = tx.ctx.now();
+  const now = tx.now;
   switch (op.kind) {
     case "createBoard": {
       checkName(op.name, "A Board name");
@@ -52,11 +61,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         filter: null,
         sort: null,
       });
-      tx.settings = {
-        ...tx.settings,
+      tx.setSettings({
         boardOrder: [...tx.settings.boardOrder, id],
         activeBoardId: tx.settings.activeBoardId ?? id,
-      };
+      });
       created.push(id);
       return;
     }
@@ -78,15 +86,14 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         tx.settings.activeBoardId === board.id
           ? (boardOrder[0] ?? null)
           : tx.settings.activeBoardId;
-      tx.settings = { ...tx.settings, boardOrder, activeBoardId };
+      tx.setSettings({ boardOrder, activeBoardId });
       return;
     }
     case "reorderBoards": {
       tx.require("boards", op.boardId);
-      tx.settings = {
-        ...tx.settings,
+      tx.setSettings({
         boardOrder: moveTo(tx.settings.boardOrder, op.boardId, op.toIndex),
-      };
+      });
       return;
     }
     case "addList": {
@@ -217,16 +224,22 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
           "An Item has text or a Target URL, not both.",
         );
       }
-      if (op.text === undefined && op.targetUrl === undefined) return;
-      const content: ItemContent =
-        op.text !== undefined
-          ? { text: op.text }
-          : { targetUrl: op.targetUrl! };
+      let content: ItemContent;
+      if (op.text !== undefined) content = { text: op.text };
+      else if (op.targetUrl !== undefined) {
+        if (!isUrl(op.targetUrl)) {
+          throw new OperationError(
+            "invalid",
+            "A Target URL starts with http:// or https://.",
+          );
+        }
+        content = { targetUrl: op.targetUrl };
+      } else return;
       tx.update("items", withContent(item, content));
       return;
     }
     case "deleteItem": {
-      removeItem(tx, op.itemId);
+      removeItems(tx, new Set([op.itemId]));
       return;
     }
     case "restore": {
@@ -302,11 +315,35 @@ function editCard(
   };
 }
 
+/**
+ * The Item with new content. When the content really changes, what was read from the old one goes:
+ * the fetched preview and the catalog entry (both belong to the old URL), and for a Plain-text Item
+ * also the custom Metadata URL. The hand-typed `manualPreview` and the tags stay.
+ */
 function withContent(item: Item, content: ItemContent): Item {
-  const next: Partial<Record<"text" | "targetUrl", string>> = { ...item };
-  delete next.text;
-  delete next.targetUrl;
-  return { ...(next as Omit<Item, "text" | "targetUrl">), ...content } as Item;
+  if (item.text === content.text && item.targetUrl === content.targetUrl)
+    return item;
+  const kept = omit(
+    item,
+    "text",
+    "targetUrl",
+    "preview",
+    "catalogEntry",
+    "customMetadataUrl",
+  );
+  if (content.text !== undefined)
+    return { ...kept, metadataMode: "target", text: content.text };
+  // A URL Item keeps the custom Metadata URL the user typed; a catalog mode falls back to the Target URL.
+  const custom = item.customMetadataUrl;
+  return {
+    ...kept,
+    metadataMode:
+      item.metadataMode === "custom" && custom !== undefined
+        ? "custom"
+        : "target",
+    ...(custom === undefined ? {} : { customMetadataUrl: custom }),
+    targetUrl: content.targetUrl,
+  };
 }
 
 function restore(tx: Transaction, patch: RestorePatch): void {
@@ -324,5 +361,5 @@ function restore(tx: Transaction, patch: RestorePatch): void {
       else tx.put(collection, record);
     }
   }
-  if (patch.settings !== undefined) tx.settings = patch.settings;
+  if (patch.settings !== undefined) tx.setSettings(patch.settings);
 }
