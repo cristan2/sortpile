@@ -1,15 +1,17 @@
-import type { Collection } from "../model/state.ts";
+import {
+  collections,
+  type Collection,
+  type CollectionMaps,
+  type RecordOf,
+} from "../model/state.ts";
 import type { Id, Settings } from "../model/types.ts";
 import type { ApplyResult } from "../ops/apply.ts";
+import type { RestorePatch } from "../ops/operation.ts";
 import type { Changes } from "./storage.ts";
 
-export const collections: readonly Collection[] = [
-  "boards",
-  "lists",
-  "cards",
-  "items",
-  "sources",
-];
+type Records<C extends Collection = Collection> = {
+  [K in C]?: Readonly<Record<Id, RecordOf<K> | null>>;
+};
 
 /**
  * What to write after `apply`: the records and Settings fields it touched, which its inverse names, with
@@ -19,26 +21,33 @@ export function changesOf({
   state,
   inverse,
 }: Pick<ApplyResult, "state" | "inverse">): Changes {
-  const changes: Record<string, Record<string, unknown>> = {};
-  for (const collection of collections) {
-    const touched = inverse.patch[collection];
-    if (touched === undefined) continue;
-    const records: Readonly<Record<Id, unknown>> = state[collection];
-    changes[collection] = Object.fromEntries(
-      Object.keys(touched).map((id) => [
-        id,
-        Object.hasOwn(records, id) ? records[id] : null,
-      ]),
-    );
-  }
-  const { settings } = inverse.patch;
-  if (settings !== undefined) {
-    changes["settings"] = Object.fromEntries(
-      (Object.keys(settings) as (keyof Settings)[]).map((key) => [
-        key,
-        state.settings[key],
-      ]),
-    );
-  }
-  return changes as Changes;
+  const records: Records = {};
+  for (const collection of collections)
+    addTouched(records, collection, state, inverse.patch);
+  const touched = inverse.patch.settings;
+  if (touched === undefined) return records;
+  const settings: { -readonly [K in keyof Settings]?: Settings[K] } = {};
+  const copy = <K extends keyof Settings>(key: K) => {
+    settings[key] = state.settings[key];
+  };
+  // The cast is needed: `Object.keys` is typed as `string[]`.
+  (Object.keys(touched) as (keyof Settings)[]).forEach(copy);
+  return { ...records, settings };
+}
+
+function addTouched<C extends Collection>(
+  records: Records<C>,
+  collection: C,
+  state: CollectionMaps<C>,
+  patch: RestorePatch,
+): void {
+  const touched = patch[collection];
+  if (touched === undefined) return;
+  const current = state[collection];
+  records[collection] = Object.fromEntries(
+    Object.keys(touched).map((id) => [
+      id,
+      Object.hasOwn(current, id) ? current[id]! : null,
+    ]),
+  );
 }

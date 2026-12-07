@@ -9,5 +9,8 @@ if (target === null) throw new Error("index.html has no #app element.");
 
 mount(App, { target });
 
-// B4a loads the data and writes each operation through this storage.
-void IndexedDbStorage.open().then(requestPersistence);
+/** The app's one storage. B4a loads the data from it and writes each operation through it. */
+export const storage = IndexedDbStorage.open();
+storage.then(requestPersistence).catch((error: unknown) => {
+  console.error("sortpile could not set up its storage.", error);
+});

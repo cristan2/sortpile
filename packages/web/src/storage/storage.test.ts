@@ -8,7 +8,6 @@ import {
   NewerSchemaError,
   sequentialIds,
   type Context,
-  type MemoryDisk,
   type Operation,
   type Schema,
   type State,
@@ -30,7 +29,7 @@ const backends: [string, Backend][] = [
   [
     "MemoryStorage",
     () => {
-      let disk: MemoryDisk | undefined;
+      let disk: ConstructorParameters<typeof MemoryStorage>[1];
       return async (schema = currentSchema) => {
         disk ??= { schemaVersion: schema.version, state: emptyState() };
         return new MemoryStorage(schema, disk);
@@ -103,6 +102,24 @@ describe.each(backends)("%s", (_name, backend) => {
       theme: "dark",
       pilesPanelOpen: false,
     });
+  });
+
+  it("stores nothing of a write that fails", async () => {
+    const storage = await backend()();
+    const s = session(storage);
+    const { boardId } = fill(s);
+    await s.flush();
+    const board = s.state.boards[boardId]!;
+
+    await expect(
+      storage.write({
+        boards: {
+          [boardId]: { ...board, name: "Changed" },
+          bad: { ...board, id: "bad", name: (() => "") as never },
+        },
+      }),
+    ).rejects.toThrow();
+    expect(await storage.load()).toEqual(s.state);
   });
 
   it("replaces all data", async () => {
@@ -181,24 +198,6 @@ describe("IndexedDbStorage", () => {
     ]);
     expect(remove.mock.calls).toEqual([[cardId]]);
     expect(clear).not.toHaveBeenCalled();
-  });
-
-  it("stores nothing of a write that fails", async () => {
-    const storage = await IndexedDbStorage.open(newDatabase());
-    const s = session(storage);
-    const { boardId } = fill(s);
-    await s.flush();
-    const board = s.state.boards[boardId]!;
-
-    await expect(
-      storage.write({
-        boards: {
-          [boardId]: { ...board, name: "Changed" },
-          bad: { ...board, id: "bad", name: (() => "") as never },
-        },
-      }),
-    ).rejects.toThrow();
-    expect(await storage.load()).toEqual(s.state);
   });
 });
 

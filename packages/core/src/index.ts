@@ -12,4 +12,4 @@ export { MAX_NAME_LENGTH } from "./ops/helpers.ts";
 export type { Changes, Storage } from "./storage/storage.ts";
 export { changesOf } from "./storage/changes.ts";
 export * from "./storage/schema.ts";
-export { MemoryStorage, type MemoryDisk } from "./storage/memory.ts";
+export { MemoryStorage } from "./storage/memory.ts";

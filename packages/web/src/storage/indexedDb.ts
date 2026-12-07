@@ -1,8 +1,12 @@
 import {
+  collections,
   currentSchema,
   defaultSettings,
   migrate,
   type Changes,
+  type Collection,
+  type Id,
+  type RecordOf,
   type Schema,
   type Settings,
   type State,
@@ -19,13 +23,11 @@ export const DATABASE_NAME = "sortpile";
  */
 const DATABASE_VERSION = 1;
 
-/** One object store per record type, keyed by id. */
-const recordStores = ["boards", "lists", "cards", "items", "sources"] as const;
-
 /** Single values under their own keys: `schemaVersion`, `settings`, `persisted`. */
 const META = "meta";
 
-const allStores = [...recordStores, META];
+/** One object store per record type, keyed by id, and `meta`. */
+const allStores: string[] = [...collections, META];
 
 type WriteTransaction = IDBPTransaction<unknown, string[], "readwrite">;
 
@@ -54,11 +56,22 @@ export class IndexedDbStorage implements Storage {
     const db = await openDB(name, DATABASE_VERSION, {
       upgrade(db, oldVersion, _newVersion, transaction) {
         if (oldVersion > 0) return;
-        for (const store of recordStores)
+        for (const store of collections)
           db.createObjectStore(store, { keyPath: "id" });
         db.createObjectStore(META);
         // A new database holds data of the current shape.
-        void transaction.objectStore(META).put(schema.version, "schemaVersion");
+        queue(
+          transaction.objectStore(META).put(schema.version, "schemaVersion"),
+        );
+      },
+      blocked() {
+        console.warn(
+          "Waiting for other tabs of sortpile to close the database.",
+        );
+      },
+      // A newer version of the app, in another tab, is waiting to upgrade: let it.
+      blocking() {
+        db.close();
       },
     });
     return new IndexedDbStorage(db, schema);
@@ -72,46 +85,59 @@ export class IndexedDbStorage implements Storage {
     this.#db.close();
   }
 
-  /** Reads, and migrates when needed, in one transaction, so no write can come in between. */
+  /**
+   * Reads, and migrates when needed, in one transaction, so no write can come in between.
+   * Every database gets its `schemaVersion` when it is created, so one without it is corrupt:
+   * `load` rejects and leaves the data as it is.
+   */
   async load(): Promise<State> {
-    let state: State | undefined;
-    await this.#transact(allStores, async (tx) => {
+    return this.#transact(allStores, async (tx) => {
       const meta = tx.objectStore(META);
-      const [version, settings, ...records] = await Promise.all([
-        meta.get("schemaVersion") as Promise<number>,
-        meta.get("settings") as Promise<Settings | undefined>,
-        ...recordStores.map(
-          (store) =>
-            tx.objectStore(store).getAll() as Promise<{ id: string }[]>,
-        ),
-      ]);
-      let data = {
-        ...Object.fromEntries(
-          recordStores.map((store, i) => [
-            store,
-            Object.fromEntries(records[i]!.map((r) => [r.id, r])),
-          ]),
-        ),
+      const readAll = async <C extends Collection>(
+        collection: C,
+      ): Promise<Record<Id, RecordOf<C>>> => {
+        const records: RecordOf<C>[] = await tx
+          .objectStore(collection)
+          .getAll();
+        return Object.fromEntries(records.map((r) => [r.id, r]));
+      };
+      const [version, settings, boards, lists, cards, items, sources] =
+        await Promise.all([
+          meta.get("schemaVersion") as Promise<number | undefined>,
+          meta.get("settings") as Promise<Settings | undefined>,
+          readAll("boards"),
+          readAll("lists"),
+          readAll("cards"),
+          readAll("items"),
+          readAll("sources"),
+        ]);
+      if (version === undefined)
+        throw new Error("The stored data has no schemaVersion.");
+      const data: StoredData = {
+        boards,
+        lists,
+        cards,
+        items,
+        sources,
         settings: settings ?? defaultSettings,
-      } as unknown as StoredData;
-      if (version !== this.#schema.version) {
-        data = migrate(data, version, this.#schema);
-        this.#putAll(tx, data as State);
-      }
-      state = data as State;
+      };
+      // The casts are needed: only the version and the migrations say that the data has today's shape.
+      if (version === this.#schema.version) return data as State;
+      const migrated = migrate(data, version, this.#schema) as State;
+      this.#putAll(tx, migrated);
+      return migrated;
     });
-    return state!;
   }
 
   async write(changes: Changes): Promise<void> {
     const { settings } = changes;
-    const touched: string[] = recordStores.filter(
+    const touched: string[] = collections.filter(
       (store) => changes[store] !== undefined,
     );
     if (settings !== undefined) touched.push(META);
     if (touched.length === 0) return;
     await this.#transact(touched, async (tx) => {
-      for (const store of recordStores) {
+      for (const store of collections) {
         for (const [id, record] of Object.entries(changes[store] ?? {})) {
           if (record === null) queue(tx.objectStore(store).delete(id));
           else queue(tx.objectStore(store).put(record));
@@ -142,7 +168,7 @@ export class IndexedDbStorage implements Storage {
 
   /** Replaces every record, the Settings and the `schemaVersion`. `persisted` is the browser's, and stays. */
   #putAll(tx: WriteTransaction, state: State): void {
-    for (const name of recordStores) {
+    for (const name of collections) {
       const store = tx.objectStore(name);
       queue(store.clear());
       for (const record of Object.values(state[name])) queue(store.put(record));
@@ -156,15 +182,16 @@ export class IndexedDbStorage implements Storage {
    * Runs `work` in one transaction and waits for the commit. When anything fails, nothing is stored.
    * `work` is called at once, so transactions run in the order of the calls.
    */
-  async #transact(
+  async #transact<T>(
     stores: string[],
-    work: (tx: WriteTransaction) => Promise<void>,
-  ): Promise<void> {
+    work: (tx: WriteTransaction) => Promise<T>,
+  ): Promise<T> {
     const tx = this.#db.transaction(stores, "readwrite");
     const done = tx.done;
     done.catch(() => {});
+    let result: T;
     try {
-      await work(tx);
+      result = await work(tx);
     } catch (error) {
       // A request that throws at once (an uncloneable value) leaves the transaction open.
       try {
@@ -175,5 +202,6 @@ export class IndexedDbStorage implements Storage {
       throw error;
     }
     await done;
+    return result;
   }
 }
