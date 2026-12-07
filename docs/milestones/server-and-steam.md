@@ -9,7 +9,7 @@ The server with its metadata cache, previews on Cards, Sources and their Piles, 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | T1 | [Server scaffold and metadata cache](../build-log/T1.md) | Server | Agent | S2 | Done |
-| T2 | [Spike: Steam GetItems and wishlist tags](../build-log/T2.md) | Server | Agent, Human review | S2 | In progress (step/T2-spike-steam-getitems-and) |
+| T2 | [Spike: Steam GetItems and wishlist tags](../build-log/T2.md) | Server | Agent, Human review | S2 | Done |
 | T3 | [Previews endpoint and the generic provider](../build-log/T3.md) | Server | Agent | T1 | Ready |
 | T4 | [Steam metadata provider](../build-log/T4.md) | Server | Agent | T2, T3 | Blocked |
 | T5 | [Sources and Piles](../build-log/T5.md) | Shared | Agent | B9, T3 | Blocked |
