@@ -107,6 +107,26 @@ describe("Backup", () => {
     expect(restored.settings.theme).toBe("dark");
   });
 
+  it("migrates a Backup that lacks a newer collection", () => {
+    const schema: Schema = {
+      version: 2,
+      migrations: [
+        { from: 1, to: 2, migrate: (data) => ({ ...data, sources: {} }) },
+      ],
+    };
+    const text = edited((file) => delete file.data.sources);
+    expect(fromBackup(text, schema).sources).toEqual({});
+  });
+
+  it("closes an open Pile that names no Source", () => {
+    const open = (id: string) =>
+      fromBackup(edited((f) => (f.data.settings.openPileId = id))).settings
+        .openPileId;
+    expect(open("gone")).toBeNull();
+    expect(open("s")).toBe("s");
+    expect(open("my-pile")).toBe("my-pile");
+  });
+
   it.each([
     ["not JSON", "# Games"],
     ["another JSON file", `{"name":"x"}`],

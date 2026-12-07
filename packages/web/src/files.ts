@@ -17,6 +17,9 @@ export function boardFileName(name: string, extension: string): string {
   return `${safe || "board"}.${extension}`;
 }
 
+/** How long a download's object URL is kept, for the browser to take the file. */
+const REVOKE_DELAY_MS = 10_000;
+
 /** Saves `text` as a file in the user's downloads. */
 export function download(fileName: string, text: string, type: string): void {
   const url = URL.createObjectURL(
@@ -25,7 +28,8 @@ export function download(fileName: string, text: string, type: string): void {
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;
+  document.body.append(link);
   link.click();
-  // Later, so that the browser has taken the file before its URL goes.
-  setTimeout(() => URL.revokeObjectURL(url));
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 }

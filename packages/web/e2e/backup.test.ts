@@ -120,15 +120,68 @@ for (const granted of [false, true]) {
     await page.addInitScript((answer) => {
       navigator.storage.persist = async () => answer;
     }, granted);
-    // The answer is asked once and stored, so start over with no data.
-    await page.evaluate(() => indexedDB.deleteDatabase("sortpile"));
+    // The answer is asked once and stored, so start over with no data, once the app has opened it.
+    await expect(empty(page)).toBeVisible();
+    await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          indexedDB.deleteDatabase("sortpile").onsuccess = resolve;
+        }),
+    );
     await page.reload();
-    await boardsMenu(page).click();
-    await page.getByRole("button", { name: "About" }).click();
     const about = page.getByRole("dialog", { name: "About sortpile" });
-    await expect(about).toContainText("Version");
     const notice = about.getByText("Download a backup regularly.");
-    if (granted) await expect(notice).toBeHidden();
-    else await expect(notice).toBeVisible();
+    // The panel reads the answer as it opens, which may be before it is stored: open it again.
+    await expect(async () => {
+      await page.keyboard.press("Escape");
+      await boardsMenu(page).click();
+      await page.getByRole("button", { name: "About" }).click();
+      await expect(about).toContainText("Version");
+      if (granted) await expect(notice).toBeHidden();
+      else await expect(notice).toBeVisible({ timeout: 1000 });
+    }).toPass();
   });
 }
+
+test("the Restore dialog stays while storing, then gives the focus back", async ({
+  page,
+}) => {
+  await createBoardWithList(page);
+  const backup = await downloadFrom(page, "Download backup");
+  await pickBackup(page, backup.name, backup.text);
+
+  // A transaction of our own, kept busy, so that the Restore has to wait for it.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const request = indexedDB.open("sortpile");
+      request.onsuccess = () => resolve(request.result);
+    });
+    const meta = db
+      .transaction(Array.from(db.objectStoreNames), "readwrite")
+      .objectStore("meta");
+    const hold = () => {
+      if (!("release" in window)) meta.get("settings").onsuccess = hold;
+    };
+    hold();
+  });
+
+  const dialog = page.getByRole("dialog", { name: "Restore backup" });
+  await dialog.getByRole("button", { name: "Replace all data" }).click();
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+
+  await page.evaluate(() => Object.assign(window, { release: true }));
+  await expect(dialog).toBeHidden();
+  await expect(boardsMenu(page)).toBeFocused();
+});
+
+test("closing About gives the focus back to the boards menu", async ({
+  page,
+}) => {
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "About" }).click();
+  await page.keyboard.press("Escape");
+  await expect(boardsMenu(page)).toBeFocused();
+});

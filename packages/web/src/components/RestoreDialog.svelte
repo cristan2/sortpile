@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BackupError, fromBackup, type State } from "@sortpile/core";
+  import { reasonOf } from "../errors.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
@@ -14,6 +15,8 @@
   let backup: State | null = $state.raw(null);
   let fileName = $state("");
   let problem = $state("");
+  /** The dialog can't be left while the data is stored, or a failure would go unseen. */
+  let storing = $state(false);
 
   export function pick(): void {
     input.click();
@@ -40,18 +43,30 @@
   }
 
   async function restore(data: State): Promise<void> {
-    // The button goes while the data is stored, so that it can't be pressed twice.
-    backup = null;
+    storing = true;
     try {
       await store.restore(data);
       dialog.close();
     } catch (error) {
       console.error("sortpile could not restore a backup.", error);
-      const reason = error instanceof Error ? ` (${error.message})` : "";
-      problem = `The backup could not be saved${reason}. Your data has not changed.`;
+      problem = `The backup could not be saved${reasonOf(error)}. Your data has not changed.`;
+      backup = null;
+    } finally {
+      storing = false;
     }
   }
+
+  /** Esc. Stopped at the key as well, since a browser may not let a second `cancel` be prevented. */
+  function holdOpen(event: Event): void {
+    if (storing) event.preventDefault();
+  }
 </script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Escape") holdOpen(event);
+  }}
+/>
 
 <input
   bind:this={input}
@@ -62,7 +77,7 @@
   onchange={read}
 />
 
-<dialog bind:this={dialog} aria-labelledby="restore-title">
+<dialog bind:this={dialog} aria-labelledby="restore-title" oncancel={holdOpen}>
   <h2 id="restore-title">Restore backup</h2>
   {#if problem !== ""}
     <p role="alert">{problem}</p>
@@ -74,12 +89,12 @@
   {/if}
   <div class="dialog-buttons">
     <!-- First, so that it has the focus when the dialog opens. -->
-    <button onclick={() => dialog.close()}>
+    <button disabled={storing} onclick={() => dialog.close()}>
       {problem === "" ? "Cancel" : "Close"}
     </button>
     {#if backup !== null}
       {@const data = backup}
-      <button class="danger" onclick={() => restore(data)}>
+      <button class="danger" disabled={storing} onclick={() => restore(data)}>
         Replace all data
       </button>
     {/if}

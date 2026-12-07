@@ -3,17 +3,13 @@
   import NoBoards from "./components/NoBoards.svelte";
   import TopBar from "./components/TopBar.svelte";
   import { historyShortcut } from "./keyboard.ts";
-  import { setPersisted, type Persisted } from "./state/persisted.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
-  let { store, persisted }: { store: AppStore; persisted: Persisted } =
-    $props();
+  let { store }: { store: AppStore } = $props();
   // The store is made once in main.ts and never replaced.
   // svelte-ignore state_referenced_locally
   setStore(store);
-  // svelte-ignore state_referenced_locally
-  setPersisted(persisted);
 
   const settings = $derived(store.state.settings);
   const board = $derived(

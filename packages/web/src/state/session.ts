@@ -12,6 +12,7 @@ import {
   type Storage,
   type Theme,
 } from "@sortpile/core";
+import { reasonOf } from "../errors.ts";
 
 /**
  * The running app's data: the State in a `History`, written through to `Storage` after every change
@@ -145,8 +146,7 @@ export class Session {
   #write(changes: Changes): void {
     this.#storage.write(changes).catch((error: unknown) => {
       // The screen is now ahead of what is stored, and a reload would lose the change.
-      const reason = error instanceof Error ? ` (${error.message})` : "";
-      this.#error = `A change could not be saved${reason}. Reloading shows what is stored.`;
+      this.#error = `A change could not be saved${reasonOf(error)}. Reloading shows what is stored.`;
       this.#onChange();
     });
   }

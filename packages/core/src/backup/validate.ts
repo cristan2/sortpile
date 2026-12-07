@@ -1,7 +1,12 @@
 import { isUrl } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import {
+  catalogs,
   itemTypes,
+  metadataModes,
+  MY_PILE_ID,
+  sourceKinds,
+  themes,
   type Board,
   type Card,
   type CatalogEntry,
@@ -13,7 +18,7 @@ import {
   type Settings,
   type Source,
 } from "../model/types.ts";
-import { BackupError } from "./errors.ts";
+import { damaged } from "./errors.ts";
 
 /**
  * Checks that a Backup's data, already migrated to today's schema, really has the shape of `State`.
@@ -25,7 +30,22 @@ export function checkState(data: unknown): State {
   // The cast is safe: `state` has checked every field.
   const checked = data as State;
   checkReferences(checked);
-  return checked;
+  return withOpenPile(checked);
+}
+
+/**
+ * Closes the open Pile when it names no Source. This only chooses what to show, so a stale one is
+ * no reason to refuse the Backup. (`originalSourceId` may name a deleted Source, §4.5.)
+ */
+function withOpenPile(state: State): State {
+  const { openPileId } = state.settings;
+  if (
+    openPileId === null ||
+    openPileId === MY_PILE_ID ||
+    Object.hasOwn(state.sources, openPileId)
+  )
+    return state;
+  return { ...state, settings: { ...state.settings, openPileId: null } };
 }
 
 /** Throws a `BackupError` naming `path` when the value is wrong. */
@@ -35,7 +55,7 @@ type Check = (value: unknown, path: string) => void;
 type Shape<T> = { readonly [K in keyof Required<T>]: Check };
 
 function fail(path: string): never {
-  throw new BackupError(`The backup is damaged: ${path} is not valid.`);
+  throw damaged(path);
 }
 
 const is =
@@ -50,7 +70,7 @@ const boolean = is((v) => typeof v === "boolean");
 const nothing = is((v) => v === null);
 const url = is((v) => typeof v === "string" && isUrl(v));
 
-const oneOf = (...allowed: string[]): Check =>
+const oneOf = (...allowed: readonly string[]): Check =>
   is((v) => allowed.includes(v as string));
 
 const optional =
@@ -97,7 +117,7 @@ const records =
 
 const entity = { id: string, createdAt: number, updatedAt: number };
 const ids = array(string);
-const catalog = oneOf("igdb", "tmdb");
+const catalog = oneOf(...catalogs);
 
 const board = object<Board>({
   ...entity,
@@ -129,7 +149,7 @@ const itemFields = object<Item>({
   ...entity,
   text: optional(string),
   targetUrl: optional(url),
-  metadataMode: oneOf("target", "catalog", "custom"),
+  metadataMode: oneOf(...metadataModes),
   customMetadataUrl: optional(string),
   type: optional(oneOf(...itemTypes)),
   preview: optional(
@@ -178,15 +198,7 @@ const stringValues: Check = (value, path) => {
 
 const source = object<Source>({
   ...entity,
-  kind: oneOf(
-    "steam-wishlist",
-    "steam-library",
-    "letterboxd-zip",
-    "gog-wishlist",
-    "gog-library",
-    "text-file",
-    "csv-file",
-  ),
+  kind: oneOf(...sourceKinds),
   name: string,
   config: stringValues,
   type: oneOf(...itemTypes, "mixed"),
@@ -211,7 +223,7 @@ const state = object<State>({
   items: records(item),
   sources: records(source),
   settings: object<Settings>({
-    theme: oneOf("light", "dark", "system"),
+    theme: oneOf(...themes),
     pilesPanelOpen: boolean,
     openPileId: nullable(string),
     activeBoardId: nullable(string),

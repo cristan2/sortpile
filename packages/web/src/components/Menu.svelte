@@ -30,6 +30,11 @@
     open = false;
   }
 
+  /** Focuses the menu's button, e.g. before a command opens a dialog that gives the focus back. */
+  export function focus(): void {
+    button?.focus();
+  }
+
   function focusFirst(panel: HTMLElement): void {
     panel.querySelector<HTMLElement>("button, input, select")?.focus();
   }

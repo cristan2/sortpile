@@ -7,18 +7,45 @@ interface Format {
   readonly list: (title: string) => string;
   /** A Card's title, linked to its Target URL when it has one. */
   readonly card: (title: string, url: string | undefined) => string;
+  /** A note, whose further lines stay part of their Card's list entry. */
+  readonly note: (lines: readonly string[]) => string;
+}
+
+/**
+ * Keeps the user's text from being read as markdown. An underscore inside a word starts nothing, and is
+ * left alone so that a bare URL stays whole.
+ */
+function escapeInline(value: string): string {
+  return value.replace(
+    /[\\`*[\]<>~]|(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu,
+    "\\$&",
+  );
+}
+
+/** Also what starts a heading, a list or a rule only at the start of a line. */
+function escapeLine(value: string): string {
+  return escapeInline(value)
+    .replace(/^[#+\-=]/, "\\$&")
+    .replace(/^(\d+)([.)])/, "$1\\$2");
 }
 
 const markdown: Format = {
-  board: (name) => `# ${name}`,
-  list: (title) => `## ${title}`,
+  board: (name) => `# ${escapeInline(name)}`,
+  list: (title) => `## ${escapeInline(title)}`,
   card: (title, url) => {
-    if (url === undefined) return title;
-    // Brackets in the title and parentheses or spaces in the URL would end the link early.
-    const text = title.replace(/[\\[\]]/g, "\\$&");
-    const target = url.replace(/ /g, "%20").replace(/\(/g, "%28");
-    return `[${text}](${target.replace(/\)/g, "%29")})`;
+    if (url === undefined) return escapeLine(title);
+    // Spaces, parentheses and angle brackets in the URL would end or change the link.
+    const target = url.replace(
+      /[ ()<>]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    return `[${escapeInline(title)}](${target})`;
   },
+  // Leading spaces go, so that no line becomes a code block.
+  note: ([first, ...rest]) =>
+    [escapeInline(first!), ...rest.map((l) => escapeLine(l.trimStart()))].join(
+      "\n  ",
+    ),
 };
 
 const text: Format = {
@@ -26,6 +53,7 @@ const text: Format = {
   list: (title) => title,
   card: (title, url) =>
     url === undefined || url === title ? title : `${title} (${url})`,
+  note: (lines) => lines.join("\n  "),
 };
 
 /** A Board as markdown. It cannot be restored (§11.5). */
@@ -65,8 +93,7 @@ function cardLine(card: Card, item: Item, format: Format): string {
   const line = `- ${format.card(title, item.targetUrl)}`;
   const note = card.note?.trim();
   if (!note) return line;
-  // Further lines of a note are indented, so that they stay part of their Card's list entry.
-  return `${line} — ${note.split(/\r\n|\r|\n/).join("\n  ")}`;
+  return `${line} — ${format.note(note.split(/\r\n|\r|\n/))}`;
 }
 
 function oneLine(value: string): string {

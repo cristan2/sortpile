@@ -55,10 +55,12 @@ export const itemTypes = ["game", "film", "book", "product", "other"] as const;
 export type ItemType = (typeof itemTypes)[number];
 
 /** The Catalogs of §5.5. */
-export type Catalog = "igdb" | "tmdb";
+export const catalogs = ["igdb", "tmdb"] as const;
+export type Catalog = (typeof catalogs)[number];
 
 /** Where an Item's preview comes from (§5.4): its Target URL, its catalog entry's URL, or `customMetadataUrl`. */
-export type MetadataMode = "target" | "catalog" | "custom";
+export const metadataModes = ["target", "catalog", "custom"] as const;
+export type MetadataMode = (typeof metadataModes)[number];
 
 /** A preview as last fetched from the Metadata URL (§5.1, §5.3). */
 export interface Preview {
@@ -114,14 +116,16 @@ export type ItemContent =
 
 export type Item = ItemFields & ItemContent;
 
-export type SourceKind =
-  | "steam-wishlist"
-  | "steam-library"
-  | "letterboxd-zip"
-  | "gog-wishlist"
-  | "gog-library"
-  | "text-file"
-  | "csv-file";
+export const sourceKinds = [
+  "steam-wishlist",
+  "steam-library",
+  "letterboxd-zip",
+  "gog-wishlist",
+  "gog-library",
+  "text-file",
+  "csv-file",
+] as const;
+export type SourceKind = (typeof sourceKinds)[number];
 
 export interface Source extends Entity {
   readonly kind: SourceKind;
@@ -146,7 +150,8 @@ export interface Source extends Entity {
   readonly itemIds: readonly Id[];
 }
 
-export type Theme = "light" | "dark" | "system";
+export const themes = ["light", "dark", "system"] as const;
+export type Theme = (typeof themes)[number];
 
 /** Identifies My pile wherever a Pile is named by id (`Settings.openPileId`). Other Piles use their Source's id. */
 export const MY_PILE_ID = "my-pile";

@@ -68,6 +68,48 @@ describe("Export", () => {
     `);
   });
 
+  it("keeps the user's text from being read as markdown", () => {
+    let state = emptyState();
+    const run = (op: Operation) => {
+      const result = apply(state, op, ctx);
+      state = result.state;
+      return result.createdIds;
+    };
+    const boardId = run({ kind: "createBoard", name: "*Games*" })[0]!;
+    const list = run({ kind: "addList", boardId, title: "[Next]" })[0]!;
+    const ids = run({
+      kind: "addItemsFromLines",
+      text: [
+        "[x](http://evil)",
+        "*bold* _it_ snake_case",
+        "# h",
+        "1. one",
+        "https://example.com/<a b>",
+      ].join("\n"),
+      listId: list,
+    });
+    run({
+      kind: "editCard",
+      cardId: ids[5]!,
+      note: "<b>\n- item\n    + code\nhttps://example.com/a_b",
+    });
+    expect(exportMarkdown(state, boardId)).toMatchInlineSnapshot(`
+      "# \\*Games\\*
+
+      ## \\[Next\\]
+
+      - \\[x\\](http://evil) — \\<b\\>
+        \\- item
+        \\+ code
+        https://example.com/a_b
+      - \\*bold\\* \\_it\\_ snake_case
+      - \\# h
+      - 1\\. one
+      - [https://example.com/\\<a b\\>](https://example.com/%3Ca%20b%3E)
+      "
+    `);
+  });
+
   it("writes a Board as text", () => {
     const { state, boardId } = board();
     expect(exportText(state, boardId)).toMatchInlineSnapshot(`

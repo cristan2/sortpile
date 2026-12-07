@@ -1,12 +1,11 @@
-import { collections, type State } from "../model/state.ts";
+import type { State } from "../model/state.ts";
 import {
   currentSchema,
   migrate,
-  NewerSchemaError,
   type Schema,
   type StoredData,
 } from "../storage/schema.ts";
-import { BackupError } from "./errors.ts";
+import { BackupError, damaged, notABackup } from "./errors.ts";
 import { checkState, isObject } from "./validate.ts";
 
 /** Marks a JSON file as one of ours, so another file is refused with a clear message. */
@@ -33,26 +32,25 @@ export function fromBackup(
   try {
     file = JSON.parse(text);
   } catch {
-    throw new BackupError("This file is not a sortpile backup.");
+    throw notABackup();
   }
-  if (!isObject(file) || file["app"] !== APP)
-    throw new BackupError("This file is not a sortpile backup.");
+  if (!isObject(file) || file["app"] !== APP) throw notABackup();
   const { schemaVersion, data } = file;
-  const damaged = new BackupError("The backup is damaged.");
-  if (!Number.isInteger(schemaVersion) || !isObject(data)) throw damaged;
-  // Migrations expect the collections to be there, whatever is in them.
-  for (const key of [...collections, "settings"])
-    if (!isObject(data[key])) throw damaged;
+  if (typeof schemaVersion !== "number" || !Number.isInteger(schemaVersion))
+    throw damaged();
+  // Before the data is looked at: a newer shape is unknown here.
+  if (schemaVersion > schema.version) {
+    throw new BackupError(
+      `This backup was made by a newer version of sortpile (schema version ${schemaVersion}; this one reads up to ${schema.version}). Update sortpile to restore it.`,
+    );
+  }
+  if (!isObject(data)) throw damaged();
   let migrated: StoredData;
   try {
-    migrated = migrate(data as StoredData, schemaVersion as number, schema);
-  } catch (error) {
-    if (error instanceof NewerSchemaError) {
-      throw new BackupError(
-        `This backup was made by a newer version of sortpile (schema version ${error.found}; this one reads up to ${error.supported}). Update sortpile to restore it.`,
-      );
-    }
-    throw damaged;
+    // An older shape is unknown here too: only the migrated data is checked.
+    migrated = migrate(data as StoredData, schemaVersion, schema);
+  } catch {
+    throw damaged();
   }
   return checkState(migrated);
 }

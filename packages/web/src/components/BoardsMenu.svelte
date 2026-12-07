@@ -25,6 +25,7 @@
   let creating = $state(false);
 
   // The dialogs live outside the menu, so that they stay when it closes.
+  let menu: Menu;
   let restoreDialog: RestoreDialog;
   let aboutDialog: AboutDialog;
 
@@ -60,7 +61,7 @@
   }
 </script>
 
-<Menu label="Boards">
+<Menu bind:this={menu} label="Boards">
   {#snippet trigger()}☰ Boards{/snippet}
   {#snippet children(close)}
     {#if boards.length > 0}
@@ -150,7 +151,10 @@
       </select>
     </label>
     <DataCommands
-      {close}
+      close={() => {
+        close();
+        menu.focus();
+      }}
       onrestore={() => restoreDialog.pick()}
       onabout={() => aboutDialog.show()}
     />

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { version } from "@sortpile/core";
-  import { getPersisted } from "../state/persisted.ts";
+  import { getStore } from "../state/store.svelte.ts";
 
   /** The About panel: the version, and §11.2's notice. The films milestone adds TMDB attribution (§1.3). */
-  const persisted = getPersisted();
+  const store = getStore();
 
   let dialog: HTMLDialogElement;
   let refused = $state(false);
@@ -11,7 +11,7 @@
   export async function show(): Promise<void> {
     dialog.showModal();
     try {
-      refused = (await persisted()) === false;
+      refused = (await store.persisted()) === false;
     } catch (error) {
       console.error("sortpile could not read whether its data is kept.", error);
     }
