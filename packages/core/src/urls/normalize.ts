@@ -1,5 +1,6 @@
 // URL normalization (SPEC §5.2): a stable key per page, used as the metadata cache key and as Item
 // identity within a Source.
+import { isHttpProtocol, siteOfHost } from "./http.ts";
 
 /** Starts every key of a URL that no known service claims, so it can never equal a service's key. */
 export const GENERIC_KEY_PREFIX = "url:";
@@ -36,11 +37,9 @@ export function normalizeUrl(url: string): string | undefined {
   } catch {
     return undefined;
   }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return undefined;
-  }
-  // The URL parser has already lower-cased the host and removed a default port.
-  const host = parsed.hostname.replace(/\.$/, "").replace(/^www\./, "");
+  if (!isHttpProtocol(parsed.protocol)) return undefined;
+  // The URL parser has already removed a default port.
+  const host = siteOfHost(parsed.hostname);
   const segments = parsed.pathname.split("/").filter((s) => s !== "");
   return serviceKey(host, segments) ?? genericKey(parsed, host);
 }
@@ -48,6 +47,20 @@ export function normalizeUrl(url: string): string | undefined {
 /** Whether a key is a generic one, for a URL no known service claims. */
 export function isGenericKey(key: string): boolean {
   return key.startsWith(GENERIC_KEY_PREFIX);
+}
+
+/**
+ * The page a generic key stands for, at `https` unless `protocol` says otherwise: its host, port, path
+ * and kept query. Every URL with that key shares one cache entry, so this, not the URL a user sent, is
+ * what gets fetched.
+ */
+export function urlOfGenericKey(
+  key: string,
+  protocol: "https:" | "http:" = "https:",
+): string | undefined {
+  return isGenericKey(key)
+    ? `${protocol}//${key.slice(GENERIC_KEY_PREFIX.length)}`
+    : undefined;
 }
 
 function serviceKey(

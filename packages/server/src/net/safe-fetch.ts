@@ -5,6 +5,7 @@ import { request as httpsRequest } from "node:https";
 import type { LookupFunction } from "node:net";
 import { pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
+import { isHttpProtocol } from "@sortpile/core";
 import { isPublicAddress } from "./addresses.ts";
 
 /** The whole fetch, redirects included, must finish within this many milliseconds. */
@@ -16,13 +17,12 @@ export const MAX_REDIRECTS = 3;
 /** The only ports connected to. */
 export const ALLOWED_PORTS: ReadonlySet<number> = new Set([80, 443]);
 /** Names sortpile and nothing about the user. */
-export const USER_AGENT =
-  "sortpile/0 (link previews; +https://github.com/cristan2/sortpile)";
-
-const SCHEME_PORTS: Readonly<Record<string, number>> = {
-  "http:": 80,
-  "https:": 443,
-};
+export const USER_AGENT = "sortpile (link previews)";
+/**
+ * The one message for a host that doesn't resolve and a host that resolves to a private address, so a
+ * request can't learn which names exist on the server's own network.
+ */
+export const HOST_REFUSED = "The host is not a reachable public address";
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
   301, 302, 303, 307, 308,
 ]);
@@ -62,12 +62,30 @@ export interface FetchedPage {
 }
 
 /**
- * Refused before connecting, because the URL or the address it leads to isn't allowed.
- * Its message names no IP address, so the error can be cached and shown to anyone.
+ * How a fetch failed:
+ * - `refused`: the URL, or a redirect, isn't allowed;
+ * - `host`: the hostname doesn't resolve, or not only to public addresses;
+ * - `connection`: no response came back, as when the port is closed or TLS fails;
+ * - `timeout`: the deadline passed;
+ * - `response`: the server answered, but not with a page that could be read.
  */
-export class RefusedUrlError extends Error {
-  constructor(message: string) {
+export type FetchFailure =
+  "refused" | "host" | "connection" | "timeout" | "response";
+
+/** A failed fetch. Its message names no IP address, so it can be cached and shown to anyone. */
+export class FetchError extends Error {
+  readonly failure: FetchFailure;
+  constructor(message: string, failure: FetchFailure) {
     super(message);
+    this.name = "FetchError";
+    this.failure = failure;
+  }
+}
+
+/** Refused before connecting, because the URL or the address it leads to isn't allowed. */
+export class RefusedUrlError extends FetchError {
+  constructor(message: string, failure: "refused" | "host" = "refused") {
+    super(message, failure);
     this.name = "RefusedUrlError";
   }
 }
@@ -110,7 +128,9 @@ export async function safeFetch(
   const deadline = new AbortController();
   const timer = setTimeout(
     () =>
-      deadline.abort(new Error(`The page took longer than ${timeoutMs} ms`)),
+      deadline.abort(
+        new FetchError(`The page took longer than ${timeoutMs} ms`, "timeout"),
+      ),
     timeoutMs,
   );
   try {
@@ -143,13 +163,16 @@ async function fetchFollowing(
     }
     if (status < 200 || status > 299) {
       response.destroy();
-      throw new Error(`The page answered HTTP ${status}`);
+      throw new FetchError(`The page answered HTTP ${status}`, "response");
     }
     const contentType = response.headers["content-type"] ?? "";
     const mediaType = (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();
     if (!settings.accept(mediaType)) {
       response.destroy();
-      throw new Error(`The page is not HTML (${mediaType || "no type"})`);
+      throw new FetchError(
+        `The page is not HTML (${mediaType || "no type"})`,
+        "response",
+      );
     }
     const { body, truncated } = await readCapped(
       decoded(response),
@@ -168,8 +191,7 @@ function allowedUrl(href: string, settings: Settings): URL {
   } catch {
     throw new RefusedUrlError("Not a valid URL");
   }
-  const defaultPort = SCHEME_PORTS[url.protocol];
-  if (defaultPort === undefined) {
+  if (!isHttpProtocol(url.protocol)) {
     throw new RefusedUrlError("Only http and https URLs are fetched");
   }
   if (url.username !== "" || url.password !== "") {
@@ -177,7 +199,8 @@ function allowedUrl(href: string, settings: Settings): URL {
       "URLs with a user name or password are not fetched",
     );
   }
-  const port = url.port === "" ? defaultPort : Number(url.port);
+  const port =
+    url.port !== "" ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
   if (!settings.allowedPorts.has(port)) {
     throw new RefusedUrlError(`Port ${port} is not fetched`);
   }
@@ -189,7 +212,7 @@ function resolveLocation(location: string, base: URL): string {
   try {
     return new URL(location, base).href;
   } catch {
-    throw new Error("The page redirected to an invalid URL");
+    throw new RefusedUrlError("The page redirected to an invalid URL");
   }
 }
 
@@ -203,15 +226,15 @@ async function checkedAddress(
   try {
     addresses = await settings.resolve(hostname);
   } catch {
-    throw new Error(`${hostname} could not be resolved`);
+    addresses = [];
   }
   const [first] = addresses;
-  if (first === undefined) {
-    throw new Error(`${hostname} could not be resolved`);
-  }
   // One private answer refuses them all: which one gets used is up to the connection.
-  if (!addresses.every(({ address }) => settings.isAllowedAddress(address))) {
-    throw new RefusedUrlError(`${hostname} is not a public address`);
+  if (
+    first === undefined ||
+    !addresses.every(({ address }) => settings.isAllowedAddress(address))
+  ) {
+    throw new RefusedUrlError(HOST_REFUSED, "host");
   }
   return first;
 }
@@ -254,23 +277,31 @@ function get(
       signal,
     });
     request.once("response", resolve);
-    request.once("error", (error) => reject(fetchError(error, signal)));
+    request.once("error", (error) =>
+      reject(fetchError(error, signal, "connection")),
+    );
     request.end();
   });
 }
 
 /** An error with a short message: the abort reason, or the network error's code. */
-function fetchError(error: unknown, signal: AbortSignal): Error {
+function fetchError(
+  error: unknown,
+  signal: AbortSignal,
+  failure: FetchFailure,
+): Error {
   if (signal.aborted && signal.reason instanceof Error) return signal.reason;
   const code = (error as { code?: unknown } | null)?.code;
-  return new Error(
+  return new FetchError(
     `The page could not be fetched${typeof code === "string" ? ` (${code})` : ""}`,
+    failure,
   );
 }
 
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const onAbort = (): void => reject(fetchError(undefined, signal));
+    const onAbort = (): void =>
+      reject(fetchError(undefined, signal, "timeout"));
     if (signal.aborted) onAbort();
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(resolve, reject).finally(() => {
@@ -319,7 +350,7 @@ async function readCapped(
       length += chunk.length;
     }
   } catch (error) {
-    throw fetchError(error, signal);
+    throw fetchError(error, signal, "response");
   } finally {
     stream.destroy();
   }

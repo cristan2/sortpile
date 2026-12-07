@@ -5,17 +5,37 @@ export interface QueueLimits {
   readonly concurrency: number;
   /** Least time, in milliseconds, between the starts of two tasks. 0 for no limit. */
   readonly minIntervalMs: number;
+  /** Most tasks waiting to start. One more is refused with `QueueFullError`. No limit when missing. */
+  readonly maxWaiting?: number;
 }
+
+/**
+ * Most generic fetches waiting for a slot. At 4 at a time and up to 5 s each, the last one waits
+ * about two minutes; more than that would only hold responses open, so the rest are refused.
+ */
+export const GENERIC_MAX_WAITING = 100;
 
 /** The defaults of SPEC §12.4. Steam batches 200 appids per request, so it needs no interval of its own. */
 export const PROVIDER_LIMITS = {
   steam: { concurrency: 1, minIntervalMs: 0 },
   igdb: { concurrency: 4, minIntervalMs: 250 },
   tmdb: { concurrency: 20, minIntervalMs: 50 },
-  generic: { concurrency: 4, minIntervalMs: 0 },
+  generic: {
+    concurrency: 4,
+    minIntervalMs: 0,
+    maxWaiting: GENERIC_MAX_WAITING,
+  },
 } as const satisfies Record<string, QueueLimits>;
 
 export type ProviderName = keyof typeof PROVIDER_LIMITS;
+
+/** A task refused because too many are already waiting. */
+export class QueueFullError extends Error {
+  constructor() {
+    super("Too many tasks are waiting");
+    this.name = "QueueFullError";
+  }
+}
 
 export class ProviderQueue {
   readonly #limits: QueueLimits;
@@ -33,12 +53,22 @@ export class ProviderQueue {
     if (limits.minIntervalMs < 0) {
       throw new RangeError("minIntervalMs must not be negative");
     }
+    if (limits.maxWaiting !== undefined && limits.maxWaiting < 0) {
+      throw new RangeError("maxWaiting must not be negative");
+    }
     this.#limits = limits;
     this.#now = now;
   }
 
-  /** Runs `task` when the limits allow. Resolves or rejects as the task does. */
+  /**
+   * Runs `task` when the limits allow. Resolves or rejects as the task does, or rejects at once with
+   * `QueueFullError` when `maxWaiting` tasks are already waiting.
+   */
   run<T>(task: () => Promise<T>): Promise<T> {
+    const { maxWaiting } = this.#limits;
+    if (maxWaiting !== undefined && this.#waiting.length >= maxWaiting) {
+      return Promise.reject(new QueueFullError());
+    }
     return new Promise<T>((resolve, reject) => {
       this.#waiting.push(() => {
         this.#running++;
@@ -77,11 +107,19 @@ export class ProviderQueue {
 /** One queue per provider, made on first use. */
 export class ProviderQueues {
   readonly #queues = new Map<ProviderName, ProviderQueue>();
+  readonly #limits: Readonly<Record<ProviderName, QueueLimits>>;
+
+  /** `limits` is replaceable in tests. */
+  constructor(
+    limits: Readonly<Record<ProviderName, QueueLimits>> = PROVIDER_LIMITS,
+  ) {
+    this.#limits = limits;
+  }
 
   for(provider: ProviderName): ProviderQueue {
     let queue = this.#queues.get(provider);
     if (queue === undefined) {
-      queue = new ProviderQueue(PROVIDER_LIMITS[provider]);
+      queue = new ProviderQueue(this.#limits[provider]);
       this.#queues.set(provider, queue);
     }
     return queue;

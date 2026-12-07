@@ -22,5 +22,7 @@ export {
   GENERIC_KEY_PREFIX,
   isGenericKey,
   normalizeUrl,
+  urlOfGenericKey,
 } from "./urls/normalize.ts";
+export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export * from "./api/previews.ts";

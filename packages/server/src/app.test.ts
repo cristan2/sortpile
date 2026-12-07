@@ -15,13 +15,8 @@ const fakeProvider: Provider = {
   name: "generic",
   maxBatch: 1,
   handles: (key) => key.startsWith("url:"),
-  fetchMany: async (requests) =>
-    new Map(
-      [...requests.keys()].map((key) => [
-        key,
-        { title: key, site: "s", fetchedAt: 1 },
-      ]),
-    ),
+  fetchMany: async (keys) =>
+    new Map(keys.map((key) => [key, { title: key, site: "s", fetchedAt: 1 }])),
 };
 
 function app() {

@@ -14,13 +14,15 @@ export interface Provider {
   /** Whether this provider fetches previews for `key`, a normalized key (§5.2). */
   handles(key: string): boolean;
   /**
-   * The preview, or why there is none, for each key of `requests`, which maps a key to a URL that
-   * normalizes to it. A key missing from the result counts as a failure. Should not throw: a throw
-   * fails the whole batch.
+   * The preview, or why there is none, for each of `keys`. A key missing from the result counts as a
+   * failure. Should not throw: a throw fails the whole batch.
+   *
+   * A provider fetches from the key alone, never from the URL a user sent: every URL with that key
+   * shares one cache entry, so whatever a URL adds beyond its key must not change what is fetched.
    *
    * An error's message is cached and returned to the web app, so it must never contain a secret.
    */
   fetchMany(
-    requests: ReadonlyMap<string, string>,
+    keys: readonly string[],
   ): Promise<ReadonlyMap<string, Preview | Error>>;
 }

@@ -1,14 +1,19 @@
 import type { ServerResponse } from "node:http";
 import { gzipSync } from "node:zlib";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { RefusedUrlError, safeFetch, USER_AGENT } from "./safe-fetch.ts";
+import {
+  HOST_REFUSED,
+  RefusedUrlError,
+  safeFetch,
+  USER_AGENT,
+} from "./safe-fetch.ts";
 import {
   fakeResolver,
   startTestServer,
   TEST_HOST,
   testFetchOptions,
   type TestServer,
-} from "./test-server.ts";
+} from "../../test/test-server.ts";
 
 /** What the test server does with the next requests, by path. */
 let routes: Record<string, (response: ServerResponse) => void>;
@@ -114,17 +119,28 @@ describe("safeFetch: the address, checked before connecting", () => {
     expect(server.connections).toBe(0);
   });
 
-  it("names no address in the refusal", async () => {
+  it("gives a private host and one that doesn't resolve the same refusal, naming no address", async () => {
+    const resolve = fakeResolver({ "intranet.test": ["10.1.2.3"] });
+    const refusal = new RefusedUrlError(HOST_REFUSED, "host");
+    await expect(
+      safeFetch("http://intranet.test/", { resolve }),
+    ).rejects.toThrow(refusal);
+    await expect(
+      safeFetch("http://nowhere.test/", { resolve }),
+    ).rejects.toThrow(refusal);
+    await expect(
+      safeFetch("http://empty.test/", { resolve: async () => [] }),
+    ).rejects.toThrow(refusal);
+  });
+
+  it("tells the kinds of failure apart for the generic provider's fallbacks", async () => {
     const resolve = fakeResolver({ "intranet.test": ["10.1.2.3"] });
     await expect(
       safeFetch("http://intranet.test/", { resolve }),
-    ).rejects.toThrow("intranet.test is not a public address");
-  });
-
-  it("fails a hostname that doesn't resolve, without connecting", async () => {
+    ).rejects.toMatchObject({ failure: "host" });
     await expect(
-      safeFetch("http://nowhere.test/", { resolve: fakeResolver({}) }),
-    ).rejects.toThrow("nowhere.test could not be resolved");
+      safeFetch("ftp://intranet.test/", { resolve }),
+    ).rejects.toMatchObject({ failure: "refused" });
   });
 });
 
@@ -327,5 +343,25 @@ describe("safeFetch: the limits", () => {
     const page = await safeFetch(`${server.origin}/`, testFetchOptions(server));
     expect(page.body.toString()).toBe("<title>small</title>");
     expect(page.truncated).toBe(false);
+  });
+
+  it("tells a closed port, a timeout and a bad answer apart", async () => {
+    const closed = await startTestServer(() => {});
+    const options = testFetchOptions(closed);
+    await closed.close();
+    await expect(safeFetch(`${closed.origin}/`, options)).rejects.toMatchObject(
+      { failure: "connection" },
+    );
+
+    routes["/"] = () => {};
+    await expect(
+      safeFetch(`${server.origin}/`, {
+        ...testFetchOptions(server),
+        timeoutMs: 50,
+      }),
+    ).rejects.toMatchObject({ failure: "timeout" });
+    await expect(
+      safeFetch(`${server.origin}/missing`, testFetchOptions(server)),
+    ).rejects.toMatchObject({ failure: "response" });
   });
 });

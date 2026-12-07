@@ -1,5 +1,6 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
+  isPreviewError,
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
@@ -16,9 +17,18 @@ import {
 /** Where the built web app is, relative to the working directory (the repository root). */
 export const WEB_DIST = "packages/web/dist";
 
-/** Largest previews request body, in bytes: the most URLs at their longest, with room for JSON's quotes and commas. */
+/** The most characters JSON may spend on one character of a string: a `\uXXXX` escape. */
+const JSON_ESCAPE_LENGTH = 6;
+/** Room for each URL's quotes and comma. */
+const JSON_PER_URL_BYTES = 3;
+/** Room for the braces and the `urls` name. */
+const JSON_OVERHEAD_BYTES = 64;
+
+/** Largest previews request body, in bytes: the most URLs at their longest, every character escaped. */
 export const MAX_PREVIEWS_BODY_BYTES =
-  MAX_PREVIEW_URLS * (MAX_PREVIEW_URL_LENGTH + 4) + 64;
+  MAX_PREVIEW_URLS *
+    (MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_URL_BYTES) +
+  JSON_OVERHEAD_BYTES;
 
 export type AppServices = PreviewServices;
 
@@ -39,7 +49,9 @@ export function createApp(services: AppServices): Hono {
         return c.json({ error: "The body must be JSON" }, 400);
       }
       const request = parsePreviewsRequest(body);
-      if ("error" in request) return c.json({ error: request.error }, 400);
+      if (isPreviewError(request)) {
+        return c.json({ error: request.error }, 400);
+      }
       const response: PreviewsResponse = {
         previews: await lookUpPreviews(request.urls, services),
       };

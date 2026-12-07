@@ -1,4 +1,5 @@
-// A local HTTP server and a fake resolver, so fetch tests never touch the network or real DNS.
+// Test-only: a local HTTP server and a fake resolver, so fetch tests never touch the network or real DNS.
+// It lives outside `src`, so nothing the server runs imports it.
 import {
   createServer,
   type IncomingMessage,
@@ -6,12 +7,12 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { isIP } from "node:net";
-import { isPublicAddress } from "./addresses.ts";
+import { isPublicAddress } from "../src/net/addresses.ts";
 import type {
   ResolvedAddress,
   Resolver,
   SafeFetchOptions,
-} from "./safe-fetch.ts";
+} from "../src/net/safe-fetch.ts";
 
 /** The address the test server listens on. Tests let it through the address check, as if it were public. */
 export const TEST_SERVER_ADDRESS = "127.0.0.1";

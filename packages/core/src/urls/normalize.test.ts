@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isGenericKey, normalizeUrl } from "./normalize.ts";
+import { isHttpProtocol, siteOfHost } from "./http.ts";
+import { isGenericKey, normalizeUrl, urlOfGenericKey } from "./normalize.ts";
 
 describe("normalizeUrl", () => {
   it.each([
@@ -127,5 +128,37 @@ describe("isGenericKey", () => {
     expect(isGenericKey("url:example.com")).toBe(true);
     expect(isGenericKey("steam:app:620")).toBe(false);
     expect(isGenericKey("letterboxd:2bg8")).toBe(false);
+  });
+});
+
+describe("urlOfGenericKey", () => {
+  it("rebuilds the page a generic key stands for, at https unless asked", () => {
+    const key = normalizeUrl(
+      "http://www.Example.com:8443/a/?utm_source=x&id=3#top",
+    );
+    expect(key).toBe("url:example.com:8443/a?id=3");
+    expect(urlOfGenericKey(key ?? "")).toBe("https://example.com:8443/a?id=3");
+    expect(urlOfGenericKey("url:example.com", "http:")).toBe(
+      "http://example.com",
+    );
+  });
+
+  it("gives nothing for a service key", () => {
+    expect(urlOfGenericKey("steam:app:620")).toBeUndefined();
+  });
+});
+
+describe("isHttpProtocol and siteOfHost", () => {
+  it("allows only http and https", () => {
+    expect(isHttpProtocol("http:")).toBe(true);
+    expect(isHttpProtocol("https:")).toBe(true);
+    expect(isHttpProtocol("ftp:")).toBe(false);
+    expect(isHttpProtocol("javascript:")).toBe(false);
+  });
+
+  it("names a site after its host without www.", () => {
+    expect(siteOfHost("www.Example.com.")).toBe("example.com");
+    expect(siteOfHost("blog.example.com")).toBe("blog.example.com");
+    expect(siteOfHost("wwwexample.com")).toBe("wwwexample.com");
   });
 });

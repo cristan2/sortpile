@@ -16,6 +16,8 @@ export interface PreviewsRequest {
 /** Why a URL has no preview: not a URL, no provider for it, or a fetch that failed or was refused. */
 export interface PreviewError {
   readonly error: string;
+  /** Set when the server didn't fetch the URL this time because it was busy: ask again later. */
+  readonly retryLater?: true;
 }
 
 export type PreviewResult = Preview | PreviewError;
@@ -25,6 +27,9 @@ export interface PreviewsResponse {
   readonly previews: Readonly<Record<string, PreviewResult>>;
 }
 
-export function isPreviewError(result: PreviewResult): result is PreviewError {
-  return "error" in result;
+/** Tells an error from a Preview, or from a parsed request. */
+export function isPreviewError<T extends object>(
+  value: T | PreviewError,
+): value is PreviewError {
+  return "error" in value;
 }

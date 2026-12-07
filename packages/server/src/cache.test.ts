@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FAILURE_FRESH_MS, FRESH_MS, MetadataCache } from "./cache.ts";
+import {
+  FAILURE_FRESH_MS,
+  FRESH_MS,
+  MetadataCache,
+  UncachedError,
+} from "./cache.ts";
 
 function setup() {
   let time = 1_000_000;
@@ -94,6 +99,35 @@ describe("MetadataCache", () => {
     advance(FAILURE_FRESH_MS);
     await cache.getOrFetch("a", load);
     expect(calls).toBe(2);
+  });
+
+  it("doesn't cache an UncachedError, and shares it with concurrent calls", async () => {
+    const { cache } = setup();
+    let calls = 0;
+    const load = async (): Promise<{ title: string }> => {
+      calls++;
+      throw new UncachedError("busy");
+    };
+    const [first, second] = await Promise.all([
+      cache.getOrFetch("a", load),
+      cache.getOrFetch("a", load),
+    ]);
+    const busy = { ok: false, error: "busy", uncached: true };
+    expect(first).toEqual(busy);
+    expect(second).toEqual(busy);
+    expect(cache.get("a")).toBeUndefined();
+    expect(await cache.getOrFetch("a", load)).toEqual(busy);
+    expect(calls).toBe(2);
+  });
+
+  it("calls load before getOrFetch returns", () => {
+    const { cache } = setup();
+    let called = false;
+    void cache.getOrFetch("a", async () => {
+      called = true;
+      return { title: "A" };
+    });
+    expect(called).toBe(true);
   });
 
   it("never stores or returns the query string of a URL in an error", async () => {

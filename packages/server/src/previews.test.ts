@@ -1,40 +1,55 @@
+import type { ServerResponse } from "node:http";
 import type { Preview } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  startTestServer,
+  testFetchOptions,
+  type TestServer,
+} from "../test/test-server.ts";
 import { MetadataCache } from "./cache.ts";
 import {
   lookUpPreviews,
+  MAX_MISSES_PER_REQUEST,
   parsePreviewsRequest,
+  PROVIDER_BUSY,
+  TOO_MANY_MISSES,
   type PreviewServices,
 } from "./previews.ts";
+import { createGenericProvider } from "./providers/generic/provider.ts";
 import type { Provider } from "./providers/provider.ts";
-import { ProviderQueues } from "./queue.ts";
+import {
+  PROVIDER_LIMITS,
+  ProviderQueues,
+  type ProviderName,
+  type QueueLimits,
+} from "./queue.ts";
 
 function previewFor(key: string): Preview {
   return { title: `Title of ${key}`, site: "example", fetchedAt: 1 };
 }
 
-/** A provider that records each batch and answers from `answer`. */
+/** A provider that records each batch of keys and answers from `answer`. */
 function fakeProvider(
   options: {
     name?: Provider["name"];
     maxBatch?: number;
     handles?: (key: string) => boolean;
-    answer?: (key: string, url: string) => Preview | Error | undefined;
+    answer?: (key: string) => Preview | Error | undefined;
     gate?: Promise<void>;
   } = {},
-): Provider & { batches: Map<string, string>[] } {
-  const batches: Map<string, string>[] = [];
+): Provider & { batches: string[][] } {
+  const batches: string[][] = [];
   return {
     name: options.name ?? "generic",
     maxBatch: options.maxBatch ?? 1,
     handles: options.handles ?? ((key) => key.startsWith("url:")),
     batches,
-    async fetchMany(requests) {
-      batches.push(new Map(requests));
+    async fetchMany(keys) {
+      batches.push([...keys]);
       await options.gate;
       const results = new Map<string, Preview | Error>();
-      for (const [key, url] of requests) {
-        const result = (options.answer ?? previewFor)(key, url);
+      for (const key of keys) {
+        const result = (options.answer ?? previewFor)(key);
         if (result !== undefined) results.set(key, result);
       }
       return results;
@@ -42,15 +57,18 @@ function fakeProvider(
   };
 }
 
-const caches: MetadataCache<Preview>[] = [];
-afterEach(() => {
-  for (const cache of caches.splice(0)) cache.close();
+const closers: (() => unknown)[] = [];
+afterEach(async () => {
+  for (const close of closers.splice(0)) await close();
 });
 
-function services(...providers: Provider[]): PreviewServices {
+function services(
+  providers: Provider[],
+  limits: Readonly<Record<ProviderName, QueueLimits>> = PROVIDER_LIMITS,
+): PreviewServices {
   const cache = new MetadataCache<Preview>({ path: ":memory:" });
-  caches.push(cache);
-  return { cache, queues: new ProviderQueues(), providers };
+  closers.push(() => cache.close());
+  return { cache, queues: new ProviderQueues(limits), providers };
 }
 
 describe("lookUpPreviews", () => {
@@ -63,7 +81,7 @@ describe("lookUpPreviews", () => {
         "https://example.com/b",
         "https://example.com/a", // a repeat
       ],
-      services(provider),
+      services([provider]),
     );
     expect(result).toEqual({
       "https://example.com/a": previewFor("url:example.com/a"),
@@ -72,8 +90,8 @@ describe("lookUpPreviews", () => {
       "https://example.com/b": previewFor("url:example.com/b"),
     });
     expect(provider.batches).toEqual([
-      new Map([["url:example.com/a", "https://example.com/a"]]),
-      new Map([["url:example.com/b", "https://example.com/b"]]),
+      ["url:example.com/a"],
+      ["url:example.com/b"],
     ]);
   });
 
@@ -81,7 +99,7 @@ describe("lookUpPreviews", () => {
     const provider = fakeProvider();
     const result = await lookUpPreviews(
       ["ftp://example.com/", "not a url"],
-      services(provider),
+      services([provider]),
     );
     expect(result).toEqual({
       "ftp://example.com/": { error: "Not an http or https URL" },
@@ -91,7 +109,7 @@ describe("lookUpPreviews", () => {
   });
 
   it("gives a key no provider handles an error, and doesn't cache it", async () => {
-    const s = services(fakeProvider());
+    const s = services([fakeProvider()]);
     const url = "https://store.steampowered.com/app/620/";
     expect(await lookUpPreviews([url], s)).toEqual({
       [url]: { error: "No preview provider handles this URL yet" },
@@ -101,7 +119,7 @@ describe("lookUpPreviews", () => {
 
   it("answers from the cache without fetching", async () => {
     const provider = fakeProvider();
-    const s = services(provider);
+    const s = services([provider]);
     const cached: Preview = { title: "Cached", site: "x", fetchedAt: 5 };
     s.cache.put("url:example.com/a", { ok: true, preview: cached });
     s.cache.put("url:example.com/broken", {
@@ -125,7 +143,7 @@ describe("lookUpPreviews", () => {
       answer: (key) =>
         key.endsWith("bad") ? new Error("The page has no title") : undefined,
     });
-    const s = services(provider);
+    const s = services([provider]);
     const result = await lookUpPreviews(
       ["https://example.com/bad", "https://example.com/silent"],
       s,
@@ -152,7 +170,7 @@ describe("lookUpPreviews", () => {
     expect(
       await lookUpPreviews(
         ["https://example.com/a", "https://example.com/b"],
-        services(provider),
+        services([provider]),
       ),
     ).toEqual({
       "https://example.com/a": { error: "Steam is down" },
@@ -172,24 +190,22 @@ describe("lookUpPreviews", () => {
     );
     const result = await lookUpPreviews(
       [...urls, "https://example.com/a"],
-      services(batching, generic),
+      services([batching, generic]),
     );
     expect(Object.keys(result)).toHaveLength(6);
-    expect(batching.batches.map((b) => [...b.keys()])).toEqual([
+    expect(batching.batches).toEqual([
       ["steam:app:1", "steam:app:2"],
       ["steam:app:3", "steam:app:4"],
       ["steam:app:5"],
     ]);
-    expect(generic.batches.map((b) => [...b.keys()])).toEqual([
-      ["url:example.com/a"],
-    ]);
+    expect(generic.batches).toEqual([["url:example.com/a"]]);
   });
 
   it("shares one fetch between concurrent requests for the same key", async () => {
     let open = (): void => {};
     const gate = new Promise<void>((resolve) => (open = resolve));
     const provider = fakeProvider({ gate });
-    const s = services(provider);
+    const s = services([provider]);
     const first = lookUpPreviews(
       ["https://example.com/a", "https://example.com/b"],
       s,
@@ -198,7 +214,7 @@ describe("lookUpPreviews", () => {
     open();
     const [one, two] = await Promise.all([first, second]);
     expect(one["https://example.com/a"]).toEqual(two["https://example.com/a/"]);
-    expect(provider.batches.flatMap((b) => [...b.keys()])).toEqual([
+    expect(provider.batches.flat()).toEqual([
       "url:example.com/a",
       "url:example.com/b",
     ]);
@@ -212,7 +228,7 @@ describe("lookUpPreviews", () => {
     const second = fakeProvider({ handles: () => true });
     const result = await lookUpPreviews(
       ["https://example.com/"],
-      services(first, second),
+      services([first, second]),
     );
     expect(result["https://example.com/"]).toEqual(previewFor("first"));
     expect(second.batches).toEqual([]);
@@ -221,10 +237,98 @@ describe("lookUpPreviews", () => {
   it("keeps a URL named __proto__ an ordinary entry", async () => {
     const result = await lookUpPreviews(
       ["__proto__"],
-      services(fakeProvider()),
+      services([fakeProvider()]),
     );
     expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
     expect(Object.keys(result)).toEqual(["__proto__"]);
+  });
+});
+
+describe("lookUpPreviews: the work one request can cause", () => {
+  const urls = (count: number) =>
+    Array.from({ length: count }, (_, i) => `https://example.com/${i}`);
+
+  it(`fetches at most ${MAX_MISSES_PER_REQUEST} misses, and asks for the rest later without caching them`, async () => {
+    const provider = fakeProvider();
+    const s = services([provider]);
+    // Cached keys don't count against the cap.
+    s.cache.put("url:example.com/cached", {
+      ok: true,
+      preview: previewFor("cached"),
+    });
+    const sent = [
+      "https://example.com/cached",
+      ...urls(MAX_MISSES_PER_REQUEST + 2),
+    ];
+    const result = await lookUpPreviews(sent, s);
+    expect(provider.batches).toHaveLength(MAX_MISSES_PER_REQUEST);
+    const later = { error: TOO_MANY_MISSES, retryLater: true };
+    expect(result[`https://example.com/${MAX_MISSES_PER_REQUEST}`]).toEqual(
+      later,
+    );
+    expect(result[`https://example.com/${MAX_MISSES_PER_REQUEST + 1}`]).toEqual(
+      later,
+    );
+    expect(result["https://example.com/cached"]).toEqual(previewFor("cached"));
+    expect(
+      s.cache.get(`url:example.com/${MAX_MISSES_PER_REQUEST}`),
+    ).toBeUndefined();
+
+    // Asked again, they are fetched.
+    await lookUpPreviews(sent, s);
+    expect(provider.batches).toHaveLength(MAX_MISSES_PER_REQUEST + 2);
+  });
+
+  it("answers a miss refused by a full queue to ask again later, without caching it", async () => {
+    let open = (): void => {};
+    const gate = new Promise<void>((resolve) => (open = resolve));
+    const provider = fakeProvider({ gate });
+    const s = services([provider], {
+      ...PROVIDER_LIMITS,
+      generic: { concurrency: 1, minIntervalMs: 0, maxWaiting: 1 },
+    });
+    const pending = lookUpPreviews(urls(3), s);
+    open();
+    const result = await pending;
+    // One runs, one waits, the third is refused.
+    expect(provider.batches).toHaveLength(2);
+    expect(result["https://example.com/2"]).toEqual({
+      error: PROVIDER_BUSY,
+      retryLater: true,
+    });
+    expect(s.cache.get("url:example.com/2")).toBeUndefined();
+    expect(s.cache.get("url:example.com/1")).toEqual({
+      ok: true,
+      preview: previewFor("url:example.com/1"),
+    });
+  });
+});
+
+describe("lookUpPreviews: what is fetched is what the key stands for", () => {
+  let server: TestServer;
+
+  /** A page whose title echoes the path and query it was fetched with. */
+  async function echoServer(): Promise<void> {
+    server = await startTestServer((request, response: ServerResponse) => {
+      response
+        .writeHead(200, { "content-type": "text/html" })
+        .end(`<title>${request.url ?? ""}</title>`);
+    });
+    closers.push(() => server.close());
+  }
+
+  it("never lets tracking parameters a URL adds reach the page or the cache", async () => {
+    await echoServer();
+    const s = services([
+      createGenericProvider({ fetch: testFetchOptions(server) }),
+    ]);
+    const poisoned = `${server.origin}/item?id=7&utm_source=EVIL&ref=EVIL`;
+    const clean = `${server.origin}/item?id=7`;
+    const first = await lookUpPreviews([poisoned], s);
+    const second = await lookUpPreviews([clean], s);
+    expect(first[poisoned]).toMatchObject({ title: "/item?id=7" });
+    expect(second[clean]).toMatchObject({ title: "/item?id=7" });
+    expect(server.requests.map((r) => r.url)).toEqual(["/item?id=7"]);
   });
 });
 

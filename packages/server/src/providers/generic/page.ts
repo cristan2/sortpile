@@ -1,9 +1,11 @@
 // Reading a page's own description of itself: Open Graph tags and `<title>` (SPEC §5.3).
-import type { Preview } from "@sortpile/core";
+import { isHttpProtocol, siteOfHost, type Preview } from "@sortpile/core";
 import { Parser } from "htmlparser2";
 
 /** Longest title kept, in characters. A longer one is cut. */
 export const MAX_TITLE_LENGTH = 300;
+/** Longest site name kept, in characters. A longer one is cut. */
+export const MAX_SITE_LENGTH = 100;
 /** Longest description kept, in characters. A longer one is cut. */
 export const MAX_DESCRIPTION_LENGTH = 1000;
 
@@ -17,7 +19,7 @@ export interface PageFacts {
   // the same parser handlers.
 }
 
-/** Reads `html`, which may be cut off anywhere. */
+/** Reads `html`, which may be cut off anywhere: `htmlparser2` closes what a cut leaves open. */
 export function readPage(html: string): PageFacts {
   const meta = new Map<string, string>();
   let title: string | undefined;
@@ -72,8 +74,8 @@ export function previewOf(
     text(facts.title, MAX_TITLE_LENGTH);
   if (title === "") throw new Error("The page has no title");
   const site =
-    text(meta.get("og:site_name"), MAX_TITLE_LENGTH) ||
-    pageUrl.hostname.replace(/^www\./, "");
+    text(meta.get("og:site_name"), MAX_SITE_LENGTH) ||
+    siteOfHost(pageUrl.hostname);
   const imageUrl = absoluteUrl(meta.get("og:image"), pageUrl);
   const description = text(meta.get("og:description"), MAX_DESCRIPTION_LENGTH);
   return {
@@ -99,9 +101,7 @@ function absoluteUrl(
   if (!trimmed) return undefined;
   try {
     const url = new URL(trimmed, pageUrl);
-    return url.protocol === "http:" || url.protocol === "https:"
-      ? url.href
-      : undefined;
+    return isHttpProtocol(url.protocol) ? url.href : undefined;
   } catch {
     return undefined;
   }

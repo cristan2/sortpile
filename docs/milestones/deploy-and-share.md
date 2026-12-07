@@ -11,5 +11,7 @@ sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §12.5, §
 Intended steps:
 - Dockerfile and fly.io config: one machine, a volume for `data/cache.db`, secrets.
 - Production hardening: the SSRF checks of §12.5 reviewed, request limits, logs without user data.
+  - A per-IP rate limit on `/api/previews` (T3 caps the work of one request, not the number of requests).
+  - A size cap or eviction for `data/cache.db`, which T3 lets grow with every distinct URL anyone sends.
 - Share links: encode, decode, preview and "Import as a new Board".
 - Owner trial on the deployed app.

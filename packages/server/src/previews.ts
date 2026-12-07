@@ -4,11 +4,26 @@ import {
   MAX_PREVIEW_URLS,
   normalizeUrl,
   type Preview,
+  type PreviewError,
   type PreviewResult,
+  type PreviewsRequest,
 } from "@sortpile/core";
-import type { CacheEntry, MetadataCache } from "./cache.ts";
+import { UncachedError, type CacheEntry, type MetadataCache } from "./cache.ts";
 import type { Provider } from "./providers/provider.ts";
-import type { ProviderQueues } from "./queue.ts";
+import { QueueFullError, type ProviderQueues } from "./queue.ts";
+
+/**
+ * Most keys one request may send to providers. The rest of its misses answer `retryLater`, so one
+ * request can't hold a response open for minutes or fill every queue. At the generic provider's 4
+ * fetches at a time and up to 5 s each, 50 misses take at most about a minute.
+ */
+export const MAX_MISSES_PER_REQUEST = 50;
+
+/** The answer for a miss over `MAX_MISSES_PER_REQUEST`. */
+export const TOO_MANY_MISSES =
+  "Not fetched: too many new URLs in one request. Ask again later";
+/** The answer for a miss whose provider's queue is full. */
+export const PROVIDER_BUSY = "The server is busy. Ask again later";
 
 export interface PreviewServices {
   readonly cache: MetadataCache<Preview>;
@@ -17,10 +32,10 @@ export interface PreviewServices {
   readonly providers: readonly Provider[];
 }
 
-/** The request body's URLs, or why the body is refused. */
+/** The request body, or why it is refused. */
 export function parsePreviewsRequest(
   body: unknown,
-): { readonly urls: readonly string[] } | { readonly error: string } {
+): PreviewsRequest | PreviewError {
   const urls: unknown =
     typeof body === "object" && body !== null
       ? (body as { urls?: unknown }).urls
@@ -46,7 +61,6 @@ export function parsePreviewsRequest(
 
 /** A key to fetch, waiting for its batch. */
 interface Waiting {
-  readonly url: string;
   readonly resolve: (preview: Preview) => void;
   readonly reject: (error: Error) => void;
 }
@@ -57,55 +71,62 @@ interface Waiting {
  * URLs are normalized, and each key is answered from the cache or fetched once, even when several URLs
  * or several concurrent requests share it. Misses are grouped by provider, cut into the provider's
  * batches, and each batch runs as one task on the provider's queue. Results, failures included, are
- * cached. A key no provider handles gets an error and is not cached.
+ * cached. A key no provider handles, a miss over `MAX_MISSES_PER_REQUEST`, and a miss refused by a
+ * full queue get an error that isn't cached; the last two are marked `retryLater`.
  */
 export async function lookUpPreviews(
   urls: readonly string[],
   services: PreviewServices,
 ): Promise<Record<string, PreviewResult>> {
   const results = new Map<string, Promise<PreviewResult>>();
-  const urlOf = new Map<string, string>(); // key → the first URL seen for it
   const keyOf = new Map<string, string>(); // URL → key
   for (const url of urls) {
     if (results.has(url) || keyOf.has(url)) continue;
     const key = normalizeUrl(url);
     if (key === undefined) {
       results.set(url, Promise.resolve({ error: "Not an http or https URL" }));
-      continue;
+    } else {
+      keyOf.set(url, key);
     }
-    keyOf.set(url, key);
-    if (!urlOf.has(key)) urlOf.set(key, url);
   }
 
-  const entries = new Map<string, Promise<CacheEntry<Preview>>>();
+  const entries = new Map<string, Promise<PreviewResult>>();
   const waiting = new Map<Provider, Map<string, Waiting>>();
-  for (const [key, url] of urlOf) {
+  let misses = 0;
+  for (const key of new Set(keyOf.values())) {
     const provider = services.providers.find((p) => p.handles(key));
     if (provider === undefined) {
       entries.set(
         key,
-        Promise.resolve({
-          ok: false,
-          error: "No preview provider handles this URL yet",
-        }),
+        Promise.resolve({ error: "No preview provider handles this URL yet" }),
       );
       continue;
     }
+    // A miss here may already be in flight for another request; it still counts, which is simpler
+    // and errs on the side of less work.
+    if (services.cache.get(key) === undefined) {
+      if (misses >= MAX_MISSES_PER_REQUEST) {
+        entries.set(
+          key,
+          Promise.resolve({ error: TOO_MANY_MISSES, retryLater: true }),
+        );
+        continue;
+      }
+      misses++;
+    }
     // `getOrFetch` calls `load` at once, and only for a key that is neither cached nor in flight, so
     // `waiting` ends up holding exactly the keys this request must fetch.
-    entries.set(
-      key,
-      services.cache.getOrFetch(key, () => {
-        const { promise, resolve, reject } = Promise.withResolvers<Preview>();
-        let forProvider = waiting.get(provider);
-        if (forProvider === undefined) {
-          forProvider = new Map();
-          waiting.set(provider, forProvider);
-        }
-        forProvider.set(key, { url, resolve, reject });
-        return promise;
-      }),
-    );
+    const entry = services.cache.getOrFetch(key, () => {
+      const { promise, resolve, reject } = Promise.withResolvers<Preview>();
+      let forProvider = waiting.get(provider);
+      if (forProvider === undefined) {
+        forProvider = new Map();
+        waiting.set(provider, forProvider);
+      }
+      forProvider.set(key, { resolve, reject });
+      return promise;
+    });
+    entries.set(key, entry.then(toResult));
   }
 
   for (const [provider, keys] of waiting) {
@@ -116,11 +137,7 @@ export async function lookUpPreviews(
 
   for (const [url, key] of keyOf) {
     const entry = entries.get(key);
-    if (entry === undefined) continue; // Not reachable: every key has an entry.
-    results.set(
-      url,
-      entry.then((e) => (e.ok ? e.preview : { error: e.error })),
-    );
+    if (entry !== undefined) results.set(url, entry);
   }
   const settled = await Promise.all(
     [...results].map(async ([url, result]) => [url, await result] as const),
@@ -129,26 +146,40 @@ export async function lookUpPreviews(
   return Object.fromEntries(settled);
 }
 
+function toResult(entry: CacheEntry<Preview>): PreviewResult {
+  if (entry.ok) return entry.preview;
+  return entry.uncached === true
+    ? { error: entry.error, retryLater: true }
+    : { error: entry.error };
+}
+
 /** Fetches one batch on the provider's queue and settles each key's wait. Never rejects. */
 async function runBatch(
   provider: Provider,
   batch: ReadonlyMap<string, Waiting>,
   queues: ProviderQueues,
 ): Promise<void> {
-  const requests = new Map([...batch].map(([key, w]) => [key, w.url]));
   try {
     const fetched = await queues
       .for(provider.name)
-      .run(() => provider.fetchMany(requests));
+      .run(() => provider.fetchMany([...batch.keys()]));
     for (const [key, w] of batch) {
       const result = fetched.get(key);
-      if (result === undefined)
+      if (result === undefined) {
         w.reject(new Error("The provider gave no preview"));
-      else if (result instanceof Error) w.reject(result);
-      else w.resolve(result);
+      } else if (result instanceof Error) {
+        w.reject(result);
+      } else {
+        w.resolve(result);
+      }
     }
   } catch (error) {
-    const failure = error instanceof Error ? error : new Error(String(error));
+    const failure =
+      error instanceof QueueFullError
+        ? new UncachedError(PROVIDER_BUSY)
+        : error instanceof Error
+          ? error
+          : new Error(String(error));
     for (const w of batch.values()) w.reject(failure);
   }
 }
