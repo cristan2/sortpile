@@ -17,19 +17,16 @@ export const PROVIDER_LIMITS = {
 
 export type ProviderName = keyof typeof PROVIDER_LIMITS;
 
-export interface Clock {
-  now(): number;
-}
-
 export class ProviderQueue {
   readonly #limits: QueueLimits;
-  readonly #clock: Clock;
+  readonly #now: () => number;
   readonly #waiting: (() => void)[] = [];
   #running = 0;
   #lastStart = Number.NEGATIVE_INFINITY;
   #timer: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(limits: QueueLimits, clock: Clock = Date) {
+  /** `now` is the clock in milliseconds, replaceable in tests. */
+  constructor(limits: QueueLimits, now: () => number = Date.now) {
     if (!Number.isInteger(limits.concurrency) || limits.concurrency < 1) {
       throw new RangeError("concurrency must be a positive integer");
     }
@@ -37,7 +34,7 @@ export class ProviderQueue {
       throw new RangeError("minIntervalMs must not be negative");
     }
     this.#limits = limits;
-    this.#clock = clock;
+    this.#now = now;
   }
 
   /** Runs `task` when the limits allow. Resolves or rejects as the task does. */
@@ -45,7 +42,8 @@ export class ProviderQueue {
     return new Promise<T>((resolve, reject) => {
       this.#waiting.push(() => {
         this.#running++;
-        task()
+        // The executor turns a synchronous throw into a rejection, so the slot is still freed.
+        new Promise<T>((settle) => settle(task()))
           .then(resolve, reject)
           .finally(() => {
             this.#running--;
@@ -62,8 +60,7 @@ export class ProviderQueue {
       this.#running < this.#limits.concurrency &&
       this.#waiting.length > 0
     ) {
-      const wait =
-        this.#lastStart + this.#limits.minIntervalMs - this.#clock.now();
+      const wait = this.#lastStart + this.#limits.minIntervalMs - this.#now();
       if (wait > 0) {
         this.#timer = setTimeout(() => {
           this.#timer = undefined;
@@ -71,7 +68,7 @@ export class ProviderQueue {
         }, wait);
         return;
       }
-      this.#lastStart = this.#clock.now();
+      this.#lastStart = this.#now();
       this.#waiting.shift()?.();
     }
   }

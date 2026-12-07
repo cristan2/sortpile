@@ -76,6 +76,42 @@ describe("MetadataCache", () => {
     expect(calls).toBe(1);
   });
 
+  it("shares one failed load between concurrent calls, then lets it go", async () => {
+    const { cache, advance } = setup();
+    let calls = 0;
+    let fail!: (error: Error) => void;
+    const gate = new Promise<never>((_resolve, reject) => (fail = reject));
+    const load = () => {
+      calls++;
+      return gate;
+    };
+    const first = cache.getOrFetch("a", load);
+    const second = cache.getOrFetch("a", load);
+    fail(new Error("boom"));
+    expect(await first).toEqual({ ok: false, error: "boom" });
+    expect(await second).toEqual({ ok: false, error: "boom" });
+    expect(calls).toBe(1);
+    advance(FAILURE_FRESH_MS);
+    await cache.getOrFetch("a", load);
+    expect(calls).toBe(2);
+  });
+
+  it("never stores or returns the query string of a URL in an error", async () => {
+    const { cache } = setup();
+    const message =
+      "GET https://example.test/api?key=SECRET&steamid=1 failed, then /retry?key=SECRET";
+    const clean = {
+      ok: false,
+      error: "GET https://example.test/api failed, then /retry",
+    };
+    expect(
+      await cache.getOrFetch("a", () => Promise.reject(new Error(message))),
+    ).toEqual(clean);
+    expect(cache.get("a")).toEqual(clean);
+    cache.put("b", { ok: false, error: message });
+    expect(cache.get("b")).toEqual(clean);
+  });
+
   it("fetches again once a stale entry has expired", async () => {
     const { cache, advance } = setup();
     let calls = 0;
