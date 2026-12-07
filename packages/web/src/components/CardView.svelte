@@ -6,12 +6,13 @@
     type Card,
     type Item,
   } from "@sortpile/core";
+  import { getDrag } from "../drag/context.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Card face of §7.3. The compact face is the same markup, restyled under the Board's `.compact`
    * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes, and
-   * Esc clears the search.
+   * Esc clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,
@@ -29,6 +30,7 @@
   } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const id = $props.id();
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
@@ -67,6 +69,7 @@
   class="card"
   tabindex="0"
   data-card-id={card.id}
+  use:drag.draggable={{ source: { kind: "card", cardId: card.id } }}
   aria-labelledby="{id}-title"
   aria-describedby="{id}-details"
   {ondblclick}

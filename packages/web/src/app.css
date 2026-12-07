@@ -4,7 +4,8 @@
  * Conventions every component follows:
  * - A component styles itself in its own <style> block, which Svelte scopes, using only the tokens below
  *   for colours, spacing, sizes and fonts. A new token goes here, never a literal value in a component.
- * - No transitions or animations (SPEC §1): the drag ghost (B5) is the one exception.
+ * - No transitions or animations (SPEC §1): the drag ghost is the one exception, and it is moved by
+ *   `transform` from the drag module, not by a CSS animation.
  * - Themes: `color-scheme` picks light or dark, from `prefers-color-scheme` or the theme setting that
  *   `App` writes to `data-theme` on <html>, and each colour is a `light-dark()` pair.
  */
@@ -57,6 +58,11 @@
 
   /* Stacking: what floats above the Board. */
   --z-menu: 10;
+  --z-drag: 20;
+
+  /* Drag (SPEC §8): the ghost, the element it was dragged from, and the insertion line. */
+  --drag-ghost-opacity: 0.85;
+  --drag-source-opacity: 0.4;
 
   font-family: var(--font-family);
   font-size: var(--font-size);
@@ -140,4 +146,39 @@ textarea {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/*
+ * The drag module's own elements (SPEC §8, packages/web/src/drag/), global because it creates them
+ * outside any component. The layer never takes the pointer, so it can't steal a click (§8.2).
+ */
+.drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drag);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.drag-ghost {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  opacity: var(--drag-ghost-opacity);
+  will-change: transform;
+}
+
+.drag-indicator {
+  position: absolute;
+  background: var(--color-accent);
+}
+
+.drag-source {
+  opacity: var(--drag-source-opacity);
+}
+
+:root.dragging {
+  cursor: grabbing;
+  user-select: none;
 }

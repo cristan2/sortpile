@@ -12,6 +12,8 @@ import {
   type Storage,
   type Theme,
 } from "@sortpile/core";
+import type { Drop } from "../drag/types.ts";
+import { dropOperation } from "./drops.ts";
 
 /**
  * The running app's data: the State in a `History`, written through to `Storage` after every change
@@ -68,6 +70,12 @@ export class Session {
     }
     this.#store(result);
     return result;
+  }
+
+  /** Applies the operation a drag's drop makes (§8), if it makes one. */
+  drop(drop: Drop): ApplyResult | undefined {
+    const op = dropOperation(this.#history.state, drop);
+    return op === null ? undefined : this.do(op);
   }
 
   undo(): void {

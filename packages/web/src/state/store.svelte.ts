@@ -8,6 +8,7 @@ import type {
   Theme,
 } from "@sortpile/core";
 import { createContext } from "svelte";
+import type { Drop } from "../drag/types.ts";
 import { Session } from "./session.ts";
 
 /**
@@ -48,6 +49,10 @@ export class AppStore {
 
   do(op: Operation): ApplyResult | undefined {
     return this.#session.do(op);
+  }
+
+  drop(drop: Drop): void {
+    this.#session.drop(drop);
   }
 
   undo(): void {
