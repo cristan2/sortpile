@@ -7,12 +7,13 @@
     type Item,
   } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
+  import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Card face of §7.3. The compact face is the same markup, restyled under the Board's `.compact`
-   * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes, and
-   * Esc clears the search. It drags within and between the Board's Lists (§8).
+   * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes (with
+   * Ctrl, the Item), and Esc clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,
@@ -26,7 +27,7 @@
     /** The Rank on list, from 1. */
     rank: number;
     onedit: () => void;
-    ondelete: () => void;
+    ondelete: (scope: DeleteScope) => void;
   } = $props();
 
   const store = getStore();
@@ -52,7 +53,7 @@
   function onkeydown(event: KeyboardEvent): void {
     if (event.key === "Delete") {
       event.preventDefault();
-      ondelete();
+      ondelete(deleteScope(event));
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
       onedit();
@@ -101,7 +102,12 @@
       {/if}
     </div>
   </div>
-  <button class="plain delete" aria-label="Delete card" onclick={ondelete}>
+  <button
+    class="plain delete"
+    aria-label="Delete card"
+    title="Delete card (Ctrl+click: delete item everywhere)"
+    onclick={(event) => ondelete(deleteScope(event))}
+  >
     ✕
   </button>
 </li>
