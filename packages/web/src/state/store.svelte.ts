@@ -1,0 +1,72 @@
+import type {
+  ApplyResult,
+  Context,
+  Id,
+  Operation,
+  State,
+  Storage,
+  Theme,
+} from "@sortpile/core";
+import { createContext } from "svelte";
+import { Session } from "./session.ts";
+
+/**
+ * The app's one store: a `Session` made reactive. Components read `state`, `canUndo`, `canRedo` and
+ * `error`, and change data only through its methods, never through `apply` or `Storage`.
+ */
+export class AppStore {
+  /** Replaced whole after each change, never mutated, so `$state.raw` suffices. */
+  state: State;
+  canUndo: boolean;
+  canRedo: boolean;
+  error: string | null;
+
+  readonly #session: Session;
+
+  constructor(state: State, storage: Storage, ctx: Context) {
+    const session = new Session(state, storage, ctx, () => this.#sync());
+    this.#session = session;
+    this.state = $state.raw(session.state);
+    this.canUndo = $state(session.canUndo);
+    this.canRedo = $state(session.canRedo);
+    this.error = $state(session.error);
+  }
+
+  do(op: Operation): ApplyResult | undefined {
+    return this.#session.do(op);
+  }
+
+  undo(): void {
+    this.#session.undo();
+  }
+
+  redo(): void {
+    this.#session.redo();
+  }
+
+  createBoard(name: string): Id | undefined {
+    return this.#session.createBoard(name);
+  }
+
+  openBoard(boardId: Id): void {
+    this.#session.openBoard(boardId);
+  }
+
+  setTheme(theme: Theme): void {
+    this.#session.setTheme(theme);
+  }
+
+  dismissError(): void {
+    this.#session.dismissError();
+  }
+
+  #sync(): void {
+    this.state = this.#session.state;
+    this.canUndo = this.#session.canUndo;
+    this.canRedo = this.#session.canRedo;
+    this.error = this.#session.error;
+  }
+}
+
+/** `App` provides the store; any component below it gets it with `getStore()`. */
+export const [getStore, setStore] = createContext<AppStore>();

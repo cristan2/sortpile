@@ -1,0 +1,203 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** User flows of B4a: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
+
+const boardsMenu = (page: Page) =>
+  page.getByRole("button", { name: "Boards", exact: true });
+
+/** The open Board's name in the top bar. */
+const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
+
+/** The Lists of the open Board, by title. */
+const listTitles = (page: Page) =>
+  page.getByRole("heading", { level: 2 }).allInnerTexts();
+
+async function createFirstBoard(page: Page, name: string): Promise<void> {
+  const field = page.getByRole("textbox", { name: "Board name" });
+  await field.fill(name);
+  await field.press("Enter");
+  await expect(boardName(page)).toHaveText(name);
+}
+
+async function createBoard(page: Page, name: string): Promise<void> {
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "+ New board" }).click();
+  await page.getByRole("textbox", { name: "New board name" }).fill(name);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+}
+
+async function addLists(page: Page, ...titles: string[]): Promise<void> {
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  for (const title of titles) {
+    await field.fill(title);
+    await field.press("Enter");
+  }
+  await field.press("Escape");
+}
+
+/** Switches Boards from the boards menu. */
+async function openBoard(page: Page, name: string): Promise<void> {
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name, exact: true }).click();
+  await expect(boardName(page)).toHaveText(name);
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/");
+});
+
+test("creates two Boards, switches, renames and deletes them", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await createBoard(page, "Films");
+  await expect(boardName(page)).toHaveText("Films");
+
+  await openBoard(page, "Games");
+
+  // Rename the open Board from its name in the top bar.
+  await boardName(page).getByRole("button").click();
+  const field = page.getByRole("textbox", { name: "Board name" });
+  await field.fill("Video games");
+  await field.press("Enter");
+  await expect(boardName(page)).toHaveText("Video games");
+
+  // Rename another Board from the boards menu; Esc cancels a rename.
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "Rename Films" }).click();
+  await page.getByRole("textbox", { name: "Board name" }).fill("Nope");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Rename Films" }).click();
+  await page.getByRole("textbox", { name: "Board name" }).fill("Movies");
+  await page.keyboard.press("Enter");
+
+  // Reorder: Movies moves above Video games.
+  await page.getByRole("button", { name: "Move Movies up" }).click();
+  const names = page.locator("li button[aria-current]");
+  await expect(names).toHaveText(["Movies", "Video games"]);
+
+  // Deleting asks first; Cancel keeps the Board.
+  await page.getByRole("button", { name: "Delete Video games" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(names).toHaveText(["Movies", "Video games"]);
+
+  // Deleting the open Board opens the first one left.
+  await page.getByRole("button", { name: "Delete Video games" }).click();
+  await page.getByRole("button", { name: "Delete board" }).click();
+  await expect(names).toHaveText(["Movies"]);
+  await expect(boardName(page)).toHaveText("Movies");
+
+  // Deleting the last Board leaves the empty state.
+  await page.getByRole("button", { name: "Delete Movies" }).click();
+  await page.getByRole("button", { name: "Delete board" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Create your first board" }),
+  ).toBeVisible();
+});
+
+test("adds, renames and deletes Lists, and undoes a List delete", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await expect(page.getByText("This board has no lists yet.")).toBeVisible();
+  await addLists(page, "Next", "Later", "Never");
+  expect(await listTitles(page)).toEqual(["Next", "Later", "Never"]);
+
+  // Rename inline; Esc cancels.
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  const field = page.getByRole("textbox", { name: "List title" });
+  await field.fill("Discarded");
+  await field.press("Escape");
+  await page.getByRole("button", { name: "Later", exact: true }).click();
+  await field.fill("Someday");
+  await field.press("Enter");
+  expect(await listTitles(page)).toEqual(["Next", "Someday", "Never"]);
+
+  // Delete from the List's menu, then undo and redo with the keyboard.
+  await page.getByRole("button", { name: "List menu: Never" }).click();
+  await page.getByRole("button", { name: "Delete list" }).click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Next",
+    "Someday",
+  ]);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Next",
+    "Someday",
+    "Never",
+  ]);
+  await page.keyboard.press("Control+y");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Next",
+    "Someday",
+  ]);
+  await page.keyboard.press("Control+Shift+z");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Next",
+    "Someday",
+    "Never",
+  ]);
+});
+
+test("Ctrl+Z undoes the compact toggle while the checkbox has focus", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  const compact = page.getByRole("checkbox", { name: "Compact" });
+  await compact.check();
+  await expect(compact).toBeFocused();
+  await page.keyboard.press("Control+z");
+  await expect(compact).not.toBeChecked();
+});
+
+test("undo is left to the field while typing", async ({ page }) => {
+  await createFirstBoard(page, "Games");
+  await addLists(page, "Next");
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  await page.getByRole("textbox", { name: "New list title" }).fill("Typed");
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Next"]);
+});
+
+test("keeps Boards, Lists, the open Board and the settings after a reload", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await addLists(page, "Next", "Later");
+  await createBoard(page, "Films");
+  await addLists(page, "Tonight");
+  await openBoard(page, "Games");
+  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await boardsMenu(page).click();
+  await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
+  await page.keyboard.press("Escape");
+
+  await page.reload();
+
+  await expect(boardName(page)).toHaveText("Games");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([
+    "Next",
+    "Later",
+  ]);
+  await expect(page.getByRole("checkbox", { name: "Compact" })).toBeChecked();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await openBoard(page, "Films");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Tonight"]);
+});
+
+test("a rename in the boards menu is kept when a click outside closes the menu", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "Rename Games" }).click();
+  await page.getByRole("textbox", { name: "Board name" }).fill("Video games");
+  await page.mouse.click(600, 300);
+  await expect(
+    page.getByRole("button", { name: "Rename Video games" }),
+  ).toBeHidden();
+  await expect(boardName(page)).toHaveText("Video games");
+});

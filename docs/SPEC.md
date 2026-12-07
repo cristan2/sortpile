@@ -198,7 +198,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 ## §9 Undo and redo
 
 1. Every operation that changes Boards, Lists, Cards, Items or Sources goes through one `apply(operation)` function in `core`. Each operation records what it needs to undo itself.
-2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone.
+2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, the Piles panel's state) are not operations either: they are stored at once but never undone.
 3. A multi-line paste, a List delete and a Source delete are each one operation.
 
 ## §10 Filtering and sorting (milestone V)

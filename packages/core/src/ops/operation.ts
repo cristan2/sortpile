@@ -14,6 +14,12 @@ export type Operation =
     }
   | { readonly kind: "deleteBoard"; readonly boardId: Id }
   | {
+      /** Compact Cards show their title only (§7.3). */
+      readonly kind: "setBoardCompact";
+      readonly boardId: Id;
+      readonly compact: boolean;
+    }
+  | {
       readonly kind: "reorderBoards";
       readonly boardId: Id;
       readonly toIndex: number;
