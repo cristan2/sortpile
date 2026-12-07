@@ -151,12 +151,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "addItemsFromLines": {
       const list =
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
-      const itemIds: Id[] = [];
-      for (const content of parseLines(op.text)) {
-        const id = tx.newId("items");
-        tx.put("items", newItem(id, now, content));
-        itemIds.push(id);
-      }
+      const contents = parseLines(op.text);
+      // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:
+      // My pile lists Items by `createdAt`, then id.
+      const itemIds = contents.map(() => tx.newId("items")).sort();
+      contents.forEach((content, index) => {
+        tx.put("items", newItem(itemIds[index] as Id, now, content));
+      });
       created.push(...itemIds);
       if (list === undefined || itemIds.length === 0) return;
       const cardIds = itemIds.map((itemId) => {

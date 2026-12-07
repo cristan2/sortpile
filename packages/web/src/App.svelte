@@ -1,6 +1,7 @@
 <script lang="ts">
   import BoardView from "./components/BoardView.svelte";
   import NoBoards from "./components/NoBoards.svelte";
+  import PilesPanel from "./components/PilesPanel.svelte";
   import { setDrag } from "./drag/context.ts";
   import { DragController } from "./drag/controller.ts";
   import TopBar from "./components/TopBar.svelte";
@@ -57,7 +58,7 @@
     </div>
   {/if}
   <div class="main-area">
-    <!-- B6: the Piles panel goes here, in the `piles` grid area. -->
+    <PilesPanel {board} />
     <main>
       {#if board !== undefined}
         <BoardView {board} />

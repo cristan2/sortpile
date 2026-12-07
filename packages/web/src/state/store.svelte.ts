@@ -71,6 +71,14 @@ export class AppStore {
     this.#session.openBoard(boardId);
   }
 
+  setPilesPanelOpen(open: boolean): void {
+    this.#session.setPilesPanelOpen(open);
+  }
+
+  openPile(pileId: Id): void {
+    this.#session.openPile(pileId);
+  }
+
   setTheme(theme: Theme): void {
     this.#session.setTheme(theme);
   }
