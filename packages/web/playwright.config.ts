@@ -3,6 +3,8 @@ import { defineConfig } from "@playwright/test";
 /** A port of its own, so a running `npm run dev` is left alone. */
 const PORT = 4173;
 
+const PERFORMANCE_TESTS = "**/performance.test.ts";
+
 /**
  * User-flow tests of the web app (SPEC §14.3). Run them with `npm run e2e`.
  *
@@ -22,6 +24,20 @@ export default defineConfig({
     ...(channel === "bundled" ? {} : { channel }),
     trace: "retain-on-failure",
   },
+  projects: [
+    { name: "flows", testIgnore: PERFORMANCE_TESTS },
+    // Timed tests run after the others and one at a time, so nothing competes with what they measure,
+    // and with no trace, whose recording would be measured too. To run them alone:
+    // `npm run e2e -- --project=performance --no-deps`.
+    {
+      name: "performance",
+      testMatch: PERFORMANCE_TESTS,
+      dependencies: ["flows"],
+      fullyParallel: false,
+      workers: 1,
+      use: { trace: "off" },
+    },
+  ],
   webServer: {
     command: `npm run dev -- --port ${PORT} --strictPort`,
     url: `http://127.0.0.1:${PORT}`,
