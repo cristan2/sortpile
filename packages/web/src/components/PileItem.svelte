@@ -1,0 +1,136 @@
+<script lang="ts">
+  import { itemPreview, itemTitle, type Item } from "@sortpile/core";
+  import { getDrag } from "../drag/context.ts";
+  import { getStore } from "../state/store.svelte.ts";
+  import { cardCount } from "../state/piles.ts";
+  import Menu from "./Menu.svelte";
+
+  /**
+   * A compact Item row of a Pile (§7.2): image and title. It drags onto the Board's Lists (§8.4). Its
+   * menu deletes it from My pile, asking first when it has Cards (§4.6).
+   */
+  let {
+    item,
+    placed,
+    ondelete,
+  }: {
+    item: Item;
+    /** Whether it has a Card on the current Board, which dims it. */
+    placed: boolean;
+    ondelete: () => void;
+  } = $props();
+
+  const store = getStore();
+  const drag = getDrag();
+  const title = $derived(itemTitle(item));
+  const imageUrl = $derived(itemPreview(item).imageUrl);
+
+  /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
+  let confirming: number | null = $state(null);
+
+  function askDelete(close: () => void): void {
+    const cards = cardCount(store.state, item.id);
+    if (cards > 0) {
+      confirming = cards;
+      return;
+    }
+    close();
+    ondelete();
+  }
+
+  /** Forgets a question that was left unanswered when the menu closed. */
+  function reset(): () => void {
+    return () => (confirming = null);
+  }
+
+  const focus = (node: HTMLElement) => node.focus();
+</script>
+
+<li
+  class="item"
+  class:placed
+  use:drag.draggable={{ source: { kind: "item", itemId: item.id } }}
+>
+  <span class="image">
+    {#if imageUrl !== undefined}
+      <img src={imageUrl} alt="" loading="lazy" />
+    {/if}
+  </span>
+  <span class="title" {title}>{title}</span>
+  {#if placed}
+    <span class="visually-hidden">(placed)</span>
+  {/if}
+  <Menu label="Item menu: {title}" align="end">
+    {#snippet trigger()}⋯{/snippet}
+    {#snippet children(close)}
+      <div {@attach reset}>
+        {#if confirming === null}
+          <button class="plain danger" onclick={() => askDelete(close)}>
+            Delete item
+          </button>
+        {:else}
+          <p>
+            Also removes {confirming}
+            {confirming === 1 ? "Card" : "Cards"}
+          </p>
+          <button
+            class="danger"
+            onclick={() => {
+              close();
+              ondelete();
+            }}
+          >
+            Delete
+          </button>
+          <button {@attach focus} onclick={close}>Cancel</button>
+        {/if}
+      </div>
+    {/snippet}
+  </Menu>
+</li>
+
+<style>
+  .item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+    padding-inline-start: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    cursor: grab;
+  }
+
+  .image {
+    flex: none;
+    width: var(--pile-image-width);
+    aspect-ratio: var(--card-image-ratio);
+  }
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .placed .title {
+    color: var(--color-text-muted);
+  }
+
+  .placed img {
+    opacity: var(--placed-image-opacity);
+  }
+
+  p {
+    margin: 0 0 var(--space-2);
+    padding-inline: var(--space-3);
+  }
+</style>

@@ -132,3 +132,16 @@ describe("Session", () => {
     expect(session.state.lists[list]!.cardIds).toEqual([a, b]);
   });
 });
+
+describe("the Piles panel's settings", () => {
+  it("are stored at once and are not undone", async () => {
+    const { session, reload } = await setup();
+    session.setPilesPanelOpen(false);
+    session.openPile("my-pile");
+    expect(session.canUndo).toBe(false);
+    expect((await reload()).settings).toMatchObject({
+      pilesPanelOpen: false,
+      openPileId: "my-pile",
+    });
+  });
+});
