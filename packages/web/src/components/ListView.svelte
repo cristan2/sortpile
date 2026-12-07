@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { textMatcher, type Id, type List } from "@sortpile/core";
+  import { textMatcher, type Card, type Id, type List } from "@sortpile/core";
   import { tick } from "svelte";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
-  import { reorderShortcut } from "../keyboard.ts";
+  import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -81,13 +81,23 @@
     section?.querySelector<HTMLElement>("header .name")?.focus();
   }
 
-  /** Deletes a Card. When it had the focus, the next one (or the previous) takes it. */
-  async function remove(cardId: Id): Promise<void> {
+  /**
+   * Deletes a Card, or its Item everywhere. When the Card had the focus, the next one (or the previous)
+   * takes it.
+   */
+  async function remove(
+    { id: cardId, itemId }: Card,
+    scope: DeleteScope,
+  ): Promise<void> {
     const index = shown.findIndex(({ card }) => card.id === cardId);
     const nextId = (shown[index + 1] ?? shown[index - 1])?.card.id;
     const focused = document.activeElement?.closest("[data-card-id]");
     const hadFocus = focused?.getAttribute("data-card-id") === cardId;
-    store.do({ kind: "deleteCard", cardId });
+    store.do(
+      scope === "item"
+        ? { kind: "deleteItem", itemId }
+        : { kind: "deleteCard", cardId },
+    );
     if (!hadFocus || nextId === undefined) return;
     await tick();
     cardList
@@ -150,7 +160,7 @@
         {item}
         {rank}
         onedit={() => (editingId = card.id)}
-        ondelete={() => remove(card.id)}
+        ondelete={(scope) => remove(card, scope)}
       />
     {/each}
   </ul>

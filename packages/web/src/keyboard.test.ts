@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  deleteScope,
   historyShortcut,
   isSearchShortcut,
   reorderShortcut,
@@ -115,5 +116,13 @@ describe("reorderShortcut", () => {
     expect(
       press("ArrowUp", "vertical", { alt: true }, input("text")),
     ).toBeNull();
+  });
+});
+
+describe("deleteScope", () => {
+  it("deletes the Item with Ctrl or Cmd, else only the Card", () => {
+    expect(deleteScope({ ctrlKey: false, metaKey: false })).toBe("card");
+    expect(deleteScope({ ctrlKey: true, metaKey: false })).toBe("item");
+    expect(deleteScope({ ctrlKey: false, metaKey: true })).toBe("item");
   });
 });

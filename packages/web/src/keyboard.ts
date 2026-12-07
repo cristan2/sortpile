@@ -53,6 +53,18 @@ export function reorderShortcut(
   return null;
 }
 
+/** What deleting from a Card deletes (§3.3): only the Card, or its Item everywhere. */
+export type DeleteScope = "card" | "item";
+
+/**
+ * Ctrl (Cmd on a Mac) turns a Card's delete, by its control or by the Delete key, into its Item's.
+ */
+export function deleteScope(
+  event: Pick<KeyboardEvent, "ctrlKey" | "metaKey">,
+): DeleteScope {
+  return event.ctrlKey || event.metaKey ? "item" : "card";
+}
+
 /** The `type`s of an <input> that takes typed text, which has its own undo. */
 const textInputTypes = new Set([
   "text",
