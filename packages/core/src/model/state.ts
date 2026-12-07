@@ -13,8 +13,24 @@ export interface State {
 /** The entity kinds of `State` that are keyed by id. */
 export type Collection = "boards" | "lists" | "cards" | "items" | "sources";
 
+export const collections: readonly Collection[] = [
+  "boards",
+  "lists",
+  "cards",
+  "items",
+  "sources",
+];
+
 /** The record type stored in a collection. */
 export type RecordOf<C extends Collection> = State[C][Id];
+
+/**
+ * The collections of `State`, or some of them, keyed by name. A generic function indexes it with its own
+ * `C` to keep a collection and its record type together.
+ */
+export type CollectionMaps<C extends Collection = Collection> = {
+  [K in C]: Readonly<Record<Id, RecordOf<K>>>;
+};
 
 export const defaultSettings: Settings = {
   theme: "system",

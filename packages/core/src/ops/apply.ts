@@ -1,6 +1,6 @@
 import type { Context } from "../model/ids.ts";
 import { isUrl, parseLines } from "../model/item.ts";
-import type { State } from "../model/state.ts";
+import { collections, type State } from "../model/state.ts";
 import type { Card, Id, Item, ItemContent, List } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import {
@@ -347,13 +347,7 @@ function withContent(item: Item, content: ItemContent): Item {
 }
 
 function restore(tx: Transaction, patch: RestorePatch): void {
-  for (const collection of [
-    "boards",
-    "lists",
-    "cards",
-    "items",
-    "sources",
-  ] as const) {
+  for (const collection of collections) {
     const records = patch[collection];
     if (records === undefined) continue;
     for (const [id, record] of Object.entries(records)) {

@@ -1,0 +1,61 @@
+import type { Collection } from "../model/state.ts";
+import type { Id } from "../model/types.ts";
+
+/** Stored data of any schema version. Only the current version's has the shape of `State`. */
+export type StoredData = {
+  readonly [C in Collection]: Readonly<Record<Id, object>>;
+} & { readonly settings: object };
+
+/**
+ * One change of the data's shape. `migrate` is synchronous, because IndexedDB closes a transaction
+ * that waits on anything else.
+ */
+export interface Migration {
+  readonly from: number;
+  readonly to: number;
+  readonly migrate: (data: StoredData) => StoredData;
+}
+
+/** A data shape's version, and the migrations that lead up to it, in order. */
+export interface Schema {
+  readonly version: number;
+  readonly migrations: readonly Migration[];
+}
+
+/** The shape of `State` today. A change to it raises `version` and adds a migration. */
+export const currentSchema: Schema = { version: 1, migrations: [] };
+
+/** The data was written by a newer version of sortpile, so this one must not touch it. */
+export class NewerSchemaError extends Error {
+  readonly found: number;
+  readonly supported: number;
+
+  constructor(found: number, supported: number) {
+    super(
+      `The data has schema version ${found}, newer than the ${supported} this version of sortpile reads.`,
+    );
+    this.name = "NewerSchemaError";
+    this.found = found;
+    this.supported = supported;
+  }
+}
+
+/** Brings data of version `from` up to the schema's version, one migration at a time. */
+export function migrate(
+  data: StoredData,
+  from: number,
+  schema: Schema = currentSchema,
+): StoredData {
+  if (from > schema.version) throw new NewerSchemaError(from, schema.version);
+  let version = from;
+  let migrated = data;
+  while (version < schema.version) {
+    const step = schema.migrations.find((m) => m.from === version);
+    if (step === undefined || step.to <= version) {
+      throw new Error(`No migration leads on from schema version ${version}.`);
+    }
+    migrated = step.migrate(migrated);
+    version = step.to;
+  }
+  return migrated;
+}
