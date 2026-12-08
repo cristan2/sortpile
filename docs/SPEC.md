@@ -32,7 +32,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
   - `inMyPile` (boolean).
 - **Source**:
-  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`.
+  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`, and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
   - `name` (e.g. "Steam wishlist: Ana").
   - `config`: kind-specific, e.g. a profile identifier or the original file name.
   - Import options: `type` (one of the Item types, or `mixed`), `metadataProvider?`, `useSharedMetadata`.

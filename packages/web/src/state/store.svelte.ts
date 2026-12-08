@@ -9,7 +9,9 @@ import type {
 } from "@sortpile/core";
 import { createContext } from "svelte";
 import type { Drop } from "../drag/types.ts";
+import { fetchRows } from "../sources/adapters.ts";
 import { Session } from "./session.ts";
+import { sourcesDueForAutoRefresh } from "./sources.ts";
 
 /**
  * The app's one store: a `Session` made reactive. Components read `state`, `canUndo`, `canRedo` and
@@ -21,6 +23,8 @@ export class AppStore {
   canUndo: boolean;
   canRedo: boolean;
   error: string | null;
+  /** The Sources being fetched now. */
+  refreshing: ReadonlySet<Id>;
   /** The text search of the open Board (§7.5). Never stored, and cleared when another Board opens. */
   #search = $state("");
 
@@ -41,6 +45,7 @@ export class AppStore {
     this.canUndo = $state(session.canUndo);
     this.canRedo = $state(session.canRedo);
     this.error = $state(session.error);
+    this.refreshing = $state.raw(session.refreshing);
   }
 
   get search(): string {
@@ -69,6 +74,25 @@ export class AppStore {
 
   redo(): void {
     this.#session.redo();
+  }
+
+  /** Fetches a Source again and applies what changed (§4.3). */
+  refreshSource(sourceId: Id): Promise<void> {
+    return this.#session.refresh(sourceId, fetchRows);
+  }
+
+  /** "Refresh all" (§4.4): every Source at once. */
+  refreshAll(): Promise<void> {
+    return this.#refreshEach(Object.keys(this.state.sources));
+  }
+
+  /** Refreshes the Sources with automatic refresh on that are due (§4.4). Run once, when the app opens. */
+  refreshDue(now: number = Date.now()): Promise<void> {
+    return this.#refreshEach(sourcesDueForAutoRefresh(this.state, now));
+  }
+
+  async #refreshEach(sourceIds: readonly Id[]): Promise<void> {
+    await Promise.all(sourceIds.map((id) => this.refreshSource(id)));
   }
 
   createBoard(name: string): Id | undefined {
@@ -106,6 +130,7 @@ export class AppStore {
     this.canUndo = this.#session.canUndo;
     this.canRedo = this.#session.canRedo;
     this.error = this.#session.error;
+    this.refreshing = this.#session.refreshing;
   }
 }
 

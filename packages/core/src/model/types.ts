@@ -127,6 +127,8 @@ export const sourceKinds = [
   "gog-library",
   "text-file",
   "csv-file",
+  /** Development only: rows typed into a field, for trying Sources out and for the e2e tests. */
+  "fake",
 ] as const;
 export type SourceKind = (typeof sourceKinds)[number];
 

@@ -3,7 +3,10 @@
   import { MY_PILE_ID } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
   import { piles, placedItemIds } from "../state/piles.ts";
+  import { sourceAdapters } from "../sources/adapters.ts";
+  import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import PileView from "./PileView.svelte";
+  import SourceDialog from "./SourceDialog.svelte";
 
   /**
    * The Piles panel of §7.2, left of the Board: a header row per Pile, and the Items of the one open
@@ -24,6 +27,10 @@
 
   /** Not stored: off again on every start (§7.2). */
   let showPlaced = $state(false);
+
+  const hasSources = $derived(all.length > 1);
+  let sourceDialog: SourceDialog;
+  let deleteDialog: DeleteSourceDialog;
 </script>
 
 <aside
@@ -33,6 +40,15 @@
 >
   {#if settings.pilesPanelOpen}
     <div class="bar">
+      {#if hasSources}
+        <button
+          class="plain"
+          disabled={store.refreshing.size > 0}
+          onclick={() => store.refreshAll()}
+        >
+          Refresh all
+        </button>
+      {/if}
       <label>
         <input type="checkbox" bind:checked={showPlaced} />
         Show placed
@@ -54,8 +70,15 @@
         {showPlaced}
         open={pile.id === openId}
         onopen={() => store.openPile(pile.id)}
+        onsettings={(source) => sourceDialog.edit(source)}
+        ondeletesource={(source) => deleteDialog.show(source)}
       />
     {/each}
+    {#if sourceAdapters.length > 0}
+      <button class="plain add-source" onclick={() => sourceDialog.add()}>
+        + Add source
+      </button>
+    {/if}
   {:else}
     <button
       class="plain"
@@ -68,6 +91,8 @@
     </button>
   {/if}
 </aside>
+<SourceDialog bind:this={sourceDialog} />
+<DeleteSourceDialog bind:this={deleteDialog} />
 
 <style>
   .piles {
@@ -91,6 +116,11 @@
     align-items: center;
     justify-content: space-between;
     color: var(--color-text-muted);
+  }
+
+  .add-source {
+    margin-top: auto;
+    text-align: start;
   }
 
   label {

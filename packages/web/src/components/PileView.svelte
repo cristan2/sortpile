@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { MY_PILE_ID, type Id } from "@sortpile/core";
+  import { MY_PILE_ID, type Id, type Source } from "@sortpile/core";
   import { tick } from "svelte";
   import type { Pile } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
+  import Menu from "./Menu.svelte";
   import PileItem from "./PileItem.svelte";
+  import TextField from "./TextField.svelte";
 
   /**
    * One Pile of the panel: its header row (name, Item count, unplaced count) and, when it is the open
    * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
-   * its Items get no Card (§4.6, §7.4).
+   * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
+   * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2).
    */
   let {
     pile,
@@ -17,12 +20,16 @@
     showPlaced,
     open,
     onopen,
+    onsettings,
+    ondeletesource,
   }: {
     pile: Pile;
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
     open: boolean;
     onopen: () => void;
+    onsettings: (source: Source) => void;
+    ondeletesource: (source: Source) => void;
   } = $props();
 
   const store = getStore();
@@ -30,6 +37,26 @@
     pile.items.filter((item) => !placed.has(item.id)),
   );
   const shown = $derived(showPlaced ? pile.items : unplacedItems);
+
+  const source = $derived(pile.source);
+  const refreshing = $derived(
+    source !== undefined && store.refreshing.has(source.id),
+  );
+  let renaming = $state(false);
+  let menu: Menu | undefined = $state();
+
+  const timeFormat = new Intl.DateTimeFormat(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+
+  function rename(target: Source, name: string, close: () => void): void {
+    renaming = false;
+    close();
+    menu?.focus();
+    if (name !== target.name)
+      store.do({ kind: "renameSource", sourceId: target.id, name });
+  }
 
   let section: HTMLElement | undefined = $state();
   let itemList: HTMLUListElement | undefined = $state();
@@ -60,13 +87,73 @@
 </script>
 
 <section bind:this={section} class="pile" class:open aria-label={pile.name}>
-  <button class="plain header" aria-expanded={open} onclick={onopen}>
-    <span class="name">{pile.name}</span>
-    <span class="counts">
-      {pile.items.length}
-      {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
-    </span>
-  </button>
+  <div class="header-row">
+    <button class="plain header" aria-expanded={open} onclick={onopen}>
+      <span class="name">{pile.name}</span>
+      <span class="counts">
+        {pile.items.length}
+        {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
+      </span>
+    </button>
+    {#if source !== undefined}
+      <button
+        class="plain"
+        aria-label="Refresh {pile.name}"
+        title="Refresh"
+        disabled={refreshing}
+        onclick={() => store.refreshSource(source.id)}
+      >
+        ⟳
+      </button>
+      <Menu bind:this={menu} label="Pile menu: {pile.name}" align="end">
+        {#snippet trigger()}⋯{/snippet}
+        {#snippet children(close)}
+          {#if renaming}
+            <TextField
+              value={source.name}
+              label="Source name"
+              submitOnBlur
+              onsubmit={(name) => rename(source, name, close)}
+              oncancel={() => (renaming = false)}
+            />
+          {:else}
+            <button class="plain command" onclick={() => (renaming = true)}>
+              Rename
+            </button>
+            <button
+              class="plain command"
+              onclick={() => {
+                close();
+                onsettings(source);
+              }}
+            >
+              Settings…
+            </button>
+            <button
+              class="plain command danger"
+              onclick={() => {
+                close();
+                ondeletesource(source);
+              }}
+            >
+              Delete source…
+            </button>
+          {/if}
+        {/snippet}
+      </Menu>
+    {/if}
+  </div>
+  {#if source !== undefined}
+    {#if refreshing}
+      <p class="status">Refreshing…</p>
+    {:else if source.lastError !== undefined}
+      <p class="status error" role="alert">⚠ {source.lastError}</p>
+    {:else if source.lastRefreshedAt !== null}
+      <p class="status">
+        Refreshed {timeFormat.format(source.lastRefreshedAt)}
+      </p>
+    {/if}
+  {/if}
   {#if open}
     {#if pile.id === MY_PILE_ID}
       <AddBox label="Add to {pile.name}" placeholder="Add item…" onadd={add} />
@@ -95,12 +182,40 @@
     flex: 0 1 auto;
   }
 
+  .header-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1);
+  }
+
+  .header-row :global(.menu) {
+    flex: none;
+  }
+
   .header {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
     gap: var(--space-2);
+    text-align: start;
+  }
+
+  .status {
+    margin: 0;
+    padding-inline: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  .status.error {
+    color: var(--color-danger);
+  }
+
+  .command {
+    display: block;
     width: 100%;
     text-align: start;
   }

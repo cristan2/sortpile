@@ -1,0 +1,464 @@
+import { describe, expect, it } from "vitest";
+import { sequentialIds, type Context } from "../model/ids.ts";
+import { emptyState, type State } from "../model/state.ts";
+import type { Id, Item } from "../model/types.ts";
+import {
+  cardsOnlyFromSource,
+  contentKey,
+  pileOrder,
+  type SourceRow,
+} from "../sources/rows.ts";
+import { apply } from "./apply.ts";
+import { OperationError } from "./errors.ts";
+import { History } from "./history.ts";
+import type { Operation } from "./operation.ts";
+
+let clock = 1000;
+const ctx: Context = { newId: sequentialIds("id"), now: () => ++clock };
+
+/** Applies an operation, checking that its inverse restores the state exactly and that redo gives it again. */
+function run(state: State, op: Operation) {
+  const before = structuredClone(state);
+  const result = apply(state, op, ctx);
+  expect(state).toEqual(before);
+  expectConsistent(result.state);
+  const inverse = JSON.parse(JSON.stringify(result.inverse)) as Operation;
+  const undone = apply(result.state, inverse, ctx);
+  expect(undone.state).toEqual(state);
+  expect(apply(undone.state, undone.inverse, ctx).state).toEqual(result.state);
+  return result;
+}
+
+function expectConsistent(state: State): void {
+  for (const source of Object.values(state.sources)) {
+    for (const id of source.itemIds) {
+      const item = state.items[id];
+      expect(item).toBeDefined();
+      expect(item!.origins.some((o) => o.sourceId === source.id)).toBe(true);
+    }
+  }
+  for (const item of Object.values(state.items)) {
+    expect(item.inMyPile || item.origins.length > 0).toBe(true);
+    for (const origin of item.origins)
+      expect(state.sources[origin.sourceId]?.itemIds).toContain(item.id);
+  }
+  for (const card of Object.values(state.cards))
+    expect(state.items[card.itemId]).toBeDefined();
+  for (const list of Object.values(state.lists))
+    for (const id of list.cardIds) expect(state.cards[id]).toBeDefined();
+}
+
+const urls = (...paths: string[]): SourceRow[] =>
+  paths.map((path) => ({ targetUrl: `https://example.com/${path}` }));
+
+/** A Board with one List, and a Source "S" delivering a, b, c. */
+function fixture(rows: readonly SourceRow[] = urls("a", "b", "c")) {
+  let state = emptyState();
+  const step = (op: Operation) => {
+    const result = apply(state, op, ctx);
+    state = result.state;
+    return result.createdIds;
+  };
+  const [board] = step({ kind: "createBoard", name: "B" }) as [Id];
+  const [list] = step({ kind: "addList", boardId: board, title: "L" }) as [Id];
+  const [sourceId] = step({
+    kind: "addSource",
+    source: { kind: "fake", name: "S", config: {} },
+    rows,
+  }) as [Id];
+  return { state: () => state, step, board, list, sourceId };
+}
+
+const pathOf = (item: Item) =>
+  item.text ?? new URL(item.targetUrl).pathname.slice(1);
+const pile = (state: State, sourceId: Id) =>
+  state.sources[sourceId]!.itemIds.map((id) => pathOf(state.items[id]!));
+const itemAt = (state: State, sourceId: Id, path: string) =>
+  state.sources[sourceId]!.itemIds.map((id) => state.items[id]!).find(
+    (item) => pathOf(item) === path,
+  )!;
+const myPile = (state: State) =>
+  Object.values(state.items)
+    .filter((item) => item.inMyPile)
+    .map(pathOf);
+
+describe("addSource", () => {
+  it("creates the Source with its defaults and fills its Pile in delivery order", () => {
+    const result = run(emptyState(), {
+      kind: "addSource",
+      source: { kind: "fake", name: "Mine", config: { rows: "x" } },
+      rows: [{ text: "Hades" }, ...urls("a")],
+    });
+    const [sourceId, ...itemIds] = result.createdIds as [Id, ...Id[]];
+    const source = result.state.sources[sourceId]!;
+    expect(source).toMatchObject({
+      kind: "fake",
+      name: "Mine",
+      config: { rows: "x" },
+      type: "mixed",
+      useSharedMetadata: false,
+      autoRefresh: false,
+      lastRefreshedAt: result.state.sources[sourceId]!.createdAt,
+      itemIds,
+    });
+    expect(pile(result.state, sourceId)).toEqual(["Hades", "a"]);
+    const item = result.state.items[itemIds[0]!]!;
+    expect(item).toMatchObject({
+      inMyPile: false,
+      originalSourceId: sourceId,
+      origins: [{ sourceId, receivedIndex: 0 }],
+    });
+    expect(item.type).toBeUndefined();
+  });
+
+  it("gives new Items the Source's type unless it is mixed", () => {
+    const result = run(emptyState(), {
+      kind: "addSource",
+      source: { kind: "fake", name: "Games", config: {}, type: "game" },
+      rows: urls("a"),
+    });
+    expect(result.state.items[result.createdIds[1]!]!.type).toBe("game");
+  });
+
+  it("refuses a row with neither a text nor an http(s) URL, and a name that is too long", () => {
+    const add =
+      (rows: SourceRow[], name = "S") =>
+      () =>
+        apply(
+          emptyState(),
+          {
+            kind: "addSource",
+            source: { kind: "fake", name, config: {} },
+            rows,
+          },
+          ctx,
+        );
+    expect(add([{ targetUrl: "ftp://x" }])).toThrow(OperationError);
+    expect(add([{} as SourceRow])).toThrow(OperationError);
+    expect(add([], "x".repeat(201))).toThrow(OperationError);
+  });
+
+  it("keeps the first of rows with the same identity", () => {
+    const { state, sourceId } = fixture([
+      { targetUrl: "https://www.example.com/a/?utm_source=x" },
+      { targetUrl: "https://example.com/a" },
+      { text: "a" },
+    ]);
+    expect(state().sources[sourceId]!.itemIds).toHaveLength(2);
+  });
+});
+
+describe("refreshSource", () => {
+  it("adds new Items, keeps those still delivered and deletes gone ones without Cards", () => {
+    const { state, sourceId } = fixture();
+    const kept = itemAt(state(), sourceId, "b");
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: urls("b", "d"),
+    });
+    expect(pile(result.state, sourceId)).toEqual(["b", "d"]);
+    expect(result.state.items[kept.id]).toMatchObject({
+      createdAt: kept.createdAt,
+      origins: [{ sourceId, receivedIndex: 0 }],
+    });
+    expect(Object.keys(result.state.items)).toHaveLength(2);
+    expect(result.createdIds).toHaveLength(1);
+    expect(result.state.sources[sourceId]!.lastRefreshedAt).toBeGreaterThan(
+      state().sources[sourceId]!.lastRefreshedAt!,
+    );
+  });
+
+  it("matches Items by normalized Target URL and by text", () => {
+    const { state, sourceId } = fixture([
+      { targetUrl: "https://store.steampowered.com/app/620/Portal_2/" },
+      { text: "Hades" },
+    ]);
+    const before = state().sources[sourceId]!.itemIds;
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        { text: "Hades" },
+        { targetUrl: "https://store.steampowered.com/app/620" },
+      ],
+    });
+    expect([...result.state.sources[sourceId]!.itemIds].sort()).toEqual(
+      [...before].sort(),
+    );
+    // The Item keeps the URL it was first delivered with.
+    expect(
+      result.state.items[before[0]!]!.targetUrl?.endsWith("Portal_2/"),
+    ).toBe(true);
+  });
+
+  it("turns a gone Item with a Card into an Orphan in My pile that keeps its Cards", () => {
+    const { state, step, list, sourceId } = fixture();
+    const a = itemAt(state(), sourceId, "a");
+    step({ kind: "placeItem", itemId: a.id, listId: list, index: 0 });
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: urls("b", "c"),
+    });
+    expect(result.state.items[a.id]).toMatchObject({
+      inMyPile: true,
+      origins: [],
+      originalSourceId: sourceId,
+    });
+    expect(myPile(result.state)).toEqual(["a"]);
+    expect(result.state.lists[list]!.cardIds).toHaveLength(1);
+    expect(pile(result.state, sourceId)).toEqual(["b", "c"]);
+  });
+
+  it("keeps a gone Item that another Source still delivers", () => {
+    const { state, step, sourceId } = fixture();
+    const [other] = step({
+      kind: "addSource",
+      source: { kind: "fake", name: "T", config: {} },
+      rows: urls("x"),
+    }) as [Id];
+    // An Item of S that T also delivers: not possible before milestone G, so set it up by hand.
+    const a = itemAt(state(), sourceId, "a");
+    const shared: Item = {
+      ...a,
+      origins: [...a.origins, { sourceId: other, receivedIndex: 1 }],
+    };
+    const base: State = {
+      ...state(),
+      items: { ...state().items, [a.id]: shared },
+      sources: {
+        ...state().sources,
+        [other]: {
+          ...state().sources[other]!,
+          itemIds: [...state().sources[other]!.itemIds, a.id],
+        },
+      },
+    };
+    const result = run(base, {
+      kind: "refreshSource",
+      sourceId,
+      rows: urls("c"),
+    });
+    expect(result.state.items[a.id]).toMatchObject({
+      inMyPile: false,
+      origins: [{ sourceId: other }],
+    });
+    expect(itemAt(result.state, other, "a")).toBeDefined();
+    expect(Object.values(result.state.items).map(pathOf).sort()).toEqual([
+      "a",
+      "c",
+      "x",
+    ]);
+  });
+
+  it("leaves a gone Item that is also in My pile there, without Cards lost", () => {
+    const { state, sourceId } = fixture();
+    const a = itemAt(state(), sourceId, "a");
+    const base: State = {
+      ...state(),
+      items: { ...state().items, [a.id]: { ...a, inMyPile: true } },
+    };
+    const result = run(base, { kind: "refreshSource", sourceId, rows: [] });
+    expect(result.state.items[a.id]).toMatchObject({
+      inMyPile: true,
+      origins: [],
+    });
+    expect(pile(result.state, sourceId)).toEqual([]);
+  });
+
+  it("puts ranked Items first by rank, then unranked ones in delivery order, and reorders on rank changes", () => {
+    const { state, step, sourceId } = fixture([
+      { targetUrl: "https://example.com/a", rank: 3 },
+      { targetUrl: "https://example.com/b" },
+      { targetUrl: "https://example.com/c", rank: 1 },
+      { targetUrl: "https://example.com/d" },
+    ]);
+    expect(pile(state(), sourceId)).toEqual(["c", "a", "b", "d"]);
+    step({
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        { targetUrl: "https://example.com/d", rank: 2 },
+        { targetUrl: "https://example.com/a", rank: 1, addedToSourceAt: 5 },
+        { targetUrl: "https://example.com/b" },
+        { targetUrl: "https://example.com/e", rank: 3 },
+        { targetUrl: "https://example.com/c" },
+      ],
+    });
+    expect(pile(state(), sourceId)).toEqual(["a", "d", "e", "b", "c"]);
+    expect(itemAt(state(), sourceId, "a").origins).toEqual([
+      { sourceId, sourceRank: 1, receivedIndex: 1, addedToSourceAt: 5 },
+    ]);
+    // A rank that is gone is gone from the origin too.
+    expect(itemAt(state(), sourceId, "c").origins).toEqual([
+      { sourceId, receivedIndex: 4 },
+    ]);
+  });
+
+  it("clears the Source's last error", () => {
+    const { state, sourceId } = fixture();
+    const base: State = {
+      ...state(),
+      sources: {
+        [sourceId]: { ...state().sources[sourceId]!, lastError: "Down." },
+      },
+    };
+    const result = run(base, {
+      kind: "refreshSource",
+      sourceId,
+      rows: urls("a", "b", "c"),
+    });
+    expect(result.state.sources[sourceId]!.lastError).toBeUndefined();
+  });
+
+  it("is undone in one step by History", () => {
+    const { state, step, list, sourceId } = fixture();
+    step({
+      kind: "placeItem",
+      itemId: itemAt(state(), sourceId, "a").id,
+      listId: list,
+      index: 0,
+    });
+    const history = new History(state(), ctx);
+    const before = history.state;
+    history.do({ kind: "refreshSource", sourceId, rows: urls("c", "z") });
+    expect(myPile(history.state)).toEqual(["a"]);
+    history.undo();
+    expect(history.state).toEqual(before);
+    history.redo();
+    expect(pile(history.state, sourceId)).toEqual(["c", "z"]);
+  });
+
+  it("refuses an unknown Source", () => {
+    expect(() =>
+      apply(
+        emptyState(),
+        { kind: "refreshSource", sourceId: "nope", rows: [] },
+        ctx,
+      ),
+    ).toThrow(OperationError);
+  });
+});
+
+describe("deleteSource", () => {
+  function placedFixture() {
+    const f = fixture();
+    const a = itemAt(f.state(), f.sourceId, "a");
+    f.step({ kind: "placeItem", itemId: a.id, listId: f.list, index: 0 });
+    return { ...f, a };
+  }
+
+  it("with Keep Cards, turns Items with Cards into Orphans and deletes the rest", () => {
+    const { state, sourceId, list, a } = placedFixture();
+    expect(cardsOnlyFromSource(state(), sourceId)).toBe(1);
+    const result = run(state(), {
+      kind: "deleteSource",
+      sourceId,
+      keepCards: true,
+    });
+    expect(result.state.sources[sourceId]).toBeUndefined();
+    expect(Object.keys(result.state.items)).toEqual([a.id]);
+    expect(result.state.items[a.id]).toMatchObject({
+      inMyPile: true,
+      origins: [],
+      originalSourceId: sourceId,
+    });
+    expect(result.state.lists[list]!.cardIds).toHaveLength(1);
+  });
+
+  it("with Delete Cards, deletes its Items and their Cards", () => {
+    const { state, sourceId, list } = placedFixture();
+    const result = run(state(), {
+      kind: "deleteSource",
+      sourceId,
+      keepCards: false,
+    });
+    expect(result.state.items).toEqual({});
+    expect(result.state.cards).toEqual({});
+    expect(result.state.lists[list]!.cardIds).toEqual([]);
+  });
+
+  it("keeps Items that are also in My pile, with their Cards", () => {
+    const { state, sourceId, list, a } = placedFixture();
+    const base: State = {
+      ...state(),
+      items: { ...state().items, [a.id]: { ...a, inMyPile: true } },
+    };
+    expect(cardsOnlyFromSource(base, sourceId)).toBe(0);
+    const result = run(base, {
+      kind: "deleteSource",
+      sourceId,
+      keepCards: false,
+    });
+    expect(Object.keys(result.state.items)).toEqual([a.id]);
+    expect(result.state.lists[list]!.cardIds).toHaveLength(1);
+  });
+});
+
+describe("renameSource and setSourceOptions", () => {
+  it("renames, and refuses a name that is too long", () => {
+    const { state, sourceId } = fixture();
+    const result = run(state(), {
+      kind: "renameSource",
+      sourceId,
+      name: "New",
+    });
+    expect(result.state.sources[sourceId]!.name).toBe("New");
+    expect(() =>
+      apply(
+        state(),
+        { kind: "renameSource", sourceId, name: "x".repeat(201) },
+        ctx,
+      ),
+    ).toThrow(OperationError);
+  });
+
+  it("changes only the options given, and clears the metadata provider with null", () => {
+    const { state, step, sourceId } = fixture();
+    step({
+      kind: "setSourceOptions",
+      sourceId,
+      options: { metadataProvider: "igdb", type: "game" },
+    });
+    const result = run(state(), {
+      kind: "setSourceOptions",
+      sourceId,
+      options: { autoRefresh: true, config: { rows: "b" } },
+    });
+    expect(result.state.sources[sourceId]).toMatchObject({
+      autoRefresh: true,
+      config: { rows: "b" },
+      type: "game",
+      metadataProvider: "igdb",
+    });
+    const cleared = run(result.state, {
+      kind: "setSourceOptions",
+      sourceId,
+      options: { metadataProvider: null },
+    });
+    expect(cleared.state.sources[sourceId]!.metadataProvider).toBeUndefined();
+    expect(cleared.state.sources[sourceId]!.autoRefresh).toBe(true);
+  });
+});
+
+describe("pileOrder and contentKey", () => {
+  it("lists Items that don't name the Source last, in stored order", () => {
+    const { state, sourceId } = fixture();
+    const source = state().sources[sourceId]!;
+    const [a, b] = source.itemIds as [Id, Id];
+    const items = {
+      ...state().items,
+      [a]: { ...state().items[a]!, origins: [] },
+    };
+    expect(
+      pileOrder({ id: sourceId, itemIds: [a, b] }, items).map((i) => i.id),
+    ).toEqual([b, a]);
+  });
+
+  it("tells a text from a URL with the same characters", () => {
+    expect(contentKey({ text: "https://example.com/a" })).not.toBe(
+      contentKey({ targetUrl: "https://example.com/a" }),
+    );
+  });
+});

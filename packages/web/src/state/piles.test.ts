@@ -51,6 +51,33 @@ describe("piles", () => {
       "three",
     ]);
   });
+
+  it("lists one Pile per Source after My pile, oldest Source first, its Items in Pile order", () => {
+    let clock = 0;
+    const timed: Context = { newId: sequentialIds("s"), now: () => ++clock };
+    let state = emptyState();
+    for (const name of ["First", "Second"]) {
+      state = apply(
+        state,
+        {
+          kind: "addSource",
+          source: { kind: "fake", name, config: {} },
+          rows: [
+            { text: `${name} b`, rank: 2 },
+            { text: `${name} a`, rank: 1 },
+          ],
+        },
+        timed,
+      ).state;
+    }
+    const [, first, second] = piles(state);
+    expect([first?.name, second?.name]).toEqual(["First", "Second"]);
+    expect(first?.source?.name).toBe("First");
+    expect(second?.items.map((item) => item.text)).toEqual([
+      "Second a",
+      "Second b",
+    ]);
+  });
 });
 
 describe("placedItemIds and cardCount", () => {

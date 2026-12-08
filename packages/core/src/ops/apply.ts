@@ -1,7 +1,14 @@
 import type { Context } from "../model/ids.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { collections, type State } from "../model/state.ts";
-import type { Card, Id, Item, ItemContent, List } from "../model/types.ts";
+import type {
+  Card,
+  Id,
+  Item,
+  ItemContent,
+  List,
+  Source,
+} from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import {
   cardOnBoard,
@@ -14,7 +21,13 @@ import {
   removeItems,
   without,
 } from "./helpers.ts";
-import type { Operation, RestoreOperation, RestorePatch } from "./operation.ts";
+import type {
+  Operation,
+  RestoreOperation,
+  RestorePatch,
+  SourceOptions,
+} from "./operation.ts";
+import { deleteSource, refreshSource } from "./sources.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -22,7 +35,7 @@ export interface ApplyResult {
   readonly state: State;
   /** Applying it to `state` gives back the given state (§9.1). */
   readonly inverse: RestoreOperation;
-  /** The ids of the records the operation created, in order: new Boards, Lists, Items, then Cards. */
+  /** The ids of the records the operation created, in order: new Boards, Lists, Sources, Items, then Cards. */
   readonly createdIds: readonly Id[];
   /** False when the operation changed nothing (e.g. a Card dropped where it was), so undo can skip it. */
   readonly changed: boolean;
@@ -250,6 +263,55 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       removeItems(tx, new Set([op.itemId]));
       return;
     }
+    case "addSource": {
+      checkName(op.source.name, "A Source name");
+      const id = tx.newId("sources");
+      const { source: fields } = op;
+      const source: Source = {
+        id,
+        createdAt: now,
+        updatedAt: now,
+        kind: fields.kind,
+        name: fields.name,
+        config: fields.config,
+        type: fields.type ?? "mixed",
+        ...(fields.metadataProvider === undefined
+          ? {}
+          : { metadataProvider: fields.metadataProvider }),
+        useSharedMetadata: fields.useSharedMetadata ?? false,
+        autoRefresh: fields.autoRefresh ?? false,
+        lastRefreshedAt: null,
+        itemIds: [],
+      };
+      tx.put("sources", source);
+      created.push(id, ...refreshSource(tx, source, op.rows));
+      return;
+    }
+    case "refreshSource": {
+      created.push(
+        ...refreshSource(tx, tx.require("sources", op.sourceId), op.rows),
+      );
+      return;
+    }
+    case "renameSource": {
+      checkName(op.name, "A Source name");
+      tx.update("sources", {
+        ...tx.require("sources", op.sourceId),
+        name: op.name,
+      });
+      return;
+    }
+    case "setSourceOptions": {
+      tx.update(
+        "sources",
+        withOptions(tx.require("sources", op.sourceId), op.options),
+      );
+      return;
+    }
+    case "deleteSource": {
+      deleteSource(tx, tx.require("sources", op.sourceId), op.keepCards);
+      return;
+    }
     case "batch": {
       for (const part of op.operations) {
         if (part.kind === "batch" || part.kind === "restore") {
@@ -363,6 +425,23 @@ function withContent(item: Item, content: ItemContent): Item {
         : "target",
     ...(custom === undefined ? {} : { customMetadataUrl: custom }),
     targetUrl: content.targetUrl,
+  };
+}
+
+function withOptions(source: Source, options: SourceOptions): Source {
+  const { config, type, metadataProvider, useSharedMetadata, autoRefresh } =
+    options;
+  const kept =
+    metadataProvider === null ? omit(source, "metadataProvider") : source;
+  return {
+    ...kept,
+    ...(config === undefined ? {} : { config }),
+    ...(type === undefined ? {} : { type }),
+    ...(metadataProvider === undefined || metadataProvider === null
+      ? {}
+      : { metadataProvider }),
+    ...(useSharedMetadata === undefined ? {} : { useSharedMetadata }),
+    ...(autoRefresh === undefined ? {} : { autoRefresh }),
   };
 }
 
