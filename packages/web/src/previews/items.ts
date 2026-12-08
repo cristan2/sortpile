@@ -1,0 +1,78 @@
+import {
+  metadataUrl,
+  type FetchedPreview,
+  type Id,
+  type Item,
+  type Preview,
+  type State,
+} from "@sortpile/core";
+
+/**
+ * Previews kept with their Items (§5.1, §5.3): which Items need one, and how a fetched one is stored.
+ * Storing a preview is not an operation (§9.2): it is fetched data, not a change the user made.
+ */
+
+/** Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than `maxAge`. */
+export function needsPreview(item: Item, now: number, maxAge: number): boolean {
+  if (metadataUrl(item) === undefined) return false;
+  return item.preview === undefined || now - item.preview.fetchedAt > maxAge;
+}
+
+/** The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). */
+export function withFetchedPreview(item: Item, fetched: FetchedPreview): Item {
+  const { providerTags = [], ...preview } = fetched;
+  return { ...item, preview: preview satisfies Preview, providerTags };
+}
+
+/**
+ * The Items that take a fetched preview, by Metadata URL, with it stored on them. Every Item with that
+ * Metadata URL takes it. An Item that holds a preview fetched later keeps it.
+ */
+export function itemsWithPreviews(
+  state: State,
+  previews: ReadonlyMap<string, FetchedPreview>,
+): Record<Id, Item> {
+  const changed: Record<Id, Item> = {};
+  for (const item of Object.values(state.items)) {
+    const url = metadataUrl(item);
+    const fetched = url === undefined ? undefined : previews.get(url);
+    if (fetched === undefined) continue;
+    if (
+      item.preview !== undefined &&
+      item.preview.fetchedAt > fetched.fetchedAt
+    )
+      continue;
+    changed[item.id] = withFetchedPreview(item, fetched);
+  }
+  return changed;
+}
+
+/**
+ * After an undo or a redo, which puts whole records back (§9), the Items among `itemIds` that had a newer
+ * preview before it, with that preview carried over: a preview isn't something the user did, so undo
+ * doesn't take it away. Only while the Metadata URL is the same, for the preview belongs to it.
+ */
+export function carriedPreviews(
+  before: State,
+  after: State,
+  itemIds: Iterable<Id>,
+): Record<Id, Item> {
+  const carried: Record<Id, Item> = {};
+  for (const id of itemIds) {
+    const old = before.items[id];
+    const current = after.items[id];
+    if (old?.preview === undefined || current === undefined) continue;
+    if (metadataUrl(old) !== metadataUrl(current)) continue;
+    if (
+      current.preview !== undefined &&
+      current.preview.fetchedAt >= old.preview.fetchedAt
+    )
+      continue;
+    carried[id] = {
+      ...current,
+      preview: old.preview,
+      providerTags: old.providerTags,
+    };
+  }
+  return carried;
+}

@@ -1,11 +1,14 @@
 import {
   changesOf,
   History,
+  metadataUrl,
   OperationError,
   type ApplyResult,
   type Changes,
   type Context,
+  type FetchedPreview,
   type Id,
+  type Item,
   type Operation,
   type Settings,
   type Source,
@@ -16,6 +19,7 @@ import {
 } from "@sortpile/core";
 import type { Drop } from "../drag/types.ts";
 import { reasonOf } from "../errors.ts";
+import { carriedPreviews, itemsWithPreviews } from "../previews/items.ts";
 import { dropOperation } from "./drops.ts";
 
 /**
@@ -32,21 +36,28 @@ export class Session {
   #restoring = false;
   readonly #storage: Storage;
   readonly #onChange: () => void;
+  readonly #wantPreviews: (itemIds: readonly Id[]) => void;
   #error: string | null = null;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
 
-  /** `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters return. */
+  /**
+   * `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters
+   * return. `wantPreviews` is given the Items that may need a preview fetched (§5.1): the Items a change
+   * added or gave another Metadata URL, and a Source's Items after its refresh (§4.3).
+   */
   constructor(
     state: State,
     storage: Storage,
     ctx: Context,
     onChange: () => void = () => {},
+    wantPreviews: (itemIds: readonly Id[]) => void = () => {},
   ) {
     this.#history = new History(state, ctx);
     this.#ctx = ctx;
     this.#storage = storage;
     this.#onChange = onChange;
+    this.#wantPreviews = wantPreviews;
   }
 
   get state(): State {
@@ -120,6 +131,26 @@ export class Session {
     this.#setRefreshing(sourceId, false);
     if (this.state.sources[sourceId] === undefined) return;
     this.do({ kind: "refreshSource", sourceId, rows });
+    // Previews older than the cache age are fetched again too (§4.3).
+    const refreshed = this.state.sources[sourceId];
+    if (refreshed !== undefined) this.#wantPreviews(refreshed.itemIds);
+  }
+
+  /**
+   * Stores fetched previews, keyed by Metadata URL, on the Items they belong to. Fetched data is not an
+   * operation (§9.2), so this isn't undone.
+   */
+  setPreviews(previews: ReadonlyMap<string, FetchedPreview>): void {
+    if (this.#restoring) return;
+    const state = this.#history.state;
+    const items = itemsWithPreviews(state, previews);
+    if (Object.keys(items).length === 0) return;
+    this.#history.replaceState({
+      ...state,
+      items: { ...state.items, ...items },
+    });
+    this.#write({ items });
+    this.#onChange();
   }
 
   /** Applies the operation a drag's drop makes (§8), if it makes one. */
@@ -129,11 +160,15 @@ export class Session {
   }
 
   undo(): void {
-    if (!this.#restoring) this.#store(this.#history.undo());
+    if (this.#restoring) return;
+    const before = this.#history.state;
+    this.#store(this.#history.undo(), before);
   }
 
   redo(): void {
-    if (!this.#restoring) this.#store(this.#history.redo());
+    if (this.#restoring) return;
+    const before = this.#history.state;
+    this.#store(this.#history.redo(), before);
   }
 
   /** Creates a Board and opens it. Returns its id, or `undefined` when it was impossible. */
@@ -222,9 +257,41 @@ export class Session {
     this.#onChange();
   }
 
-  #store(result: ApplyResult | undefined): void {
+  /**
+   * Writes an operation's changes. After an undo or a redo, given the State `before` it, the previews it
+   * would take away are kept (§9.2: fetches are not operations).
+   */
+  #store(result: ApplyResult | undefined, before?: State): void {
     if (result === undefined) return;
-    if (result.changed) this.#write(changesOf(result));
+    if (result.changed) {
+      const changes = changesOf(result);
+      const touched = Object.keys(result.inverse.patch.items ?? {});
+      const carried: Record<Id, Item> =
+        before === undefined
+          ? {}
+          : carriedPreviews(before, result.state, touched);
+      if (Object.keys(carried).length === 0) this.#write(changes);
+      else {
+        const state = this.#history.state;
+        this.#history.replaceState({
+          ...state,
+          items: { ...state.items, ...carried },
+        });
+        this.#write({ ...changes, items: { ...changes.items, ...carried } });
+      }
+      // The Items that are new, or whose Metadata URL changed (an edit drops the preview).
+      const items = result.state.items;
+      const wanted = Object.entries(result.inverse.patch.items ?? {})
+        .filter(([id, old]) => {
+          const item = items[id];
+          return (
+            item !== undefined &&
+            (old === null || metadataUrl(old) !== metadataUrl(item))
+          );
+        })
+        .map(([id]) => id);
+      if (wanted.length > 0) this.#wantPreviews(wanted);
+    }
     this.#onChange();
   }
 

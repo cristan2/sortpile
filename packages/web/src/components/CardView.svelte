@@ -35,6 +35,20 @@
   const id = $props.id();
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
+  /** An image that failed to load removes itself, and its slot with it. */
+  let brokenImageUrl: string | undefined = $state();
+  /**
+   * The site label and the rating, as one run of text: a span apiece cost the performance budget (§14.1)
+   * about 8 ms on the 1,000-Card Board.
+   */
+  const facts = $derived(
+    [preview.site, preview.rating === undefined ? "" : `★ ${preview.rating}`]
+      .filter((part) => part !== undefined && part !== "")
+      .join(" · "),
+  );
+  const imageUrl = $derived(
+    preview.imageUrl === brokenImageUrl ? undefined : preview.imageUrl,
+  );
   // Checked again here so that no other scheme can ever become a link.
   const href = $derived(
     item.targetUrl !== undefined && isUrl(item.targetUrl)
@@ -76,8 +90,15 @@
   {ondblclick}
   {onkeydown}
 >
-  {#if preview.imageUrl !== undefined}
-    <img class="image" src={preview.imageUrl} alt="" loading="lazy" />
+  {#if imageUrl !== undefined}
+    <img
+      class="image"
+      src={imageUrl}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      onerror={() => (brokenImageUrl = imageUrl)}
+    />
   {/if}
   <div class="body">
     <div class="title" id="{id}-title">
@@ -89,11 +110,8 @@
     </div>
     <div class="details" id="{id}-details">
       <span class="rank" title="Rank on list">#{rank}</span>
-      {#if preview.site}
-        <span class="site">{preview.site}</span>
-      {/if}
-      {#if preview.rating !== undefined}
-        <span class="rating">★ {preview.rating}</span>
+      {#if facts !== ""}
+        <span class="facts" title={preview.ratingLabel}>{facts}</span>
       {/if}
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>
@@ -173,8 +191,7 @@
   }
 
   :global(.compact) .image,
-  :global(.compact) .site,
-  :global(.compact) .rating,
+  :global(.compact) .facts,
   :global(.compact) .note {
     display: none;
   }

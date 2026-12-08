@@ -23,7 +23,22 @@
   const store = getStore();
   const drag = getDrag();
   const title = $derived(itemTitle(item));
-  const imageUrl = $derived(itemPreview(item).imageUrl);
+  const preview = $derived(itemPreview(item));
+  /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
+  let brokenImageUrl: string | undefined = $state();
+  const imageUrl = $derived(
+    preview.imageUrl === brokenImageUrl ? undefined : preview.imageUrl,
+  );
+  /** The row has room for the title only; the rest of the preview shows on hover. */
+  const tooltip = $derived(
+    [
+      title,
+      preview.site,
+      preview.rating === undefined ? undefined : `★ ${preview.rating}`,
+    ]
+      .filter((part) => part !== undefined && part !== "")
+      .join(" · "),
+  );
 
   /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
   let confirming: number | null = $state(null);
@@ -53,10 +68,16 @@
 >
   <span class="image">
     {#if imageUrl !== undefined}
-      <img src={imageUrl} alt="" loading="lazy" />
+      <img
+        src={imageUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onerror={() => (brokenImageUrl = imageUrl)}
+      />
     {/if}
   </span>
-  <span class="title" {title}>{title}</span>
+  <span class="title" title={tooltip}>{title}</span>
   {#if placed}
     <span class="visually-hidden">(placed)</span>
   {/if}

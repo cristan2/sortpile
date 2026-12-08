@@ -258,3 +258,138 @@ describe("Session refresh", () => {
     expect(session.error).toBeNull();
   });
 });
+
+describe("Session previews", () => {
+  const preview = (title: string, fetchedAt: number) => ({
+    title,
+    site: "example.com",
+    fetchedAt,
+  });
+
+  async function withItems(lines: string) {
+    const wantPreviews = vi.fn();
+    const storage = new MemoryStorage();
+    const onChange = vi.fn();
+    const session = new Session(
+      await storage.load(),
+      storage,
+      ctx(),
+      onChange,
+      wantPreviews,
+    );
+    const created = session.do({ kind: "addItemsFromLines", text: lines })!
+      .createdIds as Id[];
+    const reload = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      return storage.load();
+    };
+    return { session, wantPreviews, onChange, created, reload };
+  }
+
+  it("names the Items an operation adds, for their previews", async () => {
+    const { wantPreviews, created } = await withItems(
+      "https://a.example/\nSome text",
+    );
+    expect(wantPreviews).toHaveBeenCalledWith(created);
+  });
+
+  it("names an Item whose Target URL an edit changed, and not one that only moved", async () => {
+    const { session, wantPreviews, created } =
+      await withItems("https://a.example/");
+    wantPreviews.mockClear();
+    session.do({
+      kind: "editItem",
+      itemId: created[0]!,
+      targetUrl: "https://b.example/",
+    });
+    expect(wantPreviews).toHaveBeenCalledWith([created[0]]);
+  });
+
+  it("names a Source's Items after its refresh", async () => {
+    const { session, wantPreviews } = await withItems("x");
+    const sourceId = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "S", config: {} },
+      rows: [{ targetUrl: "https://a.example/" }],
+    })!.createdIds[0] as Id;
+    wantPreviews.mockClear();
+    await session.refresh(sourceId, () =>
+      Promise.resolve([
+        { targetUrl: "https://a.example/" },
+        { targetUrl: "https://b.example/" },
+      ]),
+    );
+    expect(wantPreviews).toHaveBeenLastCalledWith(
+      session.state.sources[sourceId]!.itemIds,
+    );
+    expect(session.state.sources[sourceId]!.itemIds).toHaveLength(2);
+  });
+
+  it("stores fetched previews on every Item with that Metadata URL, with their provider tags, outside the history", async () => {
+    const { session, created, reload } = await withItems(
+      "https://a.example/\nhttps://b.example/",
+    );
+    session.setPreviews(
+      new Map([
+        [
+          "https://a.example/",
+          { ...preview("A", 5), providerTags: ["Puzzle"] },
+        ],
+      ]),
+    );
+    const item = session.state.items[created[0]!]!;
+    expect(item.preview).toEqual(preview("A", 5));
+    expect(item.providerTags).toEqual(["Puzzle"]);
+    expect(session.state.items[created[1]!]!.preview).toBeUndefined();
+    expect(await reload()).toEqual(session.state);
+    // Not an operation: undo takes back the add, there being nothing else to undo.
+    session.undo();
+    expect(session.state.items).toEqual({});
+    expect(session.canUndo).toBe(false);
+  });
+
+  it("keeps a newer preview over an older one that arrives late", async () => {
+    const { session, created } = await withItems("https://a.example/");
+    session.setPreviews(new Map([["https://a.example/", preview("New", 9)]]));
+    session.setPreviews(new Map([["https://a.example/", preview("Old", 3)]]));
+    expect(session.state.items[created[0]!]!.preview?.title).toBe("New");
+  });
+
+  it("keeps a preview through undo and redo of an operation that touched its Item", async () => {
+    const { session, reload } = await withItems("x");
+    const sourceId = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "S", config: {} },
+      rows: [{ targetUrl: "https://a.example/" }],
+    })!.createdIds[0] as Id;
+    const itemId = session.state.sources[sourceId]!.itemIds[0]!;
+    session.setPreviews(new Map([["https://a.example/", preview("A", 5)]]));
+    // A refresh that moves the Item down its Pile changes its origin, so undo puts back its record.
+    const result = session.do({
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        { targetUrl: "https://b.example/" },
+        { targetUrl: "https://a.example/" },
+      ],
+    })!;
+    expect(result.inverse.patch.items).toHaveProperty(itemId);
+    session.setPreviews(new Map([["https://a.example/", preview("A2", 7)]]));
+    session.undo();
+    expect(session.state.items[itemId]!.preview?.title).toBe("A2");
+    expect(await reload()).toEqual(session.state);
+    session.redo();
+    expect(session.state.items[itemId]!.preview?.title).toBe("A2");
+    expect(await reload()).toEqual(session.state);
+  });
+
+  it("lets undo of a URL edit bring back the old URL's own preview", async () => {
+    const { session, created } = await withItems("https://a.example/");
+    const itemId = created[0]!;
+    session.setPreviews(new Map([["https://a.example/", preview("A", 5)]]));
+    session.do({ kind: "editItem", itemId, targetUrl: "https://b.example/" });
+    session.setPreviews(new Map([["https://b.example/", preview("B", 6)]]));
+    session.undo();
+    expect(session.state.items[itemId]!.preview?.title).toBe("A");
+  });
+});

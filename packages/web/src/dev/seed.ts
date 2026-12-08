@@ -23,9 +23,18 @@ export const SEED_CARD_COUNT = 1000;
 const TEXT_EVERY = 3;
 /** Every Nth Card has a note. */
 const NOTE_EVERY = 5;
+/** Every URL Item has a preview (T8); every Nth one has no image in it, and every Nth one no rating. */
+const NO_IMAGE_EVERY = 4;
+const NO_RATING_EVERY = 3;
+/** A small image that needs no network, so the timed tests measure the Board and not the downloads. */
+const SEED_IMAGE_URL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAFElEQVR4nGOIrl9GEmIY1TAoNAAA7mDYAWRh42gAAAAASUVORK5CYII=";
 
-/** The same data on every call: ids and times come from counters, not from chance or the clock. */
-export function seedState(): State {
+/**
+ * The same data on every call: ids and times come from counters, not from chance or the clock, except the
+ * previews' `fetchedAt`, which is `previewsFetchedAt` when given so that the app finds them fresh.
+ */
+export function seedState(previewsFetchedAt?: number): State {
   let time = Date.UTC(2026, 0, 1);
   const ctx: Context = { newId: sequentialIds("seed"), now: () => time++ };
 
@@ -60,7 +69,22 @@ export function seedState(): State {
         run({ kind: "editCard", cardId, note: "A note on this Card." });
     }
   }
-  return state;
+  const fetchedAt = previewsFetchedAt ?? time;
+  const items = Object.fromEntries(
+    Object.values(state.items).map((item, index) => {
+      if (item.targetUrl === undefined) return [item.id, item];
+      const n = index + 1;
+      const preview = {
+        title: `Thing ${n}, a title that wraps`,
+        site: "example.com",
+        ...(n % NO_IMAGE_EVERY === 0 ? {} : { imageUrl: SEED_IMAGE_URL }),
+        ...(n % NO_RATING_EVERY === 0 ? {} : { rating: n % 101 }),
+        fetchedAt,
+      };
+      return [item.id, { ...item, preview }];
+    }),
+  );
+  return { ...state, items };
 }
 
 /**
@@ -72,5 +96,5 @@ export async function seedIfAsked(storage: Storage): Promise<void> {
   if (!query.has(SEED_PARAM, SEED_VALUE)) return;
   const { boards, items } = await storage.load();
   if (Object.keys(boards).length + Object.keys(items).length > 0) return;
-  await storage.replaceAll(seedState());
+  await storage.replaceAll(seedState(Date.now()));
 }

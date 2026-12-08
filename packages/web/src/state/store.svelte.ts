@@ -9,6 +9,8 @@ import type {
 } from "@sortpile/core";
 import { createContext } from "svelte";
 import type { Drop } from "../drag/types.ts";
+import { fetchPreviews } from "../previews/client.ts";
+import { PreviewLoader } from "../previews/loader.ts";
 import { fetchRows } from "../sources/adapters.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
@@ -29,6 +31,7 @@ export class AppStore {
   #search = $state("");
 
   readonly #session: Session;
+  readonly #previews: PreviewLoader;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
   readonly persisted: () => Promise<boolean | undefined>;
 
@@ -39,7 +42,19 @@ export class AppStore {
     persisted: () => Promise<boolean | undefined>,
   ) {
     this.persisted = persisted;
-    const session = new Session(state, storage, ctx, () => this.#sync());
+    const previews = new PreviewLoader({
+      state: () => this.#session.state,
+      fetch: fetchPreviews,
+      store: (fetched) => this.#session.setPreviews(fetched),
+    });
+    this.#previews = previews;
+    const session = new Session(
+      state,
+      storage,
+      ctx,
+      () => this.#sync(),
+      (itemIds) => void previews.load(itemIds),
+    );
     this.#session = session;
     this.state = $state.raw(session.state);
     this.canUndo = $state(session.canUndo);
@@ -74,6 +89,11 @@ export class AppStore {
 
   redo(): void {
     this.#session.redo();
+  }
+
+  /** Fetches the previews that Items lack or that have grown old (§5.1). Run once, when the app opens. */
+  loadPreviews(): Promise<void> {
+    return this.#previews.load();
   }
 
   /** Fetches a Source again and applies what changed (§4.3). */
@@ -115,8 +135,10 @@ export class AppStore {
     this.#session.setTheme(theme);
   }
 
-  restore(state: State): Promise<void> {
-    return this.#session.restore(state);
+  /** Replaces all data with a Backup's (§11.4), then fetches the previews its Items lack. */
+  async restore(state: State): Promise<void> {
+    await this.#session.restore(state);
+    void this.loadPreviews();
   }
 
   dismissError(): void {

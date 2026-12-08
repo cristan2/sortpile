@@ -6,6 +6,12 @@ export const PREVIEWS_PATH = "/api/previews";
 /** Most URLs in one request. */
 export const MAX_PREVIEW_URLS = 500;
 
+/**
+ * How old an Item's `preview` may get before the web app asks for it again (§12.3: the server's cache
+ * entries are fresh for as long).
+ */
+export const PREVIEW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Longest URL accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 
