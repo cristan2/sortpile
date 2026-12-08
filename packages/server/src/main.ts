@@ -10,6 +10,7 @@ import {
   type SteamTagNames,
 } from "./providers/steam/provider.ts";
 import { ProviderQueues } from "./queue.ts";
+import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
 const app = createApp({
@@ -21,6 +22,7 @@ const app = createApp({
     createSteamProvider({ tagCache: new MetadataCache<SteamTagNames>() }),
     createGenericProvider(),
   ],
+  steam: createSteamSources(),
 });
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);

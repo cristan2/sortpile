@@ -4,6 +4,7 @@ import { createApp, MAX_PREVIEWS_BODY_BYTES } from "./app.ts";
 import { MetadataCache } from "./cache.ts";
 import type { Provider } from "./providers/provider.ts";
 import { ProviderQueues } from "./queue.ts";
+import { createSteamSources } from "./sources/steam.ts";
 
 const caches: MetadataCache<Preview>[] = [];
 afterEach(() => {
@@ -26,6 +27,10 @@ function app() {
     cache,
     queues: new ProviderQueues(),
     providers: [fakeProvider],
+    steam: createSteamSources({
+      fetch: () => Promise.reject(new Error("offline")),
+      env: {},
+    }),
   });
 }
 

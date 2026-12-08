@@ -66,36 +66,72 @@
     if (!nameTyped) name = adapter?.defaultName(config) ?? "";
   }
 
+  /** Whether the fields differ from the stored config of the Source being edited. */
+  function fieldsChanged(source: Source): boolean {
+    return (adapter?.fields ?? []).some(
+      (field) => (config[field.key] ?? "") !== (source.config[field.key] ?? ""),
+    );
+  }
+
+  /**
+   * The config to store and the name to give: the adapter's resolution of the fields when it has one
+   * (a suggested name only replaces one that wasn't typed), otherwise the fields as typed.
+   */
+  async function resolved(
+    current: SourceAdapter,
+    typedName: string,
+  ): Promise<{ config: Source["config"]; name: string }> {
+    if (current.resolve === undefined)
+      return { config: { ...config }, name: typedName };
+    const result = await current.resolve({ ...config });
+    config = { ...result.config };
+    if (!nameTyped) name = result.name;
+    return { config: result.config, name: nameTyped ? typedName : result.name };
+  }
+
+  function failed(error: unknown): void {
+    problem =
+      error instanceof Error && error.message !== ""
+        ? error.message
+        : `The Source could not be fetched${reasonOf(error)}.`;
+  }
+
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     const trimmed = name.trim();
-    if (adapter === undefined || trimmed === "") return;
-    if (editing !== null) {
-      const sourceId = editing.id;
-      const done = store.do({
-        kind: "batch",
-        operations: [
-          { kind: "renameSource", sourceId, name: trimmed },
-          {
-            kind: "setSourceOptions",
-            sourceId,
-            options: { config: { ...config }, autoRefresh },
-          },
-        ],
-      });
-      if (done !== undefined) dialog.close();
-      return;
-    }
+    const current = adapter;
+    if (current === undefined || trimmed === "") return;
     busy = true;
     problem = "";
     try {
-      const rows = await adapter.fetch({ ...config });
+      if (editing !== null) {
+        const sourceId = editing.id;
+        const next = fieldsChanged(editing)
+          ? await resolved(current, trimmed)
+          : { config: { ...config }, name: trimmed };
+        const done = store.do({
+          kind: "batch",
+          operations: [
+            { kind: "renameSource", sourceId, name: next.name },
+            {
+              kind: "setSourceOptions",
+              sourceId,
+              options: { config: { ...next.config }, autoRefresh },
+            },
+          ],
+        });
+        if (done !== undefined) dialog.close();
+        return;
+      }
+      const next = await resolved(current, trimmed);
+      const rows = await current.fetch({ ...next.config });
       const done = store.do({
         kind: "addSource",
         source: {
-          kind: adapter.kind,
-          name: trimmed,
-          config: { ...config },
+          kind: current.kind,
+          name: next.name,
+          config: { ...next.config },
+          ...(current.itemType === undefined ? {} : { type: current.itemType }),
           autoRefresh,
         },
         rows,
@@ -106,10 +142,7 @@
         dialog.close();
       }
     } catch (error) {
-      problem =
-        error instanceof Error && error.message !== ""
-          ? error.message
-          : `The Source could not be fetched${reasonOf(error)}.`;
+      failed(error);
     } finally {
       busy = false;
     }
@@ -191,7 +224,7 @@
         Cancel
       </button>
       <button type="submit" disabled={busy || adapter === undefined}>
-        {#if editing !== null}Save{:else if busy}Fetching…{:else}Add source{/if}
+        {#if busy}Fetching…{:else if editing !== null}Save{:else}Add source{/if}
       </button>
     </div>
   </form>
