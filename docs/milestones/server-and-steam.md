@@ -13,7 +13,7 @@ The server with its metadata cache, previews on Cards, Sources and their Piles, 
 | T3 | [Previews endpoint and the generic provider](../build-log/T3.md) | Server | Agent | T1 | Done |
 | T4 | [Steam metadata provider](../build-log/T4.md) | Server | Agent | T2, T3 | Done |
 | T5 | [Sources and Piles](../build-log/T5.md) | Shared | Agent | B9, T3 | Done |
-| T6 | [Steam wishlist Source](../build-log/T6.md) | Shared | Agent | T4, T5 | In progress (step/T6-steam-wishlist-source) |
-| T7 | [Steam library Source](../build-log/T7.md) | Shared | Agent | T6 | Blocked |
+| T6 | [Steam wishlist Source](../build-log/T6.md) | Shared | Agent | T4, T5 | Done |
+| T7 | [Steam library Source](../build-log/T7.md) | Shared | Agent | T6 | Ready |
 | T8 | [Previews on Cards and Piles](../build-log/T8.md) | Web | Agent | T3, T5 | Ready |
 | T9 | [Owner trial with Steam](../build-log/T9.md) | Shared | Human | T6, T7, T8 | Blocked |
