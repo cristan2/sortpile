@@ -50,9 +50,7 @@ test.beforeEach(async ({ page }) => {
 
   await page.getByRole("button", { name: "+ Add source" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("combobox", { name: "Kind" })).toHaveValue(
-    "fake",
-  );
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
   await rowsField(page).fill("Alpha\nBravo\nCharlie");
   await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
   await dialog.getByRole("button", { name: "Add source" }).click();

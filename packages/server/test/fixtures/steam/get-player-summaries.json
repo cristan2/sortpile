@@ -1,0 +1,13 @@
+{
+  "response": {
+    "players": [
+      {
+        "steamid": "76500000000000001",
+        "communityvisibilitystate": 3,
+        "profilestate": 1,
+        "personaname": "Example Player",
+        "profileurl": "https://steamcommunity.com/id/example-player/"
+      }
+    ]
+  }
+}

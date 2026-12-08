@@ -262,8 +262,9 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 1. Node + TypeScript with **Hono** (`packages/server`). It serves the built web app and `/api/*`. In development, Vite proxies `/api` to it.
 2. **Endpoints** (shapes in `core/api`):
-   - `GET /api/steam/resolve?profile=` → `{ steamId }`
+   - `GET /api/steam/resolve?profile=` → `{ steamId, personaName? }` (`personaName` only with `STEAM_API_KEY`)
    - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`
+   - Failures of the Source endpoints answer `{ error }`, a message the web app shows as is (§4.7)
    - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
    - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
    - later: `GET /api/gog/...`, `POST /api/catalog/match` (exact-match lookups, §5.5)

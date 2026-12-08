@@ -1,4 +1,4 @@
-import type { Source, SourceKind, SourceRow } from "@sortpile/core";
+import type { ItemType, Source, SourceKind, SourceRow } from "@sortpile/core";
 
 /** A kind-specific field of the Add Source dialog (§4.1), stored under `key` in the Source's `config`. */
 export interface SourceField {
@@ -20,7 +20,21 @@ export interface SourceAdapter {
   /** The kind as the Add Source dialog names it. */
   readonly label: string;
   readonly fields: readonly SourceField[];
+  /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. */
+  readonly itemType?: ItemType;
   /** The name the dialog suggests for a Source with this config. */
   defaultName(config: Source["config"]): string;
+  /**
+   * Turns the fields as typed into the config to store, and the name to suggest, before a Source is
+   * added or its fields change: e.g. a Steam profile URL into its steamID64, so that two spellings of
+   * one profile store the same config. Rejects as `fetch` does. Without it the fields are stored as typed.
+   */
+  resolve?(config: Source["config"]): Promise<ResolvedConfig>;
   fetch(config: Source["config"]): Promise<SourceRow[]>;
+}
+
+/** What `SourceAdapter.resolve` gives. */
+export interface ResolvedConfig {
+  readonly config: Source["config"];
+  readonly name: string;
 }
