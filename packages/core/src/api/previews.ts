@@ -6,6 +6,12 @@ export const PREVIEWS_PATH = "/api/previews";
 /** Most URLs in one request. */
 export const MAX_PREVIEW_URLS = 500;
 
+/**
+ * How old a preview may get before it is fetched again: 7 days *(default, §12.3)*. The server's cache
+ * and the web app's Items both use it, so an Item never asks for a preview the cache still holds.
+ */
+export const PREVIEW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
 /** Longest URL accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 

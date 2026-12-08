@@ -1,10 +1,11 @@
 // The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews only, never user data.
+import { PREVIEW_MAX_AGE_MS } from "@sortpile/core";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 
-/** How long a successful preview stays fresh: 7 days. */
-export const FRESH_MS = 7 * 24 * 60 * 60 * 1000;
+/** How long a successful preview stays fresh: as long as the web app keeps one before asking again (§12.3). */
+export const FRESH_MS = PREVIEW_MAX_AGE_MS;
 /** How long a failure is remembered, so a broken URL isn't fetched on every request: 1 day. */
 export const FAILURE_FRESH_MS = 24 * 60 * 60 * 1000;
 /** The cache file, git-ignored. */

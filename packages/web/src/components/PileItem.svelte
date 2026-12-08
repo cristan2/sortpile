@@ -1,6 +1,7 @@
 <script lang="ts">
   import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
+  import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
@@ -23,7 +24,14 @@
   const store = getStore();
   const drag = getDrag();
   const title = $derived(itemTitle(item));
-  const imageUrl = $derived(itemPreview(item).imageUrl);
+  const preview = $derived(itemPreview(item));
+  /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
+  const image = new PreviewImage(() => preview.imageUrl);
+  const imageUrl = $derived(image.url);
+  /** The row has room for the title only; the rest of the preview shows on hover. */
+  const tooltip = $derived(
+    [title, previewFacts(preview)].filter((part) => part !== "").join(" · "),
+  );
 
   /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
   let confirming: number | null = $state(null);
@@ -53,10 +61,16 @@
 >
   <span class="image">
     {#if imageUrl !== undefined}
-      <img src={imageUrl} alt="" loading="lazy" />
+      <img
+        src={imageUrl}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onerror={image.onerror}
+      />
     {/if}
   </span>
-  <span class="title" {title}>{title}</span>
+  <span class="title" title={tooltip}>{title}</span>
   {#if placed}
     <span class="visually-hidden">(placed)</span>
   {/if}

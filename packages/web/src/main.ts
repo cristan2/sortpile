@@ -34,6 +34,7 @@ async function start(target: HTMLElement): Promise<void> {
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
     mount(App, { target, props: { store } });
     void store.refreshDue();
+    void store.loadPreviews();
     if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);

@@ -15,5 +15,5 @@ The server with its metadata cache, previews on Cards, Sources and their Piles, 
 | T5 | [Sources and Piles](../build-log/T5.md) | Shared | Agent | B9, T3 | Done |
 | T6 | [Steam wishlist Source](../build-log/T6.md) | Shared | Agent | T4, T5 | Done |
 | T7 | [Steam library Source](../build-log/T7.md) | Shared | Agent | T6 | Ready |
-| T8 | [Previews on Cards and Piles](../build-log/T8.md) | Web | Agent | T3, T5 | Ready |
+| T8 | [Previews on Cards and Piles](../build-log/T8.md) | Web | Agent | T3, T5 | Done |
 | T9 | [Owner trial with Steam](../build-log/T9.md) | Shared | Human | T6, T7, T8 | Blocked |
