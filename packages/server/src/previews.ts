@@ -3,7 +3,7 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   normalizeUrl,
-  type Preview,
+  type FetchedPreview,
   type PreviewError,
   type PreviewResult,
   type PreviewsRequest,
@@ -26,7 +26,7 @@ export const TOO_MANY_MISSES =
 export const PROVIDER_BUSY = "The server is busy. Ask again later";
 
 export interface PreviewServices {
-  readonly cache: MetadataCache<Preview>;
+  readonly cache: MetadataCache<FetchedPreview>;
   readonly queues: ProviderQueues;
   /** Asked in order; the first that handles a key fetches it. */
   readonly providers: readonly Provider[];
@@ -61,7 +61,7 @@ export function parsePreviewsRequest(
 
 /** A key to fetch, waiting for its batch. */
 interface Waiting {
-  readonly resolve: (preview: Preview) => void;
+  readonly resolve: (preview: FetchedPreview) => void;
   readonly reject: (error: Error) => void;
 }
 
@@ -117,7 +117,8 @@ export async function lookUpPreviews(
     // `getOrFetch` calls `load` at once, and only for a key that is neither cached nor in flight, so
     // `waiting` ends up holding exactly the keys this request must fetch.
     const entry = services.cache.getOrFetch(key, () => {
-      const { promise, resolve, reject } = Promise.withResolvers<Preview>();
+      const { promise, resolve, reject } =
+        Promise.withResolvers<FetchedPreview>();
       let forProvider = waiting.get(provider);
       if (forProvider === undefined) {
         forProvider = new Map();
@@ -146,7 +147,7 @@ export async function lookUpPreviews(
   return Object.fromEntries(settled);
 }
 
-function toResult(entry: CacheEntry<Preview>): PreviewResult {
+function toResult(entry: CacheEntry<FetchedPreview>): PreviewResult {
   if (entry.ok) return entry.preview;
   return entry.uncached === true
     ? { error: entry.error, retryLater: true }

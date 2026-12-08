@@ -20,7 +20,15 @@ export interface PreviewError {
   readonly retryLater?: true;
 }
 
-export type PreviewResult = Preview | PreviewError;
+/**
+ * A Preview as the server answers it. `providerTags` (§5.3) belong to the Item, not to its `preview`,
+ * so the web app moves them there. Missing when the provider has none to give.
+ */
+export interface FetchedPreview extends Preview {
+  readonly providerTags?: readonly string[];
+}
+
+export type PreviewResult = FetchedPreview | PreviewError;
 
 /** One entry for every distinct URL of the request, keyed by the URL exactly as it was sent. */
 export interface PreviewsResponse {

@@ -67,7 +67,10 @@ export interface Preview {
   readonly title: string;
   readonly site: string;
   readonly imageUrl?: string;
+  /** 0 to 100. */
   readonly rating?: number;
+  /** The rating in the provider's words, such as Steam's "Very Positive". */
+  readonly ratingLabel?: string;
   readonly releaseDate?: string;
   readonly description?: string;
   readonly fetchedAt: Timestamp;
