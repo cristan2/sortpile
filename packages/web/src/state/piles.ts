@@ -3,6 +3,7 @@ import {
   type Board,
   type Id,
   type Item,
+  type Source,
   type State,
 } from "@sortpile/core";
 
@@ -13,18 +14,31 @@ export interface Pile {
   readonly name: string;
   /** In Pile order. */
   readonly items: readonly Item[];
+  /** The Source that fills it; none for My pile. */
+  readonly source?: Source;
 }
 
 export const MY_PILE_NAME = "My pile";
 
-/** The Piles of the panel, My pile first (§4.6). T5 adds one per Source after it. */
+/** The Piles of the panel: My pile first (§4.6), then one per Source, oldest Source first. */
 export function piles(state: State): Pile[] {
   const mine = Object.values(state.items)
     .filter((item) => item.inMyPile)
     // The order they were added in. Items added together share `createdAt`; ids are compared in plain
     // string order, as core's `addItemsFromLines` sorts them.
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-  return [{ id: MY_PILE_ID, name: MY_PILE_NAME, items: mine }];
+  const sources = Object.values(state.sources).sort(
+    (a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1),
+  );
+  return [
+    { id: MY_PILE_ID, name: MY_PILE_NAME, items: mine },
+    ...sources.map((source) => ({
+      id: source.id,
+      name: source.name,
+      items: source.itemIds.flatMap((id) => state.items[id] ?? []),
+      source,
+    })),
+  ];
 }
 
 /** The Items that are placed: those with a Card on this Board (§3.4). None without a Board. */

@@ -1,5 +1,12 @@
 import type { Collection, RecordOf } from "../model/state.ts";
-import type { Id, Settings } from "../model/types.ts";
+import type {
+  Catalog,
+  Id,
+  ItemType,
+  Settings,
+  Source,
+} from "../model/types.ts";
+import type { SourceRow } from "../sources/rows.ts";
 
 /**
  * Every change to Boards, Lists, Cards, Items or Sources, as a plain serializable object (§9.1).
@@ -69,6 +76,34 @@ export type Operation =
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
   | {
+      /** Creates a Source and fills its Pile with the rows of its first fetch (§4.1). */
+      readonly kind: "addSource";
+      readonly source: NewSource;
+      readonly rows: readonly SourceRow[];
+    }
+  | {
+      /** The changes a fetch makes to a Source's Pile (§4.3), undone as one (§9.2). */
+      readonly kind: "refreshSource";
+      readonly sourceId: Id;
+      readonly rows: readonly SourceRow[];
+    }
+  | {
+      readonly kind: "renameSource";
+      readonly sourceId: Id;
+      readonly name: string;
+    }
+  | {
+      readonly kind: "setSourceOptions";
+      readonly sourceId: Id;
+      readonly options: SourceOptions;
+    }
+  | {
+      /** §4.5: with `keepCards`, the Items with Cards that no other Pile holds become Orphans; otherwise they go with their Cards. */
+      readonly kind: "deleteSource";
+      readonly sourceId: Id;
+      readonly keepCards: boolean;
+    }
+  | {
       /**
        * Several operations as one: undone in one step, and none applies when one is impossible. The Card
        * editor's Save uses it to change a Card and its Item together. It can't hold a `batch` or a `restore`.
@@ -77,6 +112,26 @@ export type Operation =
       readonly operations: readonly Operation[];
     }
   | RestoreOperation;
+
+/** What the Add Source dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared metadata, no auto-refresh. */
+export interface NewSource {
+  readonly kind: Source["kind"];
+  readonly name: string;
+  readonly config: Source["config"];
+  readonly type?: ItemType | "mixed";
+  readonly metadataProvider?: Catalog;
+  readonly useSharedMetadata?: boolean;
+  readonly autoRefresh?: boolean;
+}
+
+/** The settings of a Source that can change after it is added. Absent leaves one as it is; a `null` provider clears it. */
+export interface SourceOptions {
+  readonly config?: Source["config"];
+  readonly type?: ItemType | "mixed";
+  readonly metadataProvider?: Catalog | null;
+  readonly useSharedMetadata?: boolean;
+  readonly autoRefresh?: boolean;
+}
 
 /** The previous value of every record an operation changed: `null` for one that didn't exist. */
 export type RestorePatch = {

@@ -194,3 +194,67 @@ describe("the Piles panel's settings", () => {
     });
   });
 });
+
+describe("Session refresh", () => {
+  async function withSource() {
+    const env = await setup();
+    const sourceId = env.session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "S", config: {} },
+      rows: [{ text: "a" }, { text: "b" }],
+    })!.createdIds[0] as Id;
+    return { ...env, sourceId };
+  }
+  const texts = (session: Session, sourceId: Id) =>
+    session.state.sources[sourceId]!.itemIds.map(
+      (id) => session.state.items[id]!.text,
+    );
+
+  it("applies the fetched rows as one undoable operation, and stores it", async () => {
+    const { session, sourceId, reload } = await withSource();
+    const fetch = vi.fn(() => Promise.resolve([{ text: "b" }, { text: "c" }]));
+    const running = session.refresh(sourceId, fetch);
+    expect(session.refreshing.has(sourceId)).toBe(true);
+    // A second refresh of the same Source while one runs is ignored.
+    await session.refresh(sourceId, fetch);
+    await running;
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(session.refreshing.size).toBe(0);
+    expect(texts(session, sourceId)).toEqual(["b", "c"]);
+    expect(await reload()).toEqual(session.state);
+    session.undo();
+    expect(texts(session, sourceId)).toEqual(["a", "b"]);
+  });
+
+  it("stores a failed fetch's message on the Source, outside the history, and keeps the Pile", async () => {
+    const { session, sourceId, reload } = await withSource();
+    await session.refresh(sourceId, () =>
+      Promise.reject(new Error("The profile is private.")),
+    );
+    expect(session.state.sources[sourceId]!.lastError).toBe(
+      "The profile is private.",
+    );
+    expect(texts(session, sourceId)).toEqual(["a", "b"]);
+    expect(await reload()).toEqual(session.state);
+    // Undo takes back the addSource, not the error.
+    session.undo();
+    expect(session.state.sources).toEqual({});
+    session.redo();
+    await session.refresh(sourceId, () => Promise.resolve([{ text: "a" }]));
+    expect(session.state.sources[sourceId]!.lastError).toBeUndefined();
+  });
+
+  it("does nothing for a Source deleted while its fetch ran", async () => {
+    const { session, sourceId } = await withSource();
+    let finish: (rows: { text: string }[]) => void = () => {};
+    const running = session.refresh(
+      sourceId,
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    session.do({ kind: "deleteSource", sourceId, keepCards: false });
+    finish([{ text: "z" }]);
+    await running;
+    expect(session.state.sources).toEqual({});
+    expect(session.error).toBeNull();
+  });
+});

@@ -8,6 +8,8 @@ import {
   type Id,
   type Operation,
   type Settings,
+  type Source,
+  type SourceRow,
   type State,
   type Storage,
   type Theme,
@@ -31,6 +33,8 @@ export class Session {
   readonly #storage: Storage;
   readonly #onChange: () => void;
   #error: string | null = null;
+  /** The Sources whose fetch is under way. */
+  #refreshing = new Set<Id>();
 
   /** `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters return. */
   constructor(
@@ -57,6 +61,11 @@ export class Session {
     return this.#history.canRedo;
   }
 
+  /** The Sources being fetched now. A new Set after every change, so it can be compared by identity. */
+  get refreshing(): ReadonlySet<Id> {
+    return this.#refreshing;
+  }
+
   /** The latest problem to show the user, until `dismissError`. */
   get error(): string | null {
     return this.#error;
@@ -76,6 +85,41 @@ export class Session {
     }
     this.#store(result);
     return result;
+  }
+
+  /**
+   * Refreshes a Source (§4.3): fetches its rows with `fetch`, then applies the `refreshSource`
+   * operation. The fetch itself is not an operation (§9.2): a failure only stores the error on the
+   * Source (§4.7), and its Pile stays as it was. A Source already being fetched, or deleted while its
+   * fetch ran, is left alone.
+   */
+  async refresh(
+    sourceId: Id,
+    fetch: (source: Source) => Promise<SourceRow[]>,
+  ): Promise<void> {
+    const source = this.state.sources[sourceId];
+    if (
+      this.#restoring ||
+      source === undefined ||
+      this.#refreshing.has(sourceId)
+    )
+      return;
+    this.#setRefreshing(sourceId, true);
+    let rows: SourceRow[];
+    try {
+      rows = await fetch(source);
+    } catch (error) {
+      this.#setRefreshing(sourceId, false);
+      const message =
+        error instanceof Error && error.message !== ""
+          ? error.message
+          : "The Source could not be fetched. Try again later.";
+      this.#setSourceError(sourceId, message);
+      return;
+    }
+    this.#setRefreshing(sourceId, false);
+    if (this.state.sources[sourceId] === undefined) return;
+    this.do({ kind: "refreshSource", sourceId, rows });
   }
 
   /** Applies the operation a drag's drop makes (§8), if it makes one. */
@@ -152,6 +196,29 @@ export class Session {
       settings: { ...state.settings, ...fields },
     });
     this.#write({ settings: fields });
+    this.#onChange();
+  }
+
+  #setRefreshing(sourceId: Id, on: boolean): void {
+    const next = new Set(this.#refreshing);
+    if (on) next.add(sourceId);
+    else next.delete(sourceId);
+    this.#refreshing = next;
+    this.#onChange();
+  }
+
+  /** Stores a failed fetch's message on its Source, outside the history, as a fetch isn't an operation (§9.2). */
+  #setSourceError(sourceId: Id, lastError: string): void {
+    if (this.#restoring) return;
+    const state = this.#history.state;
+    const current = state.sources[sourceId];
+    if (current === undefined) return;
+    const source: Source = { ...current, lastError };
+    this.#history.replaceState({
+      ...state,
+      sources: { ...state.sources, [sourceId]: source },
+    });
+    this.#write({ sources: { [sourceId]: source } });
     this.#onChange();
   }
 
