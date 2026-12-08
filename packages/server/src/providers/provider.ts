@@ -1,5 +1,5 @@
 // What a metadata provider offers the previews endpoint (SPEC §5.3, §12.2).
-import type { Preview } from "@sortpile/core";
+import type { FetchedPreview } from "@sortpile/core";
 import type { ProviderName } from "../queue.ts";
 
 /**
@@ -24,5 +24,5 @@ export interface Provider {
    */
   fetchMany(
     keys: readonly string[],
-  ): Promise<ReadonlyMap<string, Preview | Error>>;
+  ): Promise<ReadonlyMap<string, FetchedPreview | Error>>;
 }

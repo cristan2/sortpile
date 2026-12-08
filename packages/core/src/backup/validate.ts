@@ -158,6 +158,7 @@ const itemFields = object<Item>({
       site: string,
       imageUrl: optional(string),
       rating: optional(number),
+      ratingLabel: optional(string),
       releaseDate: optional(string),
       description: optional(string),
       fetchedAt: number,

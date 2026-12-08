@@ -24,7 +24,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, releaseDate?, description?, fetchedAt }`, as last fetched.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, fetchedAt }`, where `rating` is 0–100 and `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, as last fetched.
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
   - `providerTags: string[]`, `userTags: string[]`.
@@ -98,7 +98,7 @@ The server picks a provider by the normalized key:
 - IGDB: games by id
 - **generic**: fetches the page, reads Open Graph tags, `<title>`, and JSON-LD (`Product`, `Movie`, `VideoGame`, `Book`)
 
-Every provider returns the same `Preview` shape plus `providerTags`.
+Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item.
 
 ### §5.4 When a preview fails
 
