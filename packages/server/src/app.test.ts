@@ -1,9 +1,45 @@
-import { describe, expect, it } from "vitest";
-import { createApp } from "./app.ts";
+import type { Preview, PreviewsResponse } from "@sortpile/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp, MAX_PREVIEWS_BODY_BYTES } from "./app.ts";
+import { MetadataCache } from "./cache.ts";
+import type { Provider } from "./providers/provider.ts";
+import { ProviderQueues } from "./queue.ts";
+
+const caches: MetadataCache<Preview>[] = [];
+afterEach(() => {
+  for (const cache of caches.splice(0)) cache.close();
+});
+
+/** Answers every generic key with a preview titled after it. */
+const fakeProvider: Provider = {
+  name: "generic",
+  maxBatch: 1,
+  handles: (key) => key.startsWith("url:"),
+  fetchMany: async (keys) =>
+    new Map(keys.map((key) => [key, { title: key, site: "s", fetchedAt: 1 }])),
+};
+
+function app() {
+  const cache = new MetadataCache<Preview>({ path: ":memory:" });
+  caches.push(cache);
+  return createApp({
+    cache,
+    queues: new ProviderQueues(),
+    providers: [fakeProvider],
+  });
+}
+
+function post(body: string) {
+  return app().request("/api/previews", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body,
+  });
+}
 
 describe("app", () => {
   it("answers /api/health", async () => {
-    const res = await createApp().request("/api/health");
+    const res = await app().request("/api/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
   });
@@ -12,9 +48,53 @@ describe("app", () => {
     ["GET", "/api/nope"],
     ["GET", "/api"],
     ["POST", "/api/nope/deeper"],
+    ["GET", "/api/previews"],
   ])("answers %s %s with a JSON 404", async (method, path) => {
-    const res = await createApp().request(path, { method });
+    const res = await app().request(path, { method });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "Not found" });
+  });
+});
+
+describe("POST /api/previews", () => {
+  it("answers every URL", async () => {
+    const res = await post(
+      JSON.stringify({ urls: ["https://example.com/a", "nope"] }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()) as PreviewsResponse).toEqual({
+      previews: {
+        "https://example.com/a": {
+          title: "url:example.com/a",
+          site: "s",
+          fetchedAt: 1,
+        },
+        nope: { error: "Not an http or https URL" },
+      },
+    });
+  });
+
+  it("refuses a body that isn't JSON", async () => {
+    const res = await post("{urls:");
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "The body must be JSON" });
+  });
+
+  it("refuses a body of the wrong shape", async () => {
+    const res = await post(
+      JSON.stringify({ urls: Array(501).fill("https://example.com/") }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "At most 500 URLs per request" });
+  });
+
+  it("refuses a body over the size limit", async () => {
+    const res = await post(
+      JSON.stringify({ urls: ["x".repeat(MAX_PREVIEWS_BODY_BYTES)] }),
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({
+      error: "The request body is too large",
+    });
   });
 });

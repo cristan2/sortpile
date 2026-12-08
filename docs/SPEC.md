@@ -87,7 +87,7 @@ A Card and a Pile row show the Item's preview. It is the `manualPreview` if one 
 - `gog.com/<lang>/game/<slug>` / GOG product id → `gog:product:<id>` when the id is known, otherwise `gog:slug:<slug>`
 - `boxd.it/<code>` and `letterboxd.com/film/<slug>/` → `letterboxd:<code-or-slug>`
 - TMDB and IGDB URLs → `tmdb:movie:<id>`, `igdb:game:<id>`
-- other URLs → lower-case host without `www.`, path without a trailing slash, query without tracking parameters (`utm_*`, `ref`, `fbclid`, `gclid`)
+- other URLs → `url:` followed by the lower-case host without `www.`, path without a trailing slash, query without tracking parameters (`utm_*`, `ref`, `fbclid`, `gclid`). The prefix keeps a host such as `letterboxd:2000` from ever equalling a service's key.
 
 ### §5.3 Metadata providers (server, §12)
 
@@ -265,7 +265,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `GET /api/steam/resolve?profile=` → `{ steamId }`
    - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`
    - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
-   - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error }> }`
+   - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
    - later: `GET /api/gog/...`, `POST /api/catalog/match` (exact-match lookups, §5.5)
 3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
 4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches.

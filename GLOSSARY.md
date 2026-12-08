@@ -6,7 +6,7 @@ sortpile gathers Items from external Sources into Piles, from which the user dis
 
 **Source**:
 A configured origin of Items, such as "Steam wishlist of profile X" or "uploaded file games.csv". It has a Type and default metadata settings.
-_Avoid_: Provider (that word is for Catalogs), feed, import, connection
+_Avoid_: Provider (that word is for metadata providers), feed, import, connection
 
 **Pile**:
 The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
@@ -49,6 +49,10 @@ _Avoid_: Preview source, info link
 **Preview**:
 What an Item shows instead of its bare URL: title, site name, image, rating, as read from its Metadata URL.
 _Avoid_: Card face, thumbnail
+
+**Metadata provider**:
+The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, or the generic provider, which reads any page's own Open Graph tags and title.
+_Avoid_: Scraper, fetcher
 
 **Catalog**:
 A shared database of things of one Type, used for identity and metadata across platforms: IGDB for games, TMDB for films.

@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PROVIDER_LIMITS, ProviderQueue } from "./queue.ts";
+import {
+  GENERIC_MAX_WAITING,
+  PROVIDER_LIMITS,
+  ProviderQueue,
+  QueueFullError,
+} from "./queue.ts";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
@@ -97,5 +102,33 @@ describe("ProviderQueue", () => {
     expect(
       () => new ProviderQueue({ concurrency: 0, minIntervalMs: 0 }),
     ).toThrow(RangeError);
+    expect(
+      () =>
+        new ProviderQueue({ concurrency: 1, minIntervalMs: 0, maxWaiting: -1 }),
+    ).toThrow(RangeError);
+  });
+
+  it("refuses a task when `maxWaiting` tasks are already waiting", async () => {
+    const queue = new ProviderQueue({
+      concurrency: 1,
+      minIntervalMs: 0,
+      maxWaiting: 2,
+    });
+    let finish = (): void => {};
+    const running = queue.run(
+      () => new Promise<void>((resolve) => (finish = resolve)),
+    );
+    const waiting = [queue.run(async () => 1), queue.run(async () => 2)];
+    await expect(queue.run(async () => 3)).rejects.toBeInstanceOf(
+      QueueFullError,
+    );
+    finish();
+    await running;
+    expect(await Promise.all(waiting)).toEqual([1, 2]);
+    expect(await queue.run(async () => 4)).toBe(4);
+  });
+
+  it("bounds the generic queue", () => {
+    expect(PROVIDER_LIMITS.generic.maxWaiting).toBe(GENERIC_MAX_WAITING);
   });
 });

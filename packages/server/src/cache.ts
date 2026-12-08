@@ -18,10 +18,21 @@ function withoutQueryStrings(message: string): string {
   return message.replace(/\?[^\s"'<>]*=[^\s"'<>]*/g, "");
 }
 
-/** A preview, or why there is none. */
+/**
+ * A preview, or why there is none. `uncached` marks a failure that `getOrFetch` didn't store, because
+ * its `load` threw an `UncachedError`.
+ */
 export type CacheEntry<P> =
   | { readonly ok: true; readonly preview: P }
-  | { readonly ok: false; readonly error: string };
+  | { readonly ok: false; readonly error: string; readonly uncached?: true };
+
+/** Thrown by a `load` that failed for a passing reason, such as a busy queue: it isn't cached. */
+export class UncachedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UncachedError";
+  }
+}
 
 export interface CacheOptions {
   /** A file path, or ":memory:" for tests. */
@@ -101,6 +112,11 @@ export class MetadataCache<P = unknown> {
    * The fresh entry for `key`, or the result of `load`, which is cached.
    * Concurrent calls for the same key share one `load`. A `load` that throws is cached as a failure,
    * so providers need not repeat any of this.
+   *
+   * A `load` that throws an `UncachedError` fails this call and those sharing it, and isn't cached.
+   *
+   * `load` is called before `getOrFetch` returns, or not at all. The previews endpoint relies on this to
+   * learn which keys it must fetch.
    */
   getOrFetch(key: string, load: () => Promise<P>): Promise<CacheEntry<P>> {
     const cached = this.get(key);
@@ -112,6 +128,13 @@ export class MetadataCache<P = unknown> {
       try {
         entry = { ok: true, preview: await load() };
       } catch (error) {
+        if (error instanceof UncachedError) {
+          return {
+            ok: false,
+            error: withoutQueryStrings(error.message),
+            uncached: true,
+          };
+        }
         const message = error instanceof Error ? error.message : String(error);
         entry = { ok: false, error: withoutQueryStrings(message) };
       }
