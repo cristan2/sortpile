@@ -4,15 +4,19 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
+  STEAM_RESOLVE_PATH,
+  STEAM_WISHLIST_PATH,
+  type ApiErrorResponse,
   type PreviewsResponse,
 } from "@sortpile/core";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   lookUpPreviews,
   parsePreviewsRequest,
   type PreviewServices,
 } from "./previews.ts";
+import { SteamSourceError, type SteamSources } from "./sources/steam.ts";
 
 /** Where the built web app is, relative to the working directory (the repository root). */
 export const WEB_DIST = "packages/web/dist";
@@ -30,7 +34,20 @@ export const MAX_PREVIEWS_BODY_BYTES =
     (MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_URL_BYTES) +
   JSON_OVERHEAD_BYTES;
 
-export type AppServices = PreviewServices;
+export interface AppServices extends PreviewServices {
+  readonly steam: SteamSources;
+}
+
+/** Answers a Source endpoint: its result, or its failure's message with the failure's status. */
+async function answer<T>(c: Context, work: () => Promise<T>) {
+  try {
+    return c.json(await work());
+  } catch (error) {
+    if (error instanceof SteamSourceError)
+      return c.json<ApiErrorResponse>({ error: error.message }, error.status);
+    throw error;
+  }
+}
 
 export function createApp(services: AppServices): Hono {
   const app = new Hono();
@@ -57,6 +74,12 @@ export function createApp(services: AppServices): Hono {
       };
       return c.json(response);
     },
+  );
+  app.get(STEAM_RESOLVE_PATH, (c) =>
+    answer(c, () => services.steam.resolve(c.req.query("profile") ?? "")),
+  );
+  app.get(STEAM_WISHLIST_PATH, (c) =>
+    answer(c, () => services.steam.wishlist(c.req.query("steamId") ?? "")),
   );
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
