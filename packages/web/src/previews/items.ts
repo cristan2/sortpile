@@ -1,5 +1,6 @@
 import {
   metadataUrl,
+  type ApplyResult,
   type FetchedPreview,
   type Id,
   type Item,
@@ -16,6 +17,23 @@ import {
 export function needsPreview(item: Item, now: number, maxAge: number): boolean {
   if (metadataUrl(item) === undefined) return false;
   return item.preview === undefined || now - item.preview.fetchedAt > maxAge;
+}
+
+/**
+ * The Items an applied operation added, or gave another Metadata URL: they may need a preview (an edit
+ * of the Metadata URL drops the old one).
+ */
+export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
+  const items = result.state.items;
+  return Object.entries(result.inverse.patch.items ?? {})
+    .filter(([id, old]) => {
+      const item = items[id];
+      return (
+        item !== undefined &&
+        (old === null || metadataUrl(old) !== metadataUrl(item))
+      );
+    })
+    .map(([id]) => id);
 }
 
 /** The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). */

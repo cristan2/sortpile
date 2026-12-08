@@ -1,6 +1,7 @@
 <script lang="ts">
   import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
+  import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
@@ -25,19 +26,11 @@
   const title = $derived(itemTitle(item));
   const preview = $derived(itemPreview(item));
   /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
-  let brokenImageUrl: string | undefined = $state();
-  const imageUrl = $derived(
-    preview.imageUrl === brokenImageUrl ? undefined : preview.imageUrl,
-  );
+  const image = new PreviewImage(() => preview.imageUrl);
+  const imageUrl = $derived(image.url);
   /** The row has room for the title only; the rest of the preview shows on hover. */
   const tooltip = $derived(
-    [
-      title,
-      preview.site,
-      preview.rating === undefined ? undefined : `★ ${preview.rating}`,
-    ]
-      .filter((part) => part !== undefined && part !== "")
-      .join(" · "),
+    [title, previewFacts(preview)].filter((part) => part !== "").join(" · "),
   );
 
   /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
@@ -73,7 +66,7 @@
         alt=""
         loading="lazy"
         decoding="async"
-        onerror={() => (brokenImageUrl = imageUrl)}
+        onerror={image.onerror}
       />
     {/if}
   </span>

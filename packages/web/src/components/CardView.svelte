@@ -8,6 +8,7 @@
   } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
+  import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
@@ -36,19 +37,13 @@
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
   /** An image that failed to load removes itself, and its slot with it. */
-  let brokenImageUrl: string | undefined = $state();
+  const image = new PreviewImage(() => preview.imageUrl);
+  const imageUrl = $derived(image.url);
   /**
    * The site label and the rating, as one run of text: a span apiece cost the performance budget (§14.1)
    * about 8 ms on the 1,000-Card Board.
    */
-  const facts = $derived(
-    [preview.site, preview.rating === undefined ? "" : `★ ${preview.rating}`]
-      .filter((part) => part !== undefined && part !== "")
-      .join(" · "),
-  );
-  const imageUrl = $derived(
-    preview.imageUrl === brokenImageUrl ? undefined : preview.imageUrl,
-  );
+  const facts = $derived(previewFacts(preview));
   // Checked again here so that no other scheme can ever become a link.
   const href = $derived(
     item.targetUrl !== undefined && isUrl(item.targetUrl)
@@ -97,7 +92,7 @@
       alt=""
       loading="lazy"
       decoding="async"
-      onerror={() => (brokenImageUrl = imageUrl)}
+      onerror={image.onerror}
     />
   {/if}
   <div class="body">

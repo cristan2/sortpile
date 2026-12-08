@@ -1,7 +1,6 @@
 import {
   changesOf,
   History,
-  metadataUrl,
   OperationError,
   type ApplyResult,
   type Changes,
@@ -19,7 +18,11 @@ import {
 } from "@sortpile/core";
 import type { Drop } from "../drag/types.ts";
 import { reasonOf } from "../errors.ts";
-import { carriedPreviews, itemsWithPreviews } from "../previews/items.ts";
+import {
+  carriedPreviews,
+  itemsWithNewMetadataUrl,
+  itemsWithPreviews,
+} from "../previews/items.ts";
 import { dropOperation } from "./drops.ts";
 
 /**
@@ -142,13 +145,9 @@ export class Session {
    */
   setPreviews(previews: ReadonlyMap<string, FetchedPreview>): void {
     if (this.#restoring) return;
-    const state = this.#history.state;
-    const items = itemsWithPreviews(state, previews);
+    const items = itemsWithPreviews(this.#history.state, previews);
     if (Object.keys(items).length === 0) return;
-    this.#history.replaceState({
-      ...state,
-      items: { ...state.items, ...items },
-    });
+    this.#replaceItems(items);
     this.#write({ items });
     this.#onChange();
   }
@@ -272,27 +271,22 @@ export class Session {
           : carriedPreviews(before, result.state, touched);
       if (Object.keys(carried).length === 0) this.#write(changes);
       else {
-        const state = this.#history.state;
-        this.#history.replaceState({
-          ...state,
-          items: { ...state.items, ...carried },
-        });
+        this.#replaceItems(carried);
         this.#write({ ...changes, items: { ...changes.items, ...carried } });
       }
-      // The Items that are new, or whose Metadata URL changed (an edit drops the preview).
-      const items = result.state.items;
-      const wanted = Object.entries(result.inverse.patch.items ?? {})
-        .filter(([id, old]) => {
-          const item = items[id];
-          return (
-            item !== undefined &&
-            (old === null || metadataUrl(old) !== metadataUrl(item))
-          );
-        })
-        .map(([id]) => id);
+      const wanted = itemsWithNewMetadataUrl(result);
       if (wanted.length > 0) this.#wantPreviews(wanted);
     }
     this.#onChange();
+  }
+
+  /** Puts `items` into the current State without an operation, for data that isn't undone (§9.2). */
+  #replaceItems(items: Readonly<Record<Id, Item>>): void {
+    const state = this.#history.state;
+    this.#history.replaceState({
+      ...state,
+      items: { ...state.items, ...items },
+    });
   }
 
   #write(changes: Changes): void {
