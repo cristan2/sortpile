@@ -66,7 +66,8 @@ function release(
  * Refreshes a Source with the rows of a new fetch (§4.3), and returns the ids of the Items it created.
  * Rows are matched to the Source's Items by identity (`contentKey`); a row repeating an earlier one's
  * identity is ignored. Matched Items keep their content and get their new rank, position and
- * `addedToSourceAt`; new ones are created; the rest lose this Source, as `release` says, keeping their
+ * `addedToSourceAt`; an Orphan of this Source that is delivered again is re-adopted (`orphansOf`);
+ * other rows become new Items; the rest lose this Source, as `release` says, keeping their
  * Cards as Orphans. The Pile is then put in Pile order, and the Source is marked refreshed.
  */
 export function refreshSource(
@@ -85,6 +86,7 @@ export function refreshSource(
     else current.set(key, item);
   }
 
+  let orphans: Map<string, Item> | undefined;
   const seen = new Set<string>();
   const delivered: Record<Id, Item> = {};
   const itemIds: Id[] = [];
@@ -104,7 +106,15 @@ export function refreshSource(
     };
     const existing = current.get(key);
     let item: Item;
-    if (existing === undefined) {
+    const orphan =
+      existing === undefined
+        ? (orphans ??= orphansOf(tx, source.id)).get(key)
+        : undefined;
+    if (orphan !== undefined) {
+      // Re-adopted: back in the Pile and out of My pile, with its Cards as they are.
+      item = { ...orphan, inMyPile: false, origins: [origin] };
+      tx.update("items", item);
+    } else if (existing === undefined) {
       item = newSourceItem(tx, source, content, origin);
       tx.put("items", item);
       created.push(item.id);
@@ -133,6 +143,29 @@ export function refreshSource(
   gone.push(...repeated);
   release(tx, source.id, gone, true);
   return created;
+}
+
+/**
+ * This Source's Orphans by identity: Items in My pile with no origin whose `originalSourceId` is the
+ * Source. Of several with one identity, the oldest. A refresh re-adopts them rather than adding the
+ * Item again (§4.3).
+ */
+function orphansOf(tx: Transaction, sourceId: Id): Map<string, Item> {
+  const found = new Map<string, Item>();
+  const candidates = tx
+    .all("items")
+    .filter(
+      (item) =>
+        item.inMyPile &&
+        item.origins.length === 0 &&
+        item.originalSourceId === sourceId,
+    )
+    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+  for (const item of candidates) {
+    const key = contentKey(item);
+    if (!found.has(key)) found.set(key, item);
+  }
+  return found;
 }
 
 function newSourceItem(

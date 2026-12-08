@@ -63,7 +63,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 1. **Adding a Source** opens a dialog: kind, kind-specific fields (profile, file), name (prefilled), import options (§5.5), and the duplicate option (§5.6, from milestone G on). The first fetch fills its Pile.
 2. **Pile order**: the Source's own ranking when it has one (Steam wishlist priority, Letterboxd list position), otherwise the order of delivery (`receivedIndex`).
 3. **Refreshing a Source** fetches again and compares by Item identity (the normalized Target URL, §5.2, or the text for plain-text rows):
-   - New Items are added at their rank.
+   - New Items are added at their rank. An Orphan of this Source (an Item in My pile with no origins whose `originalSourceId` is this Source) that is delivered again is re-adopted instead: it gets this Source's origin back, returns to the Pile and leaves My pile (`inMyPile = false`), and its Cards stay as they are.
    - Items still present get their rank and `addedToSourceAt` updated.
    - An Item no longer delivered loses this Source's origin. If it has no origins left:
      - with a Card on any Board, it becomes an **Orphan**: `inMyPile = true`, with `originalSourceId` kept;

@@ -211,6 +211,65 @@ describe("refreshSource", () => {
     expect(pile(result.state, sourceId)).toEqual(["b", "c"]);
   });
 
+  it("re-adopts its Orphan when it delivers the Item again, Cards and all", () => {
+    const { state, step, list, sourceId } = fixture();
+    const a = itemAt(state(), sourceId, "a");
+    step({ kind: "placeItem", itemId: a.id, listId: list, index: 0 });
+    step({ kind: "refreshSource", sourceId, rows: urls("b") });
+    expect(myPile(state())).toEqual(["a"]);
+    const cards = state().lists[list]!.cardIds;
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        { targetUrl: "https://example.com/b", rank: 2 },
+        {
+          targetUrl: "https://www.example.com/a/",
+          rank: 1,
+          addedToSourceAt: 7,
+        },
+      ],
+    });
+    expect(result.createdIds).toEqual([]);
+    expect(pile(result.state, sourceId)).toEqual(["a", "b"]);
+    expect(result.state.items[a.id]).toMatchObject({
+      inMyPile: false,
+      originalSourceId: sourceId,
+      origins: [
+        { sourceId, sourceRank: 1, receivedIndex: 1, addedToSourceAt: 7 },
+      ],
+      targetUrl: "https://example.com/a",
+    });
+    expect(myPile(result.state)).toEqual([]);
+    expect(result.state.lists[list]!.cardIds).toEqual(cards);
+    expect(Object.keys(result.state.items)).toHaveLength(2);
+  });
+
+  it("doesn't re-adopt another Source's Orphan, nor an Item added by hand", () => {
+    const { state, step, list, sourceId } = fixture();
+    const [other] = step({
+      kind: "addSource",
+      source: { kind: "fake", name: "T", config: {} },
+      rows: urls("x"),
+    }) as [Id];
+    const x = itemAt(state(), other, "x");
+    step({ kind: "placeItem", itemId: x.id, listId: list, index: 0 });
+    step({ kind: "refreshSource", sourceId: other, rows: [] });
+    step({ kind: "addItemsFromLines", text: "Hades" });
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [...urls("a", "x"), { text: "Hades" }],
+    });
+    expect(result.createdIds).toHaveLength(2);
+    expect(result.state.items[x.id]).toMatchObject({
+      inMyPile: true,
+      origins: [],
+      originalSourceId: other,
+    });
+    expect(myPile(result.state).sort()).toEqual(["Hades", "x"]);
+  });
+
   it("keeps a gone Item that another Source still delivers", () => {
     const { state, step, sourceId } = fixture();
     const [other] = step({

@@ -150,3 +150,24 @@ test("deleting a Source with Delete Cards removes its Cards too", async ({
   await expect(cardTitles(page, "One")).toHaveText([]);
   await expect(pileHeader(page, "My pile")).toContainText("0 items");
 });
+
+test("a refresh that delivers an Orphan again takes it back from My pile", async ({
+  page,
+}) => {
+  await dragTo(
+    page,
+    row(page, "Alpha"),
+    list(page, "One").getByRole("textbox"),
+  );
+  await setRows(page, "Wishlist", "Bravo");
+  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await expect(pileHeader(page, "My pile")).toContainText("1 item");
+
+  await setRows(page, "Wishlist", "Alpha\nBravo");
+  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await expect(pileHeader(page, "Wishlist")).toContainText(
+    "2 items · 1 unplaced",
+  );
+  await expect(pileHeader(page, "My pile")).toContainText("0 items");
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+});
