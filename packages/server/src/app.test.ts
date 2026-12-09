@@ -2,11 +2,13 @@ import type { Preview, PreviewsResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, MAX_PREVIEWS_BODY_BYTES } from "./app.ts";
 import { MetadataCache } from "./cache.ts";
+import type { CachedMatch } from "./catalog.ts";
 import type { Provider } from "./providers/provider.ts";
+import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
-const caches: MetadataCache<Preview>[] = [];
+const caches: MetadataCache<unknown>[] = [];
 afterEach(() => {
   for (const cache of caches.splice(0)) cache.close();
 });
@@ -22,7 +24,8 @@ const fakeProvider: Provider = {
 
 function app() {
   const cache = new MetadataCache<Preview>({ path: ":memory:" });
-  caches.push(cache);
+  const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
+  caches.push(cache, matchCache);
   return createApp({
     cache,
     queues: new ProviderQueues(),
@@ -31,6 +34,8 @@ function app() {
       fetch: () => Promise.reject(new Error("offline")),
       env: {},
     }),
+    matchCache,
+    tmdb: createTmdbClient({ env: {} }),
   });
 }
 

@@ -2,6 +2,7 @@
 import { serve } from "@hono/node-server";
 import type { FetchedPreview } from "@sortpile/core";
 import { createApp } from "./app.ts";
+import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache } from "./cache.ts";
 import { portFrom } from "./config.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
@@ -9,6 +10,7 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "./providers/steam/provider.ts";
+import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createSteamSources } from "./sources/steam.ts";
@@ -26,6 +28,10 @@ const app = createApp({
     createGenericProvider(),
   ],
   steam: createSteamSources(),
+  // Another connection to the same cache file, typed for catalog matches under their `match:` keys.
+  matchCache: new MetadataCache<CachedMatch>(),
+  // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).
+  tmdb: createTmdbClient(),
 });
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);
