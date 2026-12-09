@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  createSteamWishlistAdapter,
-  STEAM_ID_KEY,
-  wishlistRows,
-} from "./steamWishlist.ts";
+import { STEAM_ID_KEY } from "./steamProfile.ts";
+import { createSteamWishlistAdapter, wishlistRows } from "./steamWishlist.ts";
 
 /** An invented steamID64. */
 const STEAM_ID = "76500000000000001";

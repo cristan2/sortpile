@@ -3,6 +3,7 @@ import type { Timestamp } from "../model/types.ts";
 
 export const STEAM_RESOLVE_PATH = "/api/steam/resolve";
 export const STEAM_WISHLIST_PATH = "/api/steam/wishlist";
+export const STEAM_LIBRARY_PATH = "/api/steam/library";
 
 /** A steamID64: 17 digits. */
 export const STEAM_ID64 = /^\d{17}$/;
@@ -26,6 +27,16 @@ export interface SteamWishlistEntry {
 /** `GET /api/steam/wishlist?steamId=`, in the order Steam answered (appid order, docs/measurements/T2.md). */
 export interface SteamWishlistResponse {
   readonly items: readonly SteamWishlistEntry[];
+}
+
+/** One game of a Steam library (the games a profile owns). */
+export interface SteamLibraryEntry {
+  readonly appid: number;
+}
+
+/** `GET /api/steam/library?steamId=`, in the order Steam answered (delivery order, §6). */
+export interface SteamLibraryResponse {
+  readonly items: readonly SteamLibraryEntry[];
 }
 
 /** What every `/api/*` endpoint but previews answers on failure: a message the web app shows as is. */

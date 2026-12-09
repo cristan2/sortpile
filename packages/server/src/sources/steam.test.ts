@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
-import type { ApiErrorResponse, SteamWishlistResponse } from "@sortpile/core";
+import type {
+  ApiErrorResponse,
+  SteamLibraryResponse,
+  SteamWishlistResponse,
+} from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { MetadataCache } from "../cache.ts";
@@ -159,6 +163,20 @@ describe("resolve", () => {
     expect(error.message).toContain('"no-such-player"');
   });
 
+  it("says when Steam refuses the key for a vanity name", async () => {
+    const sources = createSteamSources({
+      fetch: () =>
+        Promise.resolve(
+          new Response("<html>Unauthorized</html>", { status: 401 }),
+        ),
+      env: WITH_KEY,
+    });
+    const error = await failure(sources.resolve("example-player"));
+    expect(error.status).toBe(STATUS.unavailable);
+    expect(error.message).toContain("refused");
+    expect(error.message).not.toContain(KEY);
+  });
+
   it("never puts the key in a failure's message", async () => {
     const sources = createSteamSources({
       fetch: () => Promise.reject(new Error(`failed: key=${KEY}`)),
@@ -216,23 +234,103 @@ describe("wishlist", () => {
   });
 });
 
+describe("library", () => {
+  it("maps Steam's games, in Steam's order, using the key", async () => {
+    const steam = fakeSteam({
+      GetOwnedGames: () => answer("get-owned-games.json"),
+    });
+    const sources = createSteamSources({ fetch: steam.fetch, env: WITH_KEY });
+    expect(await sources.library(STEAM_ID)).toEqual({
+      items: [
+        { appid: 413150 },
+        { appid: 620 },
+        { appid: 1145360 },
+        { appid: 99999999 },
+      ],
+    });
+    const asked = steam.urls[0];
+    expect(asked?.searchParams.get("steamid")).toBe(STEAM_ID);
+    expect(asked?.searchParams.get("key")).toBe(KEY);
+    expect(asked?.searchParams.get("include_appinfo")).toBe("1");
+    expect(asked?.searchParams.get("include_played_free_games")).toBe("1");
+  });
+
+  it("says private game details by the privacy setting's name", async () => {
+    const steam = fakeSteam({
+      GetOwnedGames: () => answer("get-owned-games-private.json"),
+    });
+    const sources = createSteamSources({ fetch: steam.fetch, env: WITH_KEY });
+    const error = await failure(sources.library(STEAM_ID));
+    expect(error.status).toBe(STATUS.notFound);
+    expect(error.message).toMatch(/private/);
+    expect(error.message).toContain("Game details");
+  });
+
+  it("calls games without usable appids a bad answer, not a private profile", async () => {
+    const sources = createSteamSources({
+      fetch: () =>
+        Promise.resolve(
+          Response.json({
+            response: { game_count: 1, games: [{ name: "x" }] },
+          }),
+        ),
+      env: WITH_KEY,
+    });
+    const error = await failure(sources.library(STEAM_ID));
+    expect(error.status).toBe(STATUS.badGateway);
+    expect(error.message).not.toMatch(/private/);
+  });
+
+  it("says it needs STEAM_API_KEY, without calling Steam", async () => {
+    const steam = fakeSteam({});
+    const sources = createSteamSources({ fetch: steam.fetch, env: {} });
+    const error = await failure(sources.library(STEAM_ID));
+    expect(error.status).toBe(STATUS.unavailable);
+    expect(error.message).toContain("STEAM_API_KEY");
+    expect(steam.urls).toEqual([]);
+  });
+
+  it("says when Steam refuses the key, without the key in the message", async () => {
+    const sources = createSteamSources({
+      fetch: () =>
+        Promise.resolve(
+          new Response("<html>Forbidden</html>", { status: 403 }),
+        ),
+      env: WITH_KEY,
+    });
+    const error = await failure(sources.library(STEAM_ID));
+    expect(error.status).toBe(STATUS.unavailable);
+    expect(error.message).toContain("refused");
+    expect(error.message).not.toContain(KEY);
+  });
+
+  it("refuses anything but a steamID64 without calling Steam", async () => {
+    const steam = fakeSteam({});
+    const sources = createSteamSources({ fetch: steam.fetch, env: WITH_KEY });
+    const error = await failure(sources.library("example-player"));
+    expect(error.status).toBe(STATUS.badRequest);
+    expect(steam.urls).toEqual([]);
+  });
+});
+
 describe("the Steam endpoints", () => {
   const caches: MetadataCache<never>[] = [];
   afterEach(() => {
     for (const cache of caches.splice(0)) cache.close();
   });
-  function app(fetchFn: typeof fetch) {
+  function app(fetchFn: typeof fetch, env: Record<string, string> = {}) {
     const cache = new MetadataCache<never>({ path: ":memory:" });
     caches.push(cache);
     return createApp({
       cache,
       queues: new ProviderQueues(),
       providers: [],
-      steam: createSteamSources({ fetch: fetchFn, env: {} }),
+      steam: createSteamSources({ fetch: fetchFn, env }),
     });
   }
   const steam = fakeSteam({
     GetWishlist: () => answer("get-wishlist.json"),
+    GetOwnedGames: () => answer("get-owned-games.json"),
   });
 
   it("answers GET /api/steam/resolve", async () => {
@@ -264,5 +362,24 @@ describe("the Steam endpoints", () => {
     ).request(`/api/steam/wishlist?steamId=${STEAM_ID}`);
     expect(res.status).toBe(404);
     expect(((await res.json()) as ApiErrorResponse).error).toMatch(/private/);
+  });
+
+  it("answers GET /api/steam/library", async () => {
+    const res = await app(steam.fetch, WITH_KEY).request(
+      `/api/steam/library?steamId=${STEAM_ID}`,
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as SteamLibraryResponse;
+    expect(body.items).toHaveLength(4);
+  });
+
+  it("answers a library without the key with a JSON 503", async () => {
+    const res = await app(steam.fetch).request(
+      `/api/steam/library?steamId=${STEAM_ID}`,
+    );
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as ApiErrorResponse).error).toContain(
+      "STEAM_API_KEY",
+    );
   });
 });
