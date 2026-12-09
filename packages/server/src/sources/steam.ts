@@ -1,6 +1,6 @@
 // The Steam wishlist and library Sources (SPEC §6, §12.2): resolving a profile to a steamID64, and
-// reading its wishlist or its library. Profile rules are ported from steam-wishlist-demos' `resolve_steam_id`; the wishlist's
-// facts are in docs/measurements/T2.md.
+// reading its wishlist or its library. Profile rules are ported from steam-wishlist-demos'
+// `resolve_steam_id`; the wishlist's facts are in docs/measurements/T2.md.
 import {
   STEAM_ID64,
   type SteamLibraryEntry,
@@ -23,6 +23,9 @@ const GET_WISHLIST_URL =
   "https://api.steampowered.com/IWishlistService/GetWishlist/v1";
 const GET_OWNED_GAMES_URL =
   "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
+
+/** The environment variable that holds the Steam Web API key (never its value). */
+const KEY_NAME = "STEAM_API_KEY";
 
 /** The statuses Steam answers a missing, wrong or revoked key with. */
 const KEY_REFUSED = new Set([401, 403]);
@@ -123,7 +126,7 @@ export function createSteamSources(
     const response = await get(url);
     if (url.searchParams.has("key") && KEY_REFUSED.has(response.status))
       throw new SteamSourceError(
-        "Steam refused this server's STEAM_API_KEY. The server's owner should check the key.",
+        `Steam refused this server's ${KEY_NAME}. The server's owner should check the key.`,
         STATUS.unavailable,
       );
     if (!response.ok)
@@ -141,15 +144,21 @@ export function createSteamSources(
     }
   }
 
+  /** `base` with the key in its query, or a 503 with `missing` when the server has no key. */
+  function keyedUrl(base: string, missing: string): URL {
+    if (!hasKey(KEY_NAME, env))
+      throw new SteamSourceError(missing, STATUS.unavailable);
+    const url = new URL(base);
+    url.searchParams.set("key", requireKey(KEY_NAME, env));
+    return url;
+  }
+
   async function resolveVanity(vanity: string, raw: string): Promise<string> {
-    if (!hasKey("STEAM_API_KEY", env))
-      throw new SteamSourceError(
-        "This server has no STEAM_API_KEY, so it can't look up custom profile names. " +
-          "Enter the profile's steamID64 or its steamcommunity.com/profiles/ URL instead.",
-        STATUS.unavailable,
-      );
-    const url = new URL(RESOLVE_VANITY_URL);
-    url.searchParams.set("key", requireKey("STEAM_API_KEY", env));
+    const url = keyedUrl(
+      RESOLVE_VANITY_URL,
+      `This server has no ${KEY_NAME}, so it can't look up custom profile names. ` +
+        "Enter the profile's steamID64 or its steamcommunity.com/profiles/ URL instead.",
+    );
     url.searchParams.set("vanityurl", vanity);
     const response = responseOf(await getJson(url));
     const steamId = response?.["steamid"];
@@ -167,9 +176,9 @@ export function createSteamSources(
 
   /** The persona name, best effort: `undefined` without the key or on any failure. */
   async function personaName(steamId: string): Promise<string | undefined> {
-    if (!hasKey("STEAM_API_KEY", env)) return undefined;
+    if (!hasKey(KEY_NAME, env)) return undefined;
     const url = new URL(GET_PLAYER_SUMMARIES_URL);
-    url.searchParams.set("key", requireKey("STEAM_API_KEY", env));
+    url.searchParams.set("key", requireKey(KEY_NAME, env));
     url.searchParams.set("steamids", steamId);
     try {
       const players = responseOf(await getJson(url))?.["players"];
@@ -215,14 +224,11 @@ export function createSteamSources(
 
     async library(steamId) {
       requireSteamId(steamId, "library");
-      if (!hasKey("STEAM_API_KEY", env))
-        throw new SteamSourceError(
-          "This server has no STEAM_API_KEY, so it can't read Steam libraries. " +
-            "A Steam wishlist works without it.",
-          STATUS.unavailable,
-        );
-      const url = new URL(GET_OWNED_GAMES_URL);
-      url.searchParams.set("key", requireKey("STEAM_API_KEY", env));
+      const url = keyedUrl(
+        GET_OWNED_GAMES_URL,
+        `This server has no ${KEY_NAME}, so it can't read Steam libraries. ` +
+          "A Steam wishlist works without it.",
+      );
       url.searchParams.set("steamid", steamId);
       // Includes the games the owner played free (Steam's own "include_played_free_games"), which
       // the profile's games page shows too.
@@ -231,6 +237,12 @@ export function createSteamSources(
       // Private game details answer HTTP 200 with `{"response":{}}`, like an unreadable wishlist.
       const games = responseOf(await getJson(url))?.["games"];
       const entries = Array.isArray(games) ? games.flatMap(toLibraryEntry) : [];
+      // Games, but none with a usable appid: Steam's answer is broken, not the profile private.
+      if (entries.length === 0 && Array.isArray(games) && games.length > 0)
+        throw new SteamSourceError(
+          "Steam's answer listed games without usable appids. Try again later.",
+          STATUS.badGateway,
+        );
       if (entries.length === 0)
         throw new SteamSourceError(
           "Steam shows no games in this library: its game details are private, or it has none. " +

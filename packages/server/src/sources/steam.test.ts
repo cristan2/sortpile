@@ -163,6 +163,20 @@ describe("resolve", () => {
     expect(error.message).toContain('"no-such-player"');
   });
 
+  it("says when Steam refuses the key for a vanity name", async () => {
+    const sources = createSteamSources({
+      fetch: () =>
+        Promise.resolve(
+          new Response("<html>Unauthorized</html>", { status: 401 }),
+        ),
+      env: WITH_KEY,
+    });
+    const error = await failure(sources.resolve("example-player"));
+    expect(error.status).toBe(STATUS.unavailable);
+    expect(error.message).toContain("refused");
+    expect(error.message).not.toContain(KEY);
+  });
+
   it("never puts the key in a failure's message", async () => {
     const sources = createSteamSources({
       fetch: () => Promise.reject(new Error(`failed: key=${KEY}`)),
@@ -238,6 +252,7 @@ describe("library", () => {
     expect(asked?.searchParams.get("steamid")).toBe(STEAM_ID);
     expect(asked?.searchParams.get("key")).toBe(KEY);
     expect(asked?.searchParams.get("include_appinfo")).toBe("1");
+    expect(asked?.searchParams.get("include_played_free_games")).toBe("1");
   });
 
   it("says private game details by the privacy setting's name", async () => {
@@ -249,6 +264,21 @@ describe("library", () => {
     expect(error.status).toBe(STATUS.notFound);
     expect(error.message).toMatch(/private/);
     expect(error.message).toContain("Game details");
+  });
+
+  it("calls games without usable appids a bad answer, not a private profile", async () => {
+    const sources = createSteamSources({
+      fetch: () =>
+        Promise.resolve(
+          Response.json({
+            response: { game_count: 1, games: [{ name: "x" }] },
+          }),
+        ),
+      env: WITH_KEY,
+    });
+    const error = await failure(sources.library(STEAM_ID));
+    expect(error.status).toBe(STATUS.badGateway);
+    expect(error.message).not.toMatch(/private/);
   });
 
   it("says it needs STEAM_API_KEY, without calling Steam", async () => {

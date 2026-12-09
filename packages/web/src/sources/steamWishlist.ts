@@ -15,8 +15,6 @@ import {
   steamSourceName,
 } from "./steamProfile.ts";
 
-export { STEAM_ID_KEY };
-
 const NAME_PREFIX = "Steam wishlist";
 
 /** The name suggested for a wishlist (§6): after its persona name when known, else its steamID64. */
