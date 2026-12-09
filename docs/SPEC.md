@@ -131,7 +131,7 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 
 ### §5.6 Duplicates (milestone G)
 
-1. Duplicates are Items with the same `catalogEntry`, or the same normalized Target URL from different Sources. By default they stay separate Items.
+1. Duplicates are Items with the same `catalogEntry`, or the same normalized Target URL from different Sources. An Item added by hand (§7.4) counts as from a Source of its own, so it is a duplicate of any other Item with its Target URL, including another one added by hand. By default they stay separate Items.
 2. At import, the Source dialog offers "merge duplicates with existing Items" and "which Source wins" (its Target URL and preview are kept). A merged Item gets an origin per Source.
 3. Unmerged duplicates show a small duplicate marker. Its tooltip lists the other copies ("also in: GOG library").
 4. The Item editor has **Merge with…** (choose a duplicate, choose which one wins) and **Unmerge** (split one origin back into its own Item). A Card stays with the Item whose Target URL it showed.
@@ -179,6 +179,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - Enter adds. Shift+Enter adds a new line.
 - Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
 - Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
+- A line whose URL is already an Item's Target URL still creates a new Item: a duplicate (§5.6), which gets the duplicate marker from milestone G on.
 
 ### §7.5 Keyboard
 
