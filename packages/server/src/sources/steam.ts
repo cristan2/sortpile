@@ -1,8 +1,10 @@
-// The Steam wishlist Source (SPEC §6, §12.2): resolving a profile to a steamID64, and reading its
-// wishlist. Profile rules are ported from steam-wishlist-demos' `resolve_steam_id`; the wishlist's
+// The Steam wishlist and library Sources (SPEC §6, §12.2): resolving a profile to a steamID64, and
+// reading its wishlist or its library. Profile rules are ported from steam-wishlist-demos' `resolve_steam_id`; the wishlist's
 // facts are in docs/measurements/T2.md.
 import {
   STEAM_ID64,
+  type SteamLibraryEntry,
+  type SteamLibraryResponse,
   type SteamResolveResponse,
   type SteamWishlistEntry,
   type SteamWishlistResponse,
@@ -19,6 +21,11 @@ const GET_PLAYER_SUMMARIES_URL =
   "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/";
 const GET_WISHLIST_URL =
   "https://api.steampowered.com/IWishlistService/GetWishlist/v1";
+const GET_OWNED_GAMES_URL =
+  "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/";
+
+/** The statuses Steam answers a missing, wrong or revoked key with. */
+const KEY_REFUSED = new Set([401, 403]);
 
 /** A `/profiles/<steamID64>` URL, on the community site or the store's wishlist page. */
 const PROFILE_URL =
@@ -52,6 +59,7 @@ export class SteamSourceError extends Error {
 export interface SteamSources {
   resolve(profile: string): Promise<SteamResolveResponse>;
   wishlist(steamId: string): Promise<SteamWishlistResponse>;
+  library(steamId: string): Promise<SteamLibraryResponse>;
 }
 
 export interface SteamSourcesOptions {
@@ -113,6 +121,11 @@ export function createSteamSources(
 
   async function getJson(url: URL): Promise<unknown> {
     const response = await get(url);
+    if (url.searchParams.has("key") && KEY_REFUSED.has(response.status))
+      throw new SteamSourceError(
+        "Steam refused this server's STEAM_API_KEY. The server's owner should check the key.",
+        STATUS.unavailable,
+      );
     if (!response.ok)
       throw new SteamSourceError(
         `Steam answered HTTP ${response.status}. Try again later.`,
@@ -185,11 +198,7 @@ export function createSteamSources(
     },
 
     async wishlist(steamId) {
-      if (!STEAM_ID64.test(steamId))
-        throw new SteamSourceError(
-          "A Steam wishlist needs a steamID64: 17 digits.",
-          STATUS.badRequest,
-        );
+      requireSteamId(steamId, "wishlist");
       const url = new URL(GET_WISHLIST_URL);
       url.searchParams.set("steamid", steamId);
       // A wishlist that can't be read answers HTTP 200 with `{"response":{}}` (T2).
@@ -203,14 +212,63 @@ export function createSteamSources(
         );
       return { items: entries };
     },
+
+    async library(steamId) {
+      requireSteamId(steamId, "library");
+      if (!hasKey("STEAM_API_KEY", env))
+        throw new SteamSourceError(
+          "This server has no STEAM_API_KEY, so it can't read Steam libraries. " +
+            "A Steam wishlist works without it.",
+          STATUS.unavailable,
+        );
+      const url = new URL(GET_OWNED_GAMES_URL);
+      url.searchParams.set("key", requireKey("STEAM_API_KEY", env));
+      url.searchParams.set("steamid", steamId);
+      // Includes the games the owner played free (Steam's own "include_played_free_games"), which
+      // the profile's games page shows too.
+      url.searchParams.set("include_played_free_games", "1");
+      url.searchParams.set("include_appinfo", "1");
+      // Private game details answer HTTP 200 with `{"response":{}}`, like an unreadable wishlist.
+      const games = responseOf(await getJson(url))?.["games"];
+      const entries = Array.isArray(games) ? games.flatMap(toLibraryEntry) : [];
+      if (entries.length === 0)
+        throw new SteamSourceError(
+          "Steam shows no games in this library: its game details are private, or it has none. " +
+            "To share them, set the profile's Game details to Public in Steam's privacy settings.",
+          STATUS.notFound,
+        );
+      return { items: entries };
+    },
   };
 }
 
+/** Refuses anything but a steamID64, before any call to Steam. */
+function requireSteamId(steamId: string, what: "wishlist" | "library"): void {
+  if (!STEAM_ID64.test(steamId))
+    throw new SteamSourceError(
+      `A Steam ${what} needs a steamID64: 17 digits.`,
+      STATUS.badRequest,
+    );
+}
+
+/** A positive whole appid, or `undefined`. */
+function appidOf(raw: unknown): number | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const { appid } = raw as Record<string, unknown>;
+  return typeof appid === "number" && Number.isSafeInteger(appid) && appid > 0
+    ? appid
+    : undefined;
+}
+
+function toLibraryEntry(raw: unknown): SteamLibraryEntry[] {
+  const appid = appidOf(raw);
+  return appid === undefined ? [] : [{ appid }];
+}
+
 function toEntry(raw: unknown): SteamWishlistEntry[] {
-  if (typeof raw !== "object" || raw === null) return [];
-  const { appid, priority, date_added } = raw as Record<string, unknown>;
-  if (typeof appid !== "number" || !Number.isSafeInteger(appid) || appid <= 0)
-    return [];
+  const appid = appidOf(raw);
+  if (appid === undefined) return [];
+  const { priority, date_added } = raw as Record<string, unknown>;
   return [
     {
       appid,

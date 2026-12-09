@@ -4,6 +4,7 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
+  STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
   type ApiErrorResponse,
@@ -80,6 +81,9 @@ export function createApp(services: AppServices): Hono {
   );
   app.get(STEAM_WISHLIST_PATH, (c) =>
     answer(c, () => services.steam.wishlist(c.req.query("steamId") ?? "")),
+  );
+  app.get(STEAM_LIBRARY_PATH, (c) =>
+    answer(c, () => services.steam.library(c.req.query("steamId") ?? "")),
   );
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
