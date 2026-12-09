@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import {
   CATALOG_MATCH_PATH,
   MAX_CATALOG_QUERIES,
+  MAX_IMDB_ID_DIGITS,
   normalizeUrl,
   tmdbMovieUrl,
   type CatalogMatchResponse,
@@ -61,6 +62,12 @@ interface FakeTmdb {
 }
 
 /**
+ * Requests that had no fixture. The client turns a throwing `fetch` into "TMDB didn't answer", which a
+ * test expecting `retryLater` would accept, so each test checks this list is empty when it ends.
+ */
+const unanswered: string[] = [];
+
+/**
  * Replays the fixtures: `/3/search/movie` answers the recorded search for its `query` and `year`, and
  * `/3/find/{id}` answers `find-<id>.json`. Anything else fails the test. Any other bearer token than
  * `TOKEN` gets TMDB's 401. `override` replaces every answer.
@@ -85,20 +92,26 @@ function fakeTmdb(override?: () => Response | Promise<Response>): FakeTmdb {
           SEARCHES[
             `${url.searchParams.get("query")}|${url.searchParams.get("year")}`
           ];
-        if (name === undefined) throw new Error(`No fixture for ${url.href}`);
+        if (name === undefined) return noFixture(url);
         return Promise.resolve(answer(fixture(name)));
       }
       const id = /^\/3\/find\/(tt\d+)$/.exec(url.pathname)?.[1];
-      if (id === undefined) throw new Error(`No fixture for ${url.href}`);
+      if (id === undefined) return noFixture(url);
       return Promise.resolve(answer(fixture(`find-${id}.json`)));
     },
   };
   return tmdb;
 }
 
+function noFixture(url: URL): Promise<Response> {
+  unanswered.push(url.href);
+  return Promise.reject(new Error(`No fixture for ${url.href}`));
+}
+
 const caches: MetadataCache<CachedMatch>[] = [];
 afterEach(() => {
   for (const cache of caches.splice(0)) cache.close();
+  expect(unanswered.splice(0), "requests without a fixture").toEqual([]);
 });
 
 function services(
@@ -163,10 +176,22 @@ describe("parseCatalogMatchRequest", () => {
     [{ queries: [{ title: "Arrival", year: 2016.5 }] }],
     [{ queries: [{ title: "  ", year: 2016 }] }],
     [{ queries: [{ title: "x".repeat(501), year: 2016 }] }],
+    [{ queries: [{ title: "Arrival", year: 0 }] }],
+    [{ queries: [{ title: "Arrival", year: 10000 }] }],
     [{ queries: [{ imdbId: "0816692" }] }],
+    [{ queries: [{ imdbId: `tt${"1".repeat(MAX_IMDB_ID_DIGITS + 1)}` }] }],
     [{ queries: [{ imdbId: "tt0816692", title: "Interstellar", year: 2014 }] }],
   ])("refuses %j", (body) => {
     expect(parseCatalogMatchRequest(body)).toHaveProperty("error");
+  });
+
+  it("trims a title, and accepts the longest IMDb id", () => {
+    const imdbId = `tt${"1".repeat(MAX_IMDB_ID_DIGITS)}`;
+    expect(
+      parseCatalogMatchRequest({
+        queries: [{ title: "  Arrival	", year: 2016 }, { imdbId }],
+      }),
+    ).toEqual({ queries: [{ title: "Arrival", year: 2016 }, { imdbId }] });
   });
 
   it(`refuses more than ${MAX_CATALOG_QUERIES} queries`, () => {
@@ -332,6 +357,27 @@ describe(`POST ${CATALOG_MATCH_PATH}`, () => {
       ok: true,
       preview: null,
     });
+  });
+
+  it("caches a 404 from TMDB as no match", async () => {
+    const tmdb = fakeTmdb(() => answer(fixture("movie-not-found.json"), 404));
+    const s = services(tmdb);
+    expect(await match(s, [{ imdbId: "tt0816692" }])).toEqual([null]);
+    expect(await match(s, [{ imdbId: "tt0816692" }])).toEqual([null]);
+    expect(tmdb.calls).toHaveLength(1);
+    expect(s.matchCache.get("match:tmdb:imdb:tt0816692")).toEqual({
+      ok: true,
+      preview: null,
+    });
+  });
+
+  it("searches a padded title trimmed, under the trimmed title's key", async () => {
+    const tmdb = fakeTmdb();
+    const s = services(tmdb);
+    expect(await match(s, [{ title: " the matrix ", year: 1999 }])).toEqual([
+      tmdbEntry(603),
+    ]);
+    expect(tmdb.calls[0]?.searchParams.get("query")).toBe("the matrix");
   });
 
   it("coalesces concurrent lookups of one key", async () => {

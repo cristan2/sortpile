@@ -35,7 +35,10 @@ function app() {
       env: {},
     }),
     matchCache,
-    tmdb: createTmdbClient({ env: {} }),
+    tmdb: createTmdbClient({
+      env: {},
+      fetch: () => Promise.reject(new Error("offline")),
+    }),
   });
 }
 

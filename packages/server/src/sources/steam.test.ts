@@ -321,14 +321,18 @@ describe("the Steam endpoints", () => {
   });
   function app(fetchFn: typeof fetch, env: Record<string, string> = {}) {
     const cache = new MetadataCache<never>({ path: ":memory:" });
-    caches.push(cache);
+    const matchCache = new MetadataCache<never>({ path: ":memory:" });
+    caches.push(cache, matchCache);
     return createApp({
       cache,
       queues: new ProviderQueues(),
       providers: [],
       steam: createSteamSources({ fetch: fetchFn, env }),
-      matchCache: cache,
-      tmdb: createTmdbClient({ env: {} }),
+      matchCache,
+      tmdb: createTmdbClient({
+        env: {},
+        fetch: () => Promise.reject(new Error("offline")),
+      }),
     });
   }
   const steam = fakeSteam({

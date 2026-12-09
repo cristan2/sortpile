@@ -7,6 +7,7 @@ import {
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
   MAX_CATALOG_YEAR,
+  MIN_CATALOG_YEAR,
   tmdbMovieUrl,
   type CatalogEntry,
   type CatalogMatch,
@@ -61,7 +62,7 @@ export function parseCatalogMatchRequest(
     const one = parseQuery(query);
     if (one === undefined) {
       return {
-        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year, or { imdbId } with an IMDb id such as tt0816692`,
+        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, or { imdbId } with an IMDb id such as tt0816692`,
       };
     }
     parsed.push(one);
@@ -69,6 +70,7 @@ export function parseCatalogMatchRequest(
   return { queries: parsed };
 }
 
+/** One query, or undefined when it is malformed. A title is trimmed: Source rows may pad it. */
 function parseQuery(query: unknown): CatalogQuery | undefined {
   if (typeof query !== "object" || query === null) return undefined;
   const { title, year, imdbId } = query as Record<string, unknown>;
@@ -80,18 +82,19 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
       ? { imdbId }
       : undefined;
   }
+  if (typeof title !== "string") return undefined;
+  const trimmed = title.trim();
   if (
-    typeof title !== "string" ||
-    title.trim() === "" ||
-    title.length > MAX_CATALOG_TITLE_LENGTH ||
+    trimmed === "" ||
+    trimmed.length > MAX_CATALOG_TITLE_LENGTH ||
     typeof year !== "number" ||
     !Number.isInteger(year) ||
-    year < 0 ||
+    year < MIN_CATALOG_YEAR ||
     year > MAX_CATALOG_YEAR
   ) {
     return undefined;
   }
-  return { title, year };
+  return { title: trimmed, year };
 }
 
 /**
