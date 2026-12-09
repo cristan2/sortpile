@@ -8,6 +8,7 @@
   } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
+  import { cssUrl, watchImage } from "../previews/background.ts";
   import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
 
@@ -36,7 +37,10 @@
   const id = $props.id();
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
-  /** An image that failed to load removes itself, and its slot with it. */
+  /**
+   * An image that failed to load removes itself, and its slot with it. A background, not an `<img>`:
+   * see `previews/background.ts`.
+   */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
   /**
@@ -80,20 +84,14 @@
   tabindex="0"
   data-card-id={card.id}
   use:drag.draggable={{ source: { kind: "card", cardId: card.id } }}
+  use:watchImage={{ url: preview.imageUrl, onbroken: image.onbroken }}
   aria-labelledby="{id}-title"
   aria-describedby="{id}-details"
   {ondblclick}
   {onkeydown}
 >
   {#if imageUrl !== undefined}
-    <img
-      class="image"
-      src={imageUrl}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      onerror={image.onerror}
-    />
+    <div class="image" style:background-image={cssUrl(imageUrl)}></div>
   {/if}
   <div class="body">
     <div class="title" id="{id}-title">
@@ -134,6 +132,9 @@
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
+    /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
+    content-visibility: auto;
+    contain-intrinsic-size: auto var(--card-estimated-height);
   }
 
   .image {
@@ -141,7 +142,8 @@
     align-self: flex-start;
     width: var(--card-image-width);
     aspect-ratio: var(--card-image-ratio);
-    object-fit: cover;
+    background-position: center;
+    background-size: cover;
   }
 
   .body {

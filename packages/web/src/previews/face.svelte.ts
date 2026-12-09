@@ -30,8 +30,13 @@ export class PreviewImage {
     return url === this.#broken ? undefined : url;
   }
 
-  /** For the image's `onerror`. */
+  /** For an `<img>`'s `onerror`. */
   readonly onerror = (): void => {
     this.#broken = this.#url();
+  };
+
+  /** For a background image's `watchImage`, which names the URL that broke. */
+  readonly onbroken = (url: string): void => {
+    this.#broken = url;
   };
 }

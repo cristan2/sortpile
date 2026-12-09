@@ -56,6 +56,9 @@
   --dialog-width: 28rem;
   --card-image-width: 64px;
   --card-image-ratio: 16 / 9;
+  /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
+     Board's median, a preview Card's. After that the Card keeps its last height. */
+  --card-estimated-height: 60px;
   --add-box-max-height: 8rem;
   --menu-min-width: 160px;
   /* The longest comfortable line of running text. */
