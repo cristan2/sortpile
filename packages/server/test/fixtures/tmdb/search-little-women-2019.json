@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 331482,
+      "title": "Little Women",
+      "original_language": "en",
+      "original_title": "Little Women",
+      "popularity": 19.1736,
+      "poster_path": "/yn5ihODtZ7ofn8pDYfxCmxh8AXI.jpg",
+      "release_date": "2019-12-25",
+      "softcore": false
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 1
+}

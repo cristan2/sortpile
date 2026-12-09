@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 575264,
+      "title": "Mission: Impossible - Dead Reckoning Part One",
+      "original_language": "en",
+      "original_title": "Mission: Impossible - Dead Reckoning Part One",
+      "popularity": 16.9252,
+      "poster_path": "/NNxYkU70HPurnNCSiCjYAmacwm.jpg",
+      "release_date": "2023-07-08",
+      "softcore": false
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 1
+}

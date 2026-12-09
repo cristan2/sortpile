@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 496,
+      "title": "Borat: Cultural Learnings of America for Make Benefit Glorious Nation of Kazakhstan",
+      "original_language": "en",
+      "original_title": "Borat: Cultural Learnings of America for Make Benefit Glorious Nation of Kazakhstan",
+      "popularity": 6.7569,
+      "poster_path": "/7g9kBHMN2KTr5KUf8aen187Mdn.jpg",
+      "release_date": "2006-11-01",
+      "softcore": false
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 1
+}

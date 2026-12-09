@@ -123,7 +123,7 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
    - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG);
    - IMDb tt-id → TMDB `/find`;
-   - Letterboxd export row (its `catalogQuery`) → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively (spike F1 may adjust this);
+   - Letterboxd export row (its `catalogQuery`) → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively once typographic punctuation (dashes, curly quotes, the ellipsis character) is mapped to ASCII. Neither `original_title`, popularity nor a release-year tiebreak is used: each raised the wrong matches or lowered the matches (F1);
    - Letterboxd RSS entry → its own `tmdb:movieId`.
 
    Anything else has no catalog entry. "Hades" typed by hand is a Plain-text Item.
