@@ -1,8 +1,11 @@
 // The TMDB provider: film previews and Provider tags from `GET /3/movie/{id}` (SPEC §5.3, §12.4, §12.6).
 import type { FetchedPreview } from "@sortpile/core";
 import { UncachedError } from "../../cache.ts";
-import { hasKey, requireKey, type Env } from "../../env.ts";
+import type { Env } from "../../env.ts";
 import type { Provider } from "../provider.ts";
+import { createTmdbClient, NOT_FOUND } from "./client.ts";
+
+export { NO_TOKEN, TMDB_TIMEOUT_MS, TOKEN_REFUSED } from "./client.ts";
 
 /** The language of titles, overviews and genre names. */
 export const TMDB_LANGUAGE = "en-US";
@@ -15,31 +18,20 @@ export const TMDB_POSTER_SIZE = "w342";
  * votes shows none.
  */
 export const TMDB_MIN_VOTE_COUNT = 50;
-/** How long one call to TMDB may take. */
-export const TMDB_TIMEOUT_MS = 10_000;
 /**
  * Keys in one task. TMDB has no batch endpoint, so each film is its own request and its own task on
  * the `tmdb` queue, which keeps the queue's limits (§12.4) per request.
  */
 export const TMDB_BATCH_SIZE = 1;
 
-/** The environment variable that holds the TMDB read access token (never its value). */
-const KEY_NAME = "TMDB_TOKEN";
-const MOVIE_URL = "https://api.themoviedb.org/3/movie/";
 /** `vote_average` is out of 10; a Preview's rating is out of 100. */
 const RATING_SCALE = 10;
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_NOT_FOUND = 404;
 
 const KEY_PREFIX = "tmdb:movie:";
 const TMDB_KEY = /^tmdb:movie:(\d+)$/;
 
 /** The answer for an id TMDB doesn't know. It is cached, like any fact about the film. */
 export const NO_SUCH_FILM = "TMDB has no film with this id";
-/** The answer when TMDB refuses the token. Not cached: it's about this server, not the film. */
-export const TOKEN_REFUSED = "TMDB refused this server's TMDB_TOKEN";
-/** The answer when the token isn't set. Not cached, so previews come once it is. */
-export const NO_TOKEN = "This server has no TMDB_TOKEN";
 
 export interface TmdbProviderOptions {
   /** Where `TMDB_TOKEN` is read from, on every request. */
@@ -65,8 +57,10 @@ interface Movie {
 export function createTmdbProvider(
   options: TmdbProviderOptions = {},
 ): Provider {
-  const env = options.env ?? process.env;
-  const fetchFn = options.fetch ?? fetch;
+  const client = createTmdbClient({
+    ...(options.env === undefined ? {} : { env: options.env }),
+    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+  });
   const now = options.now ?? Date.now;
 
   /**
@@ -74,40 +68,8 @@ export function createTmdbProvider(
    * server or a passing problem is an `UncachedError`. No message carries the token.
    */
   async function fetchMovie(id: string): Promise<Movie> {
-    if (!hasKey(KEY_NAME, env)) throw new UncachedError(NO_TOKEN);
-    const url = new URL(MOVIE_URL + id);
-    url.searchParams.set("language", TMDB_LANGUAGE);
-    let response: Response;
-    try {
-      response = await fetchFn(url, {
-        headers: {
-          authorization: `Bearer ${requireKey(KEY_NAME, env)}`,
-          accept: "application/json",
-        },
-        signal: AbortSignal.timeout(TMDB_TIMEOUT_MS),
-      });
-    } catch {
-      // The error itself isn't quoted: nothing about the request may reach a message.
-      throw new UncachedError("TMDB didn't answer. Ask again later");
-    }
-    if (response.status === HTTP_NOT_FOUND) throw new Error(NO_SUCH_FILM);
-    if (response.status === HTTP_UNAUTHORIZED) {
-      throw new UncachedError(TOKEN_REFUSED);
-    }
-    if (!response.ok) {
-      throw new UncachedError(
-        `TMDB answered HTTP ${response.status}. Ask again later`,
-      );
-    }
-    let body: unknown;
-    try {
-      body = await response.json();
-    } catch {
-      throw new UncachedError("TMDB's answer wasn't JSON. Ask again later");
-    }
-    if (typeof body !== "object" || body === null) {
-      throw new UncachedError("TMDB gave no film. Ask again later");
-    }
+    const body = await client.get(`movie/${id}`, { language: TMDB_LANGUAGE });
+    if (body === NOT_FOUND) throw new Error(NO_SUCH_FILM);
     return body as Movie;
   }
 

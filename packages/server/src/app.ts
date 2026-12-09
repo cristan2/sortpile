@@ -1,6 +1,10 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
+  CATALOG_MATCH_PATH,
+  isCatalogMatchError,
   isPreviewError,
+  MAX_CATALOG_QUERIES,
+  MAX_CATALOG_TITLE_LENGTH,
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
@@ -8,10 +12,16 @@ import {
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
   type ApiErrorResponse,
+  type CatalogMatchResponse,
   type PreviewsResponse,
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import {
+  matchCatalog,
+  parseCatalogMatchRequest,
+  type CatalogServices,
+} from "./catalog.ts";
 import {
   lookUpPreviews,
   parsePreviewsRequest,
@@ -35,7 +45,19 @@ export const MAX_PREVIEWS_BODY_BYTES =
     (MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_URL_BYTES) +
   JSON_OVERHEAD_BYTES;
 
-export interface AppServices extends PreviewServices {
+/**
+ * Room for each catalog query's other characters: its braces, field names, quotes, comma and a year,
+ * or an IMDb id.
+ */
+const JSON_PER_QUERY_BYTES = 64;
+
+/** Largest catalog match request body, in bytes: the most queries with the longest titles, every character escaped. */
+export const MAX_CATALOG_BODY_BYTES =
+  MAX_CATALOG_QUERIES *
+    (MAX_CATALOG_TITLE_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_QUERY_BYTES) +
+  JSON_OVERHEAD_BYTES;
+
+export interface AppServices extends PreviewServices, CatalogServices {
   readonly steam: SteamSources;
 }
 
@@ -72,6 +94,29 @@ export function createApp(services: AppServices): Hono {
       }
       const response: PreviewsResponse = {
         previews: await lookUpPreviews(request.urls, services),
+      };
+      return c.json(response);
+    },
+  );
+  app.post(
+    CATALOG_MATCH_PATH,
+    bodyLimit({
+      maxSize: MAX_CATALOG_BODY_BYTES,
+      onError: (c) => c.json({ error: "The request body is too large" }, 413),
+    }),
+    async (c) => {
+      let body: unknown;
+      try {
+        body = await c.req.json();
+      } catch {
+        return c.json({ error: "The body must be JSON" }, 400);
+      }
+      const request = parseCatalogMatchRequest(body);
+      if (isCatalogMatchError(request)) {
+        return c.json({ error: request.error }, 400);
+      }
+      const response: CatalogMatchResponse = {
+        matches: await matchCatalog(request.queries, services),
       };
       return c.json(response);
     },

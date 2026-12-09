@@ -7,6 +7,7 @@ import type {
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { MetadataCache } from "../cache.ts";
+import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
 import {
   createSteamSources,
@@ -326,6 +327,8 @@ describe("the Steam endpoints", () => {
       queues: new ProviderQueues(),
       providers: [],
       steam: createSteamSources({ fetch: fetchFn, env }),
+      matchCache: cache,
+      tmdb: createTmdbClient({ env: {} }),
     });
   }
   const steam = fakeSteam({

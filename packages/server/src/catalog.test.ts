@@ -1,0 +1,427 @@
+import { readFileSync } from "node:fs";
+import {
+  CATALOG_MATCH_PATH,
+  MAX_CATALOG_QUERIES,
+  normalizeUrl,
+  tmdbMovieUrl,
+  type CatalogMatchResponse,
+  type CatalogQuery,
+} from "@sortpile/core";
+import { afterEach, describe, expect, it } from "vitest";
+import { createApp, MAX_CATALOG_BODY_BYTES } from "./app.ts";
+import { MetadataCache } from "./cache.ts";
+import {
+  matchCatalog,
+  matchKey,
+  MAX_MATCH_MISSES_PER_REQUEST,
+  parseCatalogMatchRequest,
+  TOO_MANY_MATCH_MISSES,
+  type CachedMatch,
+  type CatalogServices,
+} from "./catalog.ts";
+import {
+  createTmdbClient,
+  NO_TOKEN,
+  TOKEN_REFUSED,
+} from "./providers/tmdb/client.ts";
+import { PROVIDER_LIMITS, ProviderQueues } from "./queue.ts";
+import { createSteamSources } from "./sources/steam.ts";
+
+const TOKEN = "test-token-not-real";
+const FIXTURES = new URL("../test/fixtures/tmdb/", import.meta.url);
+
+function fixture(name: string): unknown {
+  return JSON.parse(readFileSync(new URL(name, FIXTURES), "utf8"));
+}
+
+function answer(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+/** F1's recorded searches, by the query and year each was recorded with (docs/measurements/F1.md §6). */
+const SEARCHES: Readonly<Record<string, string>> = {
+  "Little Women|2019": "search-little-women-2019.json",
+  "Sortpile Test Reel|2026": "search-sortpile-test-reel-2026.json",
+  "Halloween|2018": "search-halloween-2018.json",
+  "Arrival|2016": "search-arrival-2016.json",
+  "the matrix|1999": "search-the-matrix-1999.json",
+  "Mission: Impossible – Dead Reckoning Part One|2023":
+    "search-mission-impossible-dead-reckoning-part-one-2023.json",
+  "Leon: The Professional|1994": "search-leon-the-professional-1994.json",
+  "Borat|2006": "search-borat-2006.json",
+};
+
+interface FakeTmdb {
+  readonly fetch: typeof fetch;
+  readonly calls: URL[];
+  readonly authorizations: (string | null)[];
+}
+
+/**
+ * Replays the fixtures: `/3/search/movie` answers the recorded search for its `query` and `year`, and
+ * `/3/find/{id}` answers `find-<id>.json`. Anything else fails the test. Any other bearer token than
+ * `TOKEN` gets TMDB's 401. `override` replaces every answer.
+ */
+function fakeTmdb(override?: () => Response | Promise<Response>): FakeTmdb {
+  const tmdb: FakeTmdb = {
+    calls: [],
+    authorizations: [],
+    fetch: (input, init) => {
+      const url = new URL(
+        typeof input === "string" || input instanceof URL ? input : input.url,
+      );
+      const authorization = new Headers(init?.headers).get("authorization");
+      tmdb.calls.push(url);
+      tmdb.authorizations.push(authorization);
+      if (override) return Promise.resolve(override());
+      if (authorization !== `Bearer ${TOKEN}`) {
+        return Promise.resolve(answer(fixture("movie-unauthorized.json"), 401));
+      }
+      if (url.pathname === "/3/search/movie") {
+        const name =
+          SEARCHES[
+            `${url.searchParams.get("query")}|${url.searchParams.get("year")}`
+          ];
+        if (name === undefined) throw new Error(`No fixture for ${url.href}`);
+        return Promise.resolve(answer(fixture(name)));
+      }
+      const id = /^\/3\/find\/(tt\d+)$/.exec(url.pathname)?.[1];
+      if (id === undefined) throw new Error(`No fixture for ${url.href}`);
+      return Promise.resolve(answer(fixture(`find-${id}.json`)));
+    },
+  };
+  return tmdb;
+}
+
+const caches: MetadataCache<CachedMatch>[] = [];
+afterEach(() => {
+  for (const cache of caches.splice(0)) cache.close();
+});
+
+function services(
+  tmdb: FakeTmdb,
+  env: Record<string, string> = { TMDB_TOKEN: TOKEN },
+  queues = new ProviderQueues(),
+): CatalogServices {
+  const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
+  caches.push(matchCache);
+  return {
+    matchCache,
+    queues,
+    tmdb: createTmdbClient({ env, fetch: tmdb.fetch }),
+  };
+}
+
+function app(s: CatalogServices) {
+  const cache = new MetadataCache<CachedMatch>({ path: ":memory:" });
+  caches.push(cache);
+  return createApp({
+    ...s,
+    cache: cache as MetadataCache<never>,
+    providers: [],
+    steam: createSteamSources({
+      fetch: () => Promise.reject(new Error("offline")),
+      env: {},
+    }),
+  });
+}
+
+async function post(s: CatalogServices, body: unknown) {
+  return app(s).request(CATALOG_MATCH_PATH, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+async function match(s: CatalogServices, queries: CatalogQuery[]) {
+  const res = await post(s, { queries });
+  expect(res.status).toBe(200);
+  return ((await res.json()) as CatalogMatchResponse).matches;
+}
+
+function tmdbEntry(id: number) {
+  return { catalog: "tmdb", id: String(id), url: tmdbMovieUrl(id) };
+}
+
+describe("parseCatalogMatchRequest", () => {
+  it("accepts titles with years and IMDb ids", () => {
+    const queries = [{ title: "Arrival", year: 2016 }, { imdbId: "tt0816692" }];
+    expect(parseCatalogMatchRequest({ queries })).toEqual({ queries });
+  });
+
+  it.each([
+    [null],
+    [{}],
+    [{ queries: "Arrival" }],
+    [{ queries: [null] }],
+    [{ queries: [{ title: "Arrival" }] }],
+    [{ queries: [{ title: "Arrival", year: "2016" }] }],
+    [{ queries: [{ title: "Arrival", year: 2016.5 }] }],
+    [{ queries: [{ title: "  ", year: 2016 }] }],
+    [{ queries: [{ title: "x".repeat(501), year: 2016 }] }],
+    [{ queries: [{ imdbId: "0816692" }] }],
+    [{ queries: [{ imdbId: "tt0816692", title: "Interstellar", year: 2014 }] }],
+  ])("refuses %j", (body) => {
+    expect(parseCatalogMatchRequest(body)).toHaveProperty("error");
+  });
+
+  it(`refuses more than ${MAX_CATALOG_QUERIES} queries`, () => {
+    const queries = Array.from({ length: MAX_CATALOG_QUERIES + 1 }, () => ({
+      imdbId: "tt0816692",
+    }));
+    expect(parseCatalogMatchRequest({ queries })).toEqual({
+      error: `At most ${MAX_CATALOG_QUERIES} queries per request`,
+    });
+    expect(
+      parseCatalogMatchRequest({ queries: queries.slice(1) }),
+    ).not.toHaveProperty("error");
+  });
+});
+
+describe("matchKey", () => {
+  it("keys a title by its compared form and year, and an IMDb id lower-case", () => {
+    expect(
+      matchKey({
+        title: "Mission: Impossible – Dead Reckoning Part One",
+        year: 2023,
+      }),
+    ).toBe(
+      "match:tmdb:title:mission: impossible - dead reckoning part one:2023",
+    );
+    expect(matchKey({ title: "THE MATRIX", year: 1999 })).toBe(
+      matchKey({ title: "the matrix", year: 1999 }),
+    );
+    expect(matchKey({ title: "Léon", year: 1994 })).toBe(
+      "match:tmdb:title:léon:1994",
+    );
+    expect(matchKey({ imdbId: "TT0816692" })).toBe("match:tmdb:imdb:tt0816692");
+  });
+
+  it("never equals a §5.2 key", () => {
+    // The only URLs a key could be mistaken for are generic ones; their keys start with `url:`.
+    expect(normalizeUrl("match:tmdb:imdb:tt0816692")).toBeUndefined();
+    for (const key of [
+      matchKey({ title: "The Matrix", year: 1999 }),
+      matchKey({ imdbId: "tt0133093" }),
+    ]) {
+      expect(key).toMatch(/^match:/);
+      expect(key).not.toMatch(/^(url|steam|gog|letterboxd|tmdb|igdb):/);
+    }
+  });
+});
+
+describe(`POST ${CATALOG_MATCH_PATH}`, () => {
+  it("matches a title and year with exactly one result of that title", async () => {
+    const tmdb = fakeTmdb();
+    expect(
+      await match(services(tmdb), [{ title: "Little Women", year: 2019 }]),
+    ).toEqual([tmdbEntry(331482)]);
+  });
+
+  it("asks /search/movie with the title as given and the year, with the token as a bearer token", async () => {
+    const tmdb = fakeTmdb();
+    await match(services(tmdb), [{ title: "Little Women", year: 2019 }]);
+    const [call] = tmdb.calls;
+    expect(call?.origin + (call?.pathname ?? "")).toBe(
+      "https://api.themoviedb.org/3/search/movie",
+    );
+    expect(call?.searchParams.get("query")).toBe("Little Women");
+    expect(call?.searchParams.get("year")).toBe("2019");
+    expect(call?.searchParams.get("include_adult")).toBe("false");
+    expect(tmdb.authorizations).toEqual([`Bearer ${TOKEN}`]);
+    expect(call?.href).not.toContain(TOKEN);
+  });
+
+  it("answers null when there are no results", async () => {
+    expect(
+      await match(services(fakeTmdb()), [
+        { title: "Sortpile Test Reel", year: 2026 },
+      ]),
+    ).toEqual([null]);
+  });
+
+  it("answers null when several results have the title, without a year or popularity tiebreak", async () => {
+    expect(
+      await match(services(fakeTmdb()), [
+        { title: "Halloween", year: 2018 },
+        { title: "Arrival", year: 2016 },
+      ]),
+    ).toEqual([null, null]);
+  });
+
+  it("matches a title that differs only in case", async () => {
+    expect(
+      await match(services(fakeTmdb()), [{ title: "the matrix", year: 1999 }]),
+    ).toEqual([tmdbEntry(603)]);
+  });
+
+  it("matches an en dash against TMDB's hyphen", async () => {
+    expect(
+      await match(services(fakeTmdb()), [
+        {
+          title: "Mission: Impossible – Dead Reckoning Part One",
+          year: 2023,
+        },
+      ]),
+    ).toEqual([tmdbEntry(575264)]);
+  });
+
+  it("answers null for a title that differs in a diacritic or in its words", async () => {
+    expect(
+      await match(services(fakeTmdb()), [
+        { title: "Leon: The Professional", year: 1994 },
+        { title: "Borat", year: 2006 },
+      ]),
+    ).toEqual([null, null]);
+  });
+
+  it("matches an IMDb id of a film through /find", async () => {
+    const tmdb = fakeTmdb();
+    expect(await match(services(tmdb), [{ imdbId: "tt0816692" }])).toEqual([
+      tmdbEntry(157336),
+    ]);
+    expect(tmdb.calls[0]?.pathname).toBe("/3/find/tt0816692");
+    expect(tmdb.calls[0]?.searchParams.get("external_source")).toBe("imdb_id");
+  });
+
+  it("answers null for an IMDb id of a TV series", async () => {
+    expect(
+      await match(services(fakeTmdb()), [{ imdbId: "tt0903747" }]),
+    ).toEqual([null]);
+  });
+
+  it("answers in request order, asking TMDB once per key", async () => {
+    const tmdb = fakeTmdb();
+    expect(
+      await match(services(tmdb), [
+        { imdbId: "tt0903747" },
+        { title: "the matrix", year: 1999 },
+        { imdbId: "TT0816692" },
+        { title: "The Matrix", year: 1999 },
+        { imdbId: "tt0816692" },
+      ]),
+    ).toEqual([
+      null,
+      tmdbEntry(603),
+      tmdbEntry(157336),
+      tmdbEntry(603),
+      tmdbEntry(157336),
+    ]);
+    expect(tmdb.calls).toHaveLength(3);
+  });
+
+  it("answers from the cache, a no-match included, without asking TMDB again", async () => {
+    const tmdb = fakeTmdb();
+    const s = services(tmdb);
+    const queries = [
+      { title: "the matrix", year: 1999 },
+      { title: "Borat", year: 2006 },
+    ];
+    const first = await match(s, queries);
+    expect(await match(s, queries)).toEqual(first);
+    expect(tmdb.calls).toHaveLength(2);
+    expect(s.matchCache.get("match:tmdb:title:the matrix:1999")).toEqual({
+      ok: true,
+      preview: tmdbEntry(603),
+    });
+    expect(s.matchCache.get("match:tmdb:title:borat:2006")).toEqual({
+      ok: true,
+      preview: null,
+    });
+  });
+
+  it("coalesces concurrent lookups of one key", async () => {
+    const tmdb = fakeTmdb();
+    const s = services(tmdb);
+    const [a, b] = await Promise.all([
+      matchCatalog([{ imdbId: "tt0816692" }], s),
+      matchCatalog([{ imdbId: "tt0816692" }], s),
+    ]);
+    expect(a).toEqual([tmdbEntry(157336)]);
+    expect(b).toEqual(a);
+    expect(tmdb.calls).toHaveLength(1);
+  });
+
+  it("answers retryLater without a token, asks nothing and caches nothing", async () => {
+    const tmdb = fakeTmdb();
+    const s = services(tmdb, {});
+    expect(await match(s, [{ title: "the matrix", year: 1999 }])).toEqual([
+      { error: NO_TOKEN, retryLater: true },
+    ]);
+    expect(tmdb.calls).toHaveLength(0);
+    expect(
+      s.matchCache.get("match:tmdb:title:the matrix:1999"),
+    ).toBeUndefined();
+  });
+
+  it("answers retryLater, uncached, when TMDB refuses the token", async () => {
+    const s = services(fakeTmdb(), { TMDB_TOKEN: "wrong" });
+    expect(await match(s, [{ imdbId: "tt0816692" }])).toEqual([
+      { error: TOKEN_REFUSED, retryLater: true },
+    ]);
+    expect(s.matchCache.get("match:tmdb:imdb:tt0816692")).toBeUndefined();
+  });
+
+  it("answers retryLater, uncached and without the token, when TMDB is down or garbled", async () => {
+    const failures: (() => Response | Promise<Response>)[] = [
+      () => new Response("", { status: 503 }),
+      () => new Response("<html>", { status: 200 }),
+      () => answer({ status_code: 7 }),
+      () => answer({ results: [{ title: "The Matrix" }] }),
+      () => Promise.reject(new Error(`network down for Bearer ${TOKEN}`)),
+    ];
+    for (const failure of failures) {
+      const s = services(fakeTmdb(failure));
+      const [result] = await match(s, [{ title: "The Matrix", year: 1999 }]);
+      expect(result).toMatchObject({ retryLater: true });
+      expect(JSON.stringify(result)).not.toContain(TOKEN);
+      expect(
+        s.matchCache.get("match:tmdb:title:the matrix:1999"),
+      ).toBeUndefined();
+    }
+  });
+
+  it(`looks up at most ${MAX_MATCH_MISSES_PER_REQUEST} new keys per request`, async () => {
+    const tmdb = fakeTmdb(() => answer({ movie_results: [] }));
+    const queries = Array.from(
+      { length: MAX_MATCH_MISSES_PER_REQUEST + 1 },
+      (_, i) => ({ imdbId: `tt${String(i).padStart(7, "0")}` }),
+    );
+    // No interval between starts, so the test needn't wait 50 ms per lookup.
+    const queues = new ProviderQueues({
+      ...PROVIDER_LIMITS,
+      tmdb: { concurrency: 20, minIntervalMs: 0 },
+    });
+    const matches = await match(
+      services(tmdb, { TMDB_TOKEN: TOKEN }, queues),
+      queries,
+    );
+    expect(matches.slice(0, -1).every((m) => m === null)).toBe(true);
+    expect(matches.at(-1)).toEqual({
+      error: TOO_MANY_MATCH_MISSES,
+      retryLater: true,
+    });
+    expect(tmdb.calls).toHaveLength(MAX_MATCH_MISSES_PER_REQUEST);
+  });
+
+  it("refuses a body that isn't JSON or isn't queries, with a 400", async () => {
+    const s = services(fakeTmdb());
+    for (const body of ["{", JSON.stringify({ urls: [] })]) {
+      const res = await post(s, body);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toHaveProperty("error");
+    }
+  });
+
+  it("refuses a body over its limit with a 413", async () => {
+    const res = await post(
+      services(fakeTmdb()),
+      `{"queries":[],"pad":"${"x".repeat(MAX_CATALOG_BODY_BYTES)}"}`,
+    );
+    expect(res.status).toBe(413);
+  });
+});

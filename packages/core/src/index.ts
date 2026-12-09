@@ -25,6 +25,7 @@ export {
   urlOfGenericKey,
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
+export * from "./api/catalog.ts";
 export * from "./api/previews.ts";
 export * from "./api/steam.ts";
 export * from "./sources/rows.ts";
