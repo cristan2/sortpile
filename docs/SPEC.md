@@ -4,7 +4,7 @@ The current design and the source of truth for what to build. Steps cite it by �
 
 ## §1 Purpose and principles
 
-sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
+sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd watchlist, diary and lists, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
 2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data.
@@ -27,15 +27,16 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, fetchedAt }`, where `rating` is 0–100 and `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, as last fetched.
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
+  - `catalogQuery?`: `{ title, year }`, the title and year a Source row gave, used to look up the catalog entry (§5.5.4).
   - `providerTags: string[]`, `userTags: string[]`.
   - `origins`: one per Source that currently delivers the Item: `{ sourceId, sourceRank?, receivedIndex, addedToSourceAt? }`.
   - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
   - `inMyPile` (boolean).
 - **Source**:
-  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`, and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
+  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `letterboxd-diary` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`, and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
   - `name` (e.g. "Steam wishlist: Ana").
   - `config`: kind-specific, e.g. a profile identifier or the original file name.
-  - Import options: `type` (one of the Item types, or `mixed`), `metadataProvider?`, `useSharedMetadata`.
+  - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`. The Type implies the Catalog (§5.5.2).
   - `mergeDuplicates?`: `{ enabled, preferSourceId }` (§5.6).
   - `autoRefresh` (default **off**), `lastRefreshedAt`, `lastError?`.
   - `itemIds` in Pile order.
@@ -69,7 +70,9 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
      - with a Card on any Board, it becomes an **Orphan**: `inMyPile = true`, with `originalSourceId` kept;
      - with no Cards, it is deleted.
    - Previews are re-fetched for Items whose cached metadata is older than the cache age (§12.3).
-4. **Refresh controls**: a button per Pile, and "Refresh all" at the top of the Piles panel. Automatic refresh is per Source and **off by default**. When on, the Source refreshes when the app opens if it is older than 24 h *(default)*. File Sources refresh only when a new file is uploaded to them.
+
+   A **top-up** is a refresh that only adds: it adds new Items and re-adopts Orphans as above, and never removes or reranks an Item. The Letterboxd diary uses it with its RSS feed, which holds only the latest entries (§6).
+4. **Refresh controls**: a button per Pile, and "Refresh all" at the top of the Piles panel. Automatic refresh is per Source and **off by default**. When on, the Source refreshes when the app opens if it is older than 24 h *(default)*. File Sources refresh only when a new file is uploaded to them. One Letterboxd export ZIP refreshes every Letterboxd Source of that user whose file is in it. The Letterboxd diary also tops up from its RSS feed, by its refresh button and by automatic refresh.
 5. **Deleting a Source** asks: "Delete its N Cards from your Boards too?" with **Delete Cards** / **Keep Cards** / Cancel. Kept Cards' Items become Orphans in My pile (rule 3). Items with no Cards are deleted.
 6. **My pile** is always first in the Piles panel. It is never refreshed. It has its own add box (§7.4). Deleting an Item from My pile asks for confirmation when the Item has Cards.
 7. A failed fetch keeps the Pile as it was and shows the error on the Pile header (`lastError`). Each failure says what to do, e.g. "This Steam profile's game details are private".
@@ -112,14 +115,16 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;
-   - **metadata provider** (the Catalog preset for that type);
-   - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`.
+   - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`. On by default for the Letterboxd kinds, off for the others until IGDB (milestone G).
+
+   The Catalog is the one for the Item's Type. A choice of metadata provider comes back only if a Type gets a second one.
 
    Each Item can override these in its editor, and the Pile header menu has "apply to all Items of this Pile".
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
    - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG);
    - IMDb tt-id → TMDB `/find`;
-   - Letterboxd row → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively.
+   - Letterboxd export row (its `catalogQuery`) → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively (spike F1 may adjust this);
+   - Letterboxd RSS entry → its own `tmdb:movieId`.
 
    Anything else has no catalog entry. "Hades" typed by hand is a Plain-text Item.
 5. Catalog data never silently replaces a Source's preview. It shows only when `metadataMode = catalog`.
@@ -137,7 +142,8 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 |---|---|---|---|
 | `steam-wishlist` | Server: `IWishlistService/GetWishlist/v1?steamid=` (no key) | `priority`; unranked games (`priority` 0) last, oldest first | The profile identifier is resolved as in steam-wishlist-demos' `resolve_steam_id` (steamID64, `/profiles/` URL, vanity URL or name; vanity resolution needs `STEAM_API_KEY`). Wishlist categories (the user's own tags) are not imported: Steam doesn't show them without the owner's sign-in (T2) |
 | `steam-library` | Server: `IPlayerService/GetOwnedGames/v1` (needs `STEAM_API_KEY`, public game details) | delivery order | Private profile → a clear error |
-| `letterboxd-zip` | Browser: the user uploads the Letterboxd export ZIP, which is unzipped and parsed client-side. The user picks `watchlist.csv` and/or files from `lists/`, and each choice becomes its own Source | list `Position`, otherwise row order | Columns `Name, Year, Letterboxd URI` (and `Position` in lists). Preview "Name (Year)" from the row. TMDB catalog entry only by the exact rule in §5.5 |
+| `letterboxd-zip` | Browser: the user uploads the Letterboxd export ZIP, which is unzipped and parsed client-side. The user picks `watchlist.csv` and/or files from `lists/`, and each choice becomes its own Source | list `Position`, otherwise row order | Columns `Name, Year, Letterboxd URI` (and `Position` in lists). Preview "Name (Year)" from the row, never fetched from Letterboxd (ADR 0004). TMDB catalog entry only by the exact rule in §5.5 |
+| `letterboxd-diary` | Browser: `watched.csv` from the same export ZIP, chosen in the same dialog. Server: tops up (§4.3) from the user's public RSS feed `letterboxd.com/<user>/rss/`, an official feed | watched date, newest first | The username comes from `profile.csv`. The feed holds only the latest entries, hence the top-up. Feed entries carry their TMDB id, so they get an exact catalog entry |
 | `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile) | delivery order | 50 per page |
 | `gog-wishlist` | Server: the JSON in the public `gog.com/u/<user>/wishlist` page | delivery order | Paging is unsolved (spike in G). If only the first page is reachable, show "GOG returned only 100 of N" |
 | `text-file` | Browser: one Item per non-empty line, a URL or plain text | line order | Also used by multi-line paste (§7.4) |
@@ -267,7 +273,9 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - Failures of the Source endpoints answer `{ error }`, a message the web app shows as is (§4.7)
    - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
    - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
-   - later: `GET /api/gog/...`, `POST /api/catalog/match` (exact-match lookups, §5.5)
+   - `GET /api/letterboxd/diary?user=` → `{ items: [{ title, year, url, watchedAt, tmdbId? }] }`, the diary entries of the user's RSS feed. Not cached: it's user data.
+   - `POST /api/catalog/match` `{ queries: ({ title, year } | { imdbId })[] }` → `{ matches }` in request order: a catalog entry, `null` for no match, or `{ error, retryLater? }` (exact-match lookups, §5.5.4). Cached in the metadata cache.
+   - later: `GET /api/gog/...`
 3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
 4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches.
 5. **Generic fetch safety (SSRF)**:
