@@ -9,6 +9,7 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "./providers/steam/provider.ts";
+import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
@@ -20,6 +21,8 @@ const app = createApp({
   providers: [
     // A second connection to the same cache file, typed for the tag names it keeps under their own key.
     createSteamProvider({ tagCache: new MetadataCache<SteamTagNames>() }),
+    // Without TMDB_TOKEN it answers TMDB keys with an error, and the other providers still work (§12.6).
+    createTmdbProvider(),
     createGenericProvider(),
   ],
   steam: createSteamSources(),
