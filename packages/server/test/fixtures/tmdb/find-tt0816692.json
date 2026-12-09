@@ -1,0 +1,20 @@
+{
+  "movie_results": [
+    {
+      "adult": false,
+      "id": 157336,
+      "title": "Interstellar",
+      "original_language": "en",
+      "original_title": "Interstellar",
+      "popularity": 64.2226,
+      "poster_path": "/yQvGrMoipbRoddT0ZR8tPoR7NfX.jpg",
+      "release_date": "2014-11-04",
+      "softcore": false,
+      "media_type": "movie"
+    }
+  ],
+  "person_results": [],
+  "tv_results": [],
+  "tv_episode_results": [],
+  "tv_season_results": []
+}

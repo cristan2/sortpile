@@ -1,0 +1,62 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "adult": false,
+      "id": 329865,
+      "title": "Arrival",
+      "original_language": "en",
+      "original_title": "Arrival",
+      "popularity": 29.317,
+      "poster_path": "/pEzNVQfdzYDzVK0XqxERIw2x2se.jpg",
+      "release_date": "2016-11-10",
+      "softcore": false
+    },
+    {
+      "adult": false,
+      "id": 472349,
+      "title": "Arrival",
+      "original_language": "en",
+      "original_title": "Arrival",
+      "popularity": 0.5896,
+      "poster_path": "/yRkKfIrNQRqX2MIzckFNAtGWEOd.jpg",
+      "release_date": "2016-05-25",
+      "softcore": false
+    },
+    {
+      "adult": false,
+      "id": 401867,
+      "title": "The Arrival",
+      "original_language": "en",
+      "original_title": "The Arrival",
+      "popularity": 0.3176,
+      "poster_path": "/gZtE2nBLYfCuHyqC9ZmMvmwlsFd.jpg",
+      "release_date": "2016-05-10",
+      "softcore": false
+    },
+    {
+      "adult": false,
+      "id": 457908,
+      "title": "Monument of Arrival and Return",
+      "original_language": "en",
+      "original_title": "Monument of Arrival and Return",
+      "popularity": 0.1551,
+      "poster_path": "/wKRIP1hNfu2OatpJjs0uXCfqr3d.jpg",
+      "release_date": "2016-01-01",
+      "softcore": false
+    },
+    {
+      "adult": false,
+      "id": 360799,
+      "title": "Arrowhead",
+      "original_language": "en",
+      "original_title": "Arrowhead",
+      "popularity": 1.2052,
+      "poster_path": "/o2ajVo2i0V24khidBn1fbx9rKyt.jpg",
+      "release_date": "2017-06-23",
+      "softcore": false
+    }
+  ],
+  "total_pages": 1,
+  "total_results": 5
+}
