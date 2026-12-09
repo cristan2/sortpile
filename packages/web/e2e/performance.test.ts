@@ -21,6 +21,13 @@ const RENDER_RUNS = 3;
 /** 60 fps is a frame every 16.7 ms; this share of a drag's frames must come within the budget. */
 const FRAME_BUDGET_MS = 20;
 const FRAME_PERCENTILE = 0.95;
+/**
+ * No frame, in a drag or on an idle Board, may take this long: a freeze the percentile would hide (T10
+ * found one of about 400 ms, Edge laying out every skipped Card holding an `<img>`).
+ */
+const WORST_FRAME_MS = 100;
+/** How long the idle Board is watched after loading: Edge's freeze came about 2.7 s after load. */
+const IDLE_WATCH_MS = 5000;
 /** Pointer moves, one per frame, for each leg of the drag. */
 const MOVES_PER_LEG = 40;
 /** Frames the pointer rests at an edge, while the Board or a List auto-scrolls under it. */
@@ -191,4 +198,43 @@ test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percent
   // Without this, a recorder that saw nothing would pass.
   expect(frames.length).toBeGreaterThan(MOVES_PER_LEG * 3);
   expect(percentile).toBeLessThan(FRAME_BUDGET_MS);
+  expect(durationAt(1)).toBeLessThan(WORST_FRAME_MS);
+});
+
+test(`leaves an idle Board with no frame over ${WORST_FRAME_MS} ms`, async ({
+  page,
+}) => {
+  await openSeededBoard(page);
+  await renderTime(page);
+  // Long Animation Frames from page load on (`buffered`), after the frame that rendered the Board,
+  // whose cost the render budget holds.
+  const [longest, rendered] = await page.evaluate(
+    ([mark, watchMs]) =>
+      new Promise<[number, number]>((done) => {
+        const rendered = performance.getEntriesByName(mark)[0]!.startTime;
+        let worst = 0;
+        const take = (entries: PerformanceEntryList) => {
+          for (const entry of entries)
+            if (entry.startTime > rendered)
+              worst = Math.max(worst, entry.duration);
+        };
+        const observer = new PerformanceObserver((list) =>
+          take(list.getEntries()),
+        );
+        observer.observe({ type: "long-animation-frame", buffered: true });
+        setTimeout(
+          () => {
+            take(observer.takeRecords());
+            observer.disconnect();
+            done([worst, rendered]);
+          },
+          rendered + watchMs - performance.now(),
+        );
+      }),
+    [BOARD_RENDERED_MARK, IDLE_WATCH_MS] as const,
+  );
+  console.log(
+    `idle: longest frame ${longest.toFixed(1)} ms in the ${IDLE_WATCH_MS} ms after the Board rendered at ${rendered.toFixed(0)} ms (limit ${WORST_FRAME_MS} ms)`,
+  );
+  expect(longest).toBeLessThan(WORST_FRAME_MS);
 });

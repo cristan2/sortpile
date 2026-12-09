@@ -99,22 +99,21 @@ test("Cards show the fetched title, site, rating and image, and a failing URL ke
   const facts = hades.locator(".facts");
   await expect(facts).toHaveText("Store · ★ 93");
   await expect(facts).toHaveAttribute("title", "Overwhelmingly Positive");
-  const image = hades.locator("img");
-  await expect(image).toHaveAttribute("src", IMAGE);
-  await expect(image).toHaveAttribute("loading", "lazy");
-  await expect(image).toHaveAttribute("decoding", "async");
-  await expect
-    .poll(() => image.evaluate((node: HTMLImageElement) => node.naturalWidth))
-    .toBe(1);
+  // A background, not an `<img>` (T10).
+  await expect(hades.locator("img")).toHaveCount(0);
+  await expect(hades.locator(".image")).toHaveCSS(
+    "background-image",
+    `url("${IMAGE}")`,
+  );
 
-  await expect(card(page, "Celeste").locator("img")).toHaveCount(0);
+  await expect(card(page, "Celeste").locator(".image")).toHaveCount(0);
   await expect(card(page, "Celeste").locator(".facts")).toHaveText("Store");
 
   const missing = card(page, "nowhere.example/missing-page");
   await expect(missing.locator(".title")).toHaveText(
     "nowhere.example/missing-page",
   );
-  await expect(missing.locator("img")).toHaveCount(0);
+  await expect(missing.locator(".image")).toHaveCount(0);
 
   // The Items are in My pile too, placed, and its rows show the same previews.
   await page.getByRole("button", { name: /^My pile/ }).click();
@@ -133,7 +132,7 @@ test("a broken image removes itself", async ({ page }) => {
   await addCards(page, [BROKEN]);
   const broken = card(page, "Broken image");
   await expect(broken.locator(".title")).toHaveText("Broken image");
-  await expect(broken.locator("img")).toHaveCount(0);
+  await expect(broken.locator(".image")).toHaveCount(0);
 });
 
 test("previews are kept with the Items, so a reload asks only for the failed URL", async ({
