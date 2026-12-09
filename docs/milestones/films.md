@@ -16,7 +16,7 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | F1 | [Spike: Letterboxd export, diary RSS and TMDB exact match](../build-log/F1.md) | Server | Agent, Human review | S2 | In progress (step/F1-letterboxd-tmdb-spike) |
-| F2 | [TMDB metadata provider](../build-log/F2.md) | Server | Agent | T3 | In progress (step/F2-tmdb-provider) |
+| F2 | [TMDB metadata provider](../build-log/F2.md) | Server | Agent | T3 | Done |
 | F3 | [Catalog match endpoint](../build-log/F3.md) | Server | Agent | F1, F2 | Blocked |
 | F4 | [Import options and catalog entries](../build-log/F4.md) | Shared | Agent | F3, F6, T9 | Blocked |
 | F5 | [Item editor overrides and "apply to all"](../build-log/F5.md) | Web | Agent | F4 | Blocked |
