@@ -20,6 +20,10 @@ _Avoid_: Added by hand, manual list
 An Item that has lost its last Source but still has at least one Card. It moves to My pile and remembers its original Source.
 _Avoid_: Stale item, removed item
 
+**Top-up**:
+A refresh that only adds Items to a Source's Pile and never removes one, used when the service shows only its latest entries, as the Letterboxd diary's RSS feed does.
+_Avoid_: Sync, partial refresh
+
 **Pile order**:
 The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam wishlist order), otherwise the order in which the Source delivered the Items.
 _Avoid_: Priority
