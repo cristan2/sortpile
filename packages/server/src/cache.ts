@@ -1,4 +1,4 @@
-// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews only, never user data.
+// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews and catalog matches (`match:` keys), never user data.
 import { PREVIEW_MAX_AGE_MS } from "@sortpile/core";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";

@@ -10,11 +10,23 @@ export const MAX_CATALOG_QUERIES = 500;
 /** Longest title accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_CATALOG_TITLE_LENGTH = 500;
 
+/**
+ * Earliest year accepted. Year 0 is refused: TMDB may read a `year` of 0 as no year at all, and a
+ * search without a year could accept a film from any year (docs/measurements/F1.md §5).
+ */
+export const MIN_CATALOG_YEAR = 1;
+
 /** Latest year accepted: TMDB's `year` parameter takes four digits. */
 export const MAX_CATALOG_YEAR = 9999;
 
+/**
+ * Most digits in an IMDb id. IMDb's ids have 7 or 8; this leaves room, and bounds the TMDB path and
+ * the cache key.
+ */
+export const MAX_IMDB_ID_DIGITS = 10;
+
 /** An IMDb title id, such as `tt0816692`. Compared lower-case. */
-export const IMDB_ID = /^tt\d+$/i;
+export const IMDB_ID = new RegExp(`^tt\\d{1,${MAX_IMDB_ID_DIGITS}}$`, "i");
 
 /** A film's title and year, as a Source row gave them (an Item's `catalogQuery`). */
 export interface TitleYearQuery {
@@ -66,11 +78,13 @@ export function tmdbMovieUrl(id: string | number): string {
 }
 
 /**
- * A title as §5.5.4's rule compares it: typographic punctuation (dashes, curly quotes, the ellipsis
- * character) mapped to ASCII, then lower-case. Diacritics are kept (docs/measurements/F1.md §5).
+ * A title as §5.5.4's rule compares it: in Unicode NFC, typographic punctuation (dashes, curly quotes,
+ * the ellipsis character) mapped to ASCII, then lower-case. Diacritics are kept (docs/measurements/F1.md
+ * §5); NFC only makes a decomposed "Léon" the same as a composed one.
  */
 export function comparableTitle(title: string): string {
   return title
+    .normalize("NFC")
     .replace(/[‐-―−]/g, "-")
     .replace(/[‘’ʼ`]/g, "'")
     .replace(/[“”]/g, '"')

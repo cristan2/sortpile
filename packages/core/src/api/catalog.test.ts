@@ -25,6 +25,10 @@ describe("comparableTitle", () => {
     expect(comparableTitle("Léon")).toBe("léon");
     expect(comparableTitle("Léon")).not.toBe(comparableTitle("Leon"));
   });
+
+  it("compares a decomposed title as its composed form", () => {
+    expect(comparableTitle("Léon")).toBe(comparableTitle("Léon"));
+  });
 });
 
 describe("the catalog match shapes", () => {
