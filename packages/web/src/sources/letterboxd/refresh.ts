@@ -1,6 +1,7 @@
 // Refresh by upload (§4.4): one Letterboxd export ZIP refreshes every Letterboxd Source of its user whose
 // file is in it.
-import type { Id, Source, SourceKind, SourceRow, State } from "@sortpile/core";
+import type { Id, Source, SourceKind, State } from "@sortpile/core";
+import type { FileRefresh } from "../../state/session.ts";
 import {
   exportChoices,
   LETTERBOXD_CONFIG,
@@ -28,10 +29,9 @@ function usernameOf(source: Source): string | undefined {
   return source.config[LETTERBOXD_CONFIG.username];
 }
 
-/** What an upload does: the Sources it refreshes with their rows, and the Sources it can't refresh, with why. */
-export interface ExportRefresh {
-  readonly refreshes: readonly { sourceId: Id; rows: SourceRow[] }[];
-  readonly errors: readonly { sourceId: Id; message: string }[];
+/** What an upload does, and whether the export is of the member of the Source it was uploaded to. */
+export interface ExportRefresh extends FileRefresh {
+  readonly accepted: boolean;
 }
 
 /**
@@ -46,10 +46,11 @@ export function planExportRefresh(
 ): ExportRefresh {
   const source = state.sources[sourceId];
   if (source === undefined || !isLetterboxdSource(source))
-    return { refreshes: [], errors: [] };
+    return { refreshes: [], errors: [], accepted: false };
   const owner = usernameOf(source);
   if (!sameUser(owner, exp.username))
     return {
+      accepted: false,
       refreshes: [],
       errors: [
         {
@@ -58,8 +59,8 @@ export function planExportRefresh(
         },
       ],
     };
-  const refreshes: { sourceId: Id; rows: SourceRow[] }[] = [];
-  const errors: { sourceId: Id; message: string }[] = [];
+  const refreshes: FileRefresh["refreshes"][number][] = [];
+  const errors: FileRefresh["errors"][number][] = [];
   for (const other of Object.values(state.sources)) {
     if (
       !isLetterboxdSource(other) ||
@@ -78,7 +79,7 @@ export function planExportRefresh(
       });
     }
   }
-  return { refreshes, errors };
+  return { refreshes, errors, accepted: true };
 }
 
 /** The files of an export that aren't a Source of its member yet. */

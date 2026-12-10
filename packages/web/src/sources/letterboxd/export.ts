@@ -98,7 +98,7 @@ export function exportChoices(exp: LetterboxdExport): LetterboxdChoice[] {
         username,
       }),
     );
-  if (exp.files.has(WATCHED_FILE))
+  if (exp.files.has(WATCHED_FILE) && exp.files.has(DIARY_FILE))
     choices.push(
       choice("Diary", "letterboxd-diary", {
         file: WATCHED_FILE,
@@ -235,12 +235,9 @@ function filmKey(record: Record<string, string>): string {
  * Ranked by the film's latest `Watched Date` in `diary.csv`, newest first; films with no diary entry are
  * left unranked, so they come last in `watched.csv`'s order (§6).
  */
-export function diaryRows(
-  watched: string,
-  diary: string | undefined,
-): SourceRow[] {
+export function diaryRows(watched: string, diary: string): SourceRow[] {
   const latest = new Map<string, string>();
-  for (const entry of diary === undefined ? [] : parseTable(diary)) {
+  for (const entry of parseTable(diary)) {
     const date = entry["Watched Date"]?.trim() ?? "";
     if (parseDate(date) === undefined) continue;
     const key = filmKey(entry);
@@ -293,8 +290,12 @@ export function letterboxdRows(
   const text = exp.files.get(path);
   if (text === undefined) throw new Error(missingMessage(kind, config));
   if (kind === "letterboxd-diary") {
-    const diaryPath = config[LETTERBOXD_CONFIG.diaryFile] ?? DIARY_FILE;
-    return diaryRows(text, exp.files.get(diaryPath));
+    // Every export has `diary.csv`, if only its header: without it the ranks would quietly be lost.
+    const diary = exp.files.get(
+      config[LETTERBOXD_CONFIG.diaryFile] ?? DIARY_FILE,
+    );
+    if (diary === undefined) throw new Error(missingMessage(kind, config));
+    return diaryRows(text, diary);
   }
   return path.startsWith(LIST_FOLDER) ? listRows(text) : watchlistRows(text);
 }

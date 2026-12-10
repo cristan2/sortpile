@@ -128,6 +128,23 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
     "Everything Everywhere All at Once (2022)",
     "Paddington 2 (2017)",
   ]);
+
+  // An export without the list: the watchlist refreshes, and the list keeps its Pile and says why.
+  const lacking = page.waitForEvent("filechooser");
+  await page
+    .getByRole("button", { name: "Refresh Letterboxd watchlist: filmfan_demo" })
+    .click();
+  await (
+    await lacking
+  ).setFiles(zip(changedExport({ "lists/cornetto-trilogy.csv": null })));
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(rowTitles(page)).toHaveCount(5);
+  const cornetto = "Letterboxd list: Cornetto trilogy";
+  await expect(
+    panel(page).getByRole("region", { name: cornetto, exact: true }),
+  ).toContainText("This export has no list Cornetto trilogy.");
+  await pileHeader(page, cornetto).click();
+  await expect(rowTitles(page)).toHaveCount(3);
   // Letterboxd pages are never asked for (ADR 0004).
   expect(previews.filter((body) => body.includes("boxd"))).toEqual([]);
 });

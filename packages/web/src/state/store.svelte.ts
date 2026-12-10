@@ -130,33 +130,32 @@ export class AppStore {
 
   /**
    * Refreshes from a Letterboxd export ZIP uploaded to the Pile of `sourceId` (§4.4): every Letterboxd
-   * Source of its member whose file it holds. Returns the export when it holds files that aren't Sources
-   * yet, for the Add Source dialog to offer, otherwise undefined. A file that isn't an export, or another
-   * member's, leaves the Piles as they are and shows why on this Pile (§4.7).
+   * Source of its member whose file it holds. Returns the export when it is the member's and holds files
+   * that aren't Sources yet, for the Add Source dialog to offer, otherwise undefined. A file that isn't
+   * an export, or another member's, leaves the Piles as they are and shows why on this Pile (§4.7).
    */
   async refreshFromExport(
     sourceId: Id,
     file: Blob,
   ): Promise<LetterboxdExport | undefined> {
-    let exp: LetterboxdExport;
-    try {
-      exp = readExport(unzipCsvFiles(new Uint8Array(await file.arrayBuffer())));
-    } catch (error) {
-      this.#session.applyRefreshes(
-        [],
-        [
-          {
-            sourceId,
-            message: error instanceof Error ? error.message : String(error),
-          },
-        ],
-      );
-      return undefined;
-    }
-    const plan = planExportRefresh(this.state, sourceId, exp);
-    this.#session.applyRefreshes(plan.refreshes, plan.errors);
-    if (plan.refreshes.length === 0) return undefined;
-    return newChoices(this.state, exp).length > 0 ? exp : undefined;
+    let offer: LetterboxdExport | undefined;
+    await this.#session.refreshFromFile(sourceId, async () => {
+      let exp: LetterboxdExport;
+      try {
+        exp = readExport(
+          unzipCsvFiles(new Uint8Array(await file.arrayBuffer())),
+        );
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        return { refreshes: [], errors: [{ sourceId, message }] };
+      }
+      const plan = planExportRefresh(this.state, sourceId, exp);
+      if (plan.accepted) offer = exp;
+      return plan;
+    });
+    return offer !== undefined && newChoices(this.state, offer).length > 0
+      ? offer
+      : undefined;
   }
 
   createBoard(name: string): Id | undefined {

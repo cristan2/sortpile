@@ -10,8 +10,10 @@
   import type { SourceAdapter } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
   import {
+    LETTERBOXD_CONFIG,
     letterboxdRows,
     readExport,
+    type LetterboxdChoice,
     type LetterboxdExport,
   } from "../sources/letterboxd/export.ts";
   import { newChoices } from "../sources/letterboxd/refresh.ts";
@@ -117,6 +119,11 @@
     }
   }
 
+  /** The path in the ZIP of the file a choice reads: what identifies it among the export's choices. */
+  function fileOf(choice: LetterboxdChoice): string {
+    return choice.config[LETTERBOXD_CONFIG.file] ?? "";
+  }
+
   /** Ticks or unticks a file of the export. `ticked` is replaced whole, never changed in place. */
   function setTicked(path: string, on: boolean): void {
     const others = [...ticked].filter((other) => other !== path);
@@ -127,14 +134,14 @@
   function addFromChoices(exp: LetterboxdExport): void {
     const before = new Set(Object.keys(store.state.sources));
     const operations: Operation[] = choices
-      .filter((choice) => ticked.has(choice.config["file"] ?? ""))
+      .filter((choice) => ticked.has(fileOf(choice)))
       .map((choice) => ({
         kind: "addSource",
         source: {
           kind: choice.kind,
           name: choice.name,
           config: { ...choice.config },
-          type: "film",
+          type: adapterFor(choice.kind)?.itemType ?? "film",
           useSharedMetadata: true,
         },
         rows: letterboxdRows(choice.kind, choice.config, exp),
@@ -311,17 +318,14 @@
       {#if letterboxd !== null}
         <fieldset>
           <legend>Add from {letterboxd.username}'s export</legend>
-          {#each choices as choice (choice.config["file"])}
+          {#each choices as choice (fileOf(choice))}
             <label class="check">
               <input
                 type="checkbox"
-                checked={ticked.has(choice.config["file"] ?? "")}
+                checked={ticked.has(fileOf(choice))}
                 disabled={busy}
                 onchange={(event) =>
-                  setTicked(
-                    choice.config["file"] ?? "",
-                    event.currentTarget.checked,
-                  )}
+                  setTicked(fileOf(choice), event.currentTarget.checked)}
               />
               {choice.label}
             </label>
