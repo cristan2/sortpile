@@ -34,10 +34,28 @@
   let type: ItemType | "" = $state(untrack(() => item.type ?? ""));
   let metadataMode: MetadataMode = $state(untrack(() => item.metadataMode));
 
+  /** The Catalog of the chosen Type (§5.5.2): `product` and `other` have none. */
+  const typeCatalog = $derived(catalogOfType(type === "" ? undefined : type));
   /** The Catalog the catalog choice names: the entry's, or before any the one the Type implies. */
-  const catalog = $derived(
-    item.catalogEntry?.catalog ?? catalogOfType(type === "" ? undefined : type),
+  const catalog = $derived(item.catalogEntry?.catalog ?? typeCatalog);
+  /**
+   * Whether the Item can take its catalog entry's metadata: it has one, and it is from its Type's Catalog
+   * ("The Catalog is the one for the Item's Type", §5.5.3). Changing the Type keeps the entry.
+   */
+  const catalogUsable = $derived(
+    item.catalogEntry !== undefined &&
+      item.catalogEntry.catalog === typeCatalog,
   );
+
+  /** A Type whose Catalog isn't the entry's takes its preview from its own page instead. */
+  function typePicked(): void {
+    if (
+      !catalogUsable &&
+      item.catalogEntry !== undefined &&
+      metadataMode === "catalog"
+    )
+      metadataMode = "target";
+  }
   const catalogLabel = $derived(
     catalog === undefined ? "Catalog" : catalogLabels[catalog],
   );
@@ -140,7 +158,7 @@
       {#if isUrlItem}
         <label>
           Type
-          <select bind:value={type}>
+          <select bind:value={type} onchange={typePicked}>
             <option value="">None</option>
             {#each itemTypes as option (option)}
               <option value={option}>{typeLabels[option]}</option>
@@ -149,9 +167,7 @@
         </label>
         <fieldset
           class="choice"
-          aria-describedby={item.catalogEntry === undefined
-            ? `${id}-catalog`
-            : undefined}
+          aria-describedby={catalogUsable ? undefined : `${id}-catalog`}
         >
           <legend>Metadata from</legend>
           <label class="check">
@@ -159,7 +175,7 @@
               type="radio"
               bind:group={metadataMode}
               value="catalog"
-              disabled={item.catalogEntry === undefined}
+              disabled={!catalogUsable}
             />
             {catalogLabel}
           </label>
@@ -179,6 +195,11 @@
               {metadataMode === "catalog"
                 ? "No catalog entry yet: until one is found, the preview comes from its own page."
                 : "This Item has no catalog entry."}
+            </p>
+          {:else if !catalogUsable}
+            <p id="{id}-catalog">
+              Its catalog entry is from {catalogLabel}, which isn't the Catalog
+              of its Type.
             </p>
           {/if}
         </fieldset>

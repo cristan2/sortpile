@@ -222,6 +222,37 @@ test("the Item editor switches a film from TMDB to its own page and back, and un
   await page.keyboard.press("Control+z");
   await expect(cardTitle(page)).toHaveText("Arrival");
   expect(requests.previews).toEqual([[TMDB_ARRIVAL]]);
+
+  // Choosing TMDB again in the editor fetches its preview again.
+  await metadataFrom(page, "Its own page");
+  await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
+  await metadataFrom(page, "TMDB");
+  await expect(cardTitle(page)).toHaveText("Arrival");
+  expect(requests.previews).toEqual([[TMDB_ARRIVAL], [TMDB_ARRIVAL]]);
+});
+
+test("a Type whose Catalog isn't the entry's turns the TMDB choice off, with the reason", async ({
+  page,
+}) => {
+  await addFilms(page, "Watchlist", [`${ARRIVAL} | Arrival | 2016`], true);
+  await expect(rows(page).first().locator(".title")).toHaveText("Arrival");
+  await placeOnNext(page, "Arrival");
+
+  await page.locator(".cards > .card").dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit card" });
+  await editor.getByRole("combobox", { name: "Type" }).selectOption("product");
+  await expect(editor.getByRole("radio", { name: "TMDB" })).toBeDisabled();
+  await expect(
+    editor.getByRole("radio", { name: "Its own page" }),
+  ).toBeChecked();
+  await expect(
+    editor.getByRole("group", { name: "Metadata from" }),
+  ).toHaveAccessibleDescription(
+    "Its catalog entry is from TMDB, which isn't the Catalog of its Type.",
+  );
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
 });
 
 test("the TMDB choice is disabled, with the reason, for a film with no catalog entry", async ({

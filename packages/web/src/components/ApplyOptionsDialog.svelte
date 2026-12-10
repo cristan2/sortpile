@@ -12,11 +12,11 @@
 
   let dialog: HTMLDialogElement;
   let source: Source | null = $state.raw(null);
-  let shared = $state(0);
+  let inOtherPiles = $state(0);
 
   export function show(target: Source): void {
     source = target;
-    shared = itemsInOtherPiles(store.state, target.id);
+    inOtherPiles = itemsInOtherPiles(store.state, target.id);
     dialog.showModal();
   }
 
@@ -40,10 +40,10 @@
         : "the metadata of its own page"}, replacing its own choices.
     </p>
     <p>
-      {#if shared > 0}
-        {shared}
-        {shared === 1 ? "of its Items is" : "of its Items are"} also in another Pile,
-        and change there too.
+      {#if inOtherPiles > 0}
+        {inOtherPiles}
+        {inOtherPiles === 1 ? "of its Items is" : "of its Items are"} also in another
+        Pile, and change there too.
       {:else}
         An Item that is also in another Pile changes there too.
       {/if}
