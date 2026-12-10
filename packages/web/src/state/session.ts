@@ -1,8 +1,10 @@
 import {
   changesOf,
   History,
+  metadataUrl,
   OperationError,
   type ApplyResult,
+  type CatalogEntry,
   type Changes,
   type Context,
   type FetchedPreview,
@@ -17,6 +19,7 @@ import {
   type Theme,
 } from "@sortpile/core";
 import type { Drop } from "../drag/types.ts";
+import { carriedEntries, itemsWithEntries } from "../catalog/items.ts";
 import { reasonOf } from "../errors.ts";
 import {
   carriedPreviews,
@@ -46,6 +49,7 @@ export class Session {
   readonly #storage: Storage;
   readonly #onChange: () => void;
   readonly #wantPreviews: (itemIds: readonly Id[]) => void;
+  readonly #wantCatalogEntries: (itemIds: readonly Id[]) => void;
   #error: string | null = null;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
@@ -53,7 +57,9 @@ export class Session {
   /**
    * `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters
    * return. `wantPreviews` is given the Items that may need a preview fetched (§5.1): the Items a change
-   * added or gave another Metadata URL, and a Source's Items after its refresh (§4.3).
+   * added or gave another Metadata URL (a catalog entry stored, too), and a Source's Items after its
+   * refresh (§4.3). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
+   * (§5.5.4): every Item a change touched, and a Source's Items after its refresh.
    */
   constructor(
     state: State,
@@ -61,12 +67,14 @@ export class Session {
     ctx: Context,
     onChange: () => void = () => {},
     wantPreviews: (itemIds: readonly Id[]) => void = () => {},
+    wantCatalogEntries: (itemIds: readonly Id[]) => void = () => {},
   ) {
     this.#history = new History(state, ctx);
     this.#ctx = ctx;
     this.#storage = storage;
     this.#onChange = onChange;
     this.#wantPreviews = wantPreviews;
+    this.#wantCatalogEntries = wantCatalogEntries;
   }
 
   get state(): State {
@@ -142,7 +150,10 @@ export class Session {
     this.do({ kind: "refreshSource", sourceId, rows });
     // Previews older than the cache age are fetched again too (§4.3).
     const refreshed = this.state.sources[sourceId];
-    if (refreshed !== undefined) this.#wantPreviews(refreshed.itemIds);
+    if (refreshed !== undefined) {
+      this.#wantCatalogEntries(refreshed.itemIds);
+      this.#wantPreviews(refreshed.itemIds);
+    }
   }
 
   /**
@@ -187,7 +198,10 @@ export class Session {
     const itemIds = refreshes.flatMap(
       ({ sourceId }) => this.state.sources[sourceId]?.itemIds ?? [],
     );
-    if (itemIds.length > 0) this.#wantPreviews(itemIds);
+    if (itemIds.length > 0) {
+      this.#wantCatalogEntries(itemIds);
+      this.#wantPreviews(itemIds);
+    }
   }
 
   /**
@@ -201,6 +215,26 @@ export class Session {
     this.#replaceItems(items);
     this.#write({ items });
     this.#onChange();
+  }
+
+  /**
+   * Stores catalog entries found, keyed by query (`catalogQueryKey`), on the Items that need them
+   * (§5.5.4). Fetched data is not an operation (§9.2), so this isn't undone. An Item in catalog mode
+   * then has the entry's Metadata URL, so its preview is fetched from there.
+   */
+  setCatalogEntries(entries: ReadonlyMap<string, CatalogEntry>): void {
+    if (this.#restoring) return;
+    const before = this.#history.state;
+    const items = itemsWithEntries(before, entries);
+    const ids = Object.keys(items);
+    if (ids.length === 0) return;
+    this.#replaceItems(items);
+    this.#write({ items });
+    this.#onChange();
+    const moved = ids.filter(
+      (id) => metadataUrl(before.items[id]!) !== metadataUrl(items[id]!),
+    );
+    if (moved.length > 0) this.#wantPreviews(moved);
   }
 
   /** Applies the operation a drag's drop makes (§8), if it makes one. */
@@ -308,8 +342,8 @@ export class Session {
   }
 
   /**
-   * Writes an operation's changes. After an undo or a redo, given the State `before` it, the previews it
-   * would take away are kept (§9.2: fetches are not operations).
+   * Writes an operation's changes. After an undo or a redo, given the State `before` it, the catalog
+   * entries and previews it would take away are kept (§9.2: fetches are not operations).
    */
   #store(result: ApplyResult | undefined, before?: State): void {
     if (result === undefined) return;
@@ -319,16 +353,37 @@ export class Session {
       const carried: Record<Id, Item> =
         before === undefined
           ? {}
-          : carriedPreviews(before, result.state, touched);
+          : this.#carried(before, result.state, touched);
       if (Object.keys(carried).length === 0) this.#write(changes);
       else {
         this.#replaceItems(carried);
         this.#write({ ...changes, items: { ...changes.items, ...carried } });
       }
+      if (touched.length > 0) this.#wantCatalogEntries(touched);
       const wanted = itemsWithNewMetadataUrl(result);
       if (wanted.length > 0) this.#wantPreviews(wanted);
     }
     this.#onChange();
+  }
+
+  /**
+   * The Items among `touched` that take back fetched data an undo or redo took away: catalog entries
+   * first, since an entry gives a catalog-mode Item the Metadata URL its preview belongs to.
+   */
+  #carried(
+    before: State,
+    after: State,
+    touched: readonly Id[],
+  ): Record<Id, Item> {
+    const entries = carriedEntries(before, after, touched);
+    const withEntries: State =
+      Object.keys(entries).length === 0
+        ? after
+        : { ...after, items: { ...after.items, ...entries } };
+    return {
+      ...entries,
+      ...carriedPreviews(before, withEntries, touched),
+    };
   }
 
   /** Puts `items` into the current State without an operation, for data that isn't undone (§9.2). */

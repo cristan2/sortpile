@@ -22,8 +22,31 @@ export interface Schema {
   readonly migrations: readonly Migration[];
 }
 
+/**
+ * Version 2 (F4): Sources lose `metadataProvider`, since the Type implies the Catalog (§2, §5.5.2).
+ * Items need nothing: their `metadataMode` already says catalog or not.
+ */
+const dropMetadataProvider: Migration = {
+  from: 1,
+  to: 2,
+  migrate: (data) => ({
+    ...data,
+    sources: Object.fromEntries(
+      Object.entries(data.sources).map(([id, source]) => {
+        if (!("metadataProvider" in source)) return [id, source];
+        const rest: Record<string, unknown> = { ...source };
+        delete rest["metadataProvider"];
+        return [id, rest];
+      }),
+    ),
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
-export const currentSchema: Schema = { version: 1, migrations: [] };
+export const currentSchema: Schema = {
+  version: 2,
+  migrations: [dropMetadataProvider],
+};
 
 /** The data was written by a newer version of sortpile, so this one must not touch it. */
 export class NewerSchemaError extends Error {

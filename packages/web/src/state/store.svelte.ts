@@ -8,6 +8,8 @@ import type {
   Theme,
 } from "@sortpile/core";
 import { createContext } from "svelte";
+import { fetchCatalogMatches } from "../catalog/client.ts";
+import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
@@ -41,6 +43,7 @@ export class AppStore {
 
   readonly #session: Session;
   readonly #previews: PreviewLoader;
+  readonly #catalog: CatalogMatcher;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
   readonly persisted: () => Promise<boolean | undefined>;
 
@@ -57,12 +60,19 @@ export class AppStore {
       store: (fetched) => this.#session.setPreviews(fetched),
     });
     this.#previews = previews;
+    const catalog = new CatalogMatcher({
+      state: () => this.#session.state,
+      fetch: fetchCatalogMatches,
+      store: (entries) => this.#session.setCatalogEntries(entries),
+    });
+    this.#catalog = catalog;
     const session = new Session(
       state,
       storage,
       ctx,
       () => this.#sync(),
       (itemIds) => void previews.load(itemIds),
+      (itemIds) => void catalog.load(itemIds),
     );
     this.#session = session;
     this.state = $state.raw(session.state);
@@ -103,6 +113,11 @@ export class AppStore {
   /** Fetches the previews that Items lack or that have grown old (§5.1). Run once, when the app opens. */
   loadPreviews(): Promise<void> {
     return this.#previews.load();
+  }
+
+  /** Looks up the catalog entries that Items lack (§5.5.4). Run once, when the app opens. */
+  loadCatalogEntries(): Promise<void> {
+    return this.#catalog.load();
   }
 
   /** Fetches a Source again and applies what changed (§4.3). */
@@ -178,9 +193,10 @@ export class AppStore {
     this.#session.setTheme(theme);
   }
 
-  /** Replaces all data with a Backup's (§11.4), then fetches the previews its Items lack. */
+  /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries and previews its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
+    void this.loadCatalogEntries();
     void this.loadPreviews();
   }
 

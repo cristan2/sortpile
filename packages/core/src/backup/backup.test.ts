@@ -4,7 +4,7 @@ import { emptyState, type State } from "../model/state.ts";
 import type { Item, Source } from "../model/types.ts";
 import { apply } from "../ops/apply.ts";
 import type { Operation } from "../ops/operation.ts";
-import type { Schema } from "../storage/schema.ts";
+import { currentSchema, type Schema } from "../storage/schema.ts";
 import { fromBackup, toBackup } from "./backup.ts";
 import { BackupError } from "./errors.ts";
 
@@ -90,11 +90,24 @@ describe("Backup", () => {
   });
 
   it("refuses a newer schemaVersion, saying so", () => {
-    const text = edited((file) => (file.schemaVersion = 2));
+    const text = edited(
+      (file) => (file.schemaVersion = currentSchema.version + 1),
+    );
     expect(() => fromBackup(text)).toThrow(/newer version of sortpile/);
   });
 
+  it("restores a schema 1 Backup whose Source has a metadataProvider, without it", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    file.schemaVersion = 1;
+    file.data.sources.s.metadataProvider = "tmdb";
+    const restored = fromBackup(JSON.stringify(file));
+    expect(restored.sources["s"]).not.toHaveProperty("metadataProvider");
+    expect(restored).toEqual(state);
+  });
+
   it("migrates an older Backup", () => {
+    const old: Schema = { version: 1, migrations: [] };
     const schema: Schema = {
       version: 2,
       migrations: [
@@ -108,7 +121,7 @@ describe("Backup", () => {
         },
       ],
     };
-    const restored = fromBackup(toBackup(fullState()), schema);
+    const restored = fromBackup(toBackup(fullState(), old), schema);
     expect(restored.settings.theme).toBe("dark");
   });
 
@@ -119,7 +132,10 @@ describe("Backup", () => {
         { from: 1, to: 2, migrate: (data) => ({ ...data, sources: {} }) },
       ],
     };
-    const text = edited((file) => delete file.data.sources);
+    const text = edited((file) => {
+      file.schemaVersion = 1;
+      delete file.data.sources;
+    });
     expect(fromBackup(text, schema).sources).toEqual({});
   });
 

@@ -147,11 +147,9 @@ export interface Source extends Entity {
   readonly name: string;
   /** Kind-specific, e.g. a profile identifier or the original file name. */
   readonly config: Readonly<Record<string, string>>;
-  /** Import option: the Type of its Items, or `mixed` (§5.5). */
+  /** Import option: the Type of its Items, or `mixed` (§5.5). The Type implies the Catalog (§5.5.2). */
   readonly type: ItemType | "mixed";
-  /** Import option: the Catalog preset for that type. */
-  readonly metadataProvider?: Catalog;
-  /** Import option: `metadataMode = catalog` when a catalog entry exists. */
+  /** Import option: new Items get `metadataMode = catalog`, which shows the catalog entry's preview once one exists. */
   readonly useSharedMetadata: boolean;
   readonly mergeDuplicates?: {
     readonly enabled: boolean;

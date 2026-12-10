@@ -20,8 +20,13 @@ export interface SourceAdapter {
   /** The kind as the Add Source dialog names it. */
   readonly label: string;
   readonly fields: readonly SourceField[];
-  /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. */
+  /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. The default of the Type import option. */
   readonly itemType?: ItemType;
+  /**
+   * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds, off
+   * (unset) for the others until IGDB comes in milestone G.
+   */
+  readonly sharedMetadata?: boolean;
   /**
    * Set for a Source read from a file the user uploads (§4.4): it refreshes only when a new file is
    * uploaded, so "Refresh all" and automatic refresh skip it, and `fetch` only rejects.

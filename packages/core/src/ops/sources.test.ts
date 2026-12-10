@@ -120,6 +120,69 @@ describe("addSource", () => {
     expect(result.state.items[result.createdIds[1]!]!.type).toBe("game");
   });
 
+  it("gives a mixed Source's new Items the Type their URL implies", () => {
+    const result = run(emptyState(), {
+      kind: "addSource",
+      source: { kind: "fake", name: "Mixed", config: {} },
+      rows: [
+        { targetUrl: "https://store.steampowered.com/app/620/Portal_2/" },
+        { targetUrl: "https://www.imdb.com/title/tt0816692/" },
+        { targetUrl: "https://example.com/a" },
+        { text: "Hades" },
+      ],
+    });
+    const types = result.createdIds
+      .slice(1)
+      .map((id) => result.state.items[id]!.type);
+    expect(types).toEqual(["game", "film", undefined, undefined]);
+  });
+
+  it("puts new Items in catalog mode when the Source uses shared metadata, except Plain-text Items", () => {
+    const add = (useSharedMetadata: boolean) => {
+      const result = run(emptyState(), {
+        kind: "addSource",
+        source: {
+          kind: "fake",
+          name: "Films",
+          config: {},
+          type: "film",
+          useSharedMetadata,
+        },
+        rows: [...urls("a"), { text: "Hades" }],
+      });
+      return result.createdIds
+        .slice(1)
+        .map((id) => result.state.items[id]!.metadataMode);
+    };
+    expect(add(true)).toEqual(["catalog", "target"]);
+    expect(add(false)).toEqual(["target", "target"]);
+  });
+
+  it("applies changed import options only to Items added later", () => {
+    const { state, step, sourceId } = fixture();
+    const before = state().sources[sourceId]!.itemIds;
+    step({
+      kind: "setSourceOptions",
+      sourceId,
+      options: { type: "film", useSharedMetadata: true },
+    });
+    for (const id of before)
+      expect(state().items[id]!.metadataMode).toBe("target");
+    step({
+      kind: "refreshSource",
+      sourceId,
+      rows: urls(...before.map((id) => pathOf(state().items[id]!)), "new"),
+    });
+    const added = state()
+      .sources[sourceId]!.itemIds.filter((id) => !before.includes(id))
+      .map((id) => state().items[id]!);
+    expect(added.map((item) => [item.type, item.metadataMode])).toEqual([
+      ["film", "catalog"],
+    ]);
+    for (const id of before)
+      expect(state().items[id]!.metadataMode).toBe("target");
+  });
+
   it("refuses a row with neither a text nor an http(s) URL, and a name that is too long", () => {
     const add =
       (rows: SourceRow[], name = "S") =>
@@ -530,12 +593,12 @@ describe("renameSource and setSourceOptions", () => {
     ).toThrow(OperationError);
   });
 
-  it("changes only the options given, and clears the metadata provider with null", () => {
+  it("changes only the options given", () => {
     const { state, step, sourceId } = fixture();
     step({
       kind: "setSourceOptions",
       sourceId,
-      options: { metadataProvider: "igdb", type: "game" },
+      options: { useSharedMetadata: true, type: "game" },
     });
     const result = run(state(), {
       kind: "setSourceOptions",
@@ -546,15 +609,8 @@ describe("renameSource and setSourceOptions", () => {
       autoRefresh: true,
       config: { rows: "b" },
       type: "game",
-      metadataProvider: "igdb",
+      useSharedMetadata: true,
     });
-    const cleared = run(result.state, {
-      kind: "setSourceOptions",
-      sourceId,
-      options: { metadataProvider: null },
-    });
-    expect(cleared.state.sources[sourceId]!.metadataProvider).toBeUndefined();
-    expect(cleared.state.sources[sourceId]!.autoRefresh).toBe(true);
   });
 });
 

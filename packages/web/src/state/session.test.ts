@@ -438,3 +438,107 @@ describe("Session previews", () => {
     expect(session.state.items[itemId]!.preview?.title).toBe("A");
   });
 });
+
+describe("Session catalog entries", () => {
+  const entry = {
+    catalog: "tmdb" as const,
+    id: "329865",
+    url: "https://www.themoviedb.org/movie/329865",
+  };
+  const key = "title:2016:Arrival";
+
+  /** A Session with a film Source delivering one Letterboxd film with a catalogQuery. */
+  async function withFilm(useSharedMetadata = true) {
+    const wantPreviews = vi.fn();
+    const wantCatalogEntries = vi.fn();
+    const storage = new MemoryStorage();
+    const session = new Session(
+      await storage.load(),
+      storage,
+      ctx(),
+      () => {},
+      wantPreviews,
+      wantCatalogEntries,
+    );
+    const [sourceId, itemId] = session.do({
+      kind: "addSource",
+      source: {
+        kind: "fake",
+        name: "Films",
+        config: {},
+        type: "film",
+        useSharedMetadata,
+      },
+      rows: [
+        {
+          targetUrl: "https://boxd.it/a",
+          catalogQuery: { title: "Arrival", year: 2016 },
+        },
+      ],
+    })!.createdIds as [Id, Id];
+    const reload = async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      return storage.load();
+    };
+    return {
+      session,
+      sourceId,
+      itemId,
+      wantPreviews,
+      wantCatalogEntries,
+      reload,
+    };
+  }
+
+  it("names the Items an operation touched, for their catalog entries", async () => {
+    const { itemId, wantCatalogEntries } = await withFilm();
+    expect(wantCatalogEntries).toHaveBeenCalledWith([itemId]);
+  });
+
+  it("stores an entry outside the history, and asks for the catalog-mode Item's new preview", async () => {
+    const { session, itemId, wantPreviews, reload } = await withFilm();
+    wantPreviews.mockClear();
+    session.setCatalogEntries(new Map([[key, entry]]));
+    expect(session.state.items[itemId]!.catalogEntry).toEqual(entry);
+    expect(wantPreviews).toHaveBeenCalledWith([itemId]);
+    expect(await reload()).toEqual(session.state);
+    session.undo();
+    expect(session.state.items).toEqual({});
+    expect(session.canUndo).toBe(false);
+  });
+
+  it("stores an entry on a target-mode Item without asking for a preview", async () => {
+    const { session, itemId, wantPreviews } = await withFilm(false);
+    wantPreviews.mockClear();
+    session.setCatalogEntries(new Map([[key, entry]]));
+    expect(session.state.items[itemId]!.catalogEntry).toEqual(entry);
+    expect(wantPreviews).not.toHaveBeenCalled();
+  });
+
+  it("keeps an entry, and the preview it brought, through undo and redo of an operation that touched its Item", async () => {
+    const { session, sourceId, itemId, reload } = await withFilm();
+    session.setCatalogEntries(new Map([[key, entry]]));
+    session.setPreviews(
+      new Map([[entry.url, { title: "Arrival", site: "TMDB", fetchedAt: 5 }]]),
+    );
+    session.do({
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        { targetUrl: "https://boxd.it/b" },
+        {
+          targetUrl: "https://boxd.it/a",
+          catalogQuery: { title: "Arrival", year: 2016 },
+        },
+      ],
+    });
+    session.undo();
+    const item = session.state.items[itemId]!;
+    expect(item.catalogEntry).toEqual(entry);
+    expect(item.preview?.site).toBe("TMDB");
+    expect(await reload()).toEqual(session.state);
+    session.redo();
+    expect(session.state.items[itemId]!.catalogEntry).toEqual(entry);
+    expect(session.state.items[itemId]!.preview?.site).toBe("TMDB");
+  });
+});

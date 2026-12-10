@@ -1,9 +1,11 @@
 // The Source operations of SPEC §4: refresh with the Orphan rule, and Source deletion.
+import { typeOfUrl } from "../model/catalog.ts";
 import { metadataUrl } from "../model/item.ts";
 import type {
   Id,
   Item,
   ItemContent,
+  ItemType,
   Origin,
   Source,
   Timestamp,
@@ -205,6 +207,13 @@ function orphansOf(tx: Transaction, sourceId: Id): Map<string, Item> {
   return found;
 }
 
+/**
+ * A new Item of a Source, with its import options (§5.5.3): the Source's Type, or for a `mixed` Source
+ * the Type its URL implies; and `metadataMode = catalog` when the Source uses shared metadata. That mode
+ * is stored before any catalog entry arrives: until one does, the Metadata URL falls back to the Target
+ * URL, so a match changes the preview without rewriting the mode. A Plain-text Item has no Metadata URL,
+ * so it stays `target`.
+ */
 function newSourceItem(
   tx: Transaction,
   source: Source,
@@ -212,12 +221,21 @@ function newSourceItem(
   origin: Origin,
 ): Item {
   const now = tx.now;
+  const type: ItemType | undefined =
+    source.type !== "mixed"
+      ? source.type
+      : content.targetUrl === undefined
+        ? undefined
+        : typeOfUrl(content.targetUrl);
   return {
     id: tx.newId("items"),
     createdAt: now,
     updatedAt: now,
-    metadataMode: "target",
-    ...(source.type === "mixed" ? {} : { type: source.type }),
+    metadataMode:
+      source.useSharedMetadata && content.targetUrl !== undefined
+        ? "catalog"
+        : "target",
+    ...(type === undefined ? {} : { type }),
     providerTags: [],
     userTags: [],
     origins: [origin],

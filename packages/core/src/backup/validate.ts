@@ -207,7 +207,6 @@ const source = object<Source>({
   name: string,
   config: stringValues,
   type: oneOf(...itemTypes, "mixed"),
-  metadataProvider: optional(catalog),
   useSharedMetadata: boolean,
   mergeDuplicates: optional(
     object<NonNullable<Source["mergeDuplicates"]>>({

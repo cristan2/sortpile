@@ -1,7 +1,9 @@
 <script lang="ts">
   import {
+    itemTypes,
     MAX_NAME_LENGTH,
     type Id,
+    type ItemType,
     type Operation,
     type Source,
     type SourceKind,
@@ -22,7 +24,8 @@
 
   /**
    * The Add Source dialog (§4.1), also the settings of an existing Source (§7.2): kind, name, the
-   * kind's fields and automatic refresh. Adding fetches first, and only a fetch that works adds the
+   * kind's fields, the import options (§5.5.3) and automatic refresh. Changing the import options in
+   * the settings changes only Items added later. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile's refresh button does.
    *
    * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
@@ -39,11 +42,24 @@
   let nameTyped = $state(false);
   let config: Record<string, string> = $state({});
   let autoRefresh = $state(false);
+  /** The import options (§5.5.3). */
+  let type: ItemType | "mixed" = $state("mixed");
+  let useSharedMetadata = $state(false);
   let problem = $state("");
   let busy = $state(false);
   /** The Letterboxd export picked, and the paths of its files ticked. */
   let letterboxd: LetterboxdExport | null = $state.raw(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
+
+  /** The Type select's names. */
+  const typeLabels: Record<ItemType | "mixed", string> = {
+    game: "Game",
+    film: "Film",
+    book: "Book",
+    product: "Product",
+    other: "Other",
+    mixed: "Mixed (from each URL)",
+  };
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
@@ -75,6 +91,8 @@
     name = source.name;
     nameTyped = true;
     autoRefresh = source.autoRefresh;
+    type = source.type;
+    useSharedMetadata = source.useSharedMetadata;
     open();
   }
 
@@ -97,6 +115,8 @@
     kind = next;
     config = {};
     nameTyped = false;
+    type = adapter?.itemType ?? "mixed";
+    useSharedMetadata = adapter?.sharedMetadata ?? false;
     letterboxd = null;
     ticked = new Set();
     suggestName();
@@ -141,8 +161,8 @@
           kind: choice.kind,
           name: choice.name,
           config: { ...choice.config },
-          type: adapterFor(choice.kind)?.itemType ?? "film",
-          useSharedMetadata: true,
+          type,
+          useSharedMetadata,
         },
         rows: letterboxdRows(choice.kind, choice.config, exp),
       }));
@@ -220,7 +240,12 @@
             {
               kind: "setSourceOptions",
               sourceId,
-              options: { config: { ...next.config }, autoRefresh },
+              options: {
+                config: { ...next.config },
+                type,
+                useSharedMetadata,
+                autoRefresh,
+              },
             },
           ],
         });
@@ -235,7 +260,8 @@
           kind: current.kind,
           name: next.name,
           config: { ...next.config },
-          ...(current.itemType === undefined ? {} : { type: current.itemType }),
+          type,
+          useSharedMetadata,
           autoRefresh,
         },
         rows,
@@ -346,7 +372,25 @@
         />
       </label>
     {/if}
-    <!-- Import options (§5.5) come here in milestone F, and the duplicate option (§5.6) in G. -->
+    <label>
+      Type
+      <select bind:value={type} disabled={busy}>
+        {#each itemTypes as option (option)}
+          <option value={option}>{typeLabels[option]}</option>
+        {/each}
+        <option value="mixed">{typeLabels.mixed}</option>
+      </select>
+    </label>
+    <label class="check">
+      <input type="checkbox" bind:checked={useSharedMetadata} disabled={busy} />
+      Use shared metadata (TMDB for films)
+    </label>
+    {#if editing !== null}
+      <p class="hint">
+        Type and shared metadata apply to Items added from now on.
+      </p>
+    {/if}
+    <!-- The duplicate option (§5.6) comes here in milestone G. -->
     {#if adapter?.upload !== true}
       <label class="check">
         <input type="checkbox" bind:checked={autoRefresh} disabled={busy} />
@@ -396,6 +440,11 @@
 
   textarea {
     resize: vertical;
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--color-text-muted);
   }
 
   fieldset {

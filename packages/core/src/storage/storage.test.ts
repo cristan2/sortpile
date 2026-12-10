@@ -3,7 +3,13 @@ import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState } from "../model/state.ts";
 import { apply } from "../ops/apply.ts";
 import { changesOf } from "./changes.ts";
-import { migrate, NewerSchemaError, type Schema } from "./schema.ts";
+import {
+  currentSchema,
+  migrate,
+  NewerSchemaError,
+  type Schema,
+  type StoredData,
+} from "./schema.ts";
 
 const ctx: Context = { newId: sequentialIds(), now: () => 1 };
 
@@ -58,6 +64,20 @@ describe("migrate", () => {
     });
     expect(migrate(emptyState(), 2, schema).settings).toMatchObject({
       boardOrder: ["from2"],
+    });
+  });
+
+  it("drops metadataProvider from schema 1 Sources", () => {
+    const data = {
+      ...emptyState(),
+      sources: {
+        a: { id: "a", type: "film", metadataProvider: "tmdb" },
+        b: { id: "b", type: "game" },
+      },
+    } as StoredData;
+    expect(migrate(data, 1, currentSchema).sources).toEqual({
+      a: { id: "a", type: "film" },
+      b: { id: "b", type: "game" },
     });
   });
 
