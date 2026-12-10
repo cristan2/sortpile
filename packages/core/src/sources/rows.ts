@@ -79,6 +79,26 @@ export function pileOrder(
 }
 
 /**
+ * How many of a Source's Items another Pile holds too (My pile, or another Source's after a merge): what
+ * "apply import options to all Items" also changes there (§5.5.3), since an Item is shared.
+ */
+export function itemsInOtherPiles(state: State, sourceId: Id): number {
+  const source = state.sources[sourceId];
+  if (source === undefined) return 0;
+  let count = 0;
+  for (const id of source.itemIds) {
+    const item = state.items[id];
+    if (
+      item !== undefined &&
+      (item.inMyPile ||
+        item.origins.some((origin) => origin.sourceId !== sourceId))
+    )
+      count++;
+  }
+  return count;
+}
+
+/**
  * How many Cards deleting a Source with **Delete Cards** removes (§4.5): those of its Items that no
  * other Pile holds, which would otherwise become Orphans.
  */

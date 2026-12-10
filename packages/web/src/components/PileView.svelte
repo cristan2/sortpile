@@ -25,6 +25,7 @@
     open,
     onopen,
     onsettings,
+    onapplyoptions,
     ondeletesource,
     onexport,
   }: {
@@ -34,6 +35,7 @@
     open: boolean;
     onopen: () => void;
     onsettings: (source: Source) => void;
+    onapplyoptions: (source: Source) => void;
     ondeletesource: (source: Source) => void;
     onexport: (exp: LetterboxdExport) => void;
   } = $props();
@@ -163,6 +165,15 @@
               }}
             >
               Settings…
+            </button>
+            <button
+              class="plain command"
+              onclick={() => {
+                close();
+                onapplyoptions(source);
+              }}
+            >
+              Apply import options to all Items…
             </button>
             <button
               class="plain command danger"

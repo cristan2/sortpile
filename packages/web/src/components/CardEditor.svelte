@@ -1,16 +1,23 @@
 <script lang="ts">
   import {
+    catalogOfType,
     itemTitle,
+    itemTypes,
     type Card,
     type Item,
+    type ItemType,
+    type MetadataMode,
     type Operation,
   } from "@sortpile/core";
   import { untrack } from "svelte";
+  import { catalogLabels, typeLabels } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Card editor of §3.3: the Card's title override and note, and in a section of its own the Item's
-   * text or Target URL. Save applies everything changed as one operation; Esc and Cancel discard.
+   * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
+   * whether its metadata comes from its catalog entry or its own page. Save applies everything changed
+   * as one operation; Esc and Cancel discard.
    */
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
     $props();
@@ -23,6 +30,17 @@
   let titleOverride = $state(untrack(() => card.titleOverride ?? ""));
   let note = $state(untrack(() => card.note ?? ""));
   let content = $state(before);
+  /** The Type select's value: `""` for none. */
+  let type: ItemType | "" = $state(untrack(() => item.type ?? ""));
+  let metadataMode: MetadataMode = $state(untrack(() => item.metadataMode));
+
+  /** The Catalog the catalog choice names: the entry's, or before any the one the Type implies. */
+  const catalog = $derived(
+    item.catalogEntry?.catalog ?? catalogOfType(type === "" ? undefined : type),
+  );
+  const catalogLabel = $derived(
+    catalog === undefined ? "Catalog" : catalogLabels[catalog],
+  );
   let problem = $state("");
   let dialog: HTMLDialogElement | undefined = $state();
 
@@ -46,12 +64,24 @@
         note: nextNote,
       });
     }
-    if (next !== before) {
+    const contentChanged = next !== before;
+    const nextType = type === "" ? null : type;
+    const typeChanged = isUrlItem && nextType !== (item.type ?? null);
+    // A new Target URL resets the mode (it drops the catalog entry), so the chosen one is sent again.
+    const modeChanged =
+      isUrlItem && (contentChanged || metadataMode !== item.metadataMode);
+    if (contentChanged || typeChanged || modeChanged) {
       // The Item keeps its kind: a Plain-text Item stays one, whatever is typed.
       operations.push({
         kind: "editItem",
         itemId: item.id,
-        ...(isUrlItem ? { targetUrl: next } : { text: next }),
+        ...(!contentChanged
+          ? {}
+          : isUrlItem
+            ? { targetUrl: next }
+            : { text: next }),
+        ...(typeChanged ? { type: nextType } : {}),
+        ...(modeChanged ? { metadataMode } : {}),
       });
     }
     return operations;
@@ -107,6 +137,52 @@
         {isUrlItem ? "Target URL" : "Text"}
         <input bind:value={content} />
       </label>
+      {#if isUrlItem}
+        <label>
+          Type
+          <select bind:value={type}>
+            <option value="">None</option>
+            {#each itemTypes as option (option)}
+              <option value={option}>{typeLabels[option]}</option>
+            {/each}
+          </select>
+        </label>
+        <fieldset
+          class="choice"
+          aria-describedby={item.catalogEntry === undefined
+            ? `${id}-catalog`
+            : undefined}
+        >
+          <legend>Metadata from</legend>
+          <label class="check">
+            <input
+              type="radio"
+              bind:group={metadataMode}
+              value="catalog"
+              disabled={item.catalogEntry === undefined}
+            />
+            {catalogLabel}
+          </label>
+          <label class="check">
+            <input type="radio" bind:group={metadataMode} value="target" />
+            Its own page
+          </label>
+          {#if item.metadataMode === "custom"}
+            <label class="check">
+              <input type="radio" bind:group={metadataMode} value="custom" />
+              Custom Metadata URL
+            </label>
+          {/if}
+          <!-- The custom Metadata URL and the manual preview (§5.4) come here in milestone "Files and generic Items". -->
+          {#if item.catalogEntry === undefined}
+            <p id="{id}-catalog">
+              {metadataMode === "catalog"
+                ? "No catalog entry yet: until one is found, the preview comes from its own page."
+                : "This Item has no catalog entry."}
+            </p>
+          {/if}
+        </fieldset>
+      {/if}
     </fieldset>
     {#if problem !== ""}
       <p class="danger" role="alert">{problem}</p>
@@ -148,6 +224,21 @@
 
   fieldset p {
     color: var(--color-text-muted);
+  }
+
+  .choice {
+    padding: 0;
+    border: none;
+  }
+
+  .choice legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+  }
+
+  label.check {
+    flex-direction: row;
+    align-items: center;
   }
 
   .buttons {

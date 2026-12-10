@@ -5,6 +5,7 @@ import type { Id, Item } from "../model/types.ts";
 import {
   cardsOnlyFromSource,
   contentKey,
+  itemsInOtherPiles,
   pileOrder,
   type SourceRow,
 } from "../sources/rows.ts";
@@ -611,6 +612,99 @@ describe("renameSource and setSourceOptions", () => {
       type: "game",
       useSharedMetadata: true,
     });
+  });
+});
+
+describe("applyImportOptions", () => {
+  const steam = "https://store.steampowered.com/app/1/";
+  const plain = "https://example.com/a";
+
+  it("gives every Item of the Pile the Source's Type and metadata mode, in one undoable operation", () => {
+    const { state, step, sourceId } = fixture([
+      { targetUrl: steam },
+      { targetUrl: plain },
+      { text: "Hades" },
+    ]);
+    const [a, b, text] = state().sources[sourceId]!.itemIds as [Id, Id, Id];
+    // The user overrode two of them.
+    step({ kind: "editItem", itemId: a, type: "book" });
+    step({ kind: "editItem", itemId: b, metadataMode: "catalog" });
+    step({
+      kind: "setSourceOptions",
+      sourceId,
+      options: { type: "film", useSharedMetadata: true },
+    });
+
+    const film = run(state(), { kind: "applyImportOptions", sourceId });
+    for (const id of [a, b])
+      expect(film.state.items[id]).toMatchObject({
+        type: "film",
+        metadataMode: "catalog",
+      });
+    // A Plain-text Item takes the Type but has no Metadata URL.
+    expect(film.state.items[text]).toMatchObject({
+      type: "film",
+      metadataMode: "target",
+    });
+
+    // A `mixed` Source gives each Item the Type its URL implies, or none.
+    const mixed = apply(
+      film.state,
+      {
+        kind: "setSourceOptions",
+        sourceId,
+        options: { type: "mixed", useSharedMetadata: false },
+      },
+      ctx,
+    ).state;
+    const result = run(mixed, { kind: "applyImportOptions", sourceId });
+    expect(result.state.items[a]).toMatchObject({
+      type: "game",
+      metadataMode: "target",
+    });
+    expect("type" in result.state.items[b]!).toBe(false);
+    expect("type" in result.state.items[text]!).toBe(false);
+  });
+
+  it("changes an Item that is also in another Pile there too, and leaves other Items alone", () => {
+    const { state, step, sourceId } = fixture(urls("a", "b"));
+    const [other] = step({
+      kind: "addSource",
+      source: { kind: "fake", name: "T", config: {} },
+      rows: urls("c"),
+    }) as [Id];
+    step({ kind: "setSourceOptions", sourceId, options: { type: "game" } });
+    // "b" is merged into T's Pile too, as milestone G's merge does.
+    const b = itemAt(state(), sourceId, "b");
+    const t = state().sources[other]!;
+    const shared: State = {
+      ...state(),
+      items: {
+        ...state().items,
+        [b.id]: {
+          ...b,
+          origins: [...b.origins, { sourceId: other, receivedIndex: 1 }],
+        },
+      },
+      sources: {
+        ...state().sources,
+        [other]: { ...t, itemIds: [...t.itemIds, b.id] },
+      },
+    };
+    expect(itemsInOtherPiles(state(), sourceId)).toBe(0);
+    expect(itemsInOtherPiles(shared, sourceId)).toBe(1);
+    expect(itemsInOtherPiles(shared, other)).toBe(1);
+    const result = run(shared, { kind: "applyImportOptions", sourceId });
+    expect(itemAt(result.state, other, "b").type).toBe("game");
+    expect(itemAt(result.state, other, "c").type).toBeUndefined();
+    expect(itemAt(result.state, sourceId, "a").type).toBe("game");
+  });
+
+  it("changes nothing when every Item already has the options", () => {
+    const { state, sourceId } = fixture();
+    expect(
+      apply(state(), { kind: "applyImportOptions", sourceId }, ctx).changed,
+    ).toBe(false);
   });
 });
 

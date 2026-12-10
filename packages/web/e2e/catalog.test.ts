@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { dragTo } from "./pointer.ts";
 
 /**
- * User flows of F4: import options and catalog entries (SPEC §5.5), with `/api/catalog/match`,
- * `/api/previews` and the images mocked. Each test starts with a Board with the List "Next".
+ * User flows of F4: import options and catalog entries (SPEC §5.5), and of F5: the Item editor's
+ * overrides and "apply to all" (§5.5.3), with `/api/catalog/match`, `/api/previews` and the images
+ * mocked. Each test starts with a Board "Films" and no List.
  */
 
 const ARRIVAL = "https://boxd.it/arrival";
@@ -90,6 +92,33 @@ async function addFilms(
   await expect(dialog).toHaveCount(0);
 }
 
+/** Adds the List "Next" and drops the Pile row showing `title` onto it. */
+async function placeOnNext(page: Page, title: string): Promise<void> {
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  await field.fill("Next");
+  await field.press("Enter");
+  await field.press("Escape");
+  const next = page.getByRole("region", { name: "Next", exact: true });
+  await dragTo(
+    page,
+    rows(page).filter({ hasText: title }),
+    next.getByRole("textbox"),
+  );
+  await expect(cardTitle(page)).toHaveText(title);
+}
+
+const cardTitle = (page: Page) => page.locator(".cards > .card .title");
+
+/** Opens the Card's editor, picks where its metadata comes from, and saves. */
+async function metadataFrom(page: Page, choice: string): Promise<void> {
+  await page.locator(".cards > .card").dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit card" });
+  await editor.getByRole("radio", { name: choice }).check();
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+}
+
 let requests: Requests;
 
 test.beforeEach(async ({ page }) => {
@@ -162,6 +191,79 @@ test("a film Source without shared metadata keeps its Target URL's face", async 
   await expect(rows(page).first().locator(".title")).toHaveText(
     "boxd.it/arrival",
   );
+});
+
+test("the Item editor switches a film from TMDB to its own page and back, and undo puts its Card back", async ({
+  page,
+}) => {
+  await addFilms(page, "Diary", [`${ARRIVAL} | Arrival | 2016`], false);
+  await expect.poll(() => requests.catalog).toHaveLength(1);
+  await placeOnNext(page, "boxd.it/arrival");
+
+  await page.locator(".cards > .card").dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit card" });
+  await expect(editor.getByRole("combobox", { name: "Type" })).toHaveValue(
+    "film",
+  );
+  await expect(
+    editor.getByRole("radio", { name: "Its own page" }),
+  ).toBeChecked();
+  await expect(editor.getByRole("radio", { name: "TMDB" })).toBeEnabled();
+  await editor.getByRole("button", { name: "Cancel" }).click();
+
+  await metadataFrom(page, "TMDB");
+  await expect(cardTitle(page)).toHaveText("Arrival");
+  expect(requests.previews).toEqual([[TMDB_ARRIVAL]]);
+
+  await metadataFrom(page, "Its own page");
+  await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
+
+  // Undo brings back the TMDB preview with the mode, without asking again.
+  await page.keyboard.press("Control+z");
+  await expect(cardTitle(page)).toHaveText("Arrival");
+  expect(requests.previews).toEqual([[TMDB_ARRIVAL]]);
+});
+
+test("the TMDB choice is disabled, with the reason, for a film with no catalog entry", async ({
+  page,
+}) => {
+  await addFilms(page, "Diary", [`${SHAUN} | Shaun of the Dead | 2004`], false);
+  await expect.poll(() => requests.catalog).toHaveLength(1);
+  await placeOnNext(page, "boxd.it/shaun");
+  await page.locator(".cards > .card").dblclick();
+  const editor = page.getByRole("dialog", { name: "Edit card" });
+  const tmdb = editor.getByRole("radio", { name: "TMDB" });
+  await expect(tmdb).toBeDisabled();
+  await expect(
+    editor.getByRole("group", { name: "Metadata from" }),
+  ).toHaveAccessibleDescription("This Item has no catalog entry.");
+});
+
+test("applying a Pile's import options to all its Items replaces their overrides, in one undoable step", async ({
+  page,
+}) => {
+  await addFilms(page, "Watchlist", [`${ARRIVAL} | Arrival | 2016`], true);
+  await expect(rows(page).first().locator(".title")).toHaveText("Arrival");
+  await placeOnNext(page, "Arrival");
+  await metadataFrom(page, "Its own page");
+  await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
+
+  await page.getByRole("button", { name: "Pile menu: Watchlist" }).click();
+  await page
+    .getByRole("button", { name: "Apply import options to all Items…" })
+    .click();
+  const confirm = page.getByRole("dialog", {
+    name: "Apply import options to “Watchlist”",
+  });
+  await expect(confirm).toContainText(
+    "An Item that is also in another Pile changes there too.",
+  );
+  await confirm.getByRole("button", { name: "Apply to all" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(cardTitle(page)).toHaveText("Arrival");
+
+  await page.keyboard.press("Control+z");
+  await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
 });
 
 test("About shows TMDB's logo and notice", async ({ page }) => {
