@@ -146,6 +146,15 @@ export function parseDate(value: string | undefined): Timestamp | undefined {
   return Number.isNaN(time) ? undefined : time;
 }
 
+/**
+ * The diary's rank of a film last watched at `watched` (§6): newest first, so the later the date the
+ * lower the rank. The export's rows and the feed's rows rank by the same dates, so a film the feed adds
+ * takes its place among the export's (§4.3's top-up never reranks the others).
+ */
+export function diaryRank(watched: Timestamp): number {
+  return -watched;
+}
+
 /** A row's `Year` as a number the catalog match takes, or undefined. */
 function parseYear(value: string | undefined): number | undefined {
   if (!/^\d{1,4}$/.test(value?.trim() ?? "")) return undefined;
@@ -232,39 +241,27 @@ function filmKey(record: Record<string, string>): string {
 
 /**
  * The diary's rows: one per film of `watched.csv`, as `diary.csv`'s URIs name diary entries, not films.
- * Ranked by the film's latest `Watched Date` in `diary.csv`, newest first; films with no diary entry are
- * left unranked, so they come last in `watched.csv`'s order (§6).
+ * Ranked by the film's latest `Watched Date` in `diary.csv` (`diaryRank`), newest first, a tie keeping
+ * `watched.csv`'s order; films with no diary entry are left unranked, so they come last in
+ * `watched.csv`'s order (§6).
  */
 export function diaryRows(watched: string, diary: string): SourceRow[] {
-  const latest = new Map<string, string>();
+  const latest = new Map<string, Timestamp>();
   for (const entry of parseTable(diary)) {
-    const date = entry["Watched Date"]?.trim() ?? "";
-    if (parseDate(date) === undefined) continue;
+    const date = parseDate(entry["Watched Date"]);
+    if (date === undefined) continue;
     const key = filmKey(entry);
     const known = latest.get(key);
     if (known === undefined || date > known) latest.set(key, date);
   }
-  const films = parseTable(watched);
-  const dated = films
-    .map((record, index) => ({ index, date: latest.get(filmKey(record)) }))
-    .filter(
-      (film): film is { index: number; date: string } =>
-        film.date !== undefined,
-    )
-    // Newest first; a tie keeps `watched.csv`'s order.
-    .sort((a, b) =>
-      a.date < b.date ? 1 : a.date > b.date ? -1 : a.index - b.index,
-    );
-  const rank = new Map(
-    dated.map((film, position) => [film.index, position + 1]),
-  );
-  return films
-    .map((record, index) =>
-      filmRow(record, record["Letterboxd URI"], {
-        rank: rank.get(index),
+  return parseTable(watched)
+    .map((record) => {
+      const date = latest.get(filmKey(record));
+      return filmRow(record, record["Letterboxd URI"], {
+        rank: date === undefined ? undefined : diaryRank(date),
         addedToSourceAt: parseDate(record["Date"]),
-      }),
-    )
+      });
+    })
     .filter(present);
 }
 

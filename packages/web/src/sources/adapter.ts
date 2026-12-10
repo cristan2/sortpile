@@ -32,6 +32,11 @@ export interface SourceAdapter {
    * uploaded, so "Refresh all" and automatic refresh skip it, and `fetch` only rejects.
    */
   readonly upload?: boolean;
+  /**
+   * Set when `fetch` gives only the Source's latest entries (the Letterboxd diary's RSS feed, §6): a
+   * fetch then tops the Pile up (§4.3), adding what it lacks and removing nothing.
+   */
+  readonly topUp?: boolean;
   /** The name the dialog suggests for a Source with this config. */
   defaultName(config: Source["config"]): string;
   /**

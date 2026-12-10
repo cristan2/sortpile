@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { hasKey, requireKey, type Env } from "../env.ts";
 import { STEAM_TIMEOUT_MS } from "../providers/steam/provider.ts";
+import { SourceError, STATUS } from "./errors.ts";
 
 /** Longest profile text accepted, in characters. A profile URL is far shorter. */
 export const MAX_PROFILE_LENGTH = 512;
@@ -41,21 +42,13 @@ const VANITY_URL =
 const VANITY_FOUND = 1;
 const MILLISECONDS_PER_SECOND = 1000;
 
-/** HTTP statuses of the failures, for the endpoints. */
-export const STATUS = {
-  badRequest: 400,
-  notFound: 404,
-  badGateway: 502,
-  unavailable: 503,
-} as const;
+export { STATUS };
 
-/** A failure whose message the web app shows as is (§4.7): what went wrong and what to do. */
-export class SteamSourceError extends Error {
-  readonly status: (typeof STATUS)[keyof typeof STATUS];
-  constructor(message: string, status: SteamSourceError["status"]) {
-    super(message);
+/** A failure of a Steam Source, whose message the web app shows as is (§4.7). */
+export class SteamSourceError extends SourceError {
+  constructor(message: string, status: SourceError["status"]) {
+    super(message, status);
     this.name = "SteamSourceError";
-    this.status = status;
   }
 }
 

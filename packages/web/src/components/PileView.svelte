@@ -1,8 +1,9 @@
 <script lang="ts">
   import { MY_PILE_ID, type Id, type Source } from "@sortpile/core";
   import { tick } from "svelte";
-  import { needsUpload } from "../sources/adapters.ts";
+  import { fetchOperation, needsUpload } from "../sources/adapters.ts";
   import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
+  import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
   import type { Pile } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -16,7 +17,8 @@
    * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
    * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2). The
    * refresh button of a Source read from a file asks for a newer file (§4.4); an export that holds
-   * files that aren't Sources yet goes to `onexport`, to offer them.
+   * files that aren't Sources yet goes to `onexport`, to offer them. The Letterboxd diary's refresh
+   * button tops it up from its RSS feed, and its menu offers both that and an export upload.
    */
   let {
     pile,
@@ -54,6 +56,14 @@
   function refresh(target: Source): void {
     if (needsUpload(target)) upload?.click();
     else void store.refreshSource(target.id);
+  }
+
+  /** The refresh button's title: what a click on it does. */
+  function refreshTitle(target: Source): string {
+    if (needsUpload(target)) return "Refresh from a newer export ZIP";
+    if (fetchOperation(target) === "topUpSource")
+      return "Add newly logged films from the RSS feed";
+    return "Refresh";
   }
 
   async function uploaded(
@@ -122,15 +132,13 @@
       <button
         class="plain"
         aria-label="Refresh {pile.name}"
-        title={needsUpload(source)
-          ? "Refresh from a newer export ZIP"
-          : "Refresh"}
+        title={refreshTitle(source)}
         disabled={refreshing}
         onclick={() => refresh(source)}
       >
         ⟳
       </button>
-      {#if needsUpload(source)}
+      {#if isLetterboxdSource(source)}
         <input
           bind:this={upload}
           type="file"
@@ -155,6 +163,29 @@
             <button class="plain command" onclick={() => (renaming = true)}>
               Rename
             </button>
+            {#if isLetterboxdSource(source) && !needsUpload(source)}
+              <!-- The diary's two refreshes (§4.4): a top-up from the RSS feed, and a full one from an export. -->
+              <button
+                class="plain command"
+                disabled={refreshing}
+                onclick={() => {
+                  close();
+                  void store.refreshSource(source.id);
+                }}
+              >
+                Add new films from the RSS feed
+              </button>
+              <button
+                class="plain command"
+                disabled={refreshing}
+                onclick={() => {
+                  close();
+                  upload?.click();
+                }}
+              >
+                Refresh from an export ZIP…
+              </button>
+            {/if}
             <button
               class="plain command"
               onclick={() => {

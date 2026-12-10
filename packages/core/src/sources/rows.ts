@@ -2,11 +2,13 @@
 import { isUrl } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import type {
+  CatalogEntry,
   Id,
   Item,
   ItemContent,
   Preview,
   Source,
+  SourceKind,
   TitleYearQuery,
   Timestamp,
 } from "../model/types.ts";
@@ -19,13 +21,15 @@ export type RowPreview = Omit<Preview, "fetchedAt">;
  * One row of a Source's fetch: a Target URL or a text, the Source's own rank for it when it has one
  * (§4.2), and when it was added to the Source, when the Source says. A row may also bring the Item's
  * preview, for Sources whose pages no provider may fetch (a Letterboxd export, ADR 0004), and the title
- * and year to look its catalog entry up with (§5.5.4).
+ * and year to look its catalog entry up with (§5.5.4). A row whose Source names the film's catalog entry
+ * itself (a Letterboxd RSS entry's `tmdb:movieId`) brings that exact match.
  */
 export type SourceRow = ItemContent & {
   readonly rank?: number;
   readonly addedToSourceAt?: Timestamp;
   readonly preview?: RowPreview;
   readonly catalogQuery?: TitleYearQuery;
+  readonly catalogEntry?: CatalogEntry;
 };
 
 /** Starts the identity of a Plain-text Item. No key `normalizeUrl` makes starts with it. */
@@ -38,6 +42,78 @@ const TEXT_KEY_PREFIX = "text:";
 export function contentKey(content: ItemContent): string {
   if (content.text !== undefined) return TEXT_KEY_PREFIX + content.text;
   return normalizeUrl(content.targetUrl) ?? content.targetUrl.trim();
+}
+
+/** Starts the identity of a film told apart by its title and year. No other key starts with it. */
+const FILM_KEY_PREFIX = "film:";
+
+/** The XML entities by name, the only named ones a Letterboxd title holds escaped (F1). */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+};
+
+/** The largest Unicode code point. */
+const MAX_CODE_POINT = 0x10ffff;
+const HEX = 16;
+const DECIMAL = 10;
+
+/**
+ * Decodes the HTML entities of a text once: numeric ones (`&#039;`, `&#x27;`) and the XML names. An
+ * unknown or broken one stays as written.
+ */
+export function decodeEntities(text: string): string {
+  return text.replace(
+    /&(?:#[xX]([0-9a-fA-F]+)|#(\d+)|([a-zA-Z]+));/g,
+    (
+      whole,
+      hex: string | undefined,
+      dec: string | undefined,
+      name: string | undefined,
+    ) => {
+      if (name !== undefined) return NAMED_ENTITIES[name] ?? whole;
+      const code =
+        hex !== undefined ? parseInt(hex, HEX) : parseInt(dec ?? "", DECIMAL);
+      return Number.isFinite(code) && code > 0 && code <= MAX_CODE_POINT
+        ? String.fromCodePoint(code)
+        : whole;
+    },
+  );
+}
+
+/**
+ * A film's identity by its title and year (F1 §4): HTML entities decoded, NFC-normalized, exact case.
+ * Both the Letterboxd export and its RSS feed come from Letterboxd's own data, so no folding is needed.
+ */
+export function filmKey(film: TitleYearQuery): string {
+  return `${FILM_KEY_PREFIX}${decodeEntities(film.title).normalize("NFC")}\u0000${film.year}`;
+}
+
+/** The Source kinds whose Items are told apart by the film's title and year rather than by URL (§6). */
+const KINDS_BY_FILM: ReadonlySet<SourceKind> = new Set(["letterboxd-diary"]);
+
+/** Whether a Source of `kind` tells its Items apart by the film's title and year rather than by URL (§6). */
+export function identifiesByFilm(kind: SourceKind): boolean {
+  return KINDS_BY_FILM.has(kind);
+}
+
+/** What a row or an Item is told apart by: its content, and the title and year its Source row gave. */
+export type Identifiable = ItemContent & {
+  readonly catalogQuery?: TitleYearQuery | undefined;
+};
+
+/**
+ * The identity of a row or an Item within a Source of `kind` (§4.3): for the Letterboxd diary, whose
+ * export links (`boxd.it`) and feed links (`letterboxd.com/film/`) never match, the film's title and
+ * year when it has both (§6); otherwise `contentKey`.
+ */
+export function identityKey(kind: SourceKind, thing: Identifiable): string {
+  if (identifiesByFilm(kind) && thing.catalogQuery !== undefined)
+    return filmKey(thing.catalogQuery);
+  return contentKey(thing);
 }
 
 /** Whether a row holds exactly one of a text and an `http(s)` Target URL. */

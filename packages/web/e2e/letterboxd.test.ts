@@ -3,8 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 /**
- * User flows of F6: Letterboxd export ZIP Sources (SPEC §6, §4.4), on F1's fixture export of the
- * invented member `filmfan_demo`. Nothing is fetched from Letterboxd.
+ * User flows of F6 and F7: Letterboxd export ZIP Sources (SPEC §6, §4.4) and the diary's top-up from
+ * its RSS feed (§4.3), on F1's fixture export of the invented member `filmfan_demo`. Nothing is fetched
+ * from Letterboxd: the server's diary endpoint is replayed.
  */
 
 const FIXTURE = new URL(
@@ -149,9 +150,45 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   expect(previews.filter((body) => body.includes("boxd"))).toEqual([]);
 });
 
-test("refuses another member's export, and Refresh all leaves the Piles alone", async ({
-  page,
-}) => {
+/** Arrival is new to the diary; Dune and The World's End are in the export already. */
+const DIARY_FEED = {
+  items: [
+    {
+      title: "Arrival",
+      year: 2016,
+      url: "https://letterboxd.com/film/arrival-2016/",
+      watchedAt: "2026-12-07",
+      tmdbId: 329865,
+    },
+    {
+      title: "Dune",
+      year: 2021,
+      url: "https://letterboxd.com/film/dune-2021/",
+      watchedAt: "2026-12-05",
+      tmdbId: 438631,
+    },
+    {
+      title: "The World's End",
+      year: 2013,
+      url: "https://letterboxd.com/film/the-worlds-end/",
+      watchedAt: "2026-11-27",
+      tmdbId: 107985,
+    },
+  ],
+};
+
+/** Replays the server's diary endpoint with `DIARY_FEED`, and counts the requests. */
+async function replayFeed(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route("**/api/letterboxd/diary?*", async (route) => {
+    asked.push(route.request().url());
+    await route.fulfill({ json: DIARY_FEED });
+  });
+  return asked;
+}
+
+/** Adds the diary alone from the fixture export. */
+async function addDiary(page: Page): Promise<string> {
   await page.getByRole("button", { name: "+ Add source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
@@ -163,16 +200,92 @@ test("refuses another member's export, and Refresh all leaves the Piles alone", 
   await dialog.getByRole("checkbox", { name: "Diary" }).check();
   await dialog.getByRole("button", { name: "Add source" }).click();
   await expect(dialog).toHaveCount(0);
-  const diary = "Letterboxd diary: filmfan_demo";
   await expect(rowTitles(page).first()).toHaveText("Dune (2021)");
   await expect(rowTitles(page).last()).toHaveText("Pulp Fiction (1994)");
+  return "Letterboxd diary: filmfan_demo";
+}
+
+test("tops the diary up from its RSS feed, by its button and by Refresh all, and an export still refreshes it", async ({
+  page,
+}) => {
+  const asked = await replayFeed(page);
+  const diary = await addDiary(page);
+  await expect(rowTitles(page)).toHaveCount(8);
+
+  await page.getByRole("button", { name: `Refresh ${diary}` }).click();
+  // Arrival, watched last, comes first; the films already there stay, Dune paired by title and year.
+  await expect(rowTitles(page)).toHaveCount(9);
+  await expect(rowTitles(page).first()).toContainText(
+    "letterboxd.com/film/arrival-2016",
+  );
+  await expect(rowTitles(page).nth(1)).toHaveText("Dune (2021)");
+  await expect(rowTitles(page).last()).toHaveText("Pulp Fiction (1994)");
+  expect(asked).toEqual([
+    expect.stringContaining("/api/letterboxd/diary?user=filmfan_demo"),
+  ]);
 
   await page.getByRole("button", { name: "Refresh all" }).click();
-  await expect(panel(page)).not.toContainText("Upload a newer");
+  await expect.poll(() => asked.length).toBe(2);
+  await expect(rowTitles(page)).toHaveCount(9);
+
+  // Undo takes the top-ups back one at a time.
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await expect(rowTitles(page)).toHaveCount(8);
+  await page.keyboard.press("Control+Shift+z");
+  await expect(rowTitles(page)).toHaveCount(9);
+
+  // The menu offers both refreshes; the export's full refresh drops the film it lacks.
+  await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
+  await expect(
+    page.getByRole("button", { name: "Add new films from the RSS feed" }),
+  ).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await page
+    .getByRole("button", { name: "Refresh from an export ZIP…" })
+    .click();
+  await (await chooser).setFiles(zip(readFileSync(FIXTURE)));
+  await expect(rowTitles(page)).toHaveCount(8);
+  await expect(rowTitles(page).first()).toHaveText("Dune (2021)");
+  // The export's other files aren't Sources yet: the dialog offers them.
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+
+  // The settings show the member, and offer automatic refresh, off.
+  await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
+  await page.getByRole("button", { name: "Settings…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Letterboxd member: filmfan_demo");
+  await expect(
+    dialog.getByRole("checkbox", { name: "Refresh automatically" }),
+  ).not.toBeChecked();
+});
+
+test("refuses another member's export, and a failed top-up leaves the Pile alone", async ({
+  page,
+}) => {
+  await page.route("**/api/letterboxd/diary?*", (route) =>
+    route.fulfill({
+      status: 502,
+      json: { error: "Letterboxd didn't answer. Try again later." },
+    }),
+  );
+  const diary = await addDiary(page);
+
+  await page.getByRole("button", { name: "Refresh all" }).click();
+  await expect(
+    panel(page).getByRole("region", { name: diary, exact: true }),
+  ).toContainText("Letterboxd didn't answer.");
+  await expect(rowTitles(page)).toHaveCount(8);
 
   const files = unzipSync(readFileSync(FIXTURE));
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: `Refresh ${diary}` }).click();
+  await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
+  await page
+    .getByRole("button", { name: "Refresh from an export ZIP…" })
+    .click();
   await (
     await chooser
   ).setFiles(

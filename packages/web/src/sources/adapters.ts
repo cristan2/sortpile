@@ -30,6 +30,18 @@ export function needsUpload(source: Pick<Source, "kind">): boolean {
   return adapterFor(source.kind)?.upload === true;
 }
 
+/**
+ * What a fetch of a Source applies (§4.3): a top-up for a Source whose fetch holds only its latest
+ * entries, otherwise a full refresh.
+ */
+export function fetchOperation(
+  source: Pick<Source, "kind">,
+): "refreshSource" | "topUpSource" {
+  return adapterFor(source.kind)?.topUp === true
+    ? "topUpSource"
+    : "refreshSource";
+}
+
 /** Fetches a Source's rows with its kind's adapter. */
 export function fetchRows(source: Source): Promise<SourceRow[]> {
   const adapter = adapterFor(source.kind);

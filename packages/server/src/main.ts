@@ -13,6 +13,7 @@ import {
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
+import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
@@ -28,6 +29,7 @@ const app = createApp({
     createGenericProvider(),
   ],
   steam: createSteamSources(),
+  letterboxd: createLetterboxdSources(),
   // Another connection to the same cache file, typed for catalog matches under their `match:` keys.
   matchCache: new MetadataCache<CachedMatch>(),
   // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).

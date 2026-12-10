@@ -1,4 +1,4 @@
-// The Source operations of SPEC §4: refresh with the Orphan rule, and Source deletion.
+// The Source operations of SPEC §4: refresh with the Orphan rule, top-up, and Source deletion.
 import { typeOfUrl } from "../model/catalog.ts";
 import { metadataUrl } from "../model/item.ts";
 import type {
@@ -11,7 +11,8 @@ import type {
   Timestamp,
 } from "../model/types.ts";
 import {
-  contentKey,
+  identifiesByFilm,
+  identityKey,
   isValidRow,
   pileOrder,
   type SourceRow,
@@ -40,11 +41,16 @@ function contentOf(row: SourceRow): ItemContent {
 }
 
 /**
- * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery`, and the row's
- * preview, fetched at `now`. The row's preview belongs to the Target URL, so an Item whose Metadata URL
- * is another (a catalog entry's, a custom one) keeps the preview it has.
+ * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery`, its catalog
+ * entry when the Item has none yet (an exact match, §5.5.4), and the row's preview, fetched at `now`. The
+ * row's preview belongs to the Target URL, so an Item whose Metadata URL is another (a catalog entry's,
+ * a custom one) keeps the preview it has.
  */
-function withRowData(item: Item, row: SourceRow, now: Timestamp): Item {
+function withRowData(base: Item, row: SourceRow, now: Timestamp): Item {
+  const item: Item =
+    base.catalogEntry === undefined && row.catalogEntry !== undefined
+      ? { ...base, catalogEntry: { ...row.catalogEntry } }
+      : base;
   const preview =
     row.preview !== undefined && metadataUrl(item) === item.targetUrl
       ? { preview: { ...row.preview, fetchedAt: now } }
@@ -90,8 +96,40 @@ function release(
 }
 
 /**
+ * The Item with the row's content, when its Source tells Items apart by something else than it (the
+ * Letterboxd diary, by title and year, §6): an Item the feed added gets the export row's `boxd.it` URL.
+ * Otherwise the Item keeps its content, as its row's content has the same identity.
+ */
+function withRowContent(
+  source: Source,
+  item: Item,
+  content: ItemContent,
+): Item {
+  if (
+    !identifiesByFilm(source.kind) ||
+    content.targetUrl === undefined ||
+    content.targetUrl === item.targetUrl
+  )
+    return item;
+  return { ...omit(item, "text"), targetUrl: content.targetUrl };
+}
+
+/** The identity of `source`'s rows and Items (§4.3). */
+function identityOf(source: Source) {
+  return (thing: Parameters<typeof identityKey>[1]): string =>
+    identityKey(source.kind, thing);
+}
+
+/** An Item with its Source row's `catalogQuery`, as its identity reads it. */
+function identifiable(content: ItemContent, row: SourceRow) {
+  return row.catalogQuery === undefined
+    ? content
+    : { ...content, catalogQuery: row.catalogQuery };
+}
+
+/**
  * Refreshes a Source with the rows of a new fetch (§4.3), and returns the ids of the Items it created.
- * Rows are matched to the Source's Items by identity (`contentKey`); a row repeating an earlier one's
+ * Rows are matched to the Source's Items by identity (`identityKey`); a row repeating an earlier one's
  * identity is ignored. Matched Items keep their content and get their new rank, position,
  * `addedToSourceAt` and what else the row brings (`withRowData`); an Orphan of this Source that is delivered again is re-adopted (`orphansOf`);
  * other rows become new Items; the rest lose this Source, as `release` says, keeping their
@@ -103,12 +141,13 @@ export function refreshSource(
   rows: readonly SourceRow[],
 ): Id[] {
   const contents = rows.map(contentOf);
+  const keyOf = identityOf(source);
   const current = new Map<string, Item>();
   /** Items sharing an identity with an earlier one of the Pile: they go, as if no longer delivered. */
   const repeated: Item[] = [];
   for (const id of source.itemIds) {
     const item = tx.require("items", id);
-    const key = contentKey(item);
+    const key = keyOf(item);
     if (current.has(key)) repeated.push(item);
     else current.set(key, item);
   }
@@ -119,10 +158,10 @@ export function refreshSource(
   const itemIds: Id[] = [];
   const created: Id[] = [];
   contents.forEach((content, index) => {
-    const key = contentKey(content);
+    const row = rows[index] as SourceRow;
+    const key = keyOf(identifiable(content, row));
     if (seen.has(key)) return;
     seen.add(key);
-    const row = rows[index] as SourceRow;
     const origin: Origin = {
       sourceId: source.id,
       receivedIndex: itemIds.length,
@@ -135,12 +174,16 @@ export function refreshSource(
     let item: Item;
     const orphan =
       existing === undefined
-        ? (orphans ??= orphansOf(tx, source.id)).get(key)
+        ? (orphans ??= orphansOf(tx, source)).get(key)
         : undefined;
     if (orphan !== undefined) {
       // Re-adopted: back in the Pile and out of My pile, with its Cards as they are.
       item = withRowData(
-        { ...orphan, inMyPile: false, origins: [origin] },
+        withRowContent(
+          source,
+          { ...orphan, inMyPile: false, origins: [origin] },
+          content,
+        ),
         row,
         tx.now,
       );
@@ -155,13 +198,17 @@ export function refreshSource(
       created.push(item.id);
     } else {
       item = withRowData(
-        {
-          ...existing,
-          origins: [
-            ...existing.origins.filter((o) => o.sourceId !== source.id),
-            origin,
-          ],
-        },
+        withRowContent(
+          source,
+          {
+            ...existing,
+            origins: [
+              ...existing.origins.filter((o) => o.sourceId !== source.id),
+              origin,
+            ],
+          },
+          content,
+        ),
         row,
         tx.now,
       );
@@ -185,11 +232,86 @@ export function refreshSource(
 }
 
 /**
+ * Tops a Source up with the rows of a fetch that holds only its latest entries (§4.3, the Letterboxd
+ * diary's RSS feed, §6), and returns the ids of the Items it created. Rows the Pile already holds, by
+ * identity, are left as they are; an Orphan of this Source is re-adopted as `refreshSource` does; other
+ * rows become new Items. No Item is removed, and the Items already there keep their rank, so the Pile
+ * order only places the new ones among them. The Source is marked refreshed.
+ */
+export function topUpSource(
+  tx: Transaction,
+  source: Source,
+  rows: readonly SourceRow[],
+): Id[] {
+  const contents = rows.map(contentOf);
+  const keyOf = identityOf(source);
+  const held: Record<Id, Item> = {};
+  const seen = new Set<string>();
+  let nextIndex = 0;
+  for (const id of source.itemIds) {
+    const item = tx.require("items", id);
+    held[id] = item;
+    seen.add(keyOf(item));
+    const origin = item.origins.find((o) => o.sourceId === source.id);
+    if (origin !== undefined)
+      nextIndex = Math.max(nextIndex, origin.receivedIndex + 1);
+  }
+
+  let orphans: Map<string, Item> | undefined;
+  const itemIds = [...source.itemIds];
+  const created: Id[] = [];
+  contents.forEach((content, index) => {
+    const row = rows[index] as SourceRow;
+    const key = keyOf(identifiable(content, row));
+    if (seen.has(key)) return;
+    seen.add(key);
+    const origin: Origin = {
+      sourceId: source.id,
+      receivedIndex: nextIndex++,
+      ...(row.rank === undefined ? {} : { sourceRank: row.rank }),
+      ...(row.addedToSourceAt === undefined
+        ? {}
+        : { addedToSourceAt: row.addedToSourceAt }),
+    };
+    const orphan = (orphans ??= orphansOf(tx, source)).get(key);
+    let item: Item;
+    if (orphan !== undefined) {
+      // Re-adopted: back in the Pile and out of My pile, with its Cards and its content as they are.
+      item = withRowData(
+        { ...orphan, inMyPile: false, origins: [origin] },
+        row,
+        tx.now,
+      );
+      tx.update("items", item);
+    } else {
+      item = withRowData(
+        newSourceItem(tx, source, content, origin),
+        row,
+        tx.now,
+      );
+      tx.put("items", item);
+      created.push(item.id);
+    }
+    held[item.id] = item;
+    itemIds.push(item.id);
+  });
+
+  tx.update("sources", {
+    ...omit(source, "lastError"),
+    itemIds: pileOrder({ id: source.id, itemIds }, held).map((i) => i.id),
+    lastRefreshedAt: tx.now,
+  });
+  return created;
+}
+
+/**
  * This Source's Orphans by identity: Items in My pile with no origin whose `originalSourceId` is the
  * Source. Of several with one identity, the oldest. A refresh re-adopts them rather than adding the
  * Item again (§4.3).
  */
-function orphansOf(tx: Transaction, sourceId: Id): Map<string, Item> {
+function orphansOf(tx: Transaction, source: Source): Map<string, Item> {
+  const sourceId = source.id;
+  const keyOf = identityOf(source);
   const found = new Map<string, Item>();
   const candidates = tx
     .all("items")
@@ -201,7 +323,7 @@ function orphansOf(tx: Transaction, sourceId: Id): Map<string, Item> {
     )
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
   for (const item of candidates) {
-    const key = contentKey(item);
+    const key = keyOf(item);
     if (!found.has(key)) found.set(key, item);
   }
   return found;

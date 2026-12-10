@@ -26,6 +26,7 @@ import {
   TOKEN_REFUSED,
 } from "./providers/tmdb/client.ts";
 import { PROVIDER_LIMITS, ProviderQueues } from "./queue.ts";
+import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const TOKEN = "test-token-not-real";
@@ -138,6 +139,9 @@ function app(s: CatalogServices) {
     steam: createSteamSources({
       fetch: () => Promise.reject(new Error("offline")),
       env: {},
+    }),
+    letterboxd: createLetterboxdSources({
+      fetch: () => Promise.reject(new Error("offline")),
     }),
   });
 }

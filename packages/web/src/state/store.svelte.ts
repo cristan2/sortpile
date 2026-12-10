@@ -13,7 +13,7 @@ import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
-import { fetchRows, needsUpload } from "../sources/adapters.ts";
+import { fetchOperation, fetchRows, needsUpload } from "../sources/adapters.ts";
 import {
   readExport,
   type LetterboxdExport,
@@ -120,9 +120,12 @@ export class AppStore {
     return this.#catalog.load();
   }
 
-  /** Fetches a Source again and applies what changed (§4.3). */
+  /**
+   * Fetches a Source again and applies what changed (§4.3): a full refresh, or a top-up for a Source
+   * whose fetch holds only its latest entries (the Letterboxd diary's RSS feed).
+   */
   refreshSource(sourceId: Id): Promise<void> {
-    return this.#session.refresh(sourceId, fetchRows);
+    return this.#session.refresh(sourceId, fetchRows, fetchOperation);
   }
 
   /** "Refresh all" (§4.4): every Source at once, except those that need a file. */

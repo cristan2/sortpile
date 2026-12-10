@@ -9,6 +9,7 @@ import { createApp } from "../app.ts";
 import { MetadataCache } from "../cache.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
+import { createLetterboxdSources } from "./letterboxd.ts";
 import {
   createSteamSources,
   MAX_PROFILE_LENGTH,
@@ -328,6 +329,7 @@ describe("the Steam endpoints", () => {
       queues: new ProviderQueues(),
       providers: [],
       steam: createSteamSources({ fetch: fetchFn, env }),
+      letterboxd: createLetterboxdSources({ fetch: fetchFn }),
       matchCache,
       tmdb: createTmdbClient({
         env: {},
