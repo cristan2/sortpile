@@ -78,6 +78,28 @@ export function pileOrder(
   return entries.map((entry) => entry.item);
 }
 
+/** Whether a Pile other than this Source's holds the Item too: My pile, or another Source's. */
+function inAnotherPile(item: Item, sourceId: Id): boolean {
+  return (
+    item.inMyPile || item.origins.some((origin) => origin.sourceId !== sourceId)
+  );
+}
+
+/**
+ * How many of a Source's Items another Pile holds too (My pile, or another Source's after a merge): what
+ * "apply import options to all Items" also changes there (§5.5.3), since an Item is shared.
+ */
+export function itemsInOtherPiles(state: State, sourceId: Id): number {
+  const source = state.sources[sourceId];
+  if (source === undefined) return 0;
+  let count = 0;
+  for (const id of source.itemIds) {
+    const item = state.items[id];
+    if (item !== undefined && inAnotherPile(item, sourceId)) count++;
+  }
+  return count;
+}
+
 /**
  * How many Cards deleting a Source with **Delete Cards** removes (§4.5): those of its Items that no
  * other Pile holds, which would otherwise become Orphans.
@@ -88,12 +110,7 @@ export function cardsOnlyFromSource(state: State, sourceId: Id): number {
   const leaving = new Set<Id>();
   for (const id of source.itemIds) {
     const item = state.items[id];
-    if (
-      item !== undefined &&
-      !item.inMyPile &&
-      item.origins.every((origin) => origin.sourceId === sourceId)
-    )
-      leaving.add(id);
+    if (item !== undefined && !inAnotherPile(item, sourceId)) leaving.add(id);
   }
   if (leaving.size === 0) return 0;
   let count = 0;

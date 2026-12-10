@@ -622,6 +622,154 @@ describe("Items", () => {
     expect(text.manualPreview).toEqual({ title: "Mine" });
   });
 
+  it("editItem sets and clears the Type", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://example.com/arrival",
+    }) as [Id];
+    const film = run(f.get(), { kind: "editItem", itemId: item, type: "film" });
+    expect(film.state.items[item]!.type).toBe("film");
+    const cleared = run(film.state, {
+      kind: "editItem",
+      itemId: item,
+      type: null,
+    });
+    expect("type" in cleared.state.items[item]!).toBe(false);
+    expect(
+      apply(cleared.state, { kind: "editItem", itemId: item, type: null }, ctx)
+        .changed,
+    ).toBe(false);
+  });
+
+  it("editItem changes the metadata mode, and a new Metadata URL drops the old preview", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://boxd.it/arrival",
+    }) as [Id];
+    const tmdb = "https://www.themoviedb.org/movie/329865";
+    const withEntry: State = {
+      ...f.get(),
+      items: {
+        ...f.get().items,
+        [item]: {
+          ...f.get().items[item]!,
+          preview: {
+            title: "Arrival (2016)",
+            site: "Letterboxd",
+            fetchedAt: 1,
+          },
+          catalogEntry: { catalog: "tmdb", id: "329865", url: tmdb },
+        },
+      },
+    };
+    const catalog = run(withEntry, {
+      kind: "editItem",
+      itemId: item,
+      metadataMode: "catalog",
+    }).state.items[item]!;
+    expect(catalog.metadataMode).toBe("catalog");
+    expect(metadataUrl(catalog)).toBe(tmdb);
+    expect(catalog.preview).toBeUndefined();
+
+    const tmdbPreview = { title: "Arrival", site: "TMDB", fetchedAt: 2 };
+    const fetched: State = {
+      ...withEntry,
+      items: {
+        ...withEntry.items,
+        [item]: { ...catalog, preview: tmdbPreview },
+      },
+    };
+    const target = run(fetched, {
+      kind: "editItem",
+      itemId: item,
+      metadataMode: "target",
+    });
+    expect(target.state.items[item]!.metadataMode).toBe("target");
+    expect(target.state.items[item]!.preview).toBeUndefined();
+    // Undo puts the preview of the old Metadata URL back.
+    expect(
+      apply(target.state, target.inverse, ctx).state.items[item]!.preview,
+    ).toEqual(tmdbPreview);
+  });
+
+  it("editItem keeps the preview when the mode doesn't move the Metadata URL", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://example.com/x",
+    }) as [Id];
+    const preview = { title: "X", site: "example.com", fetchedAt: 1 };
+    const state: State = {
+      ...f.get(),
+      items: {
+        ...f.get().items,
+        [item]: { ...f.get().items[item]!, preview },
+      },
+    };
+    // No catalog entry yet: catalog mode falls back to the Target URL.
+    const catalog = run(state, {
+      kind: "editItem",
+      itemId: item,
+      metadataMode: "catalog",
+    }).state.items[item]!;
+    expect(catalog).toMatchObject({ metadataMode: "catalog", preview });
+  });
+
+  it("editItem changes the content, Type and mode together, the mode last", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "Arrival" }) as [
+      Id,
+    ];
+    const edited = run(f.get(), {
+      kind: "editItem",
+      itemId: item,
+      targetUrl: "https://boxd.it/arrival",
+      type: "film",
+      metadataMode: "catalog",
+    }).state.items[item]!;
+    expect(edited).toMatchObject({
+      targetUrl: "https://boxd.it/arrival",
+      type: "film",
+      metadataMode: "catalog",
+    });
+  });
+
+  it("editItem refuses a metadata mode a Plain-text Item or a missing custom URL can't take", () => {
+    const f = fixture();
+    const [text, url] = f.step({
+      kind: "addItemsFromLines",
+      text: "Hades\nhttps://example.com/x",
+    }) as [Id, Id];
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "editItem", itemId: text, metadataMode: "catalog" },
+          ctx,
+        ),
+      "invalid",
+    );
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          { kind: "editItem", itemId: url, metadataMode: "custom" },
+          ctx,
+        ),
+      "invalid",
+    );
+    // A Plain-text Item may be told `target`, which it already is.
+    expect(
+      apply(
+        f.get(),
+        { kind: "editItem", itemId: text, metadataMode: "target" },
+        ctx,
+      ).changed,
+    ).toBe(false);
+  });
+
   it("editItem refuses a Target URL that is not http(s)", () => {
     const f = fixture();
     const [item] = f.step({ kind: "addItemsFromLines", text: "a" }) as [Id];

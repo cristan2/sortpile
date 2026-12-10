@@ -9,6 +9,7 @@
     type SourceKind,
   } from "@sortpile/core";
   import { reasonOf } from "../errors.ts";
+  import { typeLabels } from "../names.ts";
   import type { SourceAdapter } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
   import {
@@ -50,16 +51,6 @@
   /** The Letterboxd export picked, and the paths of its files ticked. */
   let letterboxd: LetterboxdExport | null = $state.raw(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
-
-  /** The Type select's names. */
-  const typeLabels: Record<ItemType | "mixed", string> = {
-    game: "Game",
-    film: "Film",
-    book: "Book",
-    product: "Product",
-    other: "Other",
-    mixed: "Mixed (from each URL)",
-  };
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),

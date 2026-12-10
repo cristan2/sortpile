@@ -27,7 +27,8 @@ import type {
   RestorePatch,
   SourceOptions,
 } from "./operation.ts";
-import { deleteSource, refreshSource } from "./sources.ts";
+import { withMetadataMode, withType } from "./itemOptions.ts";
+import { applyImportOptions, deleteSource, refreshSource } from "./sources.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -245,7 +246,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
           "An Item has text or a Target URL, not both.",
         );
       }
-      let content: ItemContent;
+      let content: ItemContent | undefined;
       if (op.text !== undefined) content = { text: op.text };
       else if (op.targetUrl !== undefined) {
         if (!isUrl(op.targetUrl)) {
@@ -255,8 +256,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
           );
         }
         content = { targetUrl: op.targetUrl };
-      } else return;
-      tx.update("items", withContent(item, content));
+      }
+      let next = content === undefined ? item : withContent(item, content);
+      if (op.type !== undefined) next = withType(next, op.type ?? undefined);
+      if (op.metadataMode !== undefined)
+        next = withMetadataMode(next, op.metadataMode);
+      tx.update("items", next);
       return;
     }
     case "deleteItem": {
@@ -303,6 +308,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         "sources",
         withOptions(tx.require("sources", op.sourceId), op.options),
       );
+      return;
+    }
+    case "applyImportOptions": {
+      applyImportOptions(tx, tx.require("sources", op.sourceId));
       return;
     }
     case "deleteSource": {
