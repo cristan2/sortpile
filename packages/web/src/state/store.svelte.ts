@@ -18,10 +18,7 @@ import {
   readExport,
   type LetterboxdExport,
 } from "../sources/letterboxd/export.ts";
-import {
-  newChoices,
-  planExportRefresh,
-} from "../sources/letterboxd/refresh.ts";
+import { planExportRefresh } from "../sources/letterboxd/refresh.ts";
 import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
