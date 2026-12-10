@@ -8,6 +8,7 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
+  LETTERBOXD_DIARY_PATH,
   STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
@@ -27,7 +28,9 @@ import {
   parsePreviewsRequest,
   type PreviewServices,
 } from "./previews.ts";
-import { SteamSourceError, type SteamSources } from "./sources/steam.ts";
+import { SourceError } from "./sources/errors.ts";
+import type { LetterboxdSources } from "./sources/letterboxd.ts";
+import type { SteamSources } from "./sources/steam.ts";
 
 /** Where the built web app is, relative to the working directory (the repository root). */
 export const WEB_DIST = "packages/web/dist";
@@ -59,6 +62,7 @@ export const MAX_CATALOG_BODY_BYTES =
 
 export interface AppServices extends PreviewServices, CatalogServices {
   readonly steam: SteamSources;
+  readonly letterboxd: LetterboxdSources;
 }
 
 /** Answers a Source endpoint: its result, or its failure's message with the failure's status. */
@@ -66,7 +70,7 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
   try {
     return c.json(await work());
   } catch (error) {
-    if (error instanceof SteamSourceError)
+    if (error instanceof SourceError)
       return c.json<ApiErrorResponse>({ error: error.message }, error.status);
     throw error;
   }
@@ -130,6 +134,13 @@ export function createApp(services: AppServices): Hono {
   app.get(STEAM_LIBRARY_PATH, (c) =>
     answer(c, () => services.steam.library(c.req.query("steamId") ?? "")),
   );
+  app.get(LETTERBOXD_DIARY_PATH, (c) => {
+    // User data: no cache keeps it, neither the server's (ADR 0002) nor a browser's or a proxy's.
+    c.header("cache-control", "no-store");
+    return answer(c, () =>
+      services.letterboxd.diary(c.req.query("user") ?? ""),
+    );
+  });
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
   app.use("/*", serveStatic({ root: WEB_DIST }));

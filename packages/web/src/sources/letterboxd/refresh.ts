@@ -15,7 +15,10 @@ const letterboxdKinds: ReadonlySet<SourceKind> = new Set([
   "letterboxd-diary",
 ]);
 
-/** Whether a Source comes from a Letterboxd export, so it refreshes only from an uploaded ZIP. */
+/**
+ * Whether a Source comes from a Letterboxd export, so an uploaded ZIP refreshes it in full: the only
+ * refresh of a watchlist or list, and the diary's besides its RSS top-up (§4.3, §4.4).
+ */
 export function isLetterboxdSource(source: Pick<Source, "kind">): boolean {
   return letterboxdKinds.has(source.kind);
 }

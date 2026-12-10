@@ -226,6 +226,18 @@ describe("Session refresh", () => {
     expect(texts(session, sourceId)).toEqual(["a", "b"]);
   });
 
+  it("tops the Pile up instead when the Source's fetch holds only its latest entries", async () => {
+    const { session, sourceId } = await withSource();
+    await session.refresh(
+      sourceId,
+      () => Promise.resolve([{ text: "c" }]),
+      () => "topUpSource",
+    );
+    expect(texts(session, sourceId)).toEqual(["a", "b", "c"]);
+    session.undo();
+    expect(texts(session, sourceId)).toEqual(["a", "b"]);
+  });
+
   it("stores a failed fetch's message on the Source, outside the history, and keeps the Pile", async () => {
     const { session, sourceId, reload } = await withSource();
     await session.refresh(sourceId, () =>

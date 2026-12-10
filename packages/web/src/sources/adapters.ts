@@ -1,5 +1,5 @@
 import type { Source, SourceKind, SourceRow } from "@sortpile/core";
-import type { SourceAdapter } from "./adapter.ts";
+import type { FetchOperation, SourceAdapter } from "./adapter.ts";
 import { fakeAdapter } from "./fake.ts";
 import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
@@ -28,6 +28,16 @@ export function adapterFor(kind: SourceKind): SourceAdapter | undefined {
 /** Whether a Source refreshes only from an uploaded file, so "Refresh all" and automatic refresh skip it. */
 export function needsUpload(source: Pick<Source, "kind">): boolean {
   return adapterFor(source.kind)?.upload === true;
+}
+
+/**
+ * What a fetch of a Source applies (§4.3): a top-up for a Source whose fetch holds only its latest
+ * entries, otherwise a full refresh.
+ */
+export function fetchOperation(source: Pick<Source, "kind">): FetchOperation {
+  return adapterFor(source.kind)?.topUp === true
+    ? "topUpSource"
+    : "refreshSource";
 }
 
 /** Fetches a Source's rows with its kind's adapter. */

@@ -95,6 +95,15 @@ export type Operation =
       readonly rows: readonly SourceRow[];
     }
   | {
+      /**
+       * Adds what a fetch of a Source's latest entries holds and the Pile lacks (§4.3's top-up), undone
+       * as one: the Letterboxd diary's RSS feed (§6). Never removes or reranks an Item.
+       */
+      readonly kind: "topUpSource";
+      readonly sourceId: Id;
+      readonly rows: readonly SourceRow[];
+    }
+  | {
       readonly kind: "renameSource";
       readonly sourceId: Id;
       readonly name: string;

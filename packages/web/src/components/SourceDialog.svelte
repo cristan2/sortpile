@@ -19,7 +19,10 @@
     type LetterboxdChoice,
     type LetterboxdExport,
   } from "../sources/letterboxd/export.ts";
-  import { newChoices } from "../sources/letterboxd/refresh.ts";
+  import {
+    isLetterboxdSource,
+    newChoices,
+  } from "../sources/letterboxd/refresh.ts";
   import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
   import { getStore } from "../state/store.svelte.ts";
 
@@ -30,7 +33,9 @@
    * Source, filled. Saving settings doesn't fetch: the Pile's refresh button does.
    *
    * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
-   * diary and any of its lists, each of which becomes its own Source, named for them, in one step.
+   * diary and any of its lists, each of which becomes its own Source, named for them, in one step. The
+   * settings of a Letterboxd Source show its member's username, which an uploaded export must match
+   * and the diary's RSS feed is read for.
    */
   const store = getStore();
 
@@ -296,6 +301,13 @@
         {/each}
       </select>
     </label>
+    {#if editing !== null && isLetterboxdSource(editing)}
+      <p class="hint">
+        Letterboxd member: <strong>
+          {editing.config[LETTERBOXD_CONFIG.username] ?? "unknown"}
+        </strong>
+      </p>
+    {/if}
     {#each adapter?.fields ?? [] as field (field.key)}
       <label>
         {field.label}

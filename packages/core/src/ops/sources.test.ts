@@ -728,3 +728,238 @@ describe("pileOrder and contentKey", () => {
     );
   });
 });
+
+describe("the Letterboxd diary: top-up and identity by title and year", () => {
+  /** A ZIP row: a `boxd.it` link, the film's title and year, and a rank from its watched date. */
+  const zipRow = (code: string, title: string, year: number, rank?: number) =>
+    ({
+      targetUrl: `https://boxd.it/${code}`,
+      catalogQuery: { title, year },
+      preview: { title: `${title} (${year})`, site: "Letterboxd" },
+      ...(rank === undefined ? {} : { rank }),
+    }) satisfies SourceRow;
+  /** A feed row: a `letterboxd.com/film/` link, and the film's TMDB entry. */
+  const feedRow = (slug: string, title: string, year: number, rank: number) =>
+    ({
+      targetUrl: `https://letterboxd.com/film/${slug}/`,
+      catalogQuery: { title, year },
+      catalogEntry: {
+        catalog: "tmdb",
+        id: String(year),
+        url: `https://www.themoviedb.org/movie/${year}`,
+      },
+      preview: { title: `${title} (${year})`, site: "Letterboxd" },
+      rank,
+    }) satisfies SourceRow;
+
+  /** A Board with one List, and a diary Source delivering Hot Fuzz and Arrival from a ZIP. */
+  function diary() {
+    let state = emptyState();
+    const step = (op: Operation) => {
+      const result = apply(state, op, ctx);
+      state = result.state;
+      return result.createdIds;
+    };
+    const [board] = step({ kind: "createBoard", name: "B" }) as [Id];
+    const [list] = step({ kind: "addList", boardId: board, title: "L" }) as [
+      Id,
+    ];
+    const [sourceId] = step({
+      kind: "addSource",
+      source: {
+        kind: "letterboxd-diary",
+        name: "Diary",
+        config: {},
+        type: "film",
+        useSharedMetadata: true,
+      },
+      rows: [
+        zipRow("aa", "Arrival", 2016, -20),
+        zipRow("hf", "Hot Fuzz", 2007, -10),
+      ],
+    }) as [Id];
+    return { state: () => state, step, list, sourceId };
+  }
+  const titles = (state: State, sourceId: Id) =>
+    state.sources[sourceId]!.itemIds.map(
+      (id) => state.items[id]!.catalogQuery?.title,
+    );
+
+  it("adds a new film among the Items by rank, with its catalog entry", () => {
+    const { state, sourceId } = diary();
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [feedRow("dune-2021", "Dune", 2021, -30)],
+    });
+    expect(titles(result.state, sourceId)).toEqual([
+      "Dune",
+      "Arrival",
+      "Hot Fuzz",
+    ]);
+    const [dune] = result.createdIds as [Id];
+    expect(result.state.items[dune]).toMatchObject({
+      targetUrl: "https://letterboxd.com/film/dune-2021/",
+      type: "film",
+      metadataMode: "catalog",
+      catalogEntry: { catalog: "tmdb", id: "2021" },
+      catalogQuery: { title: "Dune", year: 2021 },
+      origins: [{ sourceId, sourceRank: -30, receivedIndex: 2 }],
+    });
+    expect(result.state.sources[sourceId]!.lastRefreshedAt).toBe(
+      result.state.items[dune]!.createdAt,
+    );
+  });
+
+  it("keeps a film already in the Pile as it is, paired with its ZIP row by title and year", () => {
+    const { state, sourceId } = diary();
+    const before = state().sources[sourceId]!.itemIds.map(
+      (id) => state().items[id]!,
+    );
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      // A rewatch: a newer date than the ZIP's, and the title escaped as the feed escapes it.
+      rows: [feedRow("hot-fuzz", "Hot&#32;Fuzz", 2007, -40)],
+    });
+    expect(result.createdIds).toEqual([]);
+    expect(
+      result.state.sources[sourceId]!.itemIds.map(
+        (id) => result.state.items[id],
+      ),
+    ).toEqual(before);
+  });
+
+  it("keeps films missing from the feed, and never reranks", () => {
+    const { state, sourceId } = diary();
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [],
+    });
+    expect(titles(result.state, sourceId)).toEqual(["Arrival", "Hot Fuzz"]);
+  });
+
+  it("pairs titles that differ only in Unicode normalization, but not in case or year", () => {
+    const { state, sourceId } = diary();
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [
+        feedRow("arrival-2016", "Arrival".normalize("NFD"), 2016, -1),
+        feedRow("hot-fuzz-lower", "hot fuzz", 2007, -2),
+        feedRow("arrival-1996", "Arrival", 1996, -3),
+      ],
+    });
+    // The NFD "Arrival" paired with the ZIP's; the others are new, ranked after the ZIP's films.
+    expect(titles(result.state, sourceId)).toEqual([
+      "Arrival",
+      "Hot Fuzz",
+      "Arrival",
+      "hot fuzz",
+    ]);
+    expect(result.createdIds).toHaveLength(2);
+  });
+
+  it("keeps the feed's Item and its Cards on a ZIP refresh, giving it the row's boxd.it URL", () => {
+    const { state, step, list, sourceId } = diary();
+    const [dune] = step({
+      kind: "topUpSource",
+      sourceId,
+      rows: [feedRow("dune-2021", "Dune", 2021, -30)],
+    }) as [Id];
+    step({ kind: "placeItem", itemId: dune, listId: list, index: 0 });
+    const cards = state().lists[list]!.cardIds;
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        zipRow("du", "Dune", 2021, -30),
+        zipRow("aa", "Arrival", 2016, -20),
+        zipRow("hf", "Hot Fuzz", 2007, -10),
+      ],
+    });
+    expect(result.createdIds).toEqual([]);
+    expect(result.state.items[dune]).toMatchObject({
+      targetUrl: "https://boxd.it/du",
+      catalogEntry: { catalog: "tmdb", id: "2021" },
+      inMyPile: false,
+    });
+    expect(result.state.lists[list]!.cardIds).toEqual(cards);
+    expect(titles(result.state, sourceId)).toEqual([
+      "Dune",
+      "Arrival",
+      "Hot Fuzz",
+    ]);
+  });
+
+  it("re-adopts an Orphan of the Source, Cards and all", () => {
+    const { state, step, list, sourceId } = diary();
+    const arrival = state().sources[sourceId]!.itemIds[0] as Id;
+    step({ kind: "placeItem", itemId: arrival, listId: list, index: 0 });
+    step({
+      kind: "refreshSource",
+      sourceId,
+      rows: [zipRow("hf", "Hot Fuzz", 2007, -10)],
+    });
+    expect(state().items[arrival]!.inMyPile).toBe(true);
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [feedRow("arrival-2016", "Arrival", 2016, -20)],
+    });
+    expect(result.createdIds).toEqual([]);
+    expect(result.state.items[arrival]).toMatchObject({
+      inMyPile: false,
+      targetUrl: "https://boxd.it/aa",
+      origins: [{ sourceId, sourceRank: -20 }],
+      catalogEntry: { catalog: "tmdb", id: "2016" },
+    });
+    expect(titles(result.state, sourceId)).toEqual(["Arrival", "Hot Fuzz"]);
+    expect(result.state.lists[list]!.cardIds).toHaveLength(1);
+  });
+
+  it("is undone in one step", () => {
+    const { state, sourceId } = diary();
+    const history = new History(state(), ctx);
+    const before = history.state;
+    history.do({
+      kind: "topUpSource",
+      sourceId,
+      rows: [
+        feedRow("dune-2021", "Dune", 2021, -30),
+        feedRow("blade-runner-2049", "Blade Runner 2049", 2017, -25),
+      ],
+    });
+    expect(titles(history.state, sourceId)).toHaveLength(4);
+    history.undo();
+    expect(history.state).toEqual(before);
+    history.redo();
+    expect(titles(history.state, sourceId)).toEqual([
+      "Dune",
+      "Blade Runner 2049",
+      "Arrival",
+      "Hot Fuzz",
+    ]);
+  });
+
+  it("still tells other Sources' Items apart by URL", () => {
+    const { state, sourceId } = fixture([
+      {
+        targetUrl: "https://example.com/a",
+        catalogQuery: { title: "A", year: 1 },
+      },
+    ]);
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [
+        {
+          targetUrl: "https://example.com/b",
+          catalogQuery: { title: "A", year: 1 },
+        },
+      ],
+    });
+    expect(pile(result.state, sourceId)).toEqual(["a", "b"]);
+  });
+});

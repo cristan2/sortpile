@@ -1,8 +1,19 @@
 // The Letterboxd Sources (§6): `letterboxd-zip` (the watchlist and lists) and `letterboxd-diary`, both
-// read from the export ZIP in the browser. Their Pile refreshes only from an uploaded ZIP (§4.4).
-import type { Source, SourceKind } from "@sortpile/core";
+// read from the export ZIP in the browser. A watchlist or list refreshes only from an uploaded ZIP
+// (§4.4); the diary also tops up from the member's RSS feed, through the server (§4.3).
+import {
+  LETTERBOXD_DIARY_PATH,
+  type LetterboxdDiaryResponse,
+  type Source,
+  type SourceKind,
+} from "@sortpile/core";
 import type { SourceAdapter } from "./adapter.ts";
-import { letterboxdSourceName } from "./letterboxd/export.ts";
+import {
+  LETTERBOXD_CONFIG,
+  letterboxdSourceName,
+} from "./letterboxd/export.ts";
+import { feedRows } from "./letterboxd/feed.ts";
+import { getJson } from "./steamProfile.ts";
 
 /** Why a Letterboxd Source can't be fetched: its rows come only from an uploaded export. */
 export const NEEDS_UPLOAD =
@@ -28,8 +39,31 @@ export const letterboxdZipAdapter = letterboxdAdapter(
   "Letterboxd export (ZIP)",
 );
 
-/** Added by the same dialog as `letterboxdZipAdapter`, never chosen on its own. */
-export const letterboxdDiaryAdapter = letterboxdAdapter(
-  "letterboxd-diary",
-  "Letterboxd diary",
-);
+/**
+ * The diary (§6). Added by the same dialog as `letterboxdZipAdapter`, never chosen on its own. Its fetch
+ * reads the member's RSS feed, which holds only the latest entries, so it tops the Pile up; an uploaded
+ * ZIP still refreshes it in full. `fetchFn` is replaceable in tests.
+ */
+export function createLetterboxdDiaryAdapter(
+  fetchFn: typeof fetch = (...args) => fetch(...args),
+): SourceAdapter {
+  return {
+    ...letterboxdAdapter("letterboxd-diary", "Letterboxd diary"),
+    upload: false,
+    topUp: true,
+    async fetch(config) {
+      const user = config[LETTERBOXD_CONFIG.username] ?? "";
+      return feedRows(
+        (
+          await getJson<LetterboxdDiaryResponse>(
+            fetchFn,
+            LETTERBOXD_DIARY_PATH,
+            { user },
+          )
+        ).items,
+      );
+    },
+  };
+}
+
+export const letterboxdDiaryAdapter = createLetterboxdDiaryAdapter();

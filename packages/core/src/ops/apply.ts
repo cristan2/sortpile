@@ -28,7 +28,12 @@ import type {
   SourceOptions,
 } from "./operation.ts";
 import { withMetadataMode, withType } from "./itemOptions.ts";
-import { applyImportOptions, deleteSource, refreshSource } from "./sources.ts";
+import {
+  applyImportOptions,
+  deleteSource,
+  refreshSource,
+  topUpSource,
+} from "./sources.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -292,6 +297,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "refreshSource": {
       created.push(
         ...refreshSource(tx, tx.require("sources", op.sourceId), op.rows),
+      );
+      return;
+    }
+    case "topUpSource": {
+      created.push(
+        ...topUpSource(tx, tx.require("sources", op.sourceId), op.rows),
       );
       return;
     }

@@ -15,6 +15,9 @@ export interface SourceField {
  * `fetch` rejects with an `Error` whose message the Pile header shows as is (§4.7): it says what went
  * wrong and what to do.
  */
+/** The operation a fetch of a Source applies (§4.3): a full refresh, or a top-up. */
+export type FetchOperation = "refreshSource" | "topUpSource";
+
 export interface SourceAdapter {
   readonly kind: SourceKind;
   /** The kind as the Add Source dialog names it. */
@@ -32,6 +35,11 @@ export interface SourceAdapter {
    * uploaded, so "Refresh all" and automatic refresh skip it, and `fetch` only rejects.
    */
   readonly upload?: boolean;
+  /**
+   * Set when `fetch` gives only the Source's latest entries (the Letterboxd diary's RSS feed, §6): a
+   * fetch then tops the Pile up (§4.3), adding what it lacks and removing nothing.
+   */
+  readonly topUp?: boolean;
   /** The name the dialog suggests for a Source with this config. */
   defaultName(config: Source["config"]): string;
   /**

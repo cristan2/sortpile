@@ -6,6 +6,7 @@ import type { CachedMatch } from "./catalog.ts";
 import type { Provider } from "./providers/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
+import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const caches: MetadataCache<unknown>[] = [];
@@ -33,6 +34,9 @@ function app() {
     steam: createSteamSources({
       fetch: () => Promise.reject(new Error("offline")),
       env: {},
+    }),
+    letterboxd: createLetterboxdSources({
+      fetch: () => Promise.reject(new Error("offline")),
     }),
     matchCache,
     tmdb: createTmdbClient({
