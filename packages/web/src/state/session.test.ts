@@ -7,7 +7,7 @@ import {
   type Storage,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
-import { Session } from "./session.ts";
+import { Session, type FileRefresh } from "./session.ts";
 
 const ctx = (): Context => ({ newId: sequentialIds(), now: () => 1 });
 
@@ -242,6 +242,51 @@ describe("Session refresh", () => {
     session.redo();
     await session.refresh(sourceId, () => Promise.resolve([{ text: "a" }]));
     expect(session.state.sources[sourceId]!.lastError).toBeUndefined();
+  });
+
+  it("applies an uploaded file's refreshes as one undoable step, and the errors of the Sources it lacks", async () => {
+    const { session, sourceId, reload } = await withSource();
+    const otherId = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "T", config: {} },
+      rows: [{ text: "x" }],
+    })!.createdIds[0] as Id;
+    const missingId = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "U", config: {} },
+      rows: [{ text: "m" }],
+    })!.createdIds[0] as Id;
+    let finish: () => void = () => {};
+    const read = vi.fn(
+      () =>
+        new Promise<FileRefresh>(
+          (resolve) =>
+            (finish = () =>
+              resolve({
+                refreshes: [
+                  { sourceId, rows: [{ text: "c" }] },
+                  { sourceId: otherId, rows: [{ text: "y" }] },
+                ],
+                errors: [{ sourceId: missingId, message: "No such file." }],
+              })),
+        ),
+    );
+    const running = session.refreshFromFile(sourceId, read);
+    expect(session.refreshing.has(sourceId)).toBe(true);
+    // A second upload to the same Pile while one is read is ignored.
+    await session.refreshFromFile(sourceId, read);
+    finish();
+    await running;
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(session.refreshing.size).toBe(0);
+    expect(texts(session, sourceId)).toEqual(["c"]);
+    expect(texts(session, otherId)).toEqual(["y"]);
+    expect(texts(session, missingId)).toEqual(["m"]);
+    expect(session.state.sources[missingId]!.lastError).toBe("No such file.");
+    expect(await reload()).toEqual(session.state);
+    session.undo();
+    expect(texts(session, sourceId)).toEqual(["a", "b"]);
+    expect(texts(session, otherId)).toEqual(["x"]);
   });
 
   it("does nothing for a Source deleted while its fetch ran", async () => {

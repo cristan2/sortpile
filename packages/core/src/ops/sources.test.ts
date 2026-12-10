@@ -389,7 +389,7 @@ describe("refreshSource", () => {
     expect(pile(history.state, sourceId)).toEqual(["c", "z"]);
   });
 
-  it("stores a row's preview, fetched at the import, and its catalogQuery, and updates both", () => {
+  it("stores a row's preview, fetched at the refresh that delivers it, and its catalogQuery, and updates both", () => {
     const row = (title: string, year: number): SourceRow => ({
       targetUrl: "https://boxd.it/1Rk2",
       preview: { title: `${title} (${year})`, site: "Letterboxd" },

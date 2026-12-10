@@ -25,6 +25,12 @@ import {
 } from "../previews/items.ts";
 import { dropOperation } from "./drops.ts";
 
+/** What a file uploaded to refresh Sources does: the Sources it refreshes with their rows, and the Sources it can't refresh, with why. */
+export interface FileRefresh {
+  readonly refreshes: readonly { sourceId: Id; rows: readonly SourceRow[] }[];
+  readonly errors: readonly { sourceId: Id; message: string }[];
+}
+
 /**
  * The running app's data: the State in a `History`, written through to `Storage` after every change
  * (§9, §11.1). It has no Svelte in it, so it is tested without a browser; `AppStore` makes it reactive.
@@ -140,14 +146,33 @@ export class Session {
   }
 
   /**
-   * Applies rows that came from a file rather than a fetch (a Letterboxd export, §4.4): every Source's
-   * `refreshSource` as one operation, undone in one step, then the messages of the Sources the file
-   * couldn't refresh, which keep their Pile (§4.7).
+   * Refreshes from a file the user uploaded to the Pile of `sourceId` (a Letterboxd export, §4.4).
+   * `read` reads the file and says what it does, once the State it reads is current; the Source counts
+   * as refreshing meanwhile, and a second upload to it is ignored, as a second fetch is. Then every
+   * Source's `refreshSource` is applied as one operation, undone in one step, and the Sources the file
+   * couldn't refresh get their messages and keep their Pile (§4.7).
    */
-  applyRefreshes(
-    refreshes: readonly { sourceId: Id; rows: readonly SourceRow[] }[],
-    errors: readonly { sourceId: Id; message: string }[],
-  ): void {
+  async refreshFromFile(
+    sourceId: Id,
+    read: () => Promise<FileRefresh>,
+  ): Promise<void> {
+    if (
+      this.#restoring ||
+      this.state.sources[sourceId] === undefined ||
+      this.#refreshing.has(sourceId)
+    )
+      return;
+    this.#setRefreshing(sourceId, true);
+    let result: FileRefresh;
+    try {
+      result = await read();
+    } finally {
+      this.#setRefreshing(sourceId, false);
+    }
+    this.#applyRefreshes(result);
+  }
+
+  #applyRefreshes({ refreshes, errors }: FileRefresh): void {
     if (this.#restoring) return;
     const operations = refreshes
       .filter(({ sourceId }) => this.state.sources[sourceId] !== undefined)

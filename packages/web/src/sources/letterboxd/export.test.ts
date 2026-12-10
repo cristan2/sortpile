@@ -150,7 +150,7 @@ describe("the fixture export", () => {
     const exp = fixture();
     const rows = diaryRows(
       exp.files.get("watched.csv")!,
-      exp.files.get("diary.csv"),
+      exp.files.get("diary.csv")!,
     );
     const ranked = [...rows]
       .filter((row) => row.rank !== undefined)
@@ -185,6 +185,35 @@ describe("the fixture export", () => {
         addedToSourceAt: Date.UTC(2020, 0, 2),
       },
     ]);
+  });
+
+  it("gives no catalog query for a year the catalog match refuses", () => {
+    const rows = watchlistRows(
+      "Date,Name,Year,Letterboxd URI\r\n2020-01-01,Zero,0,https://boxd.it/z\r\n2020-01-01,Far,10000,https://boxd.it/f\r\n2020-01-01,Odd,19x9,https://boxd.it/o\r\n2020-01-01,First,1,https://boxd.it/1\r\n",
+    );
+    expect(rows.map((row) => row.catalogQuery)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      { title: "First", year: 1 },
+    ]);
+  });
+
+  it("refuses to refresh the diary from an export without diary.csv", () => {
+    const exp = fixture();
+    const files = new Map(exp.files);
+    files.delete("diary.csv");
+    const config = {
+      file: "watched.csv",
+      diaryFile: "diary.csv",
+      username: "u",
+    };
+    expect(() =>
+      letterboxdRows("letterboxd-diary", config, { ...exp, files }),
+    ).toThrow("This export has no diary.");
+    expect(
+      exportChoices({ ...exp, files }).map((choice) => choice.label),
+    ).not.toContain("Diary");
   });
 
   it("says which file a newer export lacks", () => {
@@ -278,6 +307,7 @@ describe("refresh by upload", () => {
       username: "stranger",
     });
     expect(refused.refreshes).toEqual([]);
+    expect(refused.accepted).toBe(false);
     expect(refused.errors).toEqual([
       {
         sourceId: ids[0],
@@ -290,6 +320,7 @@ describe("refresh by upload", () => {
     const files = new Map(exp.files);
     files.delete("lists/cornetto-trilogy.csv");
     const plan = planExportRefresh(state, ids[0]!, { ...exp, files });
+    expect(plan.accepted).toBe(true);
     expect(plan.refreshes.map((r) => r.sourceId)).toEqual([ids[0]]);
     expect(plan.errors).toEqual([
       {
