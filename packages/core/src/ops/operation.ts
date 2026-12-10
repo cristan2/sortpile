@@ -1,11 +1,5 @@
 import type { Collection, RecordOf } from "../model/state.ts";
-import type {
-  Catalog,
-  Id,
-  ItemType,
-  Settings,
-  Source,
-} from "../model/types.ts";
+import type { Id, ItemType, Settings, Source } from "../model/types.ts";
 import type { SourceRow } from "../sources/rows.ts";
 
 /**
@@ -119,16 +113,17 @@ export interface NewSource {
   readonly name: string;
   readonly config: Source["config"];
   readonly type?: ItemType | "mixed";
-  readonly metadataProvider?: Catalog;
   readonly useSharedMetadata?: boolean;
   readonly autoRefresh?: boolean;
 }
 
-/** The settings of a Source that can change after it is added. Absent leaves one as it is; a `null` provider clears it. */
+/**
+ * The settings of a Source that can change after it is added. Absent leaves one as it is. The import
+ * options apply to Items added later only (§5.5.3).
+ */
 export interface SourceOptions {
   readonly config?: Source["config"];
   readonly type?: ItemType | "mixed";
-  readonly metadataProvider?: Catalog | null;
   readonly useSharedMetadata?: boolean;
   readonly autoRefresh?: boolean;
 }

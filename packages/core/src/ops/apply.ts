@@ -275,9 +275,6 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         name: fields.name,
         config: fields.config,
         type: fields.type ?? "mixed",
-        ...(fields.metadataProvider === undefined
-          ? {}
-          : { metadataProvider: fields.metadataProvider }),
         useSharedMetadata: fields.useSharedMetadata ?? false,
         autoRefresh: fields.autoRefresh ?? false,
         lastRefreshedAt: null,
@@ -429,17 +426,11 @@ function withContent(item: Item, content: ItemContent): Item {
 }
 
 function withOptions(source: Source, options: SourceOptions): Source {
-  const { config, type, metadataProvider, useSharedMetadata, autoRefresh } =
-    options;
-  const kept =
-    metadataProvider === null ? omit(source, "metadataProvider") : source;
+  const { config, type, useSharedMetadata, autoRefresh } = options;
   return {
-    ...kept,
+    ...source,
     ...(config === undefined ? {} : { config }),
     ...(type === undefined ? {} : { type }),
-    ...(metadataProvider === undefined || metadataProvider === null
-      ? {}
-      : { metadataProvider }),
     ...(useSharedMetadata === undefined ? {} : { useSharedMetadata }),
     ...(autoRefresh === undefined ? {} : { autoRefresh }),
   };

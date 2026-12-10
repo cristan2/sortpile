@@ -1,0 +1,161 @@
+import {
+  apply,
+  emptyState,
+  sequentialIds,
+  type CatalogEntry,
+  type CatalogMatch,
+  type CatalogQuery,
+  type ItemType,
+  type SourceRow,
+  type State,
+} from "@sortpile/core";
+import { describe, expect, it, vi } from "vitest";
+import { catalogQueryKey } from "./items.ts";
+import { CatalogMatcher } from "./matcher.ts";
+
+const film = (n: number): SourceRow => ({
+  targetUrl: `https://boxd.it/${n}`,
+  catalogQuery: { title: `Film ${n}`, year: 2000 + n },
+});
+
+/** A State with a film Source delivering the given rows. */
+function stateWith(rows: readonly SourceRow[], type: ItemType = "film"): State {
+  return apply(
+    emptyState(),
+    {
+      kind: "addSource",
+      source: {
+        kind: "fake",
+        name: "Films",
+        config: {},
+        type,
+        useSharedMetadata: true,
+      },
+      rows,
+    },
+    { newId: sequentialIds(), now: () => 1 },
+  ).state;
+}
+
+const entryOf = (query: CatalogQuery): CatalogEntry => ({
+  catalog: "tmdb",
+  id: catalogQueryKey(query),
+  url: `https://www.themoviedb.org/movie/${catalogQueryKey(query)}`,
+});
+
+/** A matcher over `state`, whose server answers each query with `answer`. */
+function setup(
+  state: State,
+  answer: (query: CatalogQuery, index: number) => CatalogMatch = entryOf,
+  options: { batchSize?: number } = {},
+) {
+  const requests: CatalogQuery[][] = [];
+  const fetch = vi.fn(async (sent: readonly CatalogQuery[]) => {
+    requests.push([...sent]);
+    await new Promise((resolve) => setTimeout(resolve));
+    return { matches: sent.map((q, i) => answer(q, i)) };
+  });
+  const stored = new Map<string, CatalogEntry>();
+  const store = vi.fn((entries: ReadonlyMap<string, CatalogEntry>) => {
+    for (const [k, e] of entries) stored.set(k, e);
+  });
+  const matcher = new CatalogMatcher(
+    { state: () => state, fetch, store },
+    options,
+  );
+  return { matcher, fetch, store, stored, requests };
+}
+
+describe("CatalogMatcher", () => {
+  it("asks for the films with a query, in batches, and stores the entries found", async () => {
+    const state = stateWith([
+      film(1),
+      { targetUrl: "https://www.imdb.com/title/tt0816692/" },
+      { targetUrl: "https://example.com/no-query" },
+      film(2),
+    ]);
+    const { matcher, requests, stored } = setup(state, entryOf, {
+      batchSize: 2,
+    });
+    await matcher.load();
+    expect(requests).toEqual([
+      [film(1).catalogQuery, { imdbId: "tt0816692" }],
+      [film(2).catalogQuery],
+    ]);
+    expect([...stored.keys()]).toEqual([
+      "title:2001:film 1",
+      "imdb:tt0816692",
+      "title:2002:film 2",
+    ]);
+  });
+
+  it("asks titles that differ only in case once", async () => {
+    const state = stateWith([
+      film(1),
+      {
+        targetUrl: "https://boxd.it/x",
+        catalogQuery: { title: "FILM 1", year: 2001 },
+      },
+    ]);
+    const { matcher, requests } = setup(state);
+    await matcher.load();
+    expect(requests).toEqual([[film(1).catalogQuery]]);
+  });
+
+  it("asks nothing for Items that aren't films", async () => {
+    const { matcher, fetch } = setup(stateWith([film(1)], "game"));
+    await matcher.load();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("asks each query at most once a session, and gives a found entry again without asking", async () => {
+    const state = stateWith([film(1), film(2), film(3)]);
+    const { matcher, requests, store } = setup(state, (q, i) =>
+      i === 0 ? entryOf(q) : i === 1 ? null : { error: "Down" },
+    );
+    await matcher.load();
+    expect(requests).toHaveLength(1);
+    store.mockClear();
+    await matcher.load();
+    expect(requests).toHaveLength(1);
+    // The Item still lacks the entry in this State, so it is given again, from memory.
+    expect(store).toHaveBeenCalledWith(
+      new Map([["title:2001:film 1", entryOf(film(1).catalogQuery!)]]),
+    );
+  });
+
+  it("asks a retryLater query again while requests bring something, and leaves it otherwise", async () => {
+    const state = stateWith([film(1), film(2)]);
+    let calls = 0;
+    const { matcher, requests } = setup(state, (q, i) => {
+      if (i === 0 && calls++ === 0) return entryOf(q);
+      return { error: "Busy", retryLater: true };
+    });
+    await matcher.load();
+    // First request: one found, one later; second: nothing answered, so it stops.
+    expect(requests).toEqual([
+      [film(1).catalogQuery, film(2).catalogQuery],
+      [film(2).catalogQuery],
+    ]);
+    await matcher.load();
+    expect(requests).toHaveLength(3);
+  });
+
+  it("doesn't ask the queries of a failed request again this session", async () => {
+    const state = stateWith([film(1)]);
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({ matches: [null] });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const matcher = new CatalogMatcher({
+      state: () => state,
+      fetch,
+      store: () => {},
+    });
+    await matcher.load();
+    await matcher.load();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+});

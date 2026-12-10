@@ -111,7 +111,7 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 
 ### §5.5 Types, Catalogs and catalog entries
 
-1. Types: `game`, `film`, `book`, `product`, `other`. A Source may also be `mixed`: each Item's type then comes from its URL (Steam and GOG → game, Letterboxd, TMDB and IMDb → film) or stays unset.
+1. Types: `game`, `film`, `book`, `product`, `other`. A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film) or stays unset.
 2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;

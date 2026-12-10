@@ -18,8 +18,8 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F1 | [Spike: Letterboxd export, diary RSS and TMDB exact match](../build-log/F1.md) | Server | Agent, Human review | S2 | Done |
 | F2 | [TMDB metadata provider](../build-log/F2.md) | Server | Agent | T3 | Done |
 | F3 | [Catalog match endpoint](../build-log/F3.md) | Server | Agent | F1, F2 | Done |
-| F4 | [Import options and catalog entries](../build-log/F4.md) | Shared | Agent | F3, F6, T9 | Ready |
-| F5 | [Item editor overrides and "apply to all"](../build-log/F5.md) | Web | Agent | F4 | Blocked |
+| F4 | [Import options and catalog entries](../build-log/F4.md) | Shared | Agent | F3, F6, T9 | Done |
+| F5 | [Item editor overrides and "apply to all"](../build-log/F5.md) | Web | Agent | F4 | Ready |
 | F6 | [Letterboxd ZIP Sources](../build-log/F6.md) | Web | Agent | F1, T9 | Done |
-| F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | Blocked |
+| F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | Ready |
 | F8 | [Owner trial with films](../build-log/F8.md) | Human | Human | F5, F7 | Blocked |

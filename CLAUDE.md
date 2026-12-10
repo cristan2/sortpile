@@ -22,6 +22,7 @@ Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 - Never merge your own branch. Don't start a step that isn't Ready.
 - Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its milestone's table.
 - One step per session: stop when its pull request is open.
+- Right after opening a step's pull request, start the review yourself: a fresh session, on a model at least as strong, that runs `/code-review` against `main` and pushes its fixes to the pull request's branch. Don't wait to be asked, unless a decision is still the owner's to make; then ask first.
 
 ## Rules that are easy to break
 

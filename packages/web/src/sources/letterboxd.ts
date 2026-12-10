@@ -14,6 +14,7 @@ function letterboxdAdapter(kind: SourceKind, label: string): SourceAdapter {
     label,
     fields: [],
     itemType: "film",
+    sharedMetadata: true,
     upload: true,
     defaultName: (config: Source["config"]) =>
       letterboxdSourceName(kind, config),
