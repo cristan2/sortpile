@@ -15,6 +15,9 @@ export interface SourceField {
  * `fetch` rejects with an `Error` whose message the Pile header shows as is (§4.7): it says what went
  * wrong and what to do.
  */
+/** The operation a fetch of a Source applies (§4.3): a full refresh, or a top-up. */
+export type FetchOperation = "refreshSource" | "topUpSource";
+
 export interface SourceAdapter {
   readonly kind: SourceKind;
   /** The kind as the Add Source dialog names it. */

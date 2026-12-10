@@ -21,6 +21,7 @@ import {
 import type { Drop } from "../drag/types.ts";
 import { carriedEntries, itemsWithEntries } from "../catalog/items.ts";
 import { reasonOf } from "../errors.ts";
+import type { FetchOperation } from "../sources/adapter.ts";
 import {
   carriedPreviews,
   itemsWithNewMetadataUrl,
@@ -117,15 +118,15 @@ export class Session {
 
   /**
    * Refreshes a Source (§4.3): fetches its rows with `fetch`, then applies the operation `operation`
-   * names for it: `refreshSource`, or `topUpSource` for a fetch of its latest entries only. The fetch itself is not an operation (§9.2): a failure only stores the error on the
-   * Source (§4.7), and its Pile stays as it was. A Source already being fetched, or deleted while its
+   * names for it: `refreshSource`, or `topUpSource` for a fetch of its latest entries only. The fetch
+   * itself is not an operation (§9.2): a failure only stores the error on the Source (§4.7), and its
+   * Pile stays as it was. A Source already being fetched, or deleted while its
    * fetch ran, is left alone.
    */
   async refresh(
     sourceId: Id,
     fetch: (source: Source) => Promise<SourceRow[]>,
-    operation: (source: Source) => "refreshSource" | "topUpSource" = () =>
-      "refreshSource",
+    operation: (source: Source) => FetchOperation = () => "refreshSource",
   ): Promise<void> {
     const source = this.state.sources[sourceId];
     if (

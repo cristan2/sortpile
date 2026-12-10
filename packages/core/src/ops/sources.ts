@@ -120,8 +120,24 @@ function identityOf(source: Source) {
     identityKey(source.kind, thing);
 }
 
-/** An Item with its Source row's `catalogQuery`, as its identity reads it. */
-function identifiable(content: ItemContent, row: SourceRow) {
+/** The origin a row of `source` gives its Item, received at `receivedIndex` (§4.2). */
+function originOf(
+  source: Source,
+  row: SourceRow,
+  receivedIndex: number,
+): Origin {
+  return {
+    sourceId: source.id,
+    receivedIndex,
+    ...(row.rank === undefined ? {} : { sourceRank: row.rank }),
+    ...(row.addedToSourceAt === undefined
+      ? {}
+      : { addedToSourceAt: row.addedToSourceAt }),
+  };
+}
+
+/** A row's content with its `catalogQuery`, as its identity reads it. */
+function withCatalogQuery(content: ItemContent, row: SourceRow) {
   return row.catalogQuery === undefined
     ? content
     : { ...content, catalogQuery: row.catalogQuery };
@@ -159,17 +175,10 @@ export function refreshSource(
   const created: Id[] = [];
   contents.forEach((content, index) => {
     const row = rows[index] as SourceRow;
-    const key = keyOf(identifiable(content, row));
+    const key = keyOf(withCatalogQuery(content, row));
     if (seen.has(key)) return;
     seen.add(key);
-    const origin: Origin = {
-      sourceId: source.id,
-      receivedIndex: itemIds.length,
-      ...(row.rank === undefined ? {} : { sourceRank: row.rank }),
-      ...(row.addedToSourceAt === undefined
-        ? {}
-        : { addedToSourceAt: row.addedToSourceAt }),
-    };
+    const origin = originOf(source, row, itemIds.length);
     const existing = current.get(key);
     let item: Item;
     const orphan =
@@ -262,17 +271,10 @@ export function topUpSource(
   const created: Id[] = [];
   contents.forEach((content, index) => {
     const row = rows[index] as SourceRow;
-    const key = keyOf(identifiable(content, row));
+    const key = keyOf(withCatalogQuery(content, row));
     if (seen.has(key)) return;
     seen.add(key);
-    const origin: Origin = {
-      sourceId: source.id,
-      receivedIndex: nextIndex++,
-      ...(row.rank === undefined ? {} : { sourceRank: row.rank }),
-      ...(row.addedToSourceAt === undefined
-        ? {}
-        : { addedToSourceAt: row.addedToSourceAt }),
-    };
+    const origin = originOf(source, row, nextIndex++);
     const orphan = (orphans ??= orphansOf(tx, source)).get(key);
     let item: Item;
     if (orphan !== undefined) {

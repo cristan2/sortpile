@@ -12,6 +12,7 @@ import {
   diaryEntries,
   feedUrl,
   filmUrl,
+  MAX_FEED_BYTES,
 } from "./letterboxd.ts";
 import { createSteamSources } from "./steam.ts";
 
@@ -198,6 +199,26 @@ describe("createLetterboxdSources", () => {
       );
       expect(error.status).toBe(STATUS.badGateway);
     }
+  });
+
+  it("answers a feed over the size bound with a 502, and stops its download", async () => {
+    let cancelled = false;
+    const chunk = new Uint8Array(MAX_FEED_BYTES / 2 + 1);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(chunk);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const error = await failure(
+      createLetterboxdSources({
+        fetch: () => Promise.resolve(new Response(body)),
+      }).diary("filmfan_demo"),
+    );
+    expect(error.status).toBe(STATUS.badGateway);
+    expect(cancelled).toBe(true);
   });
 });
 

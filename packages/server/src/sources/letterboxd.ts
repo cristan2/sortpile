@@ -99,10 +99,14 @@ async function readText(response: Response): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";
   let bytes = 0;
+  let complete = false;
   try {
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        complete = true;
+        break;
+      }
       bytes += value.byteLength;
       if (bytes > MAX_FEED_BYTES)
         throw new SourceError(
@@ -118,6 +122,8 @@ async function readText(response: Response): Promise<string> {
       STATUS.badGateway,
     );
   } finally {
+    // A feed left unread (too large, broken off) is cancelled, so its download stops too.
+    if (!complete) await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
   return text + decoder.decode();
