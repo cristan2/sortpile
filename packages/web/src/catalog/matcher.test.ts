@@ -83,10 +83,23 @@ describe("CatalogMatcher", () => {
       [film(2).catalogQuery],
     ]);
     expect([...stored.keys()]).toEqual([
-      "title:2001:Film 1",
+      "title:2001:film 1",
       "imdb:tt0816692",
-      "title:2002:Film 2",
+      "title:2002:film 2",
     ]);
+  });
+
+  it("asks titles that differ only in case once", async () => {
+    const state = stateWith([
+      film(1),
+      {
+        targetUrl: "https://boxd.it/x",
+        catalogQuery: { title: "FILM 1", year: 2001 },
+      },
+    ]);
+    const { matcher, requests } = setup(state);
+    await matcher.load();
+    expect(requests).toEqual([[film(1).catalogQuery]]);
   });
 
   it("asks nothing for Items that aren't films", async () => {
@@ -107,7 +120,7 @@ describe("CatalogMatcher", () => {
     expect(requests).toHaveLength(1);
     // The Item still lacks the entry in this State, so it is given again, from memory.
     expect(store).toHaveBeenCalledWith(
-      new Map([["title:2001:Film 1", entryOf(film(1).catalogQuery!)]]),
+      new Map([["title:2001:film 1", entryOf(film(1).catalogQuery!)]]),
     );
   });
 
@@ -128,7 +141,7 @@ describe("CatalogMatcher", () => {
     expect(requests).toHaveLength(3);
   });
 
-  it("leaves the queries of a failed request to the next pass", async () => {
+  it("doesn't ask the queries of a failed request again this session", async () => {
     const state = stateWith([film(1)]);
     const fetch = vi
       .fn()
@@ -142,8 +155,7 @@ describe("CatalogMatcher", () => {
     });
     await matcher.load();
     await matcher.load();
-    await matcher.load();
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 });

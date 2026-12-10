@@ -38,9 +38,10 @@ export interface CatalogMatcherDeps {
  *
  * - an entry found is kept for the session, so an Item that asks the same thing later (another Source's,
  *   or one an undo or redo brought back) gets it without a request;
- * - `null` (no exact match) and an error are not asked again this session;
+ * - `null` (no exact match) and an error, or a request that failed as a whole, are not asked again this
+ *   session;
  * - a query marked `retryLater` is asked again straight away, but only while each request brings
- *   something; a request that brought nothing, or failed as a whole, leaves its queries to the next pass.
+ *   something; a request that brought nothing leaves its queries to the next pass.
  *
  * A pass runs when the app opens, after an operation adds or changes Items, and after a Source refresh.
  */
@@ -120,8 +121,12 @@ export class CatalogMatcher {
     try {
       ({ matches } = await this.#deps.fetch(batch.map((q) => q.query)));
     } catch (error) {
+      // Not asked again this session (F4): a failed request counts as an error answer for each query.
       console.warn("sortpile could not look up catalog entries.", error);
-      for (const { key } of batch) this.#pending.delete(key);
+      for (const { key } of batch) {
+        this.#answered.set(key, null);
+        this.#pending.delete(key);
+      }
       return;
     }
     const found = new Map<string, CatalogEntry>();

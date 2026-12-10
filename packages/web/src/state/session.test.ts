@@ -445,10 +445,13 @@ describe("Session catalog entries", () => {
     id: "329865",
     url: "https://www.themoviedb.org/movie/329865",
   };
-  const key = "title:2016:Arrival";
+  const key = "title:2016:arrival";
 
   /** A Session with a film Source delivering one Letterboxd film with a catalogQuery. */
-  async function withFilm(useSharedMetadata = true) {
+  async function withFilm(
+    useSharedMetadata = true,
+    rowPreview?: { title: string; site: string },
+  ) {
     const wantPreviews = vi.fn();
     const wantCatalogEntries = vi.fn();
     const storage = new MemoryStorage();
@@ -473,6 +476,7 @@ describe("Session catalog entries", () => {
         {
           targetUrl: "https://boxd.it/a",
           catalogQuery: { title: "Arrival", year: 2016 },
+          ...(rowPreview === undefined ? {} : { preview: rowPreview }),
         },
       ],
     })!.createdIds as [Id, Id];
@@ -505,6 +509,25 @@ describe("Session catalog entries", () => {
     session.undo();
     expect(session.state.items).toEqual({});
     expect(session.canUndo).toBe(false);
+  });
+
+  it("drops a catalog-mode Item's row preview when an entry moves its Metadata URL, so TMDB's is fetched", async () => {
+    const { session, itemId } = await withFilm(true, {
+      title: "Arrival (2016)",
+      site: "Letterboxd",
+    });
+    expect(session.state.items[itemId]!.preview?.site).toBe("Letterboxd");
+    session.setCatalogEntries(new Map([[key, entry]]));
+    expect(session.state.items[itemId]!.preview).toBeUndefined();
+  });
+
+  it("keeps a target-mode Item's row preview when it gains an entry", async () => {
+    const { session, itemId } = await withFilm(false, {
+      title: "Arrival (2016)",
+      site: "Letterboxd",
+    });
+    session.setCatalogEntries(new Map([[key, entry]]));
+    expect(session.state.items[itemId]!.preview?.site).toBe("Letterboxd");
   });
 
   it("stores an entry on a target-mode Item without asking for a preview", async () => {

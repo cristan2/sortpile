@@ -1,10 +1,13 @@
 import {
+  comparableTitle,
   isImdbQuery,
+  metadataUrl,
   neededCatalogQuery,
   type CatalogEntry,
   type CatalogQuery,
   type Id,
   type Item,
+  type Preview,
   type State,
 } from "@sortpile/core";
 
@@ -13,11 +16,14 @@ import {
  * data, not a change the user made, so it isn't undone, and undo doesn't take it away.
  */
 
-/** A query as a string, so that Items asking the same thing share one answer. */
+/**
+ * A query as a string, so that Items asking the same thing share one answer. Titles are compared as the
+ * server compares them (`comparableTitle`, §5.5.4), so "Arrival" and "arrival" are one query.
+ */
 export function catalogQueryKey(query: CatalogQuery): string {
   return isImdbQuery(query)
     ? `imdb:${query.imdbId.toLowerCase()}`
-    : `title:${query.year}:${query.title}`;
+    : `title:${query.year}:${comparableTitle(query.title)}`;
 }
 
 /** The key of the query an Item needs, or undefined when it needs none. */
@@ -28,7 +34,10 @@ export function neededQueryKey(item: Item): string | undefined {
 
 /**
  * The Items that take a catalog entry found for their query (keyed by `catalogQueryKey`), with it
- * stored on them. Only Items still without an entry and still needing that query take it.
+ * stored on them. Only Items still without an entry and still needing that query take it. When the
+ * entry gives an Item another Metadata URL (catalog mode), the preview it had belongs to the old URL
+ * (a Letterboxd row's, say), so it goes: otherwise it would look fresh and the TMDB Preview would never
+ * be fetched.
  */
 export function itemsWithEntries(
   state: State,
@@ -38,8 +47,11 @@ export function itemsWithEntries(
   for (const item of Object.values(state.items)) {
     const key = neededQueryKey(item);
     const entry = key === undefined ? undefined : entries.get(key);
-    if (entry !== undefined)
-      changed[item.id] = { ...item, catalogEntry: { ...entry } };
+    if (entry === undefined) continue;
+    const withEntry: Item = { ...item, catalogEntry: { ...entry } };
+    if (metadataUrl(withEntry) !== metadataUrl(item))
+      delete (withEntry as { preview?: Preview }).preview;
+    changed[item.id] = withEntry;
   }
   return changed;
 }
