@@ -1,5 +1,13 @@
 // The Source operations of SPEC §4: refresh with the Orphan rule, and Source deletion.
-import type { Id, Item, ItemContent, Origin, Source } from "../model/types.ts";
+import { metadataUrl } from "../model/item.ts";
+import type {
+  Id,
+  Item,
+  ItemContent,
+  Origin,
+  Source,
+  Timestamp,
+} from "../model/types.ts";
 import {
   contentKey,
   isValidRow,
@@ -27,6 +35,23 @@ function contentOf(row: SourceRow): ItemContent {
   return row.text !== undefined
     ? { text: row.text }
     : { targetUrl: row.targetUrl };
+}
+
+/**
+ * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery`, and the row's
+ * preview, fetched at `now`. The row's preview belongs to the Target URL, so an Item whose Metadata URL
+ * is another (a catalog entry's, a custom one) keeps the preview it has.
+ */
+function withRowData(item: Item, row: SourceRow, now: Timestamp): Item {
+  const preview =
+    row.preview !== undefined && metadataUrl(item) === item.targetUrl
+      ? { preview: { ...row.preview, fetchedAt: now } }
+      : {};
+  const catalogQuery =
+    row.catalogQuery === undefined
+      ? {}
+      : { catalogQuery: { ...row.catalogQuery } };
+  return { ...item, ...preview, ...catalogQuery };
 }
 
 /**
@@ -65,8 +90,8 @@ function release(
 /**
  * Refreshes a Source with the rows of a new fetch (§4.3), and returns the ids of the Items it created.
  * Rows are matched to the Source's Items by identity (`contentKey`); a row repeating an earlier one's
- * identity is ignored. Matched Items keep their content and get their new rank, position and
- * `addedToSourceAt`; an Orphan of this Source that is delivered again is re-adopted (`orphansOf`);
+ * identity is ignored. Matched Items keep their content and get their new rank, position,
+ * `addedToSourceAt` and what else the row brings (`withRowData`); an Orphan of this Source that is delivered again is re-adopted (`orphansOf`);
  * other rows become new Items; the rest lose this Source, as `release` says, keeping their
  * Cards as Orphans. The Pile is then put in Pile order, and the Source is marked refreshed.
  */
@@ -112,20 +137,32 @@ export function refreshSource(
         : undefined;
     if (orphan !== undefined) {
       // Re-adopted: back in the Pile and out of My pile, with its Cards as they are.
-      item = { ...orphan, inMyPile: false, origins: [origin] };
+      item = withRowData(
+        { ...orphan, inMyPile: false, origins: [origin] },
+        row,
+        tx.now,
+      );
       tx.update("items", item);
     } else if (existing === undefined) {
-      item = newSourceItem(tx, source, content, origin);
+      item = withRowData(
+        newSourceItem(tx, source, content, origin),
+        row,
+        tx.now,
+      );
       tx.put("items", item);
       created.push(item.id);
     } else {
-      item = {
-        ...existing,
-        origins: [
-          ...existing.origins.filter((o) => o.sourceId !== source.id),
-          origin,
-        ],
-      };
+      item = withRowData(
+        {
+          ...existing,
+          origins: [
+            ...existing.origins.filter((o) => o.sourceId !== source.id),
+            origin,
+          ],
+        },
+        row,
+        tx.now,
+      );
       tx.update("items", item);
     }
     delivered[item.id] = item;

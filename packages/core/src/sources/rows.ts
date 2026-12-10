@@ -5,18 +5,27 @@ import type {
   Id,
   Item,
   ItemContent,
+  Preview,
   Source,
+  TitleYearQuery,
   Timestamp,
 } from "../model/types.ts";
 import { normalizeUrl } from "../urls/normalize.ts";
 
+/** A preview a Source row brings with it: a Preview without its fetch time, which the refresh that stores it sets. */
+export type RowPreview = Omit<Preview, "fetchedAt">;
+
 /**
  * One row of a Source's fetch: a Target URL or a text, the Source's own rank for it when it has one
- * (§4.2), and when it was added to the Source, when the Source says.
+ * (§4.2), and when it was added to the Source, when the Source says. A row may also bring the Item's
+ * preview, for Sources whose pages no provider may fetch (a Letterboxd export, ADR 0004), and the title
+ * and year to look its catalog entry up with (§5.5.4).
  */
 export type SourceRow = ItemContent & {
   readonly rank?: number;
   readonly addedToSourceAt?: Timestamp;
+  readonly preview?: RowPreview;
+  readonly catalogQuery?: TitleYearQuery;
 };
 
 /** Starts the identity of a Plain-text Item. No key `normalizeUrl` makes starts with it. */

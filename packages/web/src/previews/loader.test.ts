@@ -83,6 +83,18 @@ describe("PreviewLoader", () => {
     expect([...stored.keys()]).toEqual([url(1), url(2)]);
   });
 
+  it("never asks for a Letterboxd page, whose preview comes with its Source row", async () => {
+    const { loader, requests } = setup(
+      stateWith([
+        "https://boxd.it/1Rk2",
+        "https://letterboxd.com/film/hot-fuzz/",
+        url(1),
+      ]),
+    );
+    await loader.load();
+    expect(requests).toEqual([[url(1)]]);
+  });
+
   it("asks again only for previews older than the maximum age", async () => {
     let state = stateWith([url(1), url(2), url(3)]);
     const [a, b, c] = Object.values(state.items);

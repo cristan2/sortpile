@@ -140,6 +140,32 @@ export class Session {
   }
 
   /**
+   * Applies rows that came from a file rather than a fetch (a Letterboxd export, §4.4): every Source's
+   * `refreshSource` as one operation, undone in one step, then the messages of the Sources the file
+   * couldn't refresh, which keep their Pile (§4.7).
+   */
+  applyRefreshes(
+    refreshes: readonly { sourceId: Id; rows: readonly SourceRow[] }[],
+    errors: readonly { sourceId: Id; message: string }[],
+  ): void {
+    if (this.#restoring) return;
+    const operations = refreshes
+      .filter(({ sourceId }) => this.state.sources[sourceId] !== undefined)
+      .map(({ sourceId, rows }): Operation => ({
+        kind: "refreshSource",
+        sourceId,
+        rows,
+      }));
+    if (operations.length > 0) this.do({ kind: "batch", operations });
+    for (const { sourceId, message } of errors)
+      this.#setSourceError(sourceId, message);
+    const itemIds = refreshes.flatMap(
+      ({ sourceId }) => this.state.sources[sourceId]?.itemIds ?? [],
+    );
+    if (itemIds.length > 0) this.#wantPreviews(itemIds);
+  }
+
+  /**
    * Stores fetched previews, keyed by Metadata URL, on the Items they belong to. Fetched data is not an
    * operation (§9.2), so this isn't undone.
    */

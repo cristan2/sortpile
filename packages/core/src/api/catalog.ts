@@ -1,6 +1,6 @@
 // The shapes of `POST /api/catalog/match` (SPEC §12.2), shared by the web app and the server, and the
 // title comparison of §5.5.4's exact-match rule.
-import type { CatalogEntry } from "../model/types.ts";
+import type { CatalogEntry, TitleYearQuery } from "../model/types.ts";
 
 export const CATALOG_MATCH_PATH = "/api/catalog/match";
 
@@ -27,12 +27,6 @@ export const MAX_IMDB_ID_DIGITS = 10;
 
 /** An IMDb title id, such as `tt0816692`. Compared lower-case. */
 export const IMDB_ID = new RegExp(`^tt\\d{1,${MAX_IMDB_ID_DIGITS}}$`, "i");
-
-/** A film's title and year, as a Source row gave them (an Item's `catalogQuery`). */
-export interface TitleYearQuery {
-  readonly title: string;
-  readonly year: number;
-}
 
 /** An IMDb title id. */
 export interface ImdbQuery {

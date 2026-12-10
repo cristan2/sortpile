@@ -1,6 +1,8 @@
 <script lang="ts">
   import { MY_PILE_ID, type Id, type Source } from "@sortpile/core";
   import { tick } from "svelte";
+  import { needsUpload } from "../sources/adapters.ts";
+  import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
   import type { Pile } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -12,7 +14,9 @@
    * One Pile of the panel: its header row (name, Item count, unplaced count) and, when it is the open
    * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
    * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
-   * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2).
+   * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2). The
+   * refresh button of a Source read from a file asks for a newer file (§4.4); an export that holds
+   * files that aren't Sources yet goes to `onexport`, to offer them.
    */
   let {
     pile,
@@ -22,6 +26,7 @@
     onopen,
     onsettings,
     ondeletesource,
+    onexport,
   }: {
     pile: Pile;
     placed: ReadonlySet<Id>;
@@ -30,6 +35,7 @@
     onopen: () => void;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
+    onexport: (exp: LetterboxdExport) => void;
   } = $props();
 
   const store = getStore();
@@ -43,6 +49,23 @@
     source !== undefined && store.refreshing.has(source.id),
   );
   let renaming = $state(false);
+  let upload: HTMLInputElement | undefined = $state();
+
+  function refresh(target: Source): void {
+    if (needsUpload(target)) upload?.click();
+    else void store.refreshSource(target.id);
+  }
+
+  async function uploaded(
+    target: Source,
+    input: HTMLInputElement,
+  ): Promise<void> {
+    const file = input.files?.[0];
+    input.value = "";
+    if (file === undefined) return;
+    const exp = await store.refreshFromExport(target.id, file);
+    if (exp !== undefined) onexport(exp);
+  }
   let menu: Menu | undefined = $state();
 
   const timeFormat = new Intl.DateTimeFormat(undefined, {
@@ -99,12 +122,24 @@
       <button
         class="plain"
         aria-label="Refresh {pile.name}"
-        title="Refresh"
+        title={needsUpload(source)
+          ? "Refresh from a newer export ZIP"
+          : "Refresh"}
         disabled={refreshing}
-        onclick={() => store.refreshSource(source.id)}
+        onclick={() => refresh(source)}
       >
         ⟳
       </button>
+      {#if needsUpload(source)}
+        <input
+          bind:this={upload}
+          type="file"
+          accept=".zip,application/zip"
+          hidden
+          aria-label="Export ZIP for {pile.name}"
+          onchange={(event) => uploaded(source, event.currentTarget)}
+        />
+      {/if}
       <Menu bind:this={menu} label="Pile menu: {pile.name}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}

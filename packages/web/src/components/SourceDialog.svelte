@@ -1,18 +1,30 @@
 <script lang="ts">
   import {
     MAX_NAME_LENGTH,
+    type Id,
+    type Operation,
     type Source,
     type SourceKind,
   } from "@sortpile/core";
   import { reasonOf } from "../errors.ts";
   import type { SourceAdapter } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
+  import {
+    letterboxdRows,
+    readExport,
+    type LetterboxdExport,
+  } from "../sources/letterboxd/export.ts";
+  import { newChoices } from "../sources/letterboxd/refresh.ts";
+  import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Add Source dialog (§4.1), also the settings of an existing Source (§7.2): kind, name, the
    * kind's fields and automatic refresh. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile's refresh button does.
+   *
+   * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
+   * diary and any of its lists, each of which becomes its own Source, named for them, in one step.
    */
   const store = getStore();
 
@@ -27,9 +39,24 @@
   let autoRefresh = $state(false);
   let problem = $state("");
   let busy = $state(false);
+  /** The Letterboxd export picked, and the paths of its files ticked. */
+  let letterboxd: LetterboxdExport | null = $state.raw(null);
+  let ticked: ReadonlySet<string> = $state.raw(new Set());
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
+  );
+  /** Whether the dialog adds Sources from an uploaded file rather than from fields. */
+  const uploading = $derived(editing === null && adapter?.upload === true);
+  /** The export's files that aren't Sources yet. */
+  const choices = $derived(
+    letterboxd === null ? [] : newChoices(store.state, letterboxd),
+  );
+  /** The kinds the select offers: those that can be added, and the kind of the Source being edited. */
+  const kinds = $derived(
+    adapter !== undefined && !sourceAdapters.includes(adapter)
+      ? [...sourceAdapters, adapter]
+      : sourceAdapters,
   );
 
   export function add(): void {
@@ -49,6 +76,15 @@
     open();
   }
 
+  /** Opens on a Letterboxd export uploaded to refresh a Pile, to offer its files that aren't Sources yet (§4.4). */
+  export function addFromExport(exp: LetterboxdExport): void {
+    editing = null;
+    choose("letterboxd-zip");
+    letterboxd = exp;
+    autoRefresh = false;
+    open();
+  }
+
   function open(): void {
     problem = "";
     busy = false;
@@ -59,7 +95,58 @@
     kind = next;
     config = {};
     nameTyped = false;
+    letterboxd = null;
+    ticked = new Set();
     suggestName();
+  }
+
+  async function pick(file: File | undefined): Promise<void> {
+    letterboxd = null;
+    ticked = new Set();
+    problem = "";
+    if (file === undefined) return;
+    busy = true;
+    try {
+      letterboxd = readExport(
+        unzipCsvFiles(new Uint8Array(await file.arrayBuffer())),
+      );
+    } catch (error) {
+      failed(error);
+    } finally {
+      busy = false;
+    }
+  }
+
+  /** Ticks or unticks a file of the export. `ticked` is replaced whole, never changed in place. */
+  function setTicked(path: string, on: boolean): void {
+    const others = [...ticked].filter((other) => other !== path);
+    ticked = new Set(on ? [...others, path] : others);
+  }
+
+  /** Adds a Source for each ticked file of the export, in one step, and opens the first one's Pile. */
+  function addFromChoices(exp: LetterboxdExport): void {
+    const before = new Set(Object.keys(store.state.sources));
+    const operations: Operation[] = choices
+      .filter((choice) => ticked.has(choice.config["file"] ?? ""))
+      .map((choice) => ({
+        kind: "addSource",
+        source: {
+          kind: choice.kind,
+          name: choice.name,
+          config: { ...choice.config },
+          type: "film",
+          useSharedMetadata: true,
+        },
+        rows: letterboxdRows(choice.kind, choice.config, exp),
+      }));
+    if (operations.length === 0) return;
+    const done = store.do({ kind: "batch", operations });
+    if (done === undefined) return;
+    const first: Id | undefined = done.createdIds.find(
+      (id) => !before.has(id) && done.state.sources[id] !== undefined,
+    );
+    if (first !== undefined) store.openPile(first);
+    dialog.close();
   }
 
   function suggestName(): void {
@@ -98,6 +185,16 @@
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (uploading) {
+      if (letterboxd !== null) {
+        try {
+          addFromChoices(letterboxd);
+        } catch (error) {
+          failed(error);
+        }
+      }
+      return;
+    }
     const trimmed = name.trim();
     const current = adapter;
     if (current === undefined || trimmed === "") return;
@@ -170,7 +267,7 @@
         disabled={editing !== null || busy}
         onchange={(event) => choose(event.currentTarget.value as SourceKind)}
       >
-        {#each sourceAdapters as option (option.kind)}
+        {#each kinds as option (option.kind)}
           <option value={option.kind}>{option.label}</option>
         {/each}
       </select>
@@ -201,21 +298,57 @@
         {/if}
       </label>
     {/each}
-    <label>
-      Name
-      <input
-        bind:value={name}
-        maxlength={MAX_NAME_LENGTH}
-        required
-        disabled={busy}
-        oninput={() => (nameTyped = true)}
-      />
-    </label>
+    {#if uploading}
+      <label>
+        Export ZIP
+        <input
+          type="file"
+          accept=".zip,application/zip"
+          disabled={busy}
+          onchange={(event) => pick(event.currentTarget.files?.[0])}
+        />
+      </label>
+      {#if letterboxd !== null}
+        <fieldset>
+          <legend>Add from {letterboxd.username}'s export</legend>
+          {#each choices as choice (choice.config["file"])}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={ticked.has(choice.config["file"] ?? "")}
+                disabled={busy}
+                onchange={(event) =>
+                  setTicked(
+                    choice.config["file"] ?? "",
+                    event.currentTarget.checked,
+                  )}
+              />
+              {choice.label}
+            </label>
+          {:else}
+            <p>Every file of this export is already a Source.</p>
+          {/each}
+        </fieldset>
+      {/if}
+    {:else}
+      <label>
+        Name
+        <input
+          bind:value={name}
+          maxlength={MAX_NAME_LENGTH}
+          required
+          disabled={busy}
+          oninput={() => (nameTyped = true)}
+        />
+      </label>
+    {/if}
     <!-- Import options (§5.5) come here in milestone F, and the duplicate option (§5.6) in G. -->
-    <label class="check">
-      <input type="checkbox" bind:checked={autoRefresh} disabled={busy} />
-      Refresh automatically when the app opens
-    </label>
+    {#if adapter?.upload !== true}
+      <label class="check">
+        <input type="checkbox" bind:checked={autoRefresh} disabled={busy} />
+        Refresh automatically when the app opens
+      </label>
+    {/if}
     {#if problem !== ""}
       <p role="alert">{problem}</p>
     {/if}
@@ -223,8 +356,16 @@
       <button type="button" disabled={busy} onclick={() => dialog.close()}>
         Cancel
       </button>
-      <button type="submit" disabled={busy || adapter === undefined}>
-        {#if busy}Fetching…{:else if editing !== null}Save{:else}Add source{/if}
+      <button
+        type="submit"
+        disabled={busy ||
+          adapter === undefined ||
+          (uploading && ticked.size === 0)}
+      >
+        {#if busy}{uploading
+            ? "Reading…"
+            : "Fetching…"}{:else if editing !== null}Save{:else if uploading && ticked.size > 1}Add
+          sources{:else}Add source{/if}
       </button>
     </div>
   </form>
@@ -251,5 +392,15 @@
 
   textarea {
     resize: vertical;
+  }
+
+  fieldset {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    padding: var(--space-2) var(--space-3);
   }
 </style>
