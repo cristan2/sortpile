@@ -1,5 +1,11 @@
 import type { Collection, RecordOf } from "../model/state.ts";
-import type { Id, ItemType, Settings, Source } from "../model/types.ts";
+import type {
+  Id,
+  ItemType,
+  MetadataMode,
+  Settings,
+  Source,
+} from "../model/types.ts";
 import type { SourceRow } from "../sources/rows.ts";
 
 /**
@@ -67,6 +73,13 @@ export type Operation =
       /** Replaces the Item's content: setting `text` makes it a Plain-text Item, `targetUrl` a URL Item. */
       readonly text?: string;
       readonly targetUrl?: string;
+      /** The Item's own Type (§5.5.3): a Type sets it, `null` clears it, absent leaves it. */
+      readonly type?: ItemType | null;
+      /**
+       * Where its preview comes from (§5.4, §5.5.3), set after any content change. A Plain-text Item is
+       * always `target`, and `custom` needs a custom Metadata URL. A new Metadata URL drops the old preview.
+       */
+      readonly metadataMode?: MetadataMode;
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
   | {
@@ -99,6 +112,15 @@ export type Operation =
       readonly kind: "setSourceOptions";
       readonly sourceId: Id;
       readonly options: SourceOptions;
+    }
+  | {
+      /**
+       * Gives every Item of a Source's Pile the Source's import options (§5.5.3), as if it came in now:
+       * its Type (from its URL for a `mixed` Source) and its metadata mode. An Item is shared, so one
+       * that is also in another Pile changes there too.
+       */
+      readonly kind: "applyImportOptions";
+      readonly sourceId: Id;
     }
   | {
       /** §4.5: with `keepCards`, the Items with Cards that no other Pile holds become Orphans; otherwise they go with their Cards. */

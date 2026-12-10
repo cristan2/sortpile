@@ -542,6 +542,27 @@ describe("Session catalog entries", () => {
     expect(session.state.items[itemId]!.preview?.site).toBe("Letterboxd");
   });
 
+  it("asks for the new preview when the user switches an Item to its catalog entry, and undo puts the old one back", async () => {
+    const { session, itemId, wantPreviews } = await withFilm(false, {
+      title: "Arrival (2016)",
+      site: "Letterboxd",
+    });
+    session.setCatalogEntries(new Map([[key, entry]]));
+    wantPreviews.mockClear();
+    session.do({ kind: "editItem", itemId, metadataMode: "catalog" });
+    expect(session.state.items[itemId]!.preview).toBeUndefined();
+    expect(wantPreviews).toHaveBeenCalledWith([itemId]);
+    session.setPreviews(
+      new Map([[entry.url, { title: "Arrival", site: "TMDB", fetchedAt: 5 }]]),
+    );
+    expect(session.state.items[itemId]!.preview?.site).toBe("TMDB");
+    session.undo();
+    expect(session.state.items[itemId]).toMatchObject({
+      metadataMode: "target",
+      preview: { site: "Letterboxd" },
+    });
+  });
+
   it("stores an entry on a target-mode Item without asking for a preview", async () => {
     const { session, itemId, wantPreviews } = await withFilm(false);
     wantPreviews.mockClear();
