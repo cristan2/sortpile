@@ -1,16 +1,33 @@
 import type { Source, SourceKind, SourceRow } from "@sortpile/core";
 import type { SourceAdapter } from "./adapter.ts";
 import { fakeAdapter } from "./fake.ts";
+import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
 import { steamWishlistAdapter } from "./steamWishlist.ts";
 
-/** The Source kinds this build can add and refresh. The `fake` kind exists in development only. */
+/** The Source kinds the Add Source dialog offers. The `fake` kind exists in development only. */
 export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
-  ? [steamWishlistAdapter, steamLibraryAdapter, fakeAdapter]
-  : [steamWishlistAdapter, steamLibraryAdapter];
+  ? [
+      steamWishlistAdapter,
+      steamLibraryAdapter,
+      letterboxdZipAdapter,
+      fakeAdapter,
+    ]
+  : [steamWishlistAdapter, steamLibraryAdapter, letterboxdZipAdapter];
+
+/** Every kind this build can refresh: those offered, and the diary, which the Letterboxd choice adds. */
+const allAdapters: readonly SourceAdapter[] = [
+  ...sourceAdapters,
+  letterboxdDiaryAdapter,
+];
 
 export function adapterFor(kind: SourceKind): SourceAdapter | undefined {
-  return sourceAdapters.find((adapter) => adapter.kind === kind);
+  return allAdapters.find((adapter) => adapter.kind === kind);
+}
+
+/** Whether a Source refreshes only from an uploaded file, so "Refresh all" and automatic refresh skip it. */
+export function needsUpload(source: Pick<Source, "kind">): boolean {
+  return adapterFor(source.kind)?.upload === true;
 }
 
 /** Fetches a Source's rows with its kind's adapter. */

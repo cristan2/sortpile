@@ -41,6 +41,7 @@ function fullState(): State {
     },
     manualPreview: { title: "M" },
     catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
+    catalogQuery: { title: "A", year: 2001 },
     origins: [{ sourceId: "s", receivedIndex: 0, sourceRank: 1 }],
     originalSourceId: "s",
   };
@@ -48,7 +49,7 @@ function fullState(): State {
     id: "s",
     createdAt: 1,
     updatedAt: 1,
-    kind: "text-file",
+    kind: "letterboxd-diary",
     name: "File",
     config: { file: "a.txt" },
     type: "mixed",

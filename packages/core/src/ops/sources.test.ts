@@ -389,6 +389,63 @@ describe("refreshSource", () => {
     expect(pile(history.state, sourceId)).toEqual(["c", "z"]);
   });
 
+  it("stores a row's preview, fetched at the import, and its catalogQuery, and updates both", () => {
+    const row = (title: string, year: number): SourceRow => ({
+      targetUrl: "https://boxd.it/1Rk2",
+      preview: { title: `${title} (${year})`, site: "Letterboxd" },
+      catalogQuery: { title, year },
+    });
+    const { state, sourceId } = fixture([row("Shaun", 2004)]);
+    const added = state().items[state().sources[sourceId]!.itemIds[0]!]!;
+    expect(added.preview).toEqual({
+      title: "Shaun (2004)",
+      site: "Letterboxd",
+      fetchedAt: added.createdAt,
+    });
+    expect(added.catalogQuery).toEqual({ title: "Shaun", year: 2004 });
+
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [row("Shaun of the Dead", 2004)],
+    });
+    const refreshed = result.state.items[added.id]!;
+    expect(refreshed.preview?.title).toBe("Shaun of the Dead (2004)");
+    expect(refreshed.preview!.fetchedAt).toBeGreaterThan(added.createdAt);
+    expect(refreshed.catalogQuery).toEqual({
+      title: "Shaun of the Dead",
+      year: 2004,
+    });
+  });
+
+  it("keeps the preview of an Item whose Metadata URL isn't its Target URL", () => {
+    const row: SourceRow = {
+      targetUrl: "https://boxd.it/1Rk2",
+      preview: { title: "Shaun of the Dead (2004)", site: "Letterboxd" },
+    };
+    const { state, sourceId } = fixture([row]);
+    const id = state().sources[sourceId]!.itemIds[0]!;
+    const tmdb = { title: "Shaun of the Dead", site: "TMDB", fetchedAt: 1 };
+    const base: State = {
+      ...state(),
+      items: {
+        ...state().items,
+        [id]: {
+          ...state().items[id]!,
+          metadataMode: "catalog",
+          catalogEntry: {
+            catalog: "tmdb",
+            id: "747",
+            url: "https://www.themoviedb.org/movie/747",
+          },
+          preview: tmdb,
+        },
+      },
+    };
+    const result = run(base, { kind: "refreshSource", sourceId, rows: [row] });
+    expect(result.state.items[id]!.preview).toEqual(tmdb);
+  });
+
   it("refuses an unknown Source", () => {
     expect(() =>
       apply(

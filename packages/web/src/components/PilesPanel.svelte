@@ -72,6 +72,7 @@
         onopen={() => store.openPile(pile.id)}
         onsettings={(source) => sourceDialog.edit(source)}
         ondeletesource={(source) => deleteDialog.show(source)}
+        onexport={(exp) => sourceDialog.addFromExport(exp)}
       />
     {/each}
     {#if sourceAdapters.length > 0}

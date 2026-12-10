@@ -17,6 +17,7 @@ import {
   type Preview,
   type Settings,
   type Source,
+  type TitleYearQuery,
 } from "../model/types.ts";
 import { damaged } from "./errors.ts";
 
@@ -169,6 +170,9 @@ const itemFields = object<Item>({
   ),
   catalogEntry: optional(
     object<CatalogEntry>({ catalog, id: string, url: string }),
+  ),
+  catalogQuery: optional(
+    object<TitleYearQuery>({ title: string, year: number }),
   ),
   providerTags: array(string),
   userTags: array(string),

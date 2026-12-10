@@ -1,0 +1,301 @@
+import { readFileSync } from "node:fs";
+import { apply, emptyState, sequentialIds, type State } from "@sortpile/core";
+import { describe, expect, it } from "vitest";
+import { parseCsv } from "./csv.ts";
+import {
+  diaryRows,
+  exportChoices,
+  letterboxdRows,
+  listRows,
+  NOT_AN_EXPORT,
+  parseDate,
+  parseList,
+  readExport,
+  watchlistRows,
+  type LetterboxdExport,
+} from "./export.ts";
+import { newChoices, planExportRefresh } from "./refresh.ts";
+import { unzipCsvFiles } from "./zip.ts";
+
+/** F1's fixture export of the invented member `filmfan_demo`. */
+const fixture = (): LetterboxdExport =>
+  readExport(
+    unzipCsvFiles(
+      readFileSync(
+        new URL(
+          "../../../test/fixtures/letterboxd/export.zip",
+          import.meta.url,
+        ),
+      ),
+    ),
+  );
+
+const titles = (rows: readonly { preview?: { title: string } }[]) =>
+  rows.map((row) => row.preview?.title);
+
+describe("parseCsv", () => {
+  it("keeps commas, doubled quotes and line breaks in quoted fields", () => {
+    expect(parseCsv('a,"b, c","say ""hi""","one\r\ntwo"\r\n,x\r\n')).toEqual([
+      ["a", "b, c", 'say "hi"', "one\r\ntwo"],
+      ["", "x"],
+    ]);
+  });
+
+  it("reads a blank line as one empty field, and LF line ends too", () => {
+    expect(parseCsv("a\n\nb")).toEqual([["a"], [""], ["b"]]);
+  });
+});
+
+describe("parseList", () => {
+  it("skips the header block, even when its description spans lines", () => {
+    const list = parseList(
+      [
+        "Letterboxd list export v7",
+        "Date,Name,Tags,URL,Description",
+        '2024-04-03,My list,,https://boxd.it/x,"Line one',
+        "",
+        'Line three"',
+        "",
+        "Position,Name,Year,URL,Description",
+        "1,Heat,1995,https://boxd.it/a,",
+        "",
+      ].join("\r\n"),
+    );
+    expect(list.name).toBe("My list");
+    expect(list.rows).toEqual([
+      {
+        Position: "1",
+        Name: "Heat",
+        Year: "1995",
+        URL: "https://boxd.it/a",
+        Description: "",
+      },
+    ]);
+  });
+});
+
+describe("the fixture export", () => {
+  it("names its member and offers the watchlist, the diary and each list by name", () => {
+    const exp = fixture();
+    expect(exp.username).toBe("filmfan_demo");
+    expect(
+      exportChoices(exp).map((c) => [c.label, c.kind, c.name, c.config]),
+    ).toEqual([
+      [
+        "Watchlist",
+        "letterboxd-zip",
+        "Letterboxd watchlist: filmfan_demo",
+        { file: "watchlist.csv", username: "filmfan_demo" },
+      ],
+      [
+        "Diary",
+        "letterboxd-diary",
+        "Letterboxd diary: filmfan_demo",
+        {
+          file: "watched.csv",
+          diaryFile: "diary.csv",
+          username: "filmfan_demo",
+        },
+      ],
+      [
+        "Cornetto trilogy",
+        "letterboxd-zip",
+        "Letterboxd list: Cornetto trilogy",
+        {
+          file: "lists/cornetto-trilogy.csv",
+          username: "filmfan_demo",
+          list: "Cornetto trilogy",
+        },
+      ],
+      [
+        "To rewatch",
+        "letterboxd-zip",
+        "Letterboxd list: To rewatch",
+        {
+          file: "lists/to-rewatch.csv",
+          username: "filmfan_demo",
+          list: "To rewatch",
+        },
+      ],
+    ]);
+  });
+
+  it("maps the watchlist in row order, with previews, catalog queries and dates", () => {
+    const rows = watchlistRows(fixture().files.get("watchlist.csv")!);
+    expect(titles(rows)).toEqual([
+      "Spirited Away (2001)",
+      "Amélie (2001)",
+      "Blade Runner (1982)",
+      "Oppenheimer (2023)",
+      "Everything Everywhere All at Once (2022)",
+    ]);
+    expect(rows[0]).toEqual({
+      targetUrl: "https://boxd.it/2bK6",
+      preview: { title: "Spirited Away (2001)", site: "Letterboxd" },
+      catalogQuery: { title: "Spirited Away", year: 2001 },
+      addedToSourceAt: Date.UTC(2021, 2, 2),
+    });
+  });
+
+  it("ranks a list's rows by Position", () => {
+    const rows = listRows(fixture().files.get("lists/cornetto-trilogy.csv")!);
+    expect(rows.map((row) => [row.rank, row.targetUrl])).toEqual([
+      [1, "https://boxd.it/1Rk2"],
+      [2, "https://boxd.it/1Ttg"],
+      [3, "https://boxd.it/4p8U"],
+    ]);
+  });
+
+  it("takes the diary from watched.csv, ranked by the latest watched date, films without one unranked", () => {
+    const exp = fixture();
+    const rows = diaryRows(
+      exp.files.get("watched.csv")!,
+      exp.files.get("diary.csv"),
+    );
+    const ranked = [...rows]
+      .filter((row) => row.rank !== undefined)
+      .sort((a, b) => a.rank! - b.rank!);
+    expect(titles(ranked)).toEqual([
+      // Dune's rewatch on 2026-12-05 is its latest.
+      "Dune (2021)",
+      "The World's End (2013)",
+      "Hot Fuzz (2007)",
+      "Shaun of the Dead (2004)",
+      "The Thing (2011)",
+      "Crouching Tiger, Hidden Dragon (2000)",
+      "The Thing (1982)",
+    ]);
+    // Watched without a diary entry, and diary URIs (entries, not films) never used.
+    expect(titles(rows.filter((row) => row.rank === undefined))).toEqual([
+      "Pulp Fiction (1994)",
+    ]);
+    expect(rows.find((r) => r.preview?.title === "Dune (2021)")).toMatchObject({
+      targetUrl: "https://boxd.it/c9cW",
+    });
+  });
+
+  it("skips rows with no URL, and leaves a row without a year with no catalog query", () => {
+    const rows = watchlistRows(
+      "Date,Name,Year,Letterboxd URI\r\n2020-01-01,Gone,2000,\r\n2020-01-02,Undated,,https://boxd.it/u\r\n",
+    );
+    expect(rows).toEqual([
+      {
+        targetUrl: "https://boxd.it/u",
+        preview: { title: "Undated", site: "Letterboxd" },
+        addedToSourceAt: Date.UTC(2020, 0, 2),
+      },
+    ]);
+  });
+
+  it("says which file a newer export lacks", () => {
+    const exp: LetterboxdExport = { ...fixture(), files: new Map() };
+    expect(() =>
+      letterboxdRows(
+        "letterboxd-zip",
+        { file: "lists/x.csv", username: "u", list: "Old" },
+        exp,
+      ),
+    ).toThrow("This export has no list Old.");
+  });
+
+  it("refuses files that aren't an export", () => {
+    expect(() => readExport(new Map())).toThrow(NOT_AN_EXPORT);
+    expect(() => unzipCsvFiles(new Uint8Array([1, 2, 3]))).toThrow(
+      NOT_AN_EXPORT,
+    );
+  });
+
+  it("parses dates as midnight UTC, and nothing else", () => {
+    expect(parseDate("2024-04-02")).toBe(Date.UTC(2024, 3, 2));
+    expect(parseDate("April 2")).toBeUndefined();
+  });
+});
+
+describe("refresh by upload", () => {
+  const ctx = { newId: sequentialIds("id"), now: () => 1 };
+
+  /** A State with the export's watchlist and one list as Sources, plus another member's list. */
+  function withSources(): { state: State; ids: string[] } {
+    const exp = fixture();
+    const [watchlist, cornetto] = exportChoices(exp).filter(
+      (c) => c.label !== "Diary" && c.label !== "To rewatch",
+    );
+    let state = emptyState();
+    const ids: string[] = [];
+    for (const choice of [watchlist!, cornetto!]) {
+      const result = apply(
+        state,
+        {
+          kind: "addSource",
+          source: {
+            kind: choice.kind,
+            name: choice.name,
+            config: choice.config,
+          },
+          rows: letterboxdRows(choice.kind, choice.config, exp),
+        },
+        ctx,
+      );
+      state = result.state;
+      ids.push(result.createdIds[0]!);
+    }
+    const other = apply(
+      state,
+      {
+        kind: "addSource",
+        source: {
+          kind: "letterboxd-zip",
+          name: "Theirs",
+          config: { file: "watchlist.csv", username: "someone_else" },
+        },
+        rows: [],
+      },
+      ctx,
+    );
+    ids.push(other.createdIds[0]!);
+    return { state: other.state, ids };
+  }
+
+  it("refreshes every Source of the member, whatever the username's case, and offers the files that aren't Sources", () => {
+    const { state, ids } = withSources();
+    const exp = { ...fixture(), username: "FilmFan_Demo" };
+    const plan = planExportRefresh(state, ids[1]!, exp);
+    expect(plan.errors).toEqual([]);
+    expect(plan.refreshes.map((r) => [r.sourceId, r.rows.length])).toEqual([
+      [ids[0], 5],
+      [ids[1], 3],
+    ]);
+    expect(newChoices(state, exp).map((c) => c.label)).toEqual([
+      "Diary",
+      "To rewatch",
+    ]);
+  });
+
+  it("refuses another member's export, and marks a Source whose file is missing", () => {
+    const { state, ids } = withSources();
+    const refused = planExportRefresh(state, ids[0]!, {
+      ...fixture(),
+      username: "stranger",
+    });
+    expect(refused.refreshes).toEqual([]);
+    expect(refused.errors).toEqual([
+      {
+        sourceId: ids[0],
+        message:
+          "This export belongs to stranger, not filmfan_demo. Upload filmfan_demo's export to refresh this Source.",
+      },
+    ]);
+
+    const exp = fixture();
+    const files = new Map(exp.files);
+    files.delete("lists/cornetto-trilogy.csv");
+    const plan = planExportRefresh(state, ids[0]!, { ...exp, files });
+    expect(plan.refreshes.map((r) => r.sourceId)).toEqual([ids[0]]);
+    expect(plan.errors).toEqual([
+      {
+        sourceId: ids[1],
+        message: "This export has no list Cornetto trilogy.",
+      },
+    ]);
+  });
+});

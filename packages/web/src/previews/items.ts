@@ -1,5 +1,6 @@
 import {
   metadataUrl,
+  normalizeUrl,
   type ApplyResult,
   type FetchedPreview,
   type Id,
@@ -13,9 +14,23 @@ import {
  * Storing a preview is not an operation (§9.2): it is fetched data, not a change the user made.
  */
 
-/** Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than `maxAge`. */
+/** Starts the key of a Letterboxd page (§5.2), which no provider may fetch (ADR 0004). */
+const LETTERBOXD_KEY_PREFIX = "letterboxd:";
+
+/**
+ * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
+ * `maxAge`. Never for a Letterboxd page: its preview came with its Source row (§6), and fetching the page
+ * would be scraping (ADR 0004). An Item in catalog mode with a TMDB entry has a TMDB Metadata URL.
+ */
 export function needsPreview(item: Item, now: number, maxAge: number): boolean {
-  if (metadataUrl(item) === undefined) return false;
+  const url = metadataUrl(item);
+  if (url === undefined) return false;
+  // `boxd.it` and `letterboxd.com` both hold "boxd": a cheap test spares the rest a normalization.
+  if (
+    url.toLowerCase().includes("boxd") &&
+    normalizeUrl(url)?.startsWith(LETTERBOXD_KEY_PREFIX) === true
+  )
+    return false;
   return item.preview === undefined || now - item.preview.fetchedAt > maxAge;
 }
 

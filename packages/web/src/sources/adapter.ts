@@ -22,6 +22,11 @@ export interface SourceAdapter {
   readonly fields: readonly SourceField[];
   /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. */
   readonly itemType?: ItemType;
+  /**
+   * Set for a Source read from a file the user uploads (§4.4): it refreshes only when a new file is
+   * uploaded, so "Refresh all" and automatic refresh skip it, and `fetch` only rejects.
+   */
+  readonly upload?: boolean;
   /** The name the dialog suggests for a Source with this config. */
   defaultName(config: Source["config"]): string;
   /**

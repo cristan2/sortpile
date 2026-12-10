@@ -82,6 +82,12 @@ export interface ManualPreview {
   readonly imageUrl?: string;
 }
 
+/** A film's title and year, as a Source row gave them: what looks up its catalog entry (§5.5.4). */
+export interface TitleYearQuery {
+  readonly title: string;
+  readonly year: number;
+}
+
 export interface CatalogEntry {
   readonly catalog: Catalog;
   readonly id: string;
@@ -104,6 +110,8 @@ interface ItemFields extends Entity {
   readonly preview?: Preview;
   readonly manualPreview?: ManualPreview;
   readonly catalogEntry?: CatalogEntry;
+  /** The title and year its Source row gave, to look up its catalog entry with (§5.5.4). */
+  readonly catalogQuery?: TitleYearQuery;
   readonly providerTags: readonly string[];
   readonly userTags: readonly string[];
   readonly origins: readonly Origin[];
@@ -123,6 +131,7 @@ export const sourceKinds = [
   "steam-wishlist",
   "steam-library",
   "letterboxd-zip",
+  "letterboxd-diary",
   "gog-wishlist",
   "gog-library",
   "text-file",

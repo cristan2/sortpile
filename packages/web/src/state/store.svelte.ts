@@ -11,7 +11,16 @@ import { createContext } from "svelte";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
-import { fetchRows } from "../sources/adapters.ts";
+import { fetchRows, needsUpload } from "../sources/adapters.ts";
+import {
+  readExport,
+  type LetterboxdExport,
+} from "../sources/letterboxd/export.ts";
+import {
+  newChoices,
+  planExportRefresh,
+} from "../sources/letterboxd/refresh.ts";
+import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
 
@@ -101,7 +110,7 @@ export class AppStore {
     return this.#session.refresh(sourceId, fetchRows);
   }
 
-  /** "Refresh all" (§4.4): every Source at once. */
+  /** "Refresh all" (§4.4): every Source at once, except those that need a file. */
   refreshAll(): Promise<void> {
     return this.#refreshEach(Object.keys(this.state.sources));
   }
@@ -112,7 +121,42 @@ export class AppStore {
   }
 
   async #refreshEach(sourceIds: readonly Id[]): Promise<void> {
-    await Promise.all(sourceIds.map((id) => this.refreshSource(id)));
+    const fetchable = sourceIds.filter((id) => {
+      const source = this.state.sources[id];
+      return source !== undefined && !needsUpload(source);
+    });
+    await Promise.all(fetchable.map((id) => this.refreshSource(id)));
+  }
+
+  /**
+   * Refreshes from a Letterboxd export ZIP uploaded to the Pile of `sourceId` (§4.4): every Letterboxd
+   * Source of its member whose file it holds. Returns the export when it holds files that aren't Sources
+   * yet, for the Add Source dialog to offer, otherwise undefined. A file that isn't an export, or another
+   * member's, leaves the Piles as they are and shows why on this Pile (§4.7).
+   */
+  async refreshFromExport(
+    sourceId: Id,
+    file: Blob,
+  ): Promise<LetterboxdExport | undefined> {
+    let exp: LetterboxdExport;
+    try {
+      exp = readExport(unzipCsvFiles(new Uint8Array(await file.arrayBuffer())));
+    } catch (error) {
+      this.#session.applyRefreshes(
+        [],
+        [
+          {
+            sourceId,
+            message: error instanceof Error ? error.message : String(error),
+          },
+        ],
+      );
+      return undefined;
+    }
+    const plan = planExportRefresh(this.state, sourceId, exp);
+    this.#session.applyRefreshes(plan.refreshes, plan.errors);
+    if (plan.refreshes.length === 0) return undefined;
+    return newChoices(this.state, exp).length > 0 ? exp : undefined;
   }
 
   createBoard(name: string): Id | undefined {
