@@ -21,5 +21,5 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F4 | [Import options and catalog entries](../build-log/F4.md) | Shared | Agent | F3, F6, T9 | Done |
 | F5 | [Item editor overrides and "apply to all"](../build-log/F5.md) | Web | Agent | F4 | In progress (step/F5-item-editor-overrides) |
 | F6 | [Letterboxd ZIP Sources](../build-log/F6.md) | Web | Agent | F1, T9 | Done |
-| F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | Ready |
+| F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | In progress (step/F7-letterboxd-diary-top-up) |
 | F8 | [Owner trial with films](../build-log/F8.md) | Human | Human | F5, F7 | Blocked |
