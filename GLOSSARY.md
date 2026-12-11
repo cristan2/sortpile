@@ -24,6 +24,10 @@ _Avoid_: Stale item, removed item
 A refresh that only adds Items to a Source's Pile and never removes one, used when the service shows only its latest entries, as the Letterboxd diary's RSS feed does.
 _Avoid_: Sync, partial refresh
 
+**Letterboxd export**:
+The ZIP of CSV files that Letterboxd gives a member from its settings. Letterboxd watchlist, list and diary Sources read their Items from one, and uploading a newer one refreshes them all. Always say "Letterboxd export": a bare Export is a copy of a Board.
+_Avoid_: Archive, backup, Letterboxd data
+
 **Pile order**:
 The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam wishlist order), otherwise the order in which the Source delivered the Items.
 _Avoid_: Priority
@@ -119,7 +123,7 @@ A full copy of all the user's data that the app can restore.
 _Avoid_: Export (that is human-readable output)
 
 **Export**:
-A human-readable copy of a Board, e.g. as text or markdown. It cannot be restored.
+A human-readable copy of a Board, e.g. as text or markdown. It cannot be restored. Not to be confused with a Letterboxd export, the file a Source reads.
 _Avoid_: Backup, dump
 
 **Section** *(after the prototype)*:
