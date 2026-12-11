@@ -23,16 +23,16 @@ import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
 
+/** What an upload to a Pile refreshed (§4.4): how many Piles, from which export. */
+export interface ExportUpload {
+  readonly pilesRefreshed: number;
+  readonly exp: LetterboxdExport;
+}
+
 /**
  * The app's one store: a `Session` made reactive. Components read `state`, `canUndo`, `canRedo` and
  * `error` and `search`, and change them only through its methods, never through `apply` or `Storage`.
  */
-/** What an upload to a Pile refreshed (§4.4): how many Piles, from which export. */
-export interface ExportUpload {
-  readonly refreshed: number;
-  readonly exp: LetterboxdExport;
-}
-
 export class AppStore {
   /** Replaced whole after each change, never mutated, so `$state.raw` suffices. */
   state: State;
@@ -171,7 +171,8 @@ export class AppStore {
         return { refreshes: [], errors: [{ sourceId, message }] };
       }
       const plan = planExportRefresh(this.state, sourceId, exp);
-      if (plan.accepted) upload = { refreshed: plan.refreshes.length, exp };
+      if (plan.accepted)
+        upload = { pilesRefreshed: plan.refreshes.length, exp };
       return plan;
     });
     return upload;

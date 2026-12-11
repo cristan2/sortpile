@@ -61,16 +61,19 @@
 
   /**
    * The last upload's feedback: a moment's note, kept here and not in stored data. It shows until the
-   * Pile is refreshed again (a refresh starts here, or another upload changes its time of last refresh
-   * or its error) or the app is reloaded.
+   * Pile is refreshed again (this Source starts refreshing, by any route, or another Pile's upload
+   * changes its time of last refresh or its error), the refresh is undone, or the app is reloaded.
    */
   let uploadNote:
     | (ExportUpload & { at: number | null; error: string | undefined })
     | undefined = $state.raw();
+  // Cleared, not just hidden, so a refresh that ends on the same error doesn't bring it back.
+  $effect(() => {
+    if (refreshing) uploadNote = undefined;
+  });
   const note = $derived(
     uploadNote !== undefined &&
       source !== undefined &&
-      !refreshing &&
       source.lastRefreshedAt === uploadNote.at &&
       source.lastError === uploadNote.error
       ? uploadNote
@@ -83,12 +86,7 @@
 
   function refresh(target: Source): void {
     if (needsUpload(target)) upload?.click();
-    else topUp(target);
-  }
-
-  function topUp(target: Source): void {
-    uploadNote = undefined;
-    void store.refreshSource(target.id);
+    else void store.refreshSource(target.id);
   }
 
   /** The note's words: how many Piles the export refreshed, and how many of its files aren't Sources yet. */
@@ -173,7 +171,7 @@
 <!-- `after`: the note follows the time of last refresh on its line, after a separator. -->
 {#snippet noteText(shown: ExportUpload, after: boolean)}
   <span role="status">
-    {after ? " · " : ""}{noteMessage(shown.refreshed, notAdded)}
+    {after ? " · " : ""}{noteMessage(shown.pilesRefreshed, notAdded)}
   </span>
   {#if notAdded > 0}
     <button class="plain link" onclick={() => onexport(shown.exp)}>
@@ -233,7 +231,7 @@
                 disabled={refreshing}
                 onclick={() => {
                   close();
-                  topUp(source);
+                  void store.refreshSource(source.id);
                 }}
               >
                 Add new films from the RSS feed

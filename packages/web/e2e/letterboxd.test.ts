@@ -274,6 +274,12 @@ test("tops the diary up from its RSS feed, by its button and by Refresh all, and
     "The export refreshed 1 Pile · 3 files in it aren't Sources yet",
   );
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The note lasts until the Pile is refreshed again, here by Refresh all.
+  await page.getByRole("button", { name: "Refresh all" }).click();
+  await expect(rowTitles(page)).toHaveCount(9);
+  await expect(pileRegion(page, diary)).not.toContainText(
+    "The export refreshed",
+  );
 
   // The settings show the member, and offer automatic refresh, off.
   await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();

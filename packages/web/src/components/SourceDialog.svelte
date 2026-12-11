@@ -57,7 +57,7 @@
   let letterboxd: LetterboxdExport | null = $state.raw(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
   /** Whether `letterboxd` is an export that already refreshed the Piles, uploaded to one of them. */
-  let refreshed = $state(false);
+  let alreadyRefreshed = $state(false);
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
@@ -102,7 +102,7 @@
     editing = null;
     choose("letterboxd-zip");
     letterboxd = exp;
-    refreshed = true;
+    alreadyRefreshed = true;
     autoRefresh = false;
     open();
   }
@@ -120,14 +120,14 @@
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
     letterboxd = null;
-    refreshed = false;
+    alreadyRefreshed = false;
     ticked = new Set();
     suggestName();
   }
 
   async function pick(file: File | undefined): Promise<void> {
     letterboxd = null;
-    refreshed = false;
+    alreadyRefreshed = false;
     ticked = new Set();
     problem = "";
     if (file === undefined) return;
@@ -353,7 +353,7 @@
         />
       </label>
       {#if letterboxd !== null}
-        {#if refreshed}
+        {#if alreadyRefreshed}
           <p>
             Your Piles are already refreshed from this export. Tick a file to
             add it as a Source too.
