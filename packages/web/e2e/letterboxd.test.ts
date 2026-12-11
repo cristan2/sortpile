@@ -18,6 +18,8 @@ const panel = (page: Page) =>
 const pileHeader = (page: Page, name: string) =>
   panel(page).getByRole("button", { name: new RegExp(`^${name}`) });
 const rowTitles = (page: Page) => panel(page).locator(".items > .item .title");
+const pileRegion = (page: Page, name: string) =>
+  panel(page).getByRole("region", { name, exact: true });
 
 /** The fixture export with some files changed, as a ZIP. */
 function changedExport(changes: Record<string, string | null>): Buffer {
@@ -108,12 +110,23 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
     ),
   );
 
-  // The export holds the diary, not yet a Source: the dialog offers it.
+  // No dialog opens by itself (F9): the Pile says what the export refreshed, and that the diary, in it
+  // but not yet a Source, can be added.
+  const cornettoPile = pileRegion(page, "Letterboxd list: Cornetto trilogy");
+  await expect(cornettoPile).toContainText(
+    "The export refreshed 2 Piles · 1 file in it isn't a Source yet",
+  );
+  await expect(dialog).toHaveCount(0);
+  await cornettoPile.getByRole("button", { name: "Add…" }).click();
+  await expect(dialog).toContainText(
+    "Your Piles are already refreshed from this export.",
+  );
   await expect(dialog.getByRole("checkbox", { name: "Diary" })).toBeVisible();
   await expect(
     dialog.getByRole("checkbox", { name: "Cornetto trilogy" }),
   ).toHaveCount(0);
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
 
   await expect(rowTitles(page)).toHaveText([
     "The World's End (2013)",
@@ -138,12 +151,21 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   await (
     await lacking
   ).setFiles(zip(changedExport({ "lists/cornetto-trilogy.csv": null })));
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(
+    pileRegion(page, "Letterboxd watchlist: filmfan_demo"),
+  ).toContainText(
+    "The export refreshed 1 Pile · 2 files in it aren't Sources yet",
+  );
+  await expect(dialog).toHaveCount(0);
   await expect(rowTitles(page)).toHaveCount(5);
   const cornetto = "Letterboxd list: Cornetto trilogy";
-  await expect(
-    panel(page).getByRole("region", { name: cornetto, exact: true }),
-  ).toContainText("This export has no list Cornetto trilogy.");
+  await expect(pileRegion(page, cornetto)).toContainText(
+    "This export has no list Cornetto trilogy.",
+  );
+  // The earlier note is gone: that Pile's refresh since is this one's error.
+  await expect(pileRegion(page, cornetto)).not.toContainText(
+    "The export refreshed",
+  );
   await pileHeader(page, cornetto).click();
   await expect(rowTitles(page)).toHaveCount(3);
   // Letterboxd pages are never asked for (ADR 0004).
@@ -247,11 +269,17 @@ test("tops the diary up from its RSS feed, by its button and by Refresh all, and
   await (await chooser).setFiles(zip(readFileSync(FIXTURE)));
   await expect(rowTitles(page)).toHaveCount(8);
   await expect(rowTitles(page).first()).toHaveText("Dune (2021)");
-  // The export's other files aren't Sources yet: the dialog offers them.
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Cancel" })
-    .click();
+  // The export's other files aren't Sources yet: the Pile's note offers them, with no dialog.
+  await expect(pileRegion(page, diary)).toContainText(
+    "The export refreshed 1 Pile · 3 files in it aren't Sources yet",
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The note lasts until the Pile is refreshed again, here by Refresh all.
+  await page.getByRole("button", { name: "Refresh all" }).click();
+  await expect(rowTitles(page)).toHaveCount(9);
+  await expect(pileRegion(page, diary)).not.toContainText(
+    "The export refreshed",
+  );
 
   // The settings show the member, and offer automatic refresh, off.
   await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
@@ -301,5 +329,34 @@ test("refuses another member's export, and a failed top-up leaves the Pile alone
   await expect(
     panel(page).getByRole("region", { name: diary, exact: true }),
   ).toContainText("This export belongs to someone_else, not filmfan_demo.");
+  await expect(rowTitles(page)).toHaveCount(8);
+});
+
+test("an export with no new files refreshes the Pile, says so, and offers nothing to add", async ({
+  page,
+}) => {
+  const diary = await addDiary(page);
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
+  await page
+    .getByRole("button", { name: "Refresh from an export ZIP…" })
+    .click();
+  await (
+    await chooser
+  ).setFiles(
+    zip(
+      changedExport({
+        "watchlist.csv": null,
+        "lists/cornetto-trilogy.csv": null,
+        "lists/to-rewatch.csv": null,
+      }),
+    ),
+  );
+  const pile = pileRegion(page, diary);
+  await expect(pile).toContainText("Refreshed");
+  await expect(pile).toContainText("The export refreshed 1 Pile");
+  await expect(pile).not.toContainText("Sources yet");
+  await expect(pile.getByRole("button", { name: "Add…" })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(rowTitles(page)).toHaveCount(8);
 });

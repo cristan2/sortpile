@@ -3,9 +3,12 @@
   import { tick } from "svelte";
   import { fetchOperation, needsUpload } from "../sources/adapters.ts";
   import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
-  import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
+  import {
+    isLetterboxdSource,
+    newChoices,
+  } from "../sources/letterboxd/refresh.ts";
   import type { Pile } from "../state/piles.ts";
-  import { getStore } from "../state/store.svelte.ts";
+  import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import Menu from "./Menu.svelte";
   import PileItem from "./PileItem.svelte";
@@ -16,8 +19,9 @@
    * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
    * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
    * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2). The
-   * refresh button of a Source read from a file asks for a newer file (§4.4); an export that holds
-   * files that aren't Sources yet goes to `onexport`, to offer them. The Letterboxd diary's refresh
+   * refresh button of a Source read from a file asks for a newer file (§4.4). After an upload, a note
+   * says how many Piles the export refreshed and, when it holds files that aren't Sources yet, offers
+   * them through `onexport`, which opens no dialog by itself. The Letterboxd diary's refresh
    * button tops it up from its RSS feed, and its menu offers both that and an export upload.
    */
   let {
@@ -55,9 +59,45 @@
   let renaming = $state(false);
   let upload: HTMLInputElement | undefined = $state();
 
+  /**
+   * The last upload's feedback: a moment's note, kept here and not in stored data. It shows until the
+   * Pile is refreshed again (this Source starts refreshing, by any route, or another Pile's upload
+   * changes its time of last refresh or its error), the refresh is undone, or the app is reloaded.
+   */
+  let uploadNote:
+    | (ExportUpload & { at: number | null; error: string | undefined })
+    | undefined = $state.raw();
+  // Cleared, not just hidden, so a refresh that ends on the same error doesn't bring it back.
+  $effect(() => {
+    if (refreshing) uploadNote = undefined;
+  });
+  const note = $derived(
+    uploadNote !== undefined &&
+      source !== undefined &&
+      source.lastRefreshedAt === uploadNote.at &&
+      source.lastError === uploadNote.error
+      ? uploadNote
+      : undefined,
+  );
+  /** How many files of the noted export aren't Sources yet: live, so it drops once they're added. */
+  const notAdded = $derived(
+    note === undefined ? 0 : newChoices(store.state, note.exp).length,
+  );
+
   function refresh(target: Source): void {
     if (needsUpload(target)) upload?.click();
     else void store.refreshSource(target.id);
+  }
+
+  /** The note's words: how many Piles the export refreshed, and how many of its files aren't Sources yet. */
+  function noteMessage(refreshed: number, notAddedCount: number): string {
+    const piles = `The export refreshed ${refreshed} ${refreshed === 1 ? "Pile" : "Piles"}`;
+    if (notAddedCount === 0) return piles;
+    const files =
+      notAddedCount === 1
+        ? "1 file in it isn't a Source yet"
+        : `${notAddedCount} files in it aren't Sources yet`;
+    return `${piles} · ${files}`;
   }
 
   /** The refresh button's title: what a click on it does. */
@@ -75,8 +115,15 @@
     const file = input.files?.[0];
     input.value = "";
     if (file === undefined) return;
-    const exp = await store.refreshFromExport(target.id, file);
-    if (exp !== undefined) onexport(exp);
+    uploadNote = undefined;
+    const done = await store.refreshFromExport(target.id, file);
+    const after = store.state.sources[target.id];
+    if (done !== undefined && after !== undefined)
+      uploadNote = {
+        ...done,
+        at: after.lastRefreshedAt,
+        error: after.lastError,
+      };
   }
   let menu: Menu | undefined = $state();
 
@@ -120,6 +167,18 @@
     next?.focus();
   }
 </script>
+
+<!-- `after`: the note follows the time of last refresh on its line, after a separator. -->
+{#snippet noteText(shown: ExportUpload, after: boolean)}
+  <span role="status">
+    {after ? " · " : ""}{noteMessage(shown.pilesRefreshed, notAdded)}
+  </span>
+  {#if notAdded > 0}
+    <button class="plain link" onclick={() => onexport(shown.exp)}>
+      Add…
+    </button>
+  {/if}
+{/snippet}
 
 <section bind:this={section} class="pile" class:open aria-label={pile.name}>
   <div class="header-row">
@@ -225,9 +284,14 @@
       <p class="status">Refreshing…</p>
     {:else if source.lastError !== undefined}
       <p class="status error" role="alert">⚠ {source.lastError}</p>
+      {#if note !== undefined}
+        <p class="status">{@render noteText(note, false)}</p>
+      {/if}
     {:else if source.lastRefreshedAt !== null}
       <p class="status">
-        Refreshed {timeFormat.format(source.lastRefreshedAt)}
+        Refreshed {timeFormat.format(
+          source.lastRefreshedAt,
+        )}{#if note !== undefined}{@render noteText(note, true)}{/if}
       </p>
     {/if}
   {/if}
@@ -285,6 +349,11 @@
     padding-inline: var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  .status .link {
+    padding: 0;
+    text-decoration: underline;
   }
 
   .status.error {

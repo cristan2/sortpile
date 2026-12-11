@@ -56,6 +56,8 @@
   /** The Letterboxd export picked, and the paths of its files ticked. */
   let letterboxd: LetterboxdExport | null = $state.raw(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
+  /** Whether `letterboxd` is an export that already refreshed the Piles, uploaded to one of them. */
+  let alreadyRefreshed = $state(false);
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
@@ -92,11 +94,15 @@
     open();
   }
 
-  /** Opens on a Letterboxd export uploaded to refresh a Pile, to offer its files that aren't Sources yet (§4.4). */
+  /**
+   * Opens on a Letterboxd export uploaded to refresh a Pile, to offer its files that aren't Sources yet
+   * (§4.4). It says the Piles are already refreshed, so Cancel plainly leaves them so.
+   */
   export function addFromExport(exp: LetterboxdExport): void {
     editing = null;
     choose("letterboxd-zip");
     letterboxd = exp;
+    alreadyRefreshed = true;
     autoRefresh = false;
     open();
   }
@@ -114,12 +120,14 @@
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
     letterboxd = null;
+    alreadyRefreshed = false;
     ticked = new Set();
     suggestName();
   }
 
   async function pick(file: File | undefined): Promise<void> {
     letterboxd = null;
+    alreadyRefreshed = false;
     ticked = new Set();
     problem = "";
     if (file === undefined) return;
@@ -345,6 +353,12 @@
         />
       </label>
       {#if letterboxd !== null}
+        {#if alreadyRefreshed}
+          <p>
+            Your Piles are already refreshed from this export. Tick a file to
+            add it as a Source too.
+          </p>
+        {/if}
         <fieldset>
           <legend>Add from {letterboxd.username}'s export</legend>
           {#each choices as choice (fileOf(choice))}

@@ -18,13 +18,16 @@ import {
   readExport,
   type LetterboxdExport,
 } from "../sources/letterboxd/export.ts";
-import {
-  newChoices,
-  planExportRefresh,
-} from "../sources/letterboxd/refresh.ts";
+import { planExportRefresh } from "../sources/letterboxd/refresh.ts";
 import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
+
+/** What an upload to a Pile refreshed (§4.4): how many Piles, from which export. */
+export interface ExportUpload {
+  readonly pilesRefreshed: number;
+  readonly exp: LetterboxdExport;
+}
 
 /**
  * The app's one store: a `Session` made reactive. Components read `state`, `canUndo`, `canRedo` and
@@ -148,15 +151,15 @@ export class AppStore {
 
   /**
    * Refreshes from a Letterboxd export ZIP uploaded to the Pile of `sourceId` (§4.4): every Letterboxd
-   * Source of its member whose file it holds. Returns the export when it is the member's and holds files
-   * that aren't Sources yet, for the Add Source dialog to offer, otherwise undefined. A file that isn't
-   * an export, or another member's, leaves the Piles as they are and shows why on this Pile (§4.7).
+   * Source of its member whose file it holds. Returns how many Piles it refreshed, and the export, so the
+   * Pile can offer its files that aren't Sources yet. A file that isn't an export, or another member's,
+   * leaves the Piles as they are, shows why on this Pile (§4.7) and returns undefined.
    */
   async refreshFromExport(
     sourceId: Id,
     file: Blob,
-  ): Promise<LetterboxdExport | undefined> {
-    let offer: LetterboxdExport | undefined;
+  ): Promise<ExportUpload | undefined> {
+    let upload: ExportUpload | undefined;
     await this.#session.refreshFromFile(sourceId, async () => {
       let exp: LetterboxdExport;
       try {
@@ -168,12 +171,11 @@ export class AppStore {
         return { refreshes: [], errors: [{ sourceId, message }] };
       }
       const plan = planExportRefresh(this.state, sourceId, exp);
-      if (plan.accepted) offer = exp;
+      if (plan.accepted)
+        upload = { pilesRefreshed: plan.refreshes.length, exp };
       return plan;
     });
-    return offer !== undefined && newChoices(this.state, offer).length > 0
-      ? offer
-      : undefined;
+    return upload;
   }
 
   createBoard(name: string): Id | undefined {
