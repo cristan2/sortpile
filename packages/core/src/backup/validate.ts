@@ -22,6 +22,8 @@ import {
   type Source,
   type TitleYearQuery,
 } from "../model/types.ts";
+import { isCountryCode } from "../model/countries.ts";
+import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { damaged } from "./errors.ts";
 
 /**
@@ -124,11 +126,27 @@ const entity = { id: string, createdAt: number, updatedAt: number };
 const ids = array(string);
 const catalog = oneOf(...catalogs);
 
+const price = object<Price>({
+  amount: number,
+  currency: string,
+  originalAmount: optional(number),
+  fetchedAt: number,
+});
+
+/** A Manual price holds to the rule `editItem` enforces: whole, non-negative minor units and an ISO 4217 code. */
+const manualPrice = object<Price>({
+  amount: is(isMinorAmount),
+  currency: is(isCurrencyCode),
+  originalAmount: optional(is(isMinorAmount)),
+  fetchedAt: number,
+});
+
 const board = object<Board>({
   ...entity,
   name: string,
   listIds: ids,
   compact: boolean,
+  showPrices: boolean,
   filter: nothing,
   sort: nothing,
 });
@@ -166,20 +184,14 @@ const itemFields = object<Item>({
       ratingLabel: optional(string),
       releaseDate: optional(string),
       description: optional(string),
-      price: optional(
-        object<Price>({
-          amount: number,
-          currency: string,
-          originalAmount: optional(number),
-          fetchedAt: number,
-        }),
-      ),
+      price: optional(price),
       fetchedAt: number,
     }),
   ),
   manualPreview: optional(
     object<ManualPreview>({ title: string, imageUrl: optional(string) }),
   ),
+  manualPrice: optional(manualPrice),
   catalogEntry: optional(
     object<CatalogEntry>({ catalog, id: string, url: string }),
   ),
@@ -220,6 +232,7 @@ const source = object<Source>({
   config: stringValues,
   type: oneOf(...itemTypes, "mixed"),
   useSharedMetadata: boolean,
+  includePrices: boolean,
   mergeDuplicates: optional(
     object<NonNullable<Source["mergeDuplicates"]>>({
       enabled: boolean,
@@ -254,6 +267,7 @@ const state = object<State>({
       for (const [id, sort] of Object.entries(value))
         pileSort(sort, `${path}.${id}`);
     },
+    storeCountry: optional(is(isCountryCode)),
   }),
 });
 

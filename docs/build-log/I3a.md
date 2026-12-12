@@ -22,8 +22,13 @@
   9. Add a formatter that shows a Price in major units with its currency, in a given locale: `35,99 €`, and "Free" for 0. It uses `Intl.NumberFormat`, which core may use (it isn't browser-only).
   10. Test the migration, the Backup round trip, `shownPrice` (Manual price, fetched, no Pile including prices, My pile) and the operations' undo.
 - **Done when:**
-  - [ ] An older Backup restores with the new fields set as in Do 2.
-  - [ ] `shownPrice` follows §5.7.4 and §5.7.5.
-  - [ ] The new operations undo and redo.
-  - [ ] `npm run check` passes.
+  - [x] An older Backup restores with the new fields set as in Do 2.
+  - [x] `shownPrice` follows §5.7.4 and §5.7.5.
+  - [x] The new operations undo and redo.
+  - [x] `npm run check` passes.
 - **Notes:**
+  - A Manual price always shows, even where no Pile the Item is in includes prices: the gate of §5.7.5 applies to fetched Prices, since the owner typed this one. The fetched Price beside it follows the gate. The owner confirmed this, and SPEC §5.7.5 now says so; the Board's Show/Hide prices toggle still hides it (I3b).
+  - "Include prices" stays on the Source and is read as Prices show, so `applyImportOptions` gives Items nothing for it. `addSource` and `setSourceOptions` refuse it on for the Letterboxd kinds; every other kind offers it, off by default except the Steam wishlist.
+  - The country table: US, RO, DE and GB are measured; the rest follow Steam's supported currencies, with the regional USD groups (Latin America, MENA, CIS, South Asia) in USD. I4 may correct entries as it measures more.
+  - A Price's minor units follow Intl's digits for its currency (JPY 0, KWD 3). Whether Steam's `*_in_cents` agrees for zero-digit currencies is I4's to check.
+  - The formatter shows the narrow symbol where the locale's symbol is only the code (`35,99 €` rather than `35,99 EUR` in `ro-RO`). `storeCountryOfLocale` is there for I3b's fill on load.

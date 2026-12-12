@@ -8,8 +8,12 @@ import type {
   ItemType,
   ManualPreview,
   MetadataMode,
+  Price,
   Source,
+  SourceKind,
+  Timestamp,
 } from "../model/types.ts";
+import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { OperationError } from "./errors.ts";
 import { omit } from "./helpers.ts";
 
@@ -112,6 +116,63 @@ export function withManualPreview(
       : (omit(item, "manualPreview") as Item);
   }
   return { ...item, manualPreview };
+}
+
+/** A Manual price as the Item editor gives it (§5.7.4): `fetchedAt` is set when it is applied. */
+export type NewManualPrice = Omit<Price, "fetchedAt">;
+
+/**
+ * The Item with a Manual price typed at `now` (§5.7.4), or none. It wins over `preview.price`, which it
+ * leaves alone. Throws for an amount that isn't whole minor units or a currency that isn't an ISO 4217 code.
+ */
+export function withManualPrice(
+  item: Item,
+  manualPrice: NewManualPrice | undefined,
+  now: Timestamp,
+): Item {
+  if (manualPrice === undefined) {
+    return item.manualPrice === undefined
+      ? item
+      : (omit(item, "manualPrice") as Item);
+  }
+  const { amount, currency, originalAmount } = manualPrice;
+  if (
+    !isMinorAmount(amount) ||
+    (originalAmount !== undefined && !isMinorAmount(originalAmount))
+  ) {
+    throw new OperationError(
+      "invalid",
+      "A price is a whole, non-negative number of minor units.",
+    );
+  }
+  if (!isCurrencyCode(currency)) {
+    throw new OperationError(
+      "invalid",
+      "A price's currency is a three-letter ISO 4217 code, such as EUR.",
+    );
+  }
+  return {
+    ...item,
+    manualPrice: {
+      amount,
+      currency,
+      ...(originalAmount === undefined ? {} : { originalAmount }),
+      fetchedAt: now,
+    },
+  };
+}
+
+/**
+ * Whether a kind of Source offers "Include prices" (§5.7.5). The Letterboxd kinds don't: films there
+ * have no Price.
+ */
+export function offersIncludePrices(kind: SourceKind): boolean {
+  return kind !== "letterboxd-zip" && kind !== "letterboxd-diary";
+}
+
+/** "Include prices" for a new Source of this kind (§5.7.5): on for the Steam wishlist only. */
+export function defaultIncludePrices(kind: SourceKind): boolean {
+  return kind === "steam-wishlist";
 }
 
 /** The Item without an optional field. `omit` loses which of text and Target URL an Item has; neither key is either. */

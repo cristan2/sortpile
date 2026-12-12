@@ -28,7 +28,10 @@ import type {
   SourceOptions,
 } from "./operation.ts";
 import {
+  defaultIncludePrices,
+  offersIncludePrices,
   withCustomMetadataUrl,
+  withManualPrice,
   withManualPreview,
   withMetadataMode,
   withType,
@@ -82,6 +85,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         name: op.name,
         listIds: [],
         compact: false,
+        showPrices: true,
         filter: null,
         sort: null,
       });
@@ -117,6 +121,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.update("boards", {
         ...tx.require("boards", op.boardId),
         compact: op.compact,
+      });
+      return;
+    }
+    case "setBoardShowPrices": {
+      tx.update("boards", {
+        ...tx.require("boards", op.boardId),
+        showPrices: op.showPrices,
       });
       return;
     }
@@ -275,6 +286,8 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         next = withMetadataMode(next, op.metadataMode);
       if (op.manualPreview !== undefined)
         next = withManualPreview(next, op.manualPreview ?? undefined);
+      if (op.manualPrice !== undefined)
+        next = withManualPrice(next, op.manualPrice ?? undefined, now);
       tx.update("items", next);
       return;
     }
@@ -286,6 +299,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       checkName(op.source.name, "A Source name");
       const id = tx.newId("sources");
       const { source: fields } = op;
+      checkIncludePrices(fields.kind, fields.includePrices);
       const source: Source = {
         id,
         createdAt: now,
@@ -295,6 +309,8 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         config: fields.config,
         type: fields.type ?? "mixed",
         useSharedMetadata: fields.useSharedMetadata ?? false,
+        includePrices:
+          fields.includePrices ?? defaultIncludePrices(fields.kind),
         autoRefresh: fields.autoRefresh ?? false,
         lastRefreshedAt: null,
         itemIds: [],
@@ -454,13 +470,29 @@ function withContent(item: Item, content: ItemContent): Item {
   };
 }
 
+/** Refuses "Include prices" for a kind of Source that doesn't offer it (§5.7.5). */
+function checkIncludePrices(
+  kind: Source["kind"],
+  includePrices: boolean | undefined,
+): void {
+  if (includePrices === true && !offersIncludePrices(kind)) {
+    throw new OperationError(
+      "invalid",
+      "This kind of Source has no prices to include.",
+    );
+  }
+}
+
 function withOptions(source: Source, options: SourceOptions): Source {
-  const { config, type, useSharedMetadata, autoRefresh } = options;
+  const { config, type, useSharedMetadata, includePrices, autoRefresh } =
+    options;
+  checkIncludePrices(source.kind, includePrices);
   return {
     ...source,
     ...(config === undefined ? {} : { config }),
     ...(type === undefined ? {} : { type }),
     ...(useSharedMetadata === undefined ? {} : { useSharedMetadata }),
+    ...(includePrices === undefined ? {} : { includePrices }),
     ...(autoRefresh === undefined ? {} : { autoRefresh }),
   };
 }

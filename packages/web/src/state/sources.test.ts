@@ -11,6 +11,7 @@ const source = (id: string, fields: Partial<Source>): Source => ({
   config: {},
   type: "mixed",
   useSharedMetadata: false,
+  includePrices: false,
   autoRefresh: true,
   lastRefreshedAt: 0,
   itemIds: [],

@@ -1,0 +1,165 @@
+import { describe, expect, it } from "vitest";
+import { PRICE_MAX_AGE_MS } from "../api/previews.ts";
+import {
+  currencyDigits,
+  discountPercent,
+  formatAmount,
+  formatPrice,
+  shownPrice,
+  toMinorUnits,
+} from "./price.ts";
+import type { Item, Price, Source } from "./types.ts";
+
+const now = 10 * PRICE_MAX_AGE_MS;
+const fetched: Price = { amount: 3599, currency: "EUR", fetchedAt: now - 1 };
+const manual: Price = { amount: 2000, currency: "RON", fetchedAt: now - 5 };
+
+const source = (id: string, includePrices: boolean) =>
+  ({ id, includePrices }) as Source;
+const sources = {
+  wishlist: source("wishlist", true),
+  library: source("library", false),
+};
+
+function item(fields: Partial<Item>): Item {
+  return {
+    id: "i",
+    createdAt: 0,
+    updatedAt: 0,
+    targetUrl: "https://example.com/",
+    metadataMode: "target",
+    providerTags: [],
+    userTags: [],
+    origins: [],
+    inMyPile: false,
+    preview: { title: "T", site: "S", price: fetched, fetchedAt: now - 1 },
+    ...fields,
+  } as Item;
+}
+
+const inPile = (sourceId: string) => ({
+  origins: [{ sourceId, receivedIndex: 0 }],
+});
+
+describe("shownPrice", () => {
+  it("shows the fetched Price when a Pile the Item is in includes prices", () => {
+    expect(shownPrice(item(inPile("wishlist")), { sources }, now)).toEqual({
+      price: fetched,
+      manual: false,
+      stale: false,
+    });
+    const both = item({
+      origins: [
+        { sourceId: "library", receivedIndex: 0 },
+        { sourceId: "wishlist", receivedIndex: 3 },
+      ],
+    });
+    expect(shownPrice(both, { sources }, now)?.price).toEqual(fetched);
+  });
+
+  it("shows nothing fetched when no Pile the Item is in includes prices", () => {
+    expect(
+      shownPrice(item(inPile("library")), { sources }, now),
+    ).toBeUndefined();
+    expect(shownPrice(item(inPile("gone")), { sources }, now)).toBeUndefined();
+  });
+
+  it("always includes prices in My pile", () => {
+    expect(
+      shownPrice(item({ inMyPile: true }), { sources }, now)?.price,
+    ).toEqual(fetched);
+  });
+
+  it("shows nothing for an Item with no Price", () => {
+    const bare = item({ inMyPile: true });
+    expect(
+      shownPrice(
+        { ...bare, preview: { title: "T", site: "S", fetchedAt: 1 } },
+        { sources },
+        now,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("shows the Manual price over the fetched one, which it keeps beside it", () => {
+    expect(
+      shownPrice(
+        item({ ...inPile("wishlist"), manualPrice: manual }),
+        { sources },
+        now,
+      ),
+    ).toEqual({ price: manual, manual: true, fetched, stale: false });
+  });
+
+  it("shows a Manual price even where no Pile includes prices, without the fetched one", () => {
+    expect(
+      shownPrice(
+        item({ ...inPile("library"), manualPrice: manual }),
+        { sources },
+        now,
+      ),
+    ).toEqual({ price: manual, manual: true, stale: false });
+  });
+
+  it("marks a fetched Price older than the price age as stale", () => {
+    const old = { ...fetched, fetchedAt: now - PRICE_MAX_AGE_MS - 1 };
+    const stale = item({
+      inMyPile: true,
+      preview: { title: "T", site: "S", price: old, fetchedAt: now },
+    });
+    expect(shownPrice(stale, { sources }, now)?.stale).toBe(true);
+    expect(
+      shownPrice({ ...stale, manualPrice: manual }, { sources }, now)?.stale,
+    ).toBe(true);
+    const fresh = { ...fetched, fetchedAt: now - PRICE_MAX_AGE_MS };
+    expect(
+      shownPrice(
+        item({
+          inMyPile: true,
+          preview: { title: "T", site: "S", price: fresh, fetchedAt: now },
+        }),
+        { sources },
+        now,
+      )?.stale,
+    ).toBe(false);
+  });
+});
+
+describe("formatAmount", () => {
+  // Intl separates the amount and a symbol after it with a no-break space.
+  const plain = (text: string) => text.replace(/\u00a0|\u202f/g, " ");
+
+  it("shows major units with the currency's symbol in the locale's format", () => {
+    expect(plain(formatAmount(3599, "EUR", "ro-RO"))).toBe("35,99 €");
+    expect(formatAmount(3599, "USD", "en-US")).toBe("$35.99");
+    expect(formatAmount(3599, "GBP", "en-GB")).toBe("£35.99");
+    expect(plain(formatPrice({ ...fetched, amount: 5999 }, "de-DE"))).toBe(
+      "59,99 €",
+    );
+  });
+
+  it("shows Free for 0", () => {
+    expect(formatAmount(0, "EUR", "ro-RO")).toBe("Free");
+  });
+
+  it("follows the currency's minor units", () => {
+    expect(formatAmount(500, "JPY", "en-US")).toBe("¥500");
+    expect(currencyDigits("KWD")).toBe(3);
+    expect(toMinorUnits(35.99, "EUR")).toBe(3599);
+    expect(toMinorUnits(500, "JPY")).toBe(500);
+  });
+
+  it("shows the code of a currency Intl doesn't know", () => {
+    expect(formatAmount(150, "X1", "en-US")).toBe("1.50 X1");
+  });
+});
+
+describe("discountPercent", () => {
+  it("is the discount in whole percent, or none", () => {
+    expect(discountPercent({ ...fetched, originalAmount: 5999 })).toBe(40);
+    expect(discountPercent(fetched)).toBeUndefined();
+    expect(
+      discountPercent({ ...fetched, originalAmount: fetched.amount }),
+    ).toBeUndefined();
+  });
+});
