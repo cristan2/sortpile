@@ -59,7 +59,8 @@
   /** The Price, when the Board shows prices (§5.7). */
   const sources = $derived(store.state.sources);
   const showPrices = $derived(store.showPrices);
-  const price = $derived(itemPriceFace(item, sources, showPrices));
+  const country = $derived(store.storeCountry);
+  const price = $derived(itemPriceFace(item, sources, showPrices, country));
   /** The badge, the details line and the Price describe the Card. */
   const describedBy = $derived(
     `${id}-rank ${id}-details${price === undefined ? "" : ` ${id}-price`}`,

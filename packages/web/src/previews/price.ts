@@ -3,6 +3,7 @@ import {
   discountPercent,
   formatPrice,
   shownPrice,
+  storeCountryName,
   type Item,
   type Price,
   type ShownPrice,
@@ -63,7 +64,10 @@ export function priceFace(
         }),
     ...(stale && !manual
       ? {
-          stale: `Price from ${dateOf(price.fetchedAt, locale)}. Couldn't update it.`,
+          stale:
+            shown.otherCountry === undefined
+              ? `Price from ${dateOf(price.fetchedAt, locale)}. Couldn't update it.`
+              : `Price for ${storeCountryName(shown.otherCountry) ?? shown.otherCountry} from ${dateOf(price.fetchedAt, locale)}. Couldn't update it.`,
         }
       : {}),
   };
@@ -78,9 +82,10 @@ export function itemPriceFace(
   item: Item,
   sources: State["sources"],
   showPrices: boolean,
+  country?: string,
 ): PriceFace | undefined {
   return showPrices
-    ? priceFace(shownPrice(item, { sources }, Date.now()))
+    ? priceFace(shownPrice(item, { sources }, Date.now(), country))
     : undefined;
 }
 
