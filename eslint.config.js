@@ -18,6 +18,8 @@ export default ts.config(
       "data/",
       "**/test-results/",
       "**/playwright-report/",
+      // Claude's worktrees are other checkouts of this repository, linted in their own.
+      ".claude/",
     ],
   },
   js.configs.recommended,
@@ -25,6 +27,12 @@ export default ts.config(
   svelte.configs["flat/recommended"],
   prettier,
   svelte.configs["flat/prettier"],
+  {
+    // Pinned, so that the tsconfig files of other checkouts under .claude/ aren't candidates.
+    languageOptions: {
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
+    },
+  },
   {
     // Components, and modules using runes (`*.svelte.ts`), which the Svelte parser reads.
     files: ["**/*.svelte", "**/*.svelte.ts"],
