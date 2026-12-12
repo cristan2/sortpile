@@ -9,7 +9,7 @@ Its steps' IDs start with `D`.
 sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §12.5, §12.6, §13.
 
 Intended steps:
-- Dockerfile and fly.io config: one machine, a volume for `data/cache.db`, secrets.
+- Dockerfile and fly.io config: one machine, a volume for `data/cache.db`, secrets. The region decides the currency of every Price the generic provider reads from a page (§5.7.2); `otp` (Bucharest) matches the owner.
 - Production hardening: the SSRF checks of §12.5 reviewed, request limits, logs without user data.
   - A per-IP rate limit on `/api/previews` (T3 caps the work of one request, not the number of requests).
   - A size cap or eviction for `data/cache.db`, which T3 lets grow with every distinct URL anyone sends.

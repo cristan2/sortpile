@@ -17,15 +17,16 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 
 Plain data, defined once in `packages/core` and shared by the web app and the server. Every entity has a string `id` (nanoid-style, generated on the client) and `createdAt`/`updatedAt` timestamps.
 
-- **Board**: `name`, `listIds` (ordered = the Initial order of Lists), `compact` (boolean), `filter` (§10), `sort` (§10). It holds any Item at most once.
+- **Board**: `name`, `listIds` (ordered = the Initial order of Lists), `compact` (boolean), `showPrices` (boolean, default on), `filter` (§10), `sort` (§10). It holds any Item at most once.
 - **List**: `boardId`, `title`, `cardIds` (ordered = Rank on list), `filter`, `sort`.
 - **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`.
 - **Item**:
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, fetchedAt }`, where `rating` is 0–100 and `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, as last fetched.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched.
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
+  - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
   - `catalogQuery?`: `{ title, year }`, the title and year a Source row gave, used to look up the catalog entry (§5.5.4).
   - `providerTags: string[]`, `userTags: string[]`.
@@ -33,16 +34,16 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
   - `inMyPile` (boolean).
 - **Source**:
-  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `letterboxd-diary` | `gog-wishlist` | `gog-library` | `text-file` | `csv-file`, and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
+  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `letterboxd-diary` | `gog-wishlist` | `gog-library`, later `text-file` | `csv-file` (after the prototype), and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
   - `name` (e.g. "Steam wishlist: Ana").
   - `config`: kind-specific, e.g. a profile identifier or the original file name.
-  - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`. The Type implies the Catalog (§5.5.2).
+  - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`, `includePrices` (§5.7). The Type implies the Catalog (§5.5.2).
   - `mergeDuplicates?`: `{ enabled, preferSourceId }` (§5.6).
   - `autoRefresh` (default **off**), `lastRefreshedAt`, `lastError?`.
   - `itemIds` in Pile order.
 - **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
 
-Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`.
+Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `typeMappings` (§5.5.1).
 
 Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
@@ -99,19 +100,23 @@ The server picks a provider by the normalized key:
 - GOG: `api.gog.com/products`
 - TMDB: details by id
 - IGDB: games by id
-- **generic**: fetches the page, reads Open Graph tags, `<title>`, and JSON-LD (`Product`, `Movie`, `VideoGame`, `Book`)
+- **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7)
 
-Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item.
+Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item, and the generic provider the page's type.
+
+A page that refuses the fetch (401, 403, 429, or a bot check) gives an error that says so: "This site blocks automatic previews. Set a manual preview or a custom Metadata URL." Many large stores do; that is expected, and ADR 0004 rules out getting around it.
 
 ### §5.4 When a preview fails
 
-1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator.
+1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator, whose tooltip gives the reason. It shows when the fetch failed or the page gave neither a title nor an image; never while a preview is loading, and never on a Plain-text Item.
 2. In the Item editor the user can set a **custom Metadata URL** (`metadataMode = custom`). Clicking still goes to the Target URL. Example: the Target URL is an Amazon page and the preview comes from IGDB.
 3. As a last resort the user can type a title and an image URL (`manualPreview`). This is allowed for every Item, not only those in My pile, and the Item editor offers "clear manual preview".
 
 ### §5.5 Types, Catalogs and catalog entries
 
-1. Types: `game`, `film`, `book`, `product`, `other`. A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film) or stays unset.
+1. Types: `game`, `film`, `book`, `product`, `other`, a fixed set (user-made Types come after the prototype). A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film) or stays unset.
+
+   An Item with no Type, such as one added by hand, takes one from its page's JSON-LD type through a table in core (`Product`, `ProductGroup`, `IndividualProduct` → product; `VideoGame`, `VideoGameSeries` → game; `Movie` → film; `Book` → book), then through the user's own mappings (`Settings.typeMappings`). A Type already set, by the user or a Source, is never changed. When the page's type is in neither, the Item's Pile row and Card show a small "Type?" chip, with no dialog; choosing a Type there sets it and remembers the mapping, so later pages of that type need no asking. A page with no JSON-LD type gets no chip.
 2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;
@@ -136,6 +141,18 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 3. Unmerged duplicates show a small duplicate marker. Its tooltip lists the other copies ("also in: GOG library").
 4. The Item editor has **Merge with…** (choose a duplicate, choose which one wins) and **Unmerge** (split one origin back into its own Item). A Card stays with the Item whose Target URL it showed.
 
+### §5.7 Prices
+
+1. A **Price** is `{ amount, currency, originalAmount?, fetchedAt }`: whole minor units (cents) and an ISO 4217 currency code. `originalAmount` is set only when the store shows a discount. An amount of 0 is a free game, shown as "Free". The app always shows the amount in major units with the currency's symbol, in the browser's number format: `35,99 €`.
+2. Where fetched Prices come from:
+   - **Steam**: `GetItems` with the Store country; the currency comes from core's table of Store countries, because Steam's answer names none (measurements/prices.md);
+   - **generic**: a JSON-LD `Offer` (`price`, `priceCurrency`, and a `StrikethroughPrice` specification as `originalAmount`). Its currency is the one the page served the server's location.
+3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and defaulting from the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam now). Only the two-letter code reaches the server (ADR 0002).
+4. A **Manual price**, typed in the Item editor (amount and currency), wins over the fetched one. The editor offers "clear manual price".
+5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. My pile always includes prices. An Item's Price shows when any Pile it is in includes prices.
+6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it."
+7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
+
 ## §6 Source kinds
 
 | Kind | How | Pile order | Notes |
@@ -146,8 +163,8 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 | `letterboxd-diary` | Browser: `watched.csv` (one row per film) and `diary.csv` (its watched dates) from the same export ZIP, chosen in the same dialog. Server: tops up (§4.3) from the user's public RSS feed `letterboxd.com/<user>/rss/`, an official feed | latest watched date, newest first: `diary.csv`'s latest `Watched Date` per film, by `Name` and `Year`; films with no diary entry last | The username comes from `profile.csv`. `diary.csv`'s URIs are diary entries, not films, so rows come from `watched.csv`. The feed holds only the latest 50 diary entries, hence the top-up. Feed entries carry their TMDB id, so they get an exact catalog entry. Rows are compared by the film's title and year (HTML entities decoded, NFC-normalized, exact case), not by URL, in the top-up and in the full refresh: the ZIP's `boxd.it` links and the feed's `letterboxd.com/film/` links never match (F1). A ZIP row that pairs with an Item from the feed keeps that Item and gives it the row's `boxd.it` URL |
 | `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile) | delivery order | 50 per page |
 | `gog-wishlist` | Server: the JSON in the public `gog.com/u/<user>/wishlist` page | delivery order | Paging is unsolved (spike in G). If only the first page is reachable, show "GOG returned only 100 of N" |
-| `text-file` | Browser: one Item per non-empty line, a URL or plain text | line order | Also used by multi-line paste (§7.4) |
-| `csv-file` | Browser: the user maps columns (URL, title, rank, tags) in a preview dialog | rank column, otherwise row order | |
+| `text-file` | After the prototype. Browser: one Item per non-empty line, a URL or plain text | line order | Multi-line paste (§7.4) already reads lines this way |
+| `csv-file` | After the prototype. Browser: the user maps columns (URL, title, rank, tags, price) in a preview dialog | rank column, otherwise row order | |
 
 Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, never silently (ADR 0004).
 
@@ -155,7 +172,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.1 Layout
 
-- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), and the compact toggle.
+- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
 - List width 260 px *(default)*.
 - System font stack, plain CSS with custom properties, light and dark themes.
@@ -164,15 +181,16 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A closed Pile's row shows only its name and Item count in parentheses ("Letterboxd list: Watchlist 2 (61)"), on one line: the name is cut with an ellipsis, and the count always shows. The open Pile's row adds the unplaced count, refresh button, error indicator, loading progress, last refresh, and a menu (rename, settings, delete Source). "Refresh all" and automatic refresh still refresh closed Piles; their results show once the Pile is opened.
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
-- **One Pile is open at a time**. Its Items show as a compact list (small image + title) that you can drag from, and clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
+- **One Pile is open at a time**. Its Items show as a compact list (small image + title, and the Price on the right with its discount, §5.7) that you can drag from, and clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default.
 - "Add Source" button at the bottom.
 - The panel's own filter and sort controls (§10).
 
 ### §7.3 Card face
 
-- **Normal**: a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps), title (the override if set), a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), rating if any, a `#N` Rank-on-list badge, a note icon when there is a note. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
-- **Compact** (per Board): title only, one line, with the badge.
+- **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set) over a line with a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), the rating if any, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
+- **Compact** (per Board): one line: the badge, the title, and the final Price on the right, without the discount.
+- **A Manual price** shows a small pencil icon before it, with the tooltip "Your price". When there is also a fetched Price, it shows under the Manual price, struck through and muted, with the tooltip "Fetched: <price> (<date>)" (the normal face only).
 
 ### §7.4 Adding by hand
 
@@ -264,7 +282,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 5. **Export** of the active Board:
    - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link);
    - **Text**: the same without markdown syntax;
-   - **CSV**: milestone I.
+   - **CSV**: after the prototype.
 
    Exports cannot be restored.
 
@@ -276,11 +294,11 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`
    - Failures of the Source endpoints answer `{ error }`, a message the web app shows as is (§4.7)
    - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
-   - `POST /api/previews` `{ urls: string[] }` (at most 500 *(default)*) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
+   - `POST /api/previews` `{ urls: string[], country? }` (at most 500 *(default)* URLs; `country` is the Store country, §5.7) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
    - `GET /api/letterboxd/diary?user=` → `{ items: [{ title, year, url, watchedAt, tmdbId? }] }`, the diary entries of the user's RSS feed. Not cached: it's user data.
    - `POST /api/catalog/match` `{ queries: ({ title, year } | { imdbId })[] }` → `{ matches }` in request order: a catalog entry, `null` for no match, or `{ error, retryLater? }` (exact-match lookups, §5.5.4). Cached in the metadata cache.
    - later: `GET /api/gog/...`
-3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
+3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*, and a Price for 1 day *(default)*. A provider whose Prices depend on the country (Steam) caches them per country. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
 4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches.
 5. **Generic fetch safety (SSRF)**:
    - only `http`/`https` on ports 80 and 443;
@@ -321,3 +339,7 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - revisiting "once per Board"
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
 - a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
+- text file and CSV Sources (§6), and CSV Export (§11.5)
+- a total of the Prices on a List, with a rule for mixed currencies
+- user-made Types
+- IsThereAnyDeal or store-specific providers for Prices, if the I6 spike leaves them out
