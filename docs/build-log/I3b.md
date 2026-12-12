@@ -24,10 +24,16 @@
   10. Format Prices with the browser's locale.
   11. Test with e2e tests: a Card shows a fetched Price with its discount; a Manual price shows the pencil and the struck fetched Price; compact shows the final Price; the toggle hides them all; a Source with "Include prices" off shows none. Keep the B8 tests green.
 - **Done when:**
-  - [ ] The faces match Do 1–5.
-  - [ ] The toggle hides and shows every Price on the Board and in the Piles panel, and undoes.
-  - [ ] A Manual price can be typed and cleared.
-  - [ ] "Include prices" and the Store country can be set.
-  - [ ] The B8 performance tests stay green.
-  - [ ] `npm run check` and `npm run e2e` pass.
+  - [x] The faces match Do 1–5.
+  - [x] The toggle hides and shows every Price on the Board and in the Piles panel, and undoes.
+  - [x] A Manual price can be typed and cleared.
+  - [x] "Include prices" and the Store country can be set.
+  - [x] The B8 performance tests stay green.
+  - [x] `npm run check` and `npm run e2e` pass.
 - **Notes:**
+  - The faces read the Price through `previews/price.ts` (`priceFace`), which formats in the browser's locale, and draw it with `PriceView.svelte`, shared by Cards and Pile rows. A Card and a row read `store.showPrices`, the active Board's toggle; with no Board open, prices show.
+  - The stale clock shows only on a fetched Price that is the one shown. Beside a Manual price the struck fetched Price is muted already, and its tooltip stays "Fetched: <price> (<date>)".
+  - The Manual price is offered for every Item, Plain-text ones too, since a Manual price always shows (§5.7.5). A blank amount clears it, and the editor takes `35.99` or `35,99`. Its currency defaults to the Store country's.
+  - The Store country sits in the boards menu, under Theme. `Session.fillStoreCountry` takes the first of `navigator.languages` the table knows, else the United States, once, on load. It isn't sent to the server yet: that is I4's.
+  - The badge now leads the Card, before the image, so a Plain-text Card with no note has an empty details line.
+  - The B8 seed gives Prices to half the URL Items; the render median rose from about 127 to 140–150 ms (`docs/measurements/B8.md`).

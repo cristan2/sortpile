@@ -164,7 +164,7 @@ test("/ searches, hiding other Cards, and Esc restores them", async ({
   await expect(titles(page)).toHaveText(threeTitles);
 });
 
-test("shows the compact face: the title and the badge", async ({ page }) => {
+test("shows the compact face: the badge and the title", async ({ page }) => {
   await add(page, "Hades");
   await cards(page).dblclick();
   await page.getByRole("textbox", { name: "Note" }).fill("On sale");

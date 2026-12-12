@@ -4,22 +4,28 @@
     isUrl,
     itemTitle,
     itemTypes,
+    STORE_COUNTRIES,
+    storeCountryOf,
+    toMinorUnits,
     type Card,
     type Item,
     type ItemType,
     type ManualPreview,
     type MetadataMode,
+    type NewManualPrice,
     type Operation,
   } from "@sortpile/core";
   import { untrack } from "svelte";
   import { catalogLabels, typeLabels } from "../names.ts";
+  import { majorAmountText, parseMajorAmount } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The Card editor of §3.3: the Card's title override and note, and in a section of its own the Item's
    * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
    * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
-   * manual preview, a title and an image typed by hand (§5.4). Save applies everything changed
+   * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
+   * major units and a currency (§5.7.4); a blank amount clears it. Save applies everything changed
    * as one operation; Esc and Cancel discard.
    */
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
@@ -39,6 +45,29 @@
   let customUrl = $state(untrack(() => item.customMetadataUrl ?? ""));
   let manualTitle = $state(untrack(() => item.manualPreview?.title ?? ""));
   let manualImage = $state(untrack(() => item.manualPreview?.imageUrl ?? ""));
+  /** The Manual price's amount in major units, as typed: `""` for none. */
+  let priceAmount = $state(
+    untrack(() =>
+      item.manualPrice === undefined
+        ? ""
+        : majorAmountText(item.manualPrice.amount, item.manualPrice.currency),
+    ),
+  );
+  /** Its currency: the Manual price's, otherwise the Store country's. */
+  let priceCurrency = $state(
+    untrack(
+      () =>
+        item.manualPrice?.currency ??
+        storeCountryOf(store.state.settings.storeCountry).currency,
+    ),
+  );
+  /** The currencies of the Store country table, and the Manual price's own if the table has it not. */
+  const currencies = [
+    ...new Set([
+      ...STORE_COUNTRIES.map((country) => country.currency),
+      ...untrack(() => [priceCurrency]),
+    ]),
+  ].sort();
 
   /** The Catalog of the chosen Type (§5.5.2): `product` and `other` have none. */
   const typeCatalog = $derived(catalogOfType(type === "" ? undefined : type));
@@ -80,6 +109,17 @@
     return { title, ...(imageUrl === "" ? {} : { imageUrl }) };
   }
 
+  /** The Manual price the fields hold, or null for none; undefined when the amount isn't one. */
+  function typedPrice(): NewManualPrice | null | undefined {
+    if (priceAmount.trim() === "") return null;
+    const major = parseMajorAmount(priceAmount);
+    if (major === undefined) return undefined;
+    return {
+      amount: toMinorUnits(major, priceCurrency),
+      currency: priceCurrency,
+    };
+  }
+
   /** The operations for what changed. A blank title override or note clears it. */
   function changes(next: string): Operation[] {
     const operations: Operation[] = [];
@@ -111,12 +151,17 @@
       isUrlItem &&
       ((manual?.title ?? null) !== (item.manualPreview?.title ?? null) ||
         (manual?.imageUrl ?? null) !== (item.manualPreview?.imageUrl ?? null));
+    const price = typedPrice() ?? null;
+    const priceChanged =
+      (price?.amount ?? null) !== (item.manualPrice?.amount ?? null) ||
+      (price !== null && price.currency !== item.manualPrice?.currency);
     if (
       contentChanged ||
       typeChanged ||
       modeChanged ||
       customChanged ||
-      manualChanged
+      manualChanged ||
+      priceChanged
     ) {
       // The Item keeps its kind: a Plain-text Item stays one, whatever is typed.
       operations.push({
@@ -132,6 +177,7 @@
         ...(customChanged ? { customMetadataUrl: customUrl.trim() } : {}),
         ...(modeChanged ? { metadataMode } : {}),
         ...(manualChanged ? { manualPreview: manual } : {}),
+        ...(priceChanged ? { manualPrice: price } : {}),
       });
     }
     return operations;
@@ -155,6 +201,10 @@
     }
     if (isUrlItem && manualImage.trim() !== "" && !isUrl(manualImage.trim())) {
       problem = "A manual preview's image URL starts with http:// or https://.";
+      return;
+    }
+    if (typedPrice() === undefined) {
+      problem = "A price is an amount such as 35.99.";
       return;
     }
     const operations = changes(next);
@@ -269,6 +319,30 @@
           </button>
         </fieldset>
       {/if}
+      <fieldset class="choice">
+        <legend>Manual price</legend>
+        <div class="price">
+          <label>
+            Price
+            <input bind:value={priceAmount} inputmode="decimal" />
+          </label>
+          <label>
+            Currency
+            <select bind:value={priceCurrency}>
+              {#each currencies as currency (currency)}
+                <option value={currency}>{currency}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={priceAmount === ""}
+          onclick={() => (priceAmount = "")}
+        >
+          Clear manual price
+        </button>
+      </fieldset>
     </fieldset>
     {#if problem !== ""}
       <p class="danger" role="alert">{problem}</p>
@@ -325,6 +399,15 @@
   label.check {
     flex-direction: row;
     align-items: center;
+  }
+
+  .price {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .price label:first-child {
+    flex: 1;
   }
 
   .buttons {

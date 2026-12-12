@@ -3,6 +3,7 @@
     cardTitle,
     isUrl,
     itemPreview,
+    shownPrice,
     type Card,
     type Item,
   } from "@sortpile/core";
@@ -14,11 +15,14 @@
     previewFacts,
     PreviewImage,
   } from "../previews/face.svelte.ts";
+  import { priceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import PriceView from "./PriceView.svelte";
 
   /**
-   * The Card face of §7.3. The compact face is the same markup, restyled under the Board's `.compact`
-   * class: the title on one line, and the badge. Double-click or Enter opens the editor, Delete deletes (with
+   * The Card face of §7.3: the badge, the image, the title over the site and rating line, and the Price on
+   * the right. The compact face is the same markup, restyled under the Board's `.compact` class: the
+   * badge, the title on one line, and the final Price. Double-click or Enter opens the editor, Delete deletes (with
    * Ctrl, the Item), and Esc clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
@@ -52,6 +56,21 @@
    * about 8 ms on the 1,000-Card Board.
    */
   const facts = $derived(previewFacts(item, preview));
+  /**
+   * The Price, when the Board shows prices (§5.7). `sources` keeps its identity while the Sources don't
+   * change, so a Card's Price isn't worked out again on every change to the State.
+   */
+  const sources = $derived(store.state.sources);
+  const showPrices = $derived(store.showPrices);
+  const price = $derived(
+    showPrices
+      ? priceFace(shownPrice(item, { sources }, Date.now()))
+      : undefined,
+  );
+  /** The badge, the details line and the Price describe the Card. */
+  const describedBy = $derived(
+    `${id}-rank ${id}-details${price === undefined ? "" : ` ${id}-price`}`,
+  );
   /** Why the Item has no preview, when it has none (§5.4). */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));
   // Checked again here so that no other scheme can ever become a link.
@@ -92,10 +111,12 @@
   use:drag.draggable={{ source: { kind: "card", cardId: card.id } }}
   use:watchImage={{ url: preview.imageUrl, onbroken: image.onbroken }}
   aria-labelledby="{id}-title"
-  aria-describedby="{id}-details"
+  aria-describedby={describedBy}
+  class:priced={price !== undefined}
   {ondblclick}
   {onkeydown}
 >
+  <span class="rank" id="{id}-rank" title="Rank on list">#{rank}</span>
   {#if imageUrl !== undefined}
     <div class="image" style:background-image={cssUrl(imageUrl)}></div>
   {/if}
@@ -108,7 +129,6 @@
       {/if}
     </div>
     <div class="details" id="{id}-details">
-      <span class="rank" title="Rank on list">#{rank}</span>
       {#if facts !== ""}
         <span class="facts" title={preview.ratingLabel}>{facts}</span>
       {/if}
@@ -129,6 +149,9 @@
       {/if}
     </div>
   </div>
+  {#if price !== undefined}
+    <PriceView {price} id="{id}-price" />
+  {/if}
   <button
     class="plain delete"
     aria-label="Delete card"
@@ -153,6 +176,12 @@
     contain-intrinsic-size: auto var(--card-estimated-height);
   }
 
+  .rank {
+    flex: none;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
   .image {
     flex: none;
     align-self: flex-start;
@@ -168,9 +197,12 @@
   }
 
   .title {
-    /* Clear of the ✕. */
-    padding-inline-end: var(--space-4);
     overflow-wrap: anywhere;
+  }
+
+  /* Clear of the ✕, which the Price makes room for when there is one. */
+  .card:not(.priced) .title {
+    padding-inline-end: var(--space-4);
   }
 
   a {
@@ -179,6 +211,7 @@
 
   .details {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--space-3);
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
@@ -216,22 +249,11 @@
     display: none;
   }
 
-  :global(.compact) .body {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-
   :global(.compact) .title {
     flex: 1;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  /* The badge leads the line, clear of the ✕. */
-  :global(.compact) .details {
-    order: -1;
   }
 </style>

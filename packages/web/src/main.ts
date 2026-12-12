@@ -32,6 +32,7 @@ async function start(target: HTMLElement): Promise<void> {
     const state = await storage.load();
     if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
+    store.fillStoreCountry(navigator.languages);
     mount(App, { target, props: { store } });
     void store.refreshDue();
     void store.loadCatalogEntries();
