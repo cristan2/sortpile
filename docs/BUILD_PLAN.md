@@ -37,6 +37,7 @@ A milestone is **done** when every step in it is Done, **ready** when at least o
 | **Blocked** | At least one prerequisite isn't Done. |
 | **In progress** | Someone is on it. Written as `In progress (step/<ID>-<slug>)` with the branch name, so two agents never take the same step. |
 | **Done** | Merged into `main`. |
+| **Parked** | Set aside by the owner until something changes, such as a problem seen again. Not picked up. Its Notes say what would make it Ready again. |
 | **Moved to …** | Kept in its old table only so the numbering has no gap. The step lives, with its real status, in the milestone named. |
 
 **Parallel work.** Steps that are Ready at the same time don't depend on each other, so separate agents can take them, each on its own branch. The **Track** column says which part of the code a step mostly touches (`Core`, `Web`, `Server`, `Shared`). Two Ready steps on different tracks rarely conflict.
