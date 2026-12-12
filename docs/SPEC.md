@@ -143,9 +143,9 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 
 ### §5.7 Prices
 
-1. A **Price** is `{ amount, currency, originalAmount?, fetchedAt }`: whole minor units (cents) and an ISO 4217 currency code. `originalAmount` is set only when the store shows a discount. An amount of 0 is a free game, shown as "Free". The app always shows the amount in major units with the currency's symbol, in the browser's number format: `35,99 €`.
+1. A **Price** is `{ amount, currency, originalAmount?, fetchedAt, country? }`: whole minor units (cents) and an ISO 4217 currency code. `originalAmount` is set only when the store shows a discount. `country` is the Store country a Price was fetched for, set only where Prices depend on it (Steam), so that a Price for another country is fetched again. An amount of 0 is a free game, shown as "Free". The app always shows the amount in major units with the currency's symbol, in the browser's number format: `35,99 €`.
 2. Where fetched Prices come from:
-   - **Steam**: `GetItems` with the Store country; the currency comes from core's table of Store countries, because Steam's answer names none (measurements/prices.md);
+   - **Steam**: `GetItems` with the Store country; the currency comes from core's table of Store countries, because Steam's answer names none (measurements/prices.md). The table lists the countries whose Prices differ from the United States'; any other country is asked as the United States, which charges it the same;
    - **generic**: a JSON-LD `Offer` (`price`, `priceCurrency`, and a `StrikethroughPrice` specification as `originalAmount`). Its currency is the one the page served the server's location.
 3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and defaulting from the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam now). Only the two-letter code reaches the server (ADR 0002).
 4. A **Manual price**, typed in the Item editor (amount and currency), wins over the fetched one. The editor offers "clear manual price".

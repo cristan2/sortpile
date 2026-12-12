@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import type { FetchedPreview } from "@sortpile/core";
+import { PRICE_MAX_AGE_MS, type FetchedPreview } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { MetadataCache, UncachedError } from "../../cache.ts";
-import { lookUpPreviews } from "../../previews.ts";
+import { MetadataCache, previewFreshMs, UncachedError } from "../../cache.ts";
+import { countryKey, lookUpPreviews } from "../../previews.ts";
 import { ProviderQueues } from "../../queue.ts";
 import {
   createSteamProvider,
@@ -30,6 +30,19 @@ const ITEMS = fixture("get-items.json").response[
   "store_items"
 ] as RecordedItem[];
 const TAG_LIST = fixture("get-tag-list.json");
+
+/** GetItems' answers with Prices, by country: Dota 2 (free), Portal 2 (full price), Hollow Knight (−50%). */
+const PRICED: Readonly<Record<string, RecordedItem[]>> = Object.fromEntries(
+  ["US", "RO", "JP"].map((country) => [
+    country,
+    fixture(`get-items-prices-${country}.json`).response[
+      "store_items"
+    ] as RecordedItem[],
+  ]),
+);
+const DOTA = "steam:app:570";
+const PORTAL = "steam:app:620";
+const HOLLOW_KNIGHT = "steam:app:367520";
 
 /** Steam's answer to an appid it doesn't know, as recorded for 99999999. */
 function missing(id: number) {
@@ -63,8 +76,8 @@ interface FakeSteam {
 }
 
 /**
- * Replays T2's recordings: GetItems answers each asked appid with its recorded entry, or with Steam's
- * entry for a missing appid. `override` replaces the answer to one endpoint.
+ * Replays T2's recordings: GetItems answers each asked appid with its entry recorded with Prices for the
+ * country asked for, or else its entry from T2, or else Steam's entry for a missing appid. `override` replaces the answer to one endpoint.
  */
 function fakeSteam(
   override: { getItems?: () => Response; getTagList?: () => Response } = {},
@@ -82,9 +95,12 @@ function fakeSteam(
         ) as FakeSteam["getItems"][number];
         steam.getItems.push(request);
         if (override.getItems) return Promise.resolve(override.getItems());
+        const priced = PRICED[request.context["country_code"] ?? ""] ?? [];
         const storeItems = request.ids.map(
           ({ appid }) =>
-            ITEMS.find((item) => item.id === appid) ?? missing(appid),
+            priced.find((item) => item.id === appid) ??
+            ITEMS.find((item) => item.id === appid) ??
+            missing(appid),
         );
         return Promise.resolve(
           answer({ response: { store_items: storeItems } }, 1),
@@ -117,8 +133,12 @@ function provider(
   });
 }
 
-async function fetchOne(key: string, steam = fakeSteam()) {
-  return (await provider(steam).fetchMany([key])).get(key);
+async function fetchOne(key: string, steam = fakeSteam(), country?: string) {
+  return (await provider(steam).fetchMany([key], country)).get(key);
+}
+
+async function priceOf(key: string, country?: string) {
+  return ((await fetchOne(key, fakeSteam(), country)) as FetchedPreview).price;
 }
 
 describe("the Steam provider", () => {
@@ -142,6 +162,7 @@ describe("the Steam provider", () => {
       releaseDate: "2011-04-18",
       description:
         'The "Perpetual Testing Initiative" has been expanded to allow you to design co-op puzzles for you and your friends!',
+      price: { amount: 999, currency: "USD", fetchedAt: NOW, country: "US" },
       fetchedAt: NOW,
       providerTags: expect.arrayContaining(["Puzzle"]) as string[],
     });
@@ -149,6 +170,61 @@ describe("the Steam provider", () => {
       language: STEAM_LANGUAGE,
       country_code: STEAM_COUNTRY_CODE,
     });
+  });
+
+  it("asks for the country it is given, in that country's currency", async () => {
+    const steam = fakeSteam();
+    const preview = (await fetchOne(PORTAL, steam, "RO")) as FetchedPreview;
+    expect(steam.getItems[0]?.context["country_code"]).toBe("RO");
+    expect(preview.price).toEqual({
+      amount: 969,
+      currency: "EUR",
+      fetchedAt: NOW,
+      country: "RO",
+    });
+  });
+
+  it("gives a discounted game its original amount", async () => {
+    expect(await priceOf(HOLLOW_KNIGHT, "US")).toMatchObject({
+      amount: 749,
+      originalAmount: 1499,
+      currency: "USD",
+    });
+    expect(await priceOf(HOLLOW_KNIGHT, "RO")).toMatchObject({
+      amount: 739,
+      originalAmount: 1479,
+      currency: "EUR",
+    });
+  });
+
+  it("prices a free game at 0, and gives a game with no Price none", async () => {
+    expect(await priceOf(DOTA, "RO")).toEqual({
+      amount: 0,
+      currency: "EUR",
+      fetchedAt: NOW,
+      country: "RO",
+    });
+    // The T2 recording of Hades II has no purchase option and isn't free.
+    expect(await priceOf("steam:app:1145350")).toBeUndefined();
+  });
+
+  it("turns Steam's hundredths into the currency's minor units", async () => {
+    // GetItems answers ¥1,400 as 140000, and yen have no minor units.
+    expect(await priceOf(HOLLOW_KNIGHT, "JP")).toMatchObject({
+      amount: 850,
+      originalAmount: 1700,
+      currency: "JPY",
+    });
+  });
+
+  it("asks a country the table leaves out as the fallback", async () => {
+    const p = provider(fakeSteam());
+    expect(p.countryFor?.("NG")).toBe(STEAM_COUNTRY_CODE);
+    expect(p.countryFor?.(undefined)).toBe(STEAM_COUNTRY_CODE);
+    expect(p.countryFor?.("RO")).toBe("RO");
+    const steam = fakeSteam();
+    await fetchOne(PORTAL, steam, "NG");
+    expect(steam.getItems[0]?.context["country_code"]).toBe("US");
   });
 
   it("names the tags heaviest first", async () => {
@@ -283,6 +359,45 @@ describe("Steam previews through the endpoint", () => {
     expect(previews["https://store.steampowered.com/app/99999999/"]).toEqual({
       error: NOT_ON_STORE,
     });
+  });
+
+  it("caches Prices per country, so two countries never share one", async () => {
+    const steam = fakeSteam();
+    const s = services(steam, 4);
+    const url = "https://store.steampowered.com/app/620/Portal_2/";
+    const ro = (await lookUpPreviews([url], s, "RO"))[url] as FetchedPreview;
+    const us = (await lookUpPreviews([url], s, "US"))[url] as FetchedPreview;
+    const none = (await lookUpPreviews([url], s))[url] as FetchedPreview;
+    expect(ro.price?.currency).toBe("EUR");
+    expect(us.price?.currency).toBe("USD");
+    // A request without a country is asked as the fallback, and shares its entry.
+    expect(none).toEqual(us);
+    expect(steam.getItems.map((call) => call.context["country_code"])).toEqual([
+      "RO",
+      "US",
+    ]);
+    expect(s.cache.get(countryKey("steam:app:620", "RO"))).toBeDefined();
+  });
+
+  it("fetches a preview again once its Price is a day old", async () => {
+    let now = NOW;
+    const steam = fakeSteam();
+    const s = {
+      ...services(steam, 4),
+      cache: new MetadataCache<FetchedPreview>({
+        path: ":memory:",
+        now: () => now,
+        freshMsOf: previewFreshMs,
+      }),
+    };
+    const url = "https://store.steampowered.com/app/620/Portal_2/";
+    await lookUpPreviews([url], s, "RO");
+    now += PRICE_MAX_AGE_MS - 1;
+    await lookUpPreviews([url], s, "RO");
+    expect(steam.getItems).toHaveLength(1);
+    now += 1;
+    await lookUpPreviews([url], s, "RO");
+    expect(steam.getItems).toHaveLength(2);
   });
 
   it("answers retryLater, and caches nothing, when Steam fails", async () => {

@@ -78,6 +78,11 @@ export interface Price {
   /** What it cost before a discount, in the same units. */
   readonly originalAmount?: number;
   readonly fetchedAt: Timestamp;
+  /**
+   * The Store country it was fetched for (§5.7.3), set only by a store whose Prices depend on the
+   * country (Steam), so a Price for another country is fetched again.
+   */
+  readonly country?: string;
 }
 
 /** A preview as last fetched from the Metadata URL (§5.1, §5.3). */

@@ -97,7 +97,7 @@ export function createApp(services: AppServices): Hono {
         return c.json({ error: request.error }, 400);
       }
       const response: PreviewsResponse = {
-        previews: await lookUpPreviews(request.urls, services),
+        previews: await lookUpPreviews(request.urls, services, request.country),
       };
       return c.json(response);
     },

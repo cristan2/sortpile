@@ -3,6 +3,8 @@ import {
   MAX_PREVIEW_URLS,
   metadataUrl,
   PREVIEW_MAX_AGE_MS,
+  PRICE_MAX_AGE_MS,
+  pricesIncluded,
   type FetchedPreview,
   type Id,
   type Item,
@@ -24,14 +26,21 @@ export interface PreviewLoaderOptions {
   readonly maxParallel?: number;
   /** How old a preview may get before it is asked for again. */
   readonly maxAge?: number;
+  /** How old a fetched Price may get before it is asked for again (§5.7.6). */
+  readonly priceMaxAge?: number;
   readonly now?: () => number;
 }
 
 export interface PreviewLoaderDeps {
   /** The current data, read when a pass starts. */
   readonly state: () => State;
-  /** Asks the server; rejects when the request fails as a whole. */
-  readonly fetch: (urls: readonly string[]) => Promise<PreviewsResponse>;
+  /** Asks the server for the Store country's Prices; rejects when the request fails as a whole. */
+  readonly fetch: (
+    urls: readonly string[],
+    country: string,
+  ) => Promise<PreviewsResponse>;
+  /** The Store country to ask for, read when a pass starts and when a request is sent (§5.7.3). */
+  readonly country: () => string;
   /** Keeps what a request brought, keyed by Metadata URL. */
   readonly store: (previews: ReadonlyMap<string, FetchedPreview>) => void;
   /** Called when the set of waiting URLs may have changed: after a pass is queued and after a request settles. */
@@ -40,7 +49,8 @@ export interface PreviewLoaderDeps {
 
 /**
  * Fetches the previews Items lack (§5.1, §5.3, T8): those with none yet, or one older than the server's
- * cache age (§12.3). It asks the server in batches, with a cap on requests under way, and never retries
+ * cache age (§12.3), and, for an Item whose Prices are included, a Price older than the price age or
+ * fetched for another Store country (§5.7.6). A failed fetch leaves the Item its old preview and Price. It asks the server in batches, with a cap on requests under way, and never retries
  * in a loop:
  *
  * - a URL the server answered with an error isn't asked again this session: the Item keeps its URL face;
@@ -56,6 +66,7 @@ export class PreviewLoader {
   readonly #batchSize: number;
   readonly #maxParallel: number;
   readonly #maxAge: number;
+  readonly #priceMaxAge: number;
   readonly #now: () => number;
 
   /** URLs waiting for a request, in order. */
@@ -72,6 +83,7 @@ export class PreviewLoader {
     this.#batchSize = options.batchSize ?? MAX_PREVIEW_URLS;
     this.#maxParallel = options.maxParallel ?? MAX_PARALLEL_PREVIEW_REQUESTS;
     this.#maxAge = options.maxAge ?? PREVIEW_MAX_AGE_MS;
+    this.#priceMaxAge = options.priceMaxAge ?? PRICE_MAX_AGE_MS;
     this.#now = options.now ?? Date.now;
   }
 
@@ -80,12 +92,20 @@ export class PreviewLoader {
    * under way or waiting, this pass's and any other's.
    */
   load(itemIds?: Iterable<Id>): Promise<void> {
-    const { items } = this.#deps.state();
+    const { items, sources } = this.#deps.state();
     const now = this.#now();
+    const country = this.#deps.country();
     const ids = itemIds ?? Object.keys(items);
     for (const id of ids) {
       const item = items[id];
-      if (item === undefined || !needsPreview(item, now, this.#maxAge))
+      if (
+        item === undefined ||
+        !needsPreview(item, now, this.#maxAge, {
+          included: pricesIncluded(item, sources),
+          country,
+          maxAge: this.#priceMaxAge,
+        })
+      )
         continue;
       const url = metadataUrl(item)!;
       if (this.#pending.has(url) || this.#failed.has(url)) continue;
@@ -139,7 +159,7 @@ export class PreviewLoader {
   async #request(batch: readonly string[]): Promise<void> {
     let previews: PreviewsResponse["previews"];
     try {
-      ({ previews } = await this.#deps.fetch(batch));
+      ({ previews } = await this.#deps.fetch(batch, this.#deps.country()));
     } catch (error) {
       console.warn("sortpile could not fetch previews.", error);
       for (const url of batch) this.#pending.delete(url);

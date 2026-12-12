@@ -23,6 +23,21 @@ const fakeProvider: Provider = {
     new Map(keys.map((key) => [key, { title: key, site: "s", fetchedAt: 1 }])),
 };
 
+/** Answers every Steam key with a preview titled after the country it was asked for. */
+const fakeCountryProvider: Provider = {
+  name: "steam",
+  maxBatch: 1,
+  handles: (key) => key.startsWith("steam:"),
+  countryFor: (requested) => requested ?? "US",
+  fetchMany: async (keys, country) =>
+    new Map(
+      keys.map((key) => [
+        key,
+        { title: country ?? "", site: "s", fetchedAt: 1 },
+      ]),
+    ),
+};
+
 function app() {
   const cache = new MetadataCache<Preview>({ path: ":memory:" });
   const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
@@ -30,7 +45,7 @@ function app() {
   return createApp({
     cache,
     queues: new ProviderQueues(),
-    providers: [fakeProvider],
+    providers: [fakeProvider, fakeCountryProvider],
     steam: createSteamSources({
       fetch: () => Promise.reject(new Error("offline")),
       env: {},
@@ -89,6 +104,13 @@ describe("POST /api/previews", () => {
         nope: { error: "Not an http or https URL" },
       },
     });
+  });
+
+  it("passes the Store country on to the providers", async () => {
+    const url = "https://store.steampowered.com/app/620/";
+    const res = await post(JSON.stringify({ urls: [url], country: "RO" }));
+    const { previews } = (await res.json()) as PreviewsResponse;
+    expect(previews[url]).toMatchObject({ title: "RO" });
   });
 
   it("refuses a body that isn't JSON", async () => {

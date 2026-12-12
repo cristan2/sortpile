@@ -1,8 +1,10 @@
+import { PRICE_MAX_AGE_MS, type FetchedPreview } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import {
   FAILURE_FRESH_MS,
   FRESH_MS,
   MetadataCache,
+  previewFreshMs,
   UncachedError,
 } from "./cache.ts";
 
@@ -27,6 +29,29 @@ describe("MetadataCache", () => {
     expect(cache.get("a")).toEqual({ ok: true, preview: { title: "A" } });
     advance(1);
     expect(cache.get("a")).toBeUndefined();
+  });
+
+  it("keeps a preview with a Price only as long as the Price", () => {
+    let time = 1_000_000;
+    const cache = new MetadataCache<FetchedPreview>({
+      path: ":memory:",
+      now: () => time,
+      freshMsOf: previewFreshMs,
+    });
+    const price = { amount: 3599, currency: "RON", fetchedAt: time };
+    cache.put("priced", {
+      ok: true,
+      preview: { title: "A", site: "s", fetchedAt: time, price },
+    });
+    cache.put("plain", {
+      ok: true,
+      preview: { title: "B", site: "s", fetchedAt: time },
+    });
+    time += PRICE_MAX_AGE_MS - 1;
+    expect(cache.get("priced")).toBeDefined();
+    time += 1;
+    expect(cache.get("priced")).toBeUndefined();
+    expect(cache.get("plain")).toBeDefined();
   });
 
   it("keeps a failure for a shorter time than a preview", () => {
