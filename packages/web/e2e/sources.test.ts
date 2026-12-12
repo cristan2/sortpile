@@ -159,13 +159,16 @@ test("a refresh that delivers an Orphan again takes it back from My pile", async
   );
   await setRows(page, "Wishlist", "Bravo");
   await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  // A closed Pile shows only its count (F15): open it to read "N items".
+  await pileHeader(page, "My pile").click();
   await expect(pileHeader(page, "My pile")).toContainText("1 item");
-
+  await pileHeader(page, "Wishlist").click();
   await setRows(page, "Wishlist", "Alpha\nBravo");
   await page.getByRole("button", { name: "Refresh Wishlist" }).click();
   await expect(pileHeader(page, "Wishlist")).toContainText(
     "2 items · 1 unplaced",
   );
+  await pileHeader(page, "My pile").click();
   await expect(pileHeader(page, "My pile")).toContainText("0 items");
   await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
 });
