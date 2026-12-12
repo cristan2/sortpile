@@ -443,10 +443,14 @@
         Cancel
       </button>
       {#if editing !== null}
+        <!-- Not a submit button: Enter in a field must submit with Save, the form's default button. -->
         <button
-          type="submit"
+          type="button"
           disabled={busy || adapter === undefined}
-          onclick={() => (applyToAll = true)}
+          onclick={(e) => {
+            applyToAll = true;
+            e.currentTarget.form?.requestSubmit();
+          }}
         >
           Save and apply to all Items
         </button>
