@@ -1,5 +1,9 @@
 // The generic provider: any page's Open Graph tags and title, fetched safely (SPEC §5.3, §12.5).
-import { isGenericKey, urlOfGenericKey, type Preview } from "@sortpile/core";
+import {
+  isGenericKey,
+  urlOfGenericKey,
+  type FetchedPreview,
+} from "@sortpile/core";
 import { isIP } from "node:net";
 import {
   FetchError,
@@ -8,7 +12,12 @@ import {
   type SafeFetchOptions,
 } from "../../net/safe-fetch.ts";
 import type { Provider } from "../provider.ts";
-import { previewOf, readPage } from "./page.ts";
+import {
+  BLOCKED_MESSAGE,
+  BLOCKING_STATUSES,
+  previewOf,
+  readPage,
+} from "./page.ts";
 
 /** The media types read as HTML. */
 const HTML_TYPES: ReadonlySet<string> = new Set([
@@ -69,7 +78,7 @@ export function createGenericProvider(
    * timeout included, stops there. On failure it throws the canonical attempt's error, so what gets
    * cached for the key never depends on a fallback.
    */
-  async function fetchOne(key: string): Promise<Preview> {
+  async function fetchOne(key: string): Promise<FetchedPreview> {
     let canonicalError: unknown;
     let skipHost: string | undefined;
     for (const url of urlsToTry(key)) {
@@ -79,7 +88,12 @@ export function createGenericProvider(
       try {
         page = await fetchPage(url, fetchOptions);
       } catch (error) {
-        canonicalError ??= error;
+        canonicalError ??=
+          error instanceof FetchError &&
+          error.status !== undefined &&
+          BLOCKING_STATUSES.has(error.status)
+            ? new Error(BLOCKED_MESSAGE)
+            : error;
         if (!(error instanceof FetchError)) break;
         if (error.failure === "host") skipHost = hostname;
         else if (error.failure !== "connection") break;
@@ -104,7 +118,7 @@ export function createGenericProvider(
     maxBatch: 1,
     handles: isGenericKey,
     async fetchMany(keys) {
-      const results = new Map<string, Preview | Error>();
+      const results = new Map<string, FetchedPreview | Error>();
       for (const key of keys) {
         try {
           results.set(key, await fetchOne(key));

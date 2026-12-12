@@ -75,10 +75,13 @@ export type FetchFailure =
 /** A failed fetch. Its message names no IP address, so it can be cached and shown to anyone. */
 export class FetchError extends Error {
   readonly failure: FetchFailure;
-  constructor(message: string, failure: FetchFailure) {
+  /** The HTTP status, for a `response` failure that came from one. */
+  readonly status?: number;
+  constructor(message: string, failure: FetchFailure, status?: number) {
     super(message);
     this.name = "FetchError";
     this.failure = failure;
+    if (status !== undefined) this.status = status;
   }
 }
 
@@ -163,7 +166,11 @@ async function fetchFollowing(
     }
     if (status < 200 || status > 299) {
       response.destroy();
-      throw new FetchError(`The page answered HTTP ${status}`, "response");
+      throw new FetchError(
+        `The page answered HTTP ${status}`,
+        "response",
+        status,
+      );
     }
     const contentType = response.headers["content-type"] ?? "";
     const mediaType = (contentType.split(";", 1)[0] ?? "").trim().toLowerCase();

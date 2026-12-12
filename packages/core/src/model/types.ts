@@ -67,6 +67,17 @@ export type Catalog = (typeof catalogs)[number];
 export const metadataModes = ["target", "catalog", "custom"] as const;
 export type MetadataMode = (typeof metadataModes)[number];
 
+/** What a page asks for an Item (§5.7.1). */
+export interface Price {
+  /** In whole minor units of `currency`: 3599 is 35.99. */
+  readonly amount: number;
+  /** An ISO 4217 code. */
+  readonly currency: string;
+  /** What it cost before a discount, in the same units. */
+  readonly originalAmount?: number;
+  readonly fetchedAt: Timestamp;
+}
+
 /** A preview as last fetched from the Metadata URL (§5.1, §5.3). */
 export interface Preview {
   readonly title: string;
@@ -78,6 +89,7 @@ export interface Preview {
   readonly ratingLabel?: string;
   readonly releaseDate?: string;
   readonly description?: string;
+  readonly price?: Price;
   readonly fetchedAt: Timestamp;
 }
 

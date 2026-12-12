@@ -16,6 +16,7 @@ import {
   type ManualPreview,
   type Origin,
   type Preview,
+  type Price,
   type Settings,
   type Sort,
   type Source,
@@ -165,6 +166,14 @@ const itemFields = object<Item>({
       ratingLabel: optional(string),
       releaseDate: optional(string),
       description: optional(string),
+      price: optional(
+        object<Price>({
+          amount: number,
+          currency: string,
+          originalAmount: optional(number),
+          fetchedAt: number,
+        }),
+      ),
       fetchedAt: number,
     }),
   ),
