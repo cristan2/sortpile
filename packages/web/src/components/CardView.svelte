@@ -3,7 +3,6 @@
     cardTitle,
     isUrl,
     itemPreview,
-    shownPrice,
     type Card,
     type Item,
   } from "@sortpile/core";
@@ -15,7 +14,7 @@
     previewFacts,
     PreviewImage,
   } from "../previews/face.svelte.ts";
-  import { priceFace } from "../previews/price.ts";
+  import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
 
@@ -56,17 +55,10 @@
    * about 8 ms on the 1,000-Card Board.
    */
   const facts = $derived(previewFacts(item, preview));
-  /**
-   * The Price, when the Board shows prices (§5.7). `sources` keeps its identity while the Sources don't
-   * change, so a Card's Price isn't worked out again on every change to the State.
-   */
+  /** The Price, when the Board shows prices (§5.7). */
   const sources = $derived(store.state.sources);
   const showPrices = $derived(store.showPrices);
-  const price = $derived(
-    showPrices
-      ? priceFace(shownPrice(item, { sources }, Date.now()))
-      : undefined,
-  );
+  const price = $derived(itemPriceFace(item, sources, showPrices));
   /** The badge, the details line and the Price describe the Card. */
   const describedBy = $derived(
     `${id}-rank ${id}-details${price === undefined ? "" : ` ${id}-price`}`,
@@ -200,8 +192,9 @@
     overflow-wrap: anywhere;
   }
 
-  /* Clear of the ✕, which the Price makes room for when there is one. */
-  .card:not(.priced) .title {
+  /* Clear of the ✕: the Price when there is one, otherwise the title. */
+  .card:not(.priced) .title,
+  .card > :global(.price) {
     padding-inline-end: var(--space-4);
   }
 

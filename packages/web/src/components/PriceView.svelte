@@ -30,6 +30,9 @@
     {/if}
     {price.text}
   </span>
+  {#if price.stale !== undefined}
+    <span class="visually-hidden">{price.stale}</span>
+  {/if}
   {#if price.discount !== undefined}
     <span class="discount">{price.discount}</span>
   {/if}
@@ -44,8 +47,6 @@
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    /* Clear of the Card's ✕. */
-    padding-inline-end: var(--space-4);
     white-space: nowrap;
   }
 
@@ -53,7 +54,6 @@
     flex-direction: row;
     align-items: baseline;
     gap: var(--space-2);
-    padding-inline-end: 0;
   }
 
   .icon {
