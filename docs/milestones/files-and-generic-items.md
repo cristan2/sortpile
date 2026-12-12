@@ -10,7 +10,7 @@ Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added 
 
 Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
-I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5. I9 and I10 fix two bugs the I7 trial found. They can run alongside each other and I6 and I8, and the trial goes on without them.
+I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5. I9 and I10 fix two bugs the I7 trial found. They can run alongside each other and I6 and I8, and the trial goes on without them. I11 is the provider the I6 spike recommends; it waits for the owner's IsThereAnyDeal key.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -20,8 +20,9 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I3b | [Prices on screen: the Card face, the Show/Hide prices toggle and the editor](../build-log/I3b.md) | Web | Agent | I2, I3a | Done |
 | I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | Done |
 | I5 | [Type from the page, and the "Type?" chip](../build-log/I5.md) | Shared | Agent | I1, I3a | Done |
-| I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | In progress (step/I6-spike-humble-prices-and) |
-| I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Blocked |
+| I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Done |
+| I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Ready |
 | I8 | [Fix - Changing the Store country refreshes every Steam game, and flags a Price from another country](../build-log/I8.md) | Shared | Agent | I4 | Done |
 | I9 | [Fix - A GOG game link gets its preview from the page until GOG has a provider](../build-log/I9.md) | Server | Agent | I1 | In progress (step/I9-a-gog-game-link) |
 | I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Done |
+| I11 | [Humble and Fanatical game Prices from IsThereAnyDeal](../build-log/I11.md) | Server | Agent | I6 | Parked |
