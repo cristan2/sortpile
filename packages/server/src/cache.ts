@@ -1,11 +1,25 @@
 // The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews and catalog matches (`match:` keys), never user data.
-import { PREVIEW_MAX_AGE_MS } from "@sortpile/core";
+import {
+  PREVIEW_MAX_AGE_MS,
+  PRICE_MAX_AGE_MS,
+  type FetchedPreview,
+} from "@sortpile/core";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 
 /** How long a successful preview stays fresh: as long as the web app keeps one before asking again (§12.3). */
 export const FRESH_MS = PREVIEW_MAX_AGE_MS;
+
+/**
+ * How long a preview stays fresh: one with a Price only as long as its Price, 1 day *(default, §12.3)*,
+ * since one fetch brings both. For the previews cache's `freshMsOf`.
+ */
+export function previewFreshMs(preview: FetchedPreview): number {
+  return preview.price === undefined
+    ? FRESH_MS
+    : Math.min(FRESH_MS, PRICE_MAX_AGE_MS);
+}
 /** How long a failure is remembered, so a broken URL isn't fetched on every request: 1 day. */
 export const FAILURE_FRESH_MS = 24 * 60 * 60 * 1000;
 /** The cache file, git-ignored. */
@@ -35,13 +49,15 @@ export class UncachedError extends Error {
   }
 }
 
-export interface CacheOptions {
+export interface CacheOptions<P = unknown> {
   /** A file path, or ":memory:" for tests. */
   readonly path?: string;
   /** The clock in milliseconds, replaceable in tests. */
   readonly now?: () => number;
   readonly freshMs?: number;
   readonly failureFreshMs?: number;
+  /** How long one successful value stays fresh, when it isn't `freshMs` for every value. */
+  readonly freshMsOf?: (value: P) => number;
 }
 
 /**
@@ -58,9 +74,11 @@ export class MetadataCache<P = unknown> {
   readonly #now: () => number;
   readonly #freshMs: number;
   readonly #failureFreshMs: number;
+  /** Typed for any value, so that a cache's type stays covariant in `P`, as the tests' casts rely on. */
+  readonly #freshMsOf: ((value: unknown) => number) | undefined;
   readonly #inFlight = new Map<string, Promise<CacheEntry<P>>>();
 
-  constructor(options: CacheOptions = {}) {
+  constructor(options: CacheOptions<P> = {}) {
     const path = options.path ?? DEFAULT_CACHE_PATH;
     if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
     this.#db = new DatabaseSync(path);
@@ -81,6 +99,8 @@ export class MetadataCache<P = unknown> {
     this.#now = options.now ?? Date.now;
     this.#freshMs = options.freshMs ?? FRESH_MS;
     this.#failureFreshMs = options.failureFreshMs ?? FAILURE_FRESH_MS;
+    this.#freshMsOf = options.freshMsOf as
+      ((value: unknown) => number) | undefined;
   }
 
   /** The entry for `key`, or undefined when it is missing or stale. */
@@ -89,13 +109,13 @@ export class MetadataCache<P = unknown> {
       { preview: string; fetched_at: number; status: string } | undefined;
     if (row === undefined) return undefined;
     const ok = row.status === "ok";
-    if (
-      this.#now() - row.fetched_at >=
-      (ok ? this.#freshMs : this.#failureFreshMs)
-    ) {
-      return undefined;
-    }
     const value: unknown = JSON.parse(row.preview);
+    const freshMs = !ok
+      ? this.#failureFreshMs
+      : this.#freshMsOf === undefined
+        ? this.#freshMs
+        : this.#freshMsOf(value);
+    if (this.#now() - row.fetched_at >= freshMs) return undefined;
     return ok ? { ok, preview: value as P } : { ok, error: value as string };
   }
 

@@ -4,11 +4,16 @@ import {
   type PreviewsResponse,
 } from "@sortpile/core";
 
-/** Asks the server for previews (§12.2). Rejects when the request fails as a whole. */
+/**
+ * Asks the server for previews (§12.2), with Prices for the Store country, the only part of the Settings
+ * it sends (ADR 0002). Rejects when the request fails as a whole.
+ */
 export async function fetchPreviews(
   urls: readonly string[],
+  country?: string,
 ): Promise<PreviewsResponse> {
-  const request: PreviewsRequest = { urls };
+  const request: PreviewsRequest =
+    country === undefined ? { urls } : { urls, country };
   const response = await fetch(PREVIEWS_PATH, {
     method: "POST",
     headers: { "content-type": "application/json" },

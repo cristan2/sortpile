@@ -79,10 +79,14 @@ interface Waiting {
  * batches, and each batch runs as one task on the provider's queue. Results, failures included, are
  * cached. A key no provider handles, a miss over `MAX_MISSES_PER_REQUEST`, and a miss refused by a
  * full queue get an error that isn't cached; the last two are marked `retryLater`.
+ *
+ * `country` is the request's Store country (§5.7.3). A provider whose Prices depend on it is asked for
+ * its own country, and its entries are cached under that country's key (`countryKey`).
  */
 export async function lookUpPreviews(
   urls: readonly string[],
   services: PreviewServices,
+  country?: string,
 ): Promise<Record<string, PreviewResult>> {
   const results = new Map<string, Promise<PreviewResult>>();
   const keyOf = new Map<string, string>(); // URL → key
@@ -97,6 +101,7 @@ export async function lookUpPreviews(
   }
 
   const entries = new Map<string, Promise<PreviewResult>>();
+  // Keyed by provider, and by the key the provider fetches, not the cache key.
   const waiting = new Map<Provider, Map<string, Waiting>>();
   let misses = 0;
   for (const key of new Set(keyOf.values())) {
@@ -108,9 +113,13 @@ export async function lookUpPreviews(
       );
       continue;
     }
+    const cacheKey =
+      provider.countryFor === undefined
+        ? key
+        : countryKey(key, provider.countryFor(country));
     // A miss here may already be in flight for another request; it still counts, which is simpler
     // and errs on the side of less work.
-    if (services.cache.get(key) === undefined) {
+    if (services.cache.get(cacheKey) === undefined) {
       if (misses >= MAX_MISSES_PER_REQUEST) {
         entries.set(
           key,
@@ -122,7 +131,7 @@ export async function lookUpPreviews(
     }
     // `getOrFetch` calls `load` at once, and only for a key that is neither cached nor in flight, so
     // `waiting` ends up holding exactly the keys this request must fetch.
-    const entry = services.cache.getOrFetch(key, () => {
+    const entry = services.cache.getOrFetch(cacheKey, () => {
       const { promise, resolve, reject } =
         Promise.withResolvers<FetchedPreview>();
       let forProvider = waiting.get(provider);
@@ -138,7 +147,12 @@ export async function lookUpPreviews(
 
   for (const [provider, keys] of waiting) {
     for (const batch of chunks([...keys], provider.maxBatch)) {
-      void runBatch(provider, new Map(batch), services.queues);
+      void runBatch(
+        provider,
+        new Map(batch),
+        services.queues,
+        provider.countryFor?.(country),
+      );
     }
   }
 
@@ -160,16 +174,25 @@ function toResult(entry: CacheEntry<FetchedPreview>): PreviewResult {
     : { error: entry.error };
 }
 
+/**
+ * The cache key of a provider's entry for one Store country, such as `steam:app:620|country:RO`. Only
+ * the keys of a provider with `countryFor` get one, and Steam's (`steam:app:<appid>`) hold no `|`.
+ */
+export function countryKey(key: string, country: string): string {
+  return `${key}|country:${country}`;
+}
+
 /** Fetches one batch on the provider's queue and settles each key's wait. Never rejects. */
 async function runBatch(
   provider: Provider,
   batch: ReadonlyMap<string, Waiting>,
   queues: ProviderQueues,
+  country: string | undefined,
 ): Promise<void> {
   try {
     const fetched = await queues
       .for(provider.name)
-      .run(() => provider.fetchMany([...batch.keys()]));
+      .run(() => provider.fetchMany([...batch.keys()], country));
     for (const [key, w] of batch) {
       const result = fetched.get(key);
       if (result === undefined) {

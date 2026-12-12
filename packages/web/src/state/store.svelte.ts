@@ -8,6 +8,7 @@ import type {
   Sort,
   Theme,
 } from "@sortpile/core";
+import { storeCountryCode } from "@sortpile/core";
 import { createContext } from "svelte";
 import { fetchCatalogMatches } from "../catalog/client.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
@@ -68,6 +69,12 @@ export class AppStore {
     const previews = new PreviewLoader({
       state: () => this.#session.state,
       fetch: fetchPreviews,
+      // Until the setting is chosen, the browser locale's country (§5.7.3).
+      country: () =>
+        storeCountryCode(
+          this.#session.state.settings.storeCountry,
+          globalThis.navigator?.language,
+        ),
       store: (fetched) => this.#session.setPreviews(fetched),
       onchange: () => this.#updateLoading(),
     });

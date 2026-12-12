@@ -131,6 +131,7 @@ const price = object<Price>({
   currency: string,
   originalAmount: optional(number),
   fetchedAt: number,
+  country: optional(is(isCountryCode)),
 });
 
 /** A Manual price holds to the rule `editItem` enforces: whole, non-negative minor units and an ISO 4217 code. */
@@ -139,6 +140,8 @@ const manualPrice = object<Price>({
   currency: is(isCurrencyCode),
   originalAmount: optional(is(isMinorAmount)),
   fetchedAt: number,
+  // Typed, so it has no Store country; a backup that gives it one is still read.
+  country: optional(is(isCountryCode)),
 });
 
 const board = object<Board>({
