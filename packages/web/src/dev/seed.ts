@@ -29,6 +29,12 @@ const NO_RATING_EVERY = 3;
 /** Every Nth URL Item has no Price (§5.7), and every Nth one with a Price has a discount. */
 const NO_PRICE_EVERY = 2;
 const DISCOUNT_EVERY = 5;
+/** A priced URL Item's amount: its whole euros cycle below this, and its cents are always these. */
+const PRICE_EUROS_CYCLE = 60;
+const PRICE_CENTS = 99;
+/** A discounted Item's original amount is this many times its whole euros. */
+const ORIGINAL_EUROS_FACTOR = 2;
+const CENTS_PER_EURO = 100;
 /** A small image that needs no network, so the timed tests measure the Board and not the downloads. */
 const SEED_IMAGE_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAFElEQVR4nGOIrl9GEmIY1TAoNAAA7mDYAWRh42gAAAAASUVORK5CYII=";
@@ -86,10 +92,16 @@ export function seedState(previewsFetchedAt?: number): State {
           ? {}
           : {
               price: {
-                amount: (n % 60) * 100 + 99,
+                amount: (n % PRICE_EUROS_CYCLE) * CENTS_PER_EURO + PRICE_CENTS,
                 currency: "EUR",
                 ...(n % DISCOUNT_EVERY === 0
-                  ? { originalAmount: (n % 60) * 200 + 99 }
+                  ? {
+                      originalAmount:
+                        (n % PRICE_EUROS_CYCLE) *
+                          CENTS_PER_EURO *
+                          ORIGINAL_EUROS_FACTOR +
+                        PRICE_CENTS,
+                    }
                   : {}),
                 fetchedAt,
               },
