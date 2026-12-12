@@ -10,7 +10,7 @@ Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added 
 
 Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
-I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5.
+I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5. I9 and I10 fix two bugs the I7 trial found. They can run alongside each other and I6 and I8, and the trial goes on without them.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -23,3 +23,5 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Ready |
 | I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Blocked |
 | I8 | [Fix - Changing the Store country refreshes every Steam game, and flags a Price from another country](../build-log/I8.md) | Shared | Agent | I4 | Ready |
+| I9 | [Fix - A GOG game link gets its preview from the page until GOG has a provider](../build-log/I9.md) | Server | Agent | I1 | Ready |
+| I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Ready |
