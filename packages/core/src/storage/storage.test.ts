@@ -81,6 +81,15 @@ describe("migrate", () => {
     });
   });
 
+  it("adds an empty pileSorts to schema 2 Settings", () => {
+    const old: Record<string, unknown> = { ...emptyState().settings };
+    delete old["pileSorts"];
+    const data = { ...emptyState(), settings: old } as StoredData;
+    expect(migrate(data, 2, currentSchema).settings).toMatchObject({
+      pileSorts: {},
+    });
+  });
+
   it("refuses newer data and a gap in the migrations", () => {
     expect(() => migrate(emptyState(), 4, schema)).toThrow(NewerSchemaError);
     expect(() => migrate(emptyState(), 0, schema)).toThrow("No migration");

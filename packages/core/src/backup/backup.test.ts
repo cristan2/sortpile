@@ -106,6 +106,14 @@ describe("Backup", () => {
     expect(restored).toEqual(state);
   });
 
+  it("restores a Backup from before Pile sorts, with every Pile in Pile order", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    file.schemaVersion = 2;
+    delete file.data.settings.pileSorts;
+    expect(fromBackup(JSON.stringify(file)).settings.pileSorts).toEqual({});
+  });
+
   it("migrates an older Backup", () => {
     const old: Schema = { version: 1, migrations: [] };
     const schema: Schema = {

@@ -232,3 +232,53 @@ test("a plain click on a Card's delete control keeps the Item", async ({
   await openBoard(page, "Later");
   await expect(cardTitles(page, "Three")).toHaveText(["Alpha", "Echo"]);
 });
+
+const find = (page: Page) =>
+  panel(page).getByRole("searchbox", { name: "Search My pile" });
+const sortBy = (page: Page) =>
+  panel(page).getByRole("combobox", { name: "Sort My pile" });
+
+test("searches the open Pile, shows the count and clears on Esc; a dropped row still makes its Card", async ({
+  page,
+}) => {
+  await addBox(page).fill("Charlie\nDoom 10\nDoom 2");
+  await addBox(page).press("Enter");
+  await addBox(page).blur();
+
+  await find(page).fill("doom");
+  await expect(rowTitles(page)).toHaveText(["Doom 10", "Doom 2"]);
+  await expect(panel(page).getByRole("status")).toHaveText("2 found");
+
+  await sortBy(page).selectOption({ label: "Title A–Z" });
+  await expect(rowTitles(page)).toHaveText(["Doom 2", "Doom 10"]);
+  await dropOnto(page, "Doom 2", "One");
+  await expect(cardTitles(page, "One")).toHaveText(["Doom 2"]);
+
+  await find(page).press("Escape");
+  await expect(find(page)).toHaveValue("");
+  await expect(rowTitles(page)).toHaveText([
+    "Alpha",
+    "Bravo",
+    "Charlie",
+    "Doom 10",
+  ]);
+});
+
+test("a Pile's sort survives a reload, and Pile order restores the ranking", async ({
+  page,
+}) => {
+  await addBox(page).fill("Charlie");
+  await addBox(page).press("Enter");
+  await addBox(page).blur();
+  await sortBy(page).selectOption({ label: "Title Z–A" });
+  await expect(rowTitles(page)).toHaveText(["Charlie", "Bravo", "Alpha"]);
+
+  await page.reload();
+  await expect(sortBy(page)).toHaveValue("title-desc");
+  await expect(rowTitles(page)).toHaveText(["Charlie", "Bravo", "Alpha"]);
+
+  await sortBy(page).selectOption({ label: "Pile order" });
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
+  await page.reload();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
+});

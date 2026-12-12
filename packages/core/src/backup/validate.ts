@@ -16,6 +16,7 @@ import {
   type Origin,
   type Preview,
   type Settings,
+  type Sort,
   type Source,
   type TitleYearQuery,
 } from "../model/types.ts";
@@ -220,6 +221,11 @@ const source = object<Source>({
   itemIds: ids,
 });
 
+const pileSort = object<NonNullable<Sort>>({
+  field: oneOf("title"),
+  direction: oneOf("asc", "desc"),
+});
+
 const state = object<State>({
   boards: records(board),
   lists: records(list),
@@ -232,6 +238,11 @@ const state = object<State>({
     openPileId: nullable(string),
     activeBoardId: nullable(string),
     boardOrder: ids,
+    pileSorts: (value, path) => {
+      if (!isObject(value)) fail(path);
+      for (const [id, sort] of Object.entries(value))
+        pileSort(sort, `${path}.${id}`);
+    },
   }),
 });
 

@@ -7,6 +7,7 @@ export * from "./model/ids.ts";
 export * from "./model/item.ts";
 export * from "./model/catalog.ts";
 export { textMatcher } from "./filter/text.ts";
+export { sortItems } from "./filter/sort.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";
 export { apply, type ApplyResult } from "./ops/apply.ts";

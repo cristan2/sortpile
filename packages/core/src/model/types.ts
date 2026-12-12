@@ -21,7 +21,13 @@ export interface Entity {
 export type Filter = null;
 
 /** The sort of a Board or List (§10). Always `null` until milestone V defines it. */
-export type Sort = null;
+export type SortDirection = "asc" | "desc";
+
+/** A sort (§10.4): `null` is the Initial order. V adds fields to it. */
+export type Sort = {
+  readonly field: "title";
+  readonly direction: SortDirection;
+} | null;
 
 export interface Board extends Entity {
   readonly name: string;
@@ -176,4 +182,6 @@ export interface Settings {
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;
   readonly boardOrder: readonly Id[];
+  /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
+  readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
 }

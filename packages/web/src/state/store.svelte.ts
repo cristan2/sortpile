@@ -5,6 +5,7 @@ import type {
   Operation,
   State,
   Storage,
+  Sort,
   Theme,
 } from "@sortpile/core";
 import { createContext } from "svelte";
@@ -192,6 +193,10 @@ export class AppStore {
 
   openPile(pileId: Id): void {
     this.#session.openPile(pileId);
+  }
+
+  setPileSort(pileId: Id, sort: Sort): void {
+    this.#session.setPileSort(pileId, sort);
   }
 
   setTheme(theme: Theme): void {

@@ -373,6 +373,12 @@ export function deleteSource(
   keepCards: boolean,
 ): void {
   tx.remove("sources", source.id);
+  if (Object.hasOwn(tx.settings.pileSorts, source.id)) {
+    const pileSorts = Object.fromEntries(
+      Object.entries(tx.settings.pileSorts).filter(([id]) => id !== source.id),
+    );
+    tx.setSettings({ pileSorts });
+  }
   release(
     tx,
     source.id,

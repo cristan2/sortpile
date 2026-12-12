@@ -12,6 +12,7 @@ import {
   type Item,
   type Operation,
   type Settings,
+  type Sort,
   type Source,
   type SourceRow,
   type State,
@@ -278,6 +279,18 @@ export class Session {
   /** Opens a Pile in the Piles panel, which shows one at a time (§7.2). */
   openPile(openPileId: Id): void {
     this.#setSettings({ openPileId });
+  }
+
+  /** Sorts a Pile, or puts it back in its Initial order with `null`. A view setting, so not undone (§10.4). */
+  setPileSort(pileId: Id, sort: Sort): void {
+    const rest = Object.fromEntries(
+      Object.entries(this.#history.state.settings.pileSorts).filter(
+        ([id]) => id !== pileId,
+      ),
+    );
+    this.#setSettings({
+      pileSorts: sort === null ? rest : { ...rest, [pileId]: sort },
+    });
   }
 
   setTheme(theme: Theme): void {

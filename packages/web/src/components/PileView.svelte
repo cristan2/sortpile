@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { MY_PILE_ID, type Id, type Source } from "@sortpile/core";
+  import {
+    MY_PILE_ID,
+    sortItems,
+    textMatcher,
+    type Card,
+    type Id,
+    type Source,
+    type Sort,
+  } from "@sortpile/core";
   import { tick } from "svelte";
   import { fetchOperation, needsUpload } from "../sources/adapters.ts";
   import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
@@ -50,7 +58,30 @@
   const unplacedItems = $derived(
     pile.items.filter((item) => !placed.has(item.id)),
   );
-  const shown = $derived(showPlaced ? pile.items : unplacedItems);
+  const rows = $derived(showPlaced ? pile.items : unplacedItems);
+
+  /** The quick find of the open Pile (§10.3): never stored, and cleared when another Pile opens. */
+  let query = $state("");
+  $effect(() => {
+    if (!open) query = "";
+  });
+  /** An Item matches on its own text: a Pile has no Cards to override or note it. */
+  const noCard = {} as Card;
+  const sort: Sort = $derived(store.state.settings.pileSorts[pile.id] ?? null);
+  const sortChoices: readonly { label: string; sort: Sort }[] = [
+    { label: "Pile order", sort: null },
+    { label: "Title A–Z", sort: { field: "title", direction: "asc" } },
+    { label: "Title Z–A", sort: { field: "title", direction: "desc" } },
+  ];
+  const sortKey = (value: Sort): string =>
+    value === null ? "" : `${value.field}-${value.direction}`;
+  const searching = $derived(query.trim() !== "");
+  const shown = $derived.by(() => {
+    const sorted = sortItems(rows, sort);
+    if (!searching) return sorted;
+    const matches = textMatcher(query);
+    return sorted.filter((item) => matches(noCard, item));
+  });
 
   const source = $derived(pile.source);
   const refreshing = $derived(
@@ -296,6 +327,38 @@
     {/if}
   {/if}
   {#if open}
+    <div class="tools">
+      <input
+        bind:value={query}
+        class="find"
+        type="search"
+        aria-label="Search {pile.name}"
+        placeholder="Search this pile…"
+        onkeydown={(event) => {
+          if (event.key !== "Escape" || query === "") return;
+          event.stopPropagation();
+          query = "";
+        }}
+      />
+      {#if searching}
+        <span class="counts" role="status">{shown.length} found</span>
+      {/if}
+      <select
+        aria-label="Sort {pile.name}"
+        value={sortKey(sort)}
+        onchange={(event) =>
+          store.setPileSort(
+            pile.id,
+            sortChoices.find(
+              (c) => sortKey(c.sort) === event.currentTarget.value,
+            )?.sort ?? null,
+          )}
+      >
+        {#each sortChoices as choice (choice.label)}
+          <option value={sortKey(choice.sort)}>{choice.label}</option>
+        {/each}
+      </select>
+    </div>
     {#if pile.id === MY_PILE_ID}
       <AddBox label="Add to {pile.name}" placeholder="Add item…" onadd={add} />
     {/if}
@@ -373,6 +436,19 @@
   .counts {
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
+  }
+
+  .find {
+    flex: 1;
+    min-width: 8em;
   }
 
   .items {
