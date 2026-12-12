@@ -11,14 +11,19 @@ import {
   slugOf,
   type PlanFiles,
 } from "./build-plan.ts";
+import { ensureInstalled } from "./install.ts";
 
 /**
  * `npm run step -- <command>`: the build plan's status bookkeeping (docs/BUILD_PLAN.md, "How to
  * work a step"), so that an agent doesn't spend turns reading the tables and editing them by hand.
  *
  *   ready                     list the Ready steps
- *   claim <ID> [--slug <s>]   on a clean, up-to-date main: mark the step In progress, commit that
- *                             alone, and create and switch to its branch step/<ID>-<slug>
+ *   claim <ID> [--slug <s>]   mark the step In progress, commit that alone on main, and create and
+ *                             switch to its branch step/<ID>-<slug>. On main itself, main must be
+ *                             clean and up to date, and the commit stays local. Anywhere else, such
+ *                             as a worktree while main is checked out in another, the working tree
+ *                             must be clean: it commits on a detached origin/main and pushes that
+ *                             to main.
  *   done <ID>                 mark the step Done, flip the steps it unblocks to Ready and update the
  *                             milestones' statuses; the change is left uncommitted, to go in the
  *                             step's last commit
@@ -72,12 +77,17 @@ function ready(): void {
 }
 
 function claimStep(id: string, slug: string | undefined): void {
-  if (git("branch", "--show-current") !== "main") fail("Claim a step on main.");
   if (git("status", "--porcelain") !== "")
     fail("The working tree isn't clean.");
   git("fetch", "-q", "origin", "main");
-  if (git("rev-list", "--count", "HEAD..origin/main") !== "0") {
-    fail("main is behind origin/main: pull first.");
+  const onMain = git("branch", "--show-current") === "main";
+  if (onMain) {
+    if (git("rev-list", "--count", "HEAD..origin/main") !== "0") {
+      fail("main is behind origin/main: pull first.");
+    }
+  } else {
+    // main may be checked out in another worktree, so the claim is made on origin/main itself.
+    git("switch", "-q", "--detach", "origin/main");
   }
 
   const plan = readPlan();
@@ -89,8 +99,19 @@ function claimStep(id: string, slug: string | undefined): void {
   const branch = `step/${step.id}-${slug ?? slugOf(step.title)}`;
   const changed = writePlan(plan, claim(plan, step.id, branch).files);
   git("commit", "-q", "-m", `${step.id}: claim the step`, "--", ...changed);
+  if (!onMain) {
+    try {
+      git("push", "-q", "origin", "HEAD:main");
+    } catch {
+      fail(
+        `Couldn't push the claim to main (did main move?). It is commit ${git("rev-parse", "--short", "HEAD")} on a detached HEAD: run the claim again.`,
+      );
+    }
+  }
   git("switch", "-q", "-c", branch);
+  ensureInstalled();
   console.log(`Claimed ${step.id} (${step.title}) on ${branch}.`);
+  if (!onMain) console.log("The claim is pushed to main.");
   console.log(`Its file: docs/build-log/${step.id}.md`);
 }
 

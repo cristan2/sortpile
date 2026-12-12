@@ -9,13 +9,19 @@
     "node": ">=26"
   },
   "scripts": {
+    "predev": "node scripts/install.ts",
     "dev": "concurrently -n server,web -k \"node --watch --env-file-if-exists=.env packages/server/src/main.ts\" \"npm run dev -w @sortpile/web\"",
     "step": "node scripts/step.ts",
+    "pretest": "node scripts/install.ts",
     "test": "vitest run",
-    "lint": "eslint . && prettier --check .",
+    "prelint": "node scripts/install.ts",
+    "lint": "eslint . --cache --cache-location node_modules/.cache/eslint/ && prettier --check . --cache",
+    "pretypecheck": "node scripts/install.ts",
     "typecheck": "npm run typecheck --workspaces && tsc -p scripts",
+    "precheck": "node scripts/install.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
     "format": "prettier --write .",
+    "pree2e": "node scripts/install.ts",
     "e2e": "npm run e2e --workspace @sortpile/web",
     "build": "npm run build -w @sortpile/web",
     "start": "node --env-file-if-exists=.env packages/server/src/main.ts"
