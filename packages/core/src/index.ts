@@ -33,6 +33,8 @@ export {
   isGenericKey,
   normalizeUrl,
   urlOfGenericKey,
+  urlOfGogSlugKey,
+  isGogSlugKey,
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";

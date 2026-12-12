@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import type { Preview } from "@sortpile/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -310,6 +311,41 @@ describe("the generic provider's fallbacks", () => {
     expect(results.get("url:victim.test/g")).toMatchObject({
       title: "G",
       pageType: "VideoGame",
+    });
+  });
+});
+
+describe("GOG game links", () => {
+  const page = readFileSync(
+    new URL("fixtures/gog-product.html", import.meta.url),
+  );
+
+  it("reads a gog:slug: key from the English game page", async () => {
+    const asked: string[] = [];
+    const fetchPage = async (url: string): Promise<FetchedPage> => {
+      asked.push(url);
+      return {
+        url: new URL(url),
+        contentType: "text/html; charset=utf-8",
+        body: page,
+        truncated: false,
+      };
+    };
+    const generic = createGenericProvider({ fetchPage, now: () => NOW });
+    expect(generic.handles("gog:slug:cyberpunk_2077")).toBe(true);
+    expect(generic.handles("gog:product:1495134320")).toBe(false);
+    const results = await generic.fetchMany(["gog:slug:cyberpunk_2077"]);
+    expect(asked).toEqual(["https://www.gog.com/en/game/cyberpunk_2077"]);
+    expect(results.get("gog:slug:cyberpunk_2077")).toMatchObject({
+      title: "Cyberpunk 2077",
+      imageUrl: expect.stringContaining("images.gog-statics.com"),
+      pageType: "Product",
+      price: {
+        amount: 7155,
+        currency: "RON",
+        originalAmount: 23845,
+        fetchedAt: NOW,
+      },
     });
   });
 });
