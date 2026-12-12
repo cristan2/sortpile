@@ -152,6 +152,20 @@ describe("Backup", () => {
           .manualPrice.currency,
     ],
     [
+      "a Manual price in major units",
+      (f: any) =>
+        (Object.values<any>(f.data.items).find(
+          (i) => i.manualPrice,
+        ).manualPrice.amount = 10.5),
+    ],
+    [
+      "a Manual price whose currency isn't an ISO 4217 code",
+      (f: any) =>
+        (Object.values<any>(f.data.items).find(
+          (i) => i.manualPrice,
+        ).manualPrice.currency = "lei"),
+    ],
+    [
       "a Board without showPrices",
       (f: any) => delete first(f.data.boards).showPrices,
     ],

@@ -59,18 +59,37 @@ export function shownPrice(
 /** What a Price shows when it is zero: a free game (§5.7.1). */
 export const FREE_PRICE_LABEL = "Free";
 
+/** Whether a value is an amount in whole, non-negative minor units, as a Manual price takes (§5.7.1). */
+export function isMinorAmount(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
+}
+
+/** Whether a value has the shape of an ISO 4217 currency code: three upper-case letters (§5.7.1). */
+export function isCurrencyCode(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Z]{3}$/.test(value);
+}
+
+/** The minor units digits of a currency Intl doesn't know. */
+const FALLBACK_CURRENCY_DIGITS = 2;
+
+const digitsByCurrency = new Map<string, number>();
+
 /** How many minor units digits a currency has: 2 for EUR (cents), 0 for JPY, 3 for KWD. */
 export function currencyDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat("en", {
-        style: "currency",
-        currency,
-      }).resolvedOptions().maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
+  let digits = digitsByCurrency.get(currency);
+  if (digits === undefined) {
+    try {
+      digits =
+        new Intl.NumberFormat("en", {
+          style: "currency",
+          currency,
+        }).resolvedOptions().maximumFractionDigits ?? FALLBACK_CURRENCY_DIGITS;
+    } catch {
+      digits = FALLBACK_CURRENCY_DIGITS;
+    }
+    digitsByCurrency.set(currency, digits);
   }
+  return digits;
 }
 
 /** An amount in major units (35.99) as whole minor units of the currency (3599), as a Price stores it. */
@@ -91,23 +110,40 @@ export function formatAmount(
   if (amount === 0) return FREE_PRICE_LABEL;
   const digits = currencyDigits(currency);
   const major = amount / 10 ** digits;
+  const format = currencyFormat(currency, locale);
+  return format === undefined
+    ? `${major.toFixed(digits)} ${currency}`
+    : format.format(major);
+}
+
+/** One formatter per locale and currency, since a Board formats a Price on every Card it draws. */
+const formats = new Map<string, Intl.NumberFormat | undefined>();
+
+/** The currency's format in the locale, with the narrow symbol where its symbol is only the code; undefined when Intl refuses it. */
+function currencyFormat(
+  currency: string,
+  locale: string | undefined,
+): Intl.NumberFormat | undefined {
+  const key = `${locale ?? ""}|${currency}`;
+  if (formats.has(key)) return formats.get(key);
+  let format: Intl.NumberFormat | undefined;
   try {
-    const symbol = new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-    });
-    const named = symbol
-      .formatToParts(major)
+    format = new Intl.NumberFormat(locale, { style: "currency", currency });
+    const named = format
+      .formatToParts(1)
       .some((part) => part.type === "currency" && part.value === currency);
-    if (!named) return symbol.format(major);
-    return new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      currencyDisplay: "narrowSymbol",
-    }).format(major);
+    if (named) {
+      format = new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        currencyDisplay: "narrowSymbol",
+      });
+    }
   } catch {
-    return `${major.toFixed(digits)} ${currency}`;
+    format = undefined;
   }
+  formats.set(key, format);
+  return format;
 }
 
 /** A Price's amount, as `formatAmount` shows it. */

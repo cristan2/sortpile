@@ -23,6 +23,7 @@ import {
   type TitleYearQuery,
 } from "../model/types.ts";
 import { isCountryCode } from "../model/countries.ts";
+import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { damaged } from "./errors.ts";
 
 /**
@@ -132,6 +133,14 @@ const price = object<Price>({
   fetchedAt: number,
 });
 
+/** A Manual price holds to the rule `editItem` enforces: whole, non-negative minor units and an ISO 4217 code. */
+const manualPrice = object<Price>({
+  amount: is(isMinorAmount),
+  currency: is(isCurrencyCode),
+  originalAmount: optional(is(isMinorAmount)),
+  fetchedAt: number,
+});
+
 const board = object<Board>({
   ...entity,
   name: string,
@@ -182,7 +191,7 @@ const itemFields = object<Item>({
   manualPreview: optional(
     object<ManualPreview>({ title: string, imageUrl: optional(string) }),
   ),
-  manualPrice: optional(price),
+  manualPrice: optional(manualPrice),
   catalogEntry: optional(
     object<CatalogEntry>({ catalog, id: string, url: string }),
   ),

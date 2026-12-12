@@ -13,6 +13,7 @@ import type {
   SourceKind,
   Timestamp,
 } from "../model/types.ts";
+import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { OperationError } from "./errors.ts";
 import { omit } from "./helpers.ts";
 
@@ -120,10 +121,6 @@ export function withManualPreview(
 /** A Manual price as the Item editor gives it (§5.7.4): `fetchedAt` is set when it is applied. */
 export type NewManualPrice = Omit<Price, "fetchedAt">;
 
-const currencyCode = /^[A-Z]{3}$/;
-const isMinorAmount = (value: number) =>
-  Number.isSafeInteger(value) && value >= 0;
-
 /**
  * The Item with a Manual price typed at `now` (§5.7.4), or none. It wins over `preview.price`, which it
  * leaves alone. Throws for an amount that isn't whole minor units or a currency that isn't an ISO 4217 code.
@@ -148,7 +145,7 @@ export function withManualPrice(
       "A price is a whole, non-negative number of minor units.",
     );
   }
-  if (!currencyCode.test(currency)) {
+  if (!isCurrencyCode(currency)) {
     throw new OperationError(
       "invalid",
       "A price's currency is a three-letter ISO 4217 code, such as EUR.",
