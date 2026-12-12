@@ -317,3 +317,4 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - short share links
 - revisiting "once per Board"
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
+- a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
