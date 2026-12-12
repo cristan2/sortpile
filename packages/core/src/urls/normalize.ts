@@ -63,6 +63,30 @@ export function urlOfGenericKey(
     : undefined;
 }
 
+/** Starts every key of a GOG game known only by its slug (�5.2). */
+const GOG_SLUG_KEY_PREFIX = "gog:slug:";
+/** Where a GOG game page lives; the language is fixed, as the key keeps none. */
+const GOG_GAME_PAGE = "https://www.gog.com/en/game/";
+
+/** Whether a key is a `gog:slug:<slug>` one. */
+export function isGogSlugKey(key: string): boolean {
+  return (
+    key.startsWith(GOG_SLUG_KEY_PREFIX) &&
+    key.length > GOG_SLUG_KEY_PREFIX.length
+  );
+}
+
+/**
+ * The page a `gog:slug:<slug>` key stands for, `https://www.gog.com/en/game/<slug>`, whatever language
+ * segment the URL a user sent had. The key stays as it is, so Item identity and the cache key don't
+ * change when GOG gets its own provider. Undefined for any other key, `gog:product:<id>` included.
+ */
+export function urlOfGogSlugKey(key: string): string | undefined {
+  return isGogSlugKey(key)
+    ? `${GOG_GAME_PAGE}${encodeURIComponent(key.slice(GOG_SLUG_KEY_PREFIX.length))}`
+    : undefined;
+}
+
 function serviceKey(
   host: string,
   segments: readonly string[],
@@ -81,7 +105,9 @@ function serviceKey(
           : first !== undefined && GOG_LANGUAGE.test(first) && second === "game"
             ? third
             : undefined;
-      return slug === undefined ? undefined : `gog:slug:${slug.toLowerCase()}`;
+      return slug === undefined
+        ? undefined
+        : `${GOG_SLUG_KEY_PREFIX}${slug.toLowerCase()}`;
     }
     case "boxd.it":
       return segments.length === 1 && first !== undefined

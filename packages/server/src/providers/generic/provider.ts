@@ -1,6 +1,8 @@
 // The generic provider: any page's Open Graph tags and title, fetched safely (SPEC §5.3, §12.5).
 import {
   isGenericKey,
+  isGogSlugKey,
+  urlOfGogSlugKey,
   urlOfGenericKey,
   type FetchedPreview,
 } from "@sortpile/core";
@@ -45,6 +47,9 @@ export interface GenericProviderOptions {
  * http, or only at `www.`, is still found.
  */
 export function urlsToTry(key: string): string[] {
+  // A GOG game page has one address; there is no http or bare-host variant to fall back to.
+  const gogPage = urlOfGogSlugKey(key);
+  if (gogPage !== undefined) return [gogPage];
   const canonical = urlOfGenericKey(key);
   if (canonical === undefined) return [];
   const https = new URL(canonical);
@@ -116,7 +121,8 @@ export function createGenericProvider(
     name: "generic",
     // One page per queue task, so the queue's concurrency is the number of pages fetched at once.
     maxBatch: 1,
-    handles: isGenericKey,
+    // GOG game links too, until GOG has its own provider (milestone G); `gog:product:` keys stay out.
+    handles: (key) => isGenericKey(key) || isGogSlugKey(key),
     async fetchMany(keys) {
       const results = new Map<string, FetchedPreview | Error>();
       for (const key of keys) {

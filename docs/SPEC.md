@@ -100,7 +100,7 @@ The server picks a provider by the normalized key:
 - GOG: `api.gog.com/products`
 - TMDB: details by id
 - IGDB: games by id
-- **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7)
+- **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7). Until GOG has its own provider, the generic provider also handles `gog:slug:<slug>` keys, reading `https://www.gog.com/en/game/<slug>`; `gog:product:<id>` keys stay unhandled
 
 Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item, and the generic provider the page's type.
 

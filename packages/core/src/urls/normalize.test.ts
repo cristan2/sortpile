@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { isHttpProtocol, siteOfHost } from "./http.ts";
-import { isGenericKey, normalizeUrl, urlOfGenericKey } from "./normalize.ts";
+import {
+  isGenericKey,
+  isGogSlugKey,
+  normalizeUrl,
+  urlOfGenericKey,
+  urlOfGogSlugKey,
+} from "./normalize.ts";
 
 describe("normalizeUrl", () => {
   it.each([
@@ -160,5 +166,29 @@ describe("isHttpProtocol and siteOfHost", () => {
     expect(siteOfHost("www.Example.com.")).toBe("example.com");
     expect(siteOfHost("blog.example.com")).toBe("blog.example.com");
     expect(siteOfHost("wwwexample.com")).toBe("wwwexample.com");
+  });
+});
+
+describe("urlOfGogSlugKey", () => {
+  it("gives the English game page, whatever form of GOG URL made the key", () => {
+    for (const url of [
+      "https://www.gog.com/game/cyberpunk_2077",
+      "https://www.gog.com/en/game/cyberpunk_2077",
+      "https://www.gog.com/pt-br/game/Cyberpunk_2077/?utm_source=x",
+    ]) {
+      const key = normalizeUrl(url) ?? "";
+      expect(key).toBe("gog:slug:cyberpunk_2077");
+      expect(urlOfGogSlugKey(key)).toBe(
+        "https://www.gog.com/en/game/cyberpunk_2077",
+      );
+    }
+  });
+
+  it("gives nothing for a product key or any other key", () => {
+    expect(urlOfGogSlugKey("gog:product:1495134320")).toBeUndefined();
+    expect(urlOfGogSlugKey("url:example.com")).toBeUndefined();
+    expect(urlOfGogSlugKey("gog:slug:")).toBeUndefined();
+    expect(isGogSlugKey("gog:product:1")).toBe(false);
+    expect(isGogSlugKey("gog:slug:witcher_3")).toBe(true);
   });
 });
