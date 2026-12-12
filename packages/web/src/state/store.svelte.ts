@@ -251,6 +251,15 @@ export class AppStore {
     this.#session.fillStoreCountry(locales);
   }
 
+  /** The Store country the previews are asked for (§5.7.3): the setting, until it is set the browser locale's country. */
+  get storeCountry(): string {
+    // Through `this.state`, which the components track; the Session's own state isn't reactive.
+    return storeCountryCode(
+      this.state.settings.storeCountry,
+      globalThis.navigator?.language,
+    );
+  }
+
   /**
    * Whether the active Board shows prices (§5.7.7): its Show/Hide prices toggle, which the Piles panel
    * follows too. With no Board open, prices show.

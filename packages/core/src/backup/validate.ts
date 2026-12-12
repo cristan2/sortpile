@@ -188,6 +188,7 @@ const itemFields = object<Item>({
       releaseDate: optional(string),
       description: optional(string),
       price: optional(price),
+      country: optional(is(isCountryCode)),
       fetchedAt: number,
     }),
   ),

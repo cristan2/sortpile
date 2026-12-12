@@ -13,6 +13,8 @@ export interface ShownPrice {
   readonly fetched?: Price;
   /** Whether the fetched Price (shown or beside the Manual price) is older than `PRICE_MAX_AGE_MS`. */
   readonly stale: boolean;
+  /** When the fetched Price was fetched for another Store country than the current one: its country (§5.7.6). It is `stale` too. */
+  readonly otherCountry?: string;
 }
 
 /**
@@ -31,29 +33,40 @@ export function pricesIncluded(item: Item, sources: State["sources"]): boolean {
 /**
  * The Price an Item shows (§5.7), or undefined for none. A Manual price always shows, since the user
  * typed it, with the fetched Price beside it. A fetched Price shows only when a Pile the Item is in
- * includes prices. Whether the Board shows prices at all (`Board.showPrices`) is the caller's.
+ * includes prices. A fetched Price older than `PRICE_MAX_AGE_MS`, or fetched for a Store country other than
+ * `country` (when given), is `stale`. Whether the Board shows prices at all (`Board.showPrices`) is the caller's.
  */
 export function shownPrice(
   item: Item,
   state: Pick<State, "sources">,
   now: Timestamp,
+  country?: string,
 ): ShownPrice | undefined {
   const fetched = pricesIncluded(item, state.sources)
     ? item.preview?.price
     : undefined;
+  const otherCountry =
+    fetched?.country !== undefined &&
+    country !== undefined &&
+    fetched.country !== country
+      ? fetched.country
+      : undefined;
   const stale =
-    fetched !== undefined && now - fetched.fetchedAt > PRICE_MAX_AGE_MS;
+    fetched !== undefined &&
+    (now - fetched.fetchedAt > PRICE_MAX_AGE_MS || otherCountry !== undefined);
+  const why = otherCountry === undefined ? {} : { otherCountry };
   if (item.manualPrice !== undefined) {
     return {
       price: item.manualPrice,
       manual: true,
       ...(fetched === undefined ? {} : { fetched }),
       stale,
+      ...why,
     };
   }
   return fetched === undefined
     ? undefined
-    : { price: fetched, manual: false, stale };
+    : { price: fetched, manual: false, stale, ...why };
 }
 
 /** What a Price shows when it is zero: a free game (§5.7.1). */

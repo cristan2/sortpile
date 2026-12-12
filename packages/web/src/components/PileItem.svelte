@@ -45,7 +45,8 @@
   /** The Price, when the active Board shows prices (§5.7.7). */
   const sources = $derived(store.state.sources);
   const showPrices = $derived(store.showPrices);
-  const price = $derived(itemPriceFace(item, sources, showPrices));
+  const country = $derived(store.storeCountry);
+  const price = $derived(itemPriceFace(item, sources, showPrices, country));
 
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));

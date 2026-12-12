@@ -17,6 +17,9 @@ import {
  * Storing a preview is not an operation (§9.2): it is fetched data, not a change the user made.
  */
 
+/** Starts the key of a Steam app page (§5.2), whose Price depends on the Store country. */
+const STEAM_APP_PREFIX = "steam:app:";
+
 /** Starts the key of a Letterboxd page (§5.2), which no provider may fetch (ADR 0004). */
 const LETTERBOXD_KEY_PREFIX = "letterboxd:";
 
@@ -33,7 +36,7 @@ export interface PriceCheck {
 /**
  * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
  * `maxAge`, or, when `prices` says its Prices are included, a Price older than the price age or fetched
- * for another Store country (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
+ * for another Store country, or a preview answered for one (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
  * (§6), and fetching the page would be scraping (ADR 0004). An Item in catalog mode with a TMDB entry has
  * a TMDB Metadata URL.
  */
@@ -53,11 +56,19 @@ export function needsPreview(
     return false;
   if (item.preview === undefined || now - item.preview.fetchedAt > maxAge)
     return true;
-  const price = item.preview.price;
-  if (prices?.included !== true || price === undefined) return false;
+  if (prices?.included !== true) return false;
+  const { price } = item.preview;
+  if (
+    price !== undefined &&
+    now - price.fetchedAt > (prices.maxAge ?? PRICE_MAX_AGE_MS)
+  )
+    return true;
+  const country = item.preview.country ?? price?.country;
+  if (country !== undefined) return country !== prices.country;
+  // Fetched before the country was kept: a Steam game with no Price may have one in this country.
   return (
-    now - price.fetchedAt > (prices.maxAge ?? PRICE_MAX_AGE_MS) ||
-    (price.country !== undefined && price.country !== prices.country)
+    price === undefined &&
+    normalizeUrl(url)?.startsWith(STEAM_APP_PREFIX) === true
   );
 }
 
