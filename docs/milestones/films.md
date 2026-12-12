@@ -24,4 +24,4 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | Done |
 | F8 | [Owner trial with films](../build-log/F8.md) | Human | Human | F5, F7 | Ready |
 | F9 | [Fix - Refreshing from an export no longer looks like adding Sources](../build-log/F9.md) | Web | Agent | F7 | Done |
-| F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | In progress (step/F10-catalog-preview) |
+| F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | Parked |
