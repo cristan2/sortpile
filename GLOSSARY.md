@@ -58,8 +58,20 @@ _Avoid_: Preview source, info link
 What an Item shows instead of its bare URL: title, site name, image, rating, as read from its Metadata URL.
 _Avoid_: Card face, thumbnail
 
+**Price**:
+What an Item costs at its store, as last fetched from its Metadata URL: a final amount in one currency, with the original amount when the store shows a discount. A free game has a Price of zero.
+_Avoid_: Cost, deal
+
+**Manual price**:
+A Price the user typed for an Item. It wins over the fetched Price, which is kept beside it.
+_Avoid_: Custom price, override price
+
+**Store country**:
+The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
+_Avoid_: Region, locale, currency setting
+
 **Metadata provider**:
-The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, or the generic provider, which reads any page's own Open Graph tags and title.
+The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, or the generic provider, which reads any page's own description of itself (its structured data, Open Graph tags and title).
 _Avoid_: Scraper, fetcher
 
 **Catalog**:

@@ -4,17 +4,21 @@ Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work
 
 Its steps' IDs start with `I`.
 
-**Unrefined.** This is an outline. It gets real steps in a planning session near the end of milestone F.
+Better previews and Prices for URLs added by hand, for gift lists, plus Steam Prices. It comes before Filtering and sorting (V) because gift lists need generic Items and Prices first; F12 brought V's Pile search and title sort forward. SPEC: §5.3, §5.4, §5.5.1, §5.7, §7.3.
 
-Text and CSV Sources, better previews for any URL (products from online stores, for gift lists), prices, and the remedies for failed previews. It comes before Filtering and sorting (V) because gift lists need generic Items and prices first; F12 brought V's Pile search and title sort forward. SPEC: §5.3, §5.4, §6 (`text-file`, `csv-file`), §11.5.
+Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added by hand for now, so the text file and CSV Sources and CSV Export moved to [After the prototype](after-the-prototype.md). The name stays so links keep working. The planning session's price measurements are in [measurements/prices.md](../measurements/prices.md).
 
-The owner wants the preview of a generic Item most. Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug.
+Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
-Intended steps:
-- Text file Source.
-- CSV Source with column mapping.
-- Generic provider: JSON-LD product data and better fallbacks.
-- Prices: Steam games' prices from the Steam provider (price "at last refresh"), and a manual price on any Item in the Item editor. A price depends on the country, while the metadata cache is shared, so the design must say whose country a cached price is for. Generic Items take a manual price; reading one from a page's JSON-LD is optional. GOG prices come with milestone G.
-- Item editor: custom Metadata URL, manual preview, and the "no preview" indicator.
-- CSV Export.
-- Owner trial with a gift list, on a Board that mixes games, films and generic Items, noting what to filter or sort by for milestone V (moved here from F8).
+I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b.
+
+| ID | Step | Track | Owner | Depends on | Status |
+|---|---|---|---|---|---|
+| I1 | [Generic provider: JSON-LD, better fallbacks, Prices and the page's type](../build-log/I1.md) | Server | Agent | T3 | Ready |
+| I2 | [Item editor: custom Metadata URL, manual preview and the "no preview" indicator](../build-log/I2.md) | Web | Agent | F5 | Ready |
+| I3a | [Prices in core: Manual price, Include prices, Show prices and the Store country](../build-log/I3a.md) | Core | Agent | I1 | Blocked |
+| I3b | [Prices on screen: the Card face, the Show/Hide prices toggle and the editor](../build-log/I3b.md) | Web | Agent | I2, I3a | Blocked |
+| I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | Blocked |
+| I5 | [Type from the page, and the "Type?" chip](../build-log/I5.md) | Shared | Agent | I1, I3a | Blocked |
+| I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Blocked |
+| I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6 | Blocked |
