@@ -29,3 +29,4 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F12 | [Improvement - Search and sort in a Pile](../build-log/F12.md) | Shared | Agent | F5 | Done |
 | F13 | [Fix - Source settings save and apply to all Items](../build-log/F13.md) | Web | Agent | F5 | Done |
 | F14 | [Improvement - Pile loading progress, dividers, and closing the open Pile](../build-log/F14.md) | Web | Agent | F12 | Done |
+| F15 | [Improvement - A closed Pile shows only its name and Item count](../build-log/F15.md) | Web | Agent | F14 | Ready |
