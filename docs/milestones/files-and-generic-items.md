@@ -24,4 +24,4 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Blocked |
 | I8 | [Fix - Changing the Store country refreshes every Steam game, and flags a Price from another country](../build-log/I8.md) | Shared | Agent | I4 | Ready |
 | I9 | [Fix - A GOG game link gets its preview from the page until GOG has a provider](../build-log/I9.md) | Server | Agent | I1 | In progress (step/I9-a-gog-game-link) |
-| I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | In progress (step/I10-the-manual-price-s) |
+| I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Done |
