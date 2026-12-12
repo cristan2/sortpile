@@ -9,7 +9,11 @@
   import { getDrag } from "../drag/context.ts";
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { cssUrl, watchImage } from "../previews/background.ts";
-  import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
+  import {
+    noPreviewReason,
+    previewFacts,
+    PreviewImage,
+  } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
@@ -48,6 +52,8 @@
    * about 8 ms on the 1,000-Card Board.
    */
   const facts = $derived(previewFacts(item, preview));
+  /** Why the Item has no preview, when it has none (§5.4). */
+  const noPreview = $derived(noPreviewReason(item, store.previewErrors));
   // Checked again here so that no other scheme can ever become a link.
   const href = $derived(
     item.targetUrl !== undefined && isUrl(item.targetUrl)
@@ -105,6 +111,16 @@
       <span class="rank" title="Rank on list">#{rank}</span>
       {#if facts !== ""}
         <span class="facts" title={preview.ratingLabel}>{facts}</span>
+      {/if}
+      {#if noPreview !== undefined}
+        <button
+          class="plain nopreview"
+          title={noPreview}
+          aria-label="No preview: {noPreview}"
+          onclick={onedit}
+        >
+          no preview
+        </button>
       {/if}
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>
@@ -168,6 +184,12 @@
     font-size: var(--font-size-small);
   }
 
+  .nopreview {
+    padding: 0;
+    font-size: inherit;
+    color: var(--color-danger, inherit);
+  }
+
   .delete {
     position: absolute;
     top: var(--space-1);
@@ -189,6 +211,7 @@
 
   :global(.compact) .image,
   :global(.compact) .facts,
+  :global(.compact) .nopreview,
   :global(.compact) .note {
     display: none;
   }

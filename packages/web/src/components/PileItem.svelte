@@ -1,7 +1,11 @@
 <script lang="ts">
   import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
-  import { previewFacts, PreviewImage } from "../previews/face.svelte.ts";
+  import {
+    noPreviewReason,
+    previewFacts,
+    PreviewImage,
+  } from "../previews/face.svelte.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
@@ -34,6 +38,9 @@
       .filter((part) => part !== "")
       .join(" · "),
   );
+
+  /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
+  const noPreview = $derived(noPreviewReason(item, store.previewErrors));
 
   /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
   let confirming: number | null = $state(null);
@@ -73,6 +80,16 @@
     {/if}
   </span>
   <span class="title" title={tooltip}>{title}</span>
+  {#if noPreview !== undefined}
+    <span
+      class="nopreview"
+      role="img"
+      aria-label="No preview: {noPreview}"
+      title={noPreview}
+    >
+      ⚠
+    </span>
+  {/if}
   {#if placed}
     <span class="visually-hidden">(placed)</span>
   {/if}
@@ -135,6 +152,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .nopreview {
+    flex: none;
+    color: var(--color-text-muted);
   }
 
   .placed .title {

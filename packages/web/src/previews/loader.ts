@@ -11,6 +11,9 @@ import {
 } from "@sortpile/core";
 import { needsPreview } from "./items.ts";
 
+/** What the "no preview" mark says when the server left a URL out of its answer. */
+const MISSING_ANSWER = "The server gave no answer for this page.";
+
 /** Most `POST /api/previews` requests under way at once. */
 export const MAX_PARALLEL_PREVIEW_REQUESTS = 2;
 
@@ -59,8 +62,8 @@ export class PreviewLoader {
   #queue: string[] = [];
   /** URLs queued or in a request now. */
   readonly #pending = new Set<string>();
-  /** URLs the server answered with an error, not asked again this session. */
-  readonly #failed = new Set<string>();
+  /** URLs the server answered with an error, with its words, not asked again this session. */
+  readonly #failed = new Map<string, string>();
   #running = 0;
   #idle: (() => void)[] = [];
 
@@ -92,6 +95,16 @@ export class PreviewLoader {
     this.#pump();
     this.#deps.onchange?.();
     return this.#whenIdle();
+  }
+
+  /** The URLs the server answered with an error this session, with the error: a snapshot, for the "no preview" mark (§5.4). */
+  failures(): ReadonlyMap<string, string> {
+    return new Map(this.#failed);
+  }
+
+  /** How many URLs failed: it only grows, so a change shows in it. */
+  get failureCount(): number {
+    return this.#failed.size;
   }
 
   /** Whether the Item's Metadata URL is queued or in a request now. A failed or answered one isn't waiting. */
@@ -149,7 +162,12 @@ export class PreviewLoader {
         fetched.set(url, result);
       } else {
         // An error, or a URL the response left out.
-        this.#failed.add(url);
+        this.#failed.set(
+          url,
+          result !== undefined && isPreviewError(result)
+            ? result.error
+            : MISSING_ANSWER,
+        );
       }
       this.#pending.delete(url);
       answered++;

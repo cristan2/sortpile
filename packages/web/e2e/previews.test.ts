@@ -8,6 +8,7 @@ import { expect, test, type Page } from "@playwright/test";
 const HADES = "https://store.example/hades";
 const CELESTE = "https://store.example/celeste";
 const BROKEN = "https://store.example/broken-image";
+const OTHER = "https://store.example/other";
 const MISSING = "https://nowhere.example/missing-page";
 
 const IMAGE = "https://images.example/hades.png";
@@ -37,6 +38,7 @@ const answers: Record<string, unknown> = {
     imageUrl: BROKEN_IMAGE,
     fetchedAt: Date.now(),
   },
+  [OTHER]: { title: "Other page", site: "Store", fetchedAt: Date.now() },
   [MISSING]: { error: "The page could not be fetched." },
 };
 
@@ -159,4 +161,82 @@ test("undo of an add and redo keep the preview without asking again", async ({
   await page.keyboard.press("Control+y");
   await expect(card(page, "Celeste")).toBeVisible();
   expect(requests).toEqual([[CELESTE]]);
+});
+
+const nowhere = "nowhere.example/missing-page";
+const edit = async (page: Page, text: string) => {
+  await card(page, text).dblclick();
+  return page.getByRole("dialog", { name: "Edit card" });
+};
+
+test("a failed preview shows the no-preview mark with the server's reason, and a good one does not", async ({
+  page,
+}) => {
+  await addCards(page, [CELESTE, MISSING, "Just text"]);
+  const mark = card(page, nowhere).getByRole("button", { name: /No preview/ });
+  await expect(mark).toHaveAttribute("title", "The page could not be fetched.");
+  await expect(card(page, "Celeste").locator(".nopreview")).toHaveCount(0);
+  await expect(card(page, "Just text").locator(".nopreview")).toHaveCount(0);
+  // A Pile row has no editor to open: its mark is a plain one.
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+  const rowMarks = page.locator(".items > .item .nopreview");
+  await expect(rowMarks).toHaveCount(1);
+  await expect(rowMarks).toHaveAttribute(
+    "title",
+    "The page could not be fetched.",
+  );
+  // The mark opens the Item's editor.
+  await mark.click();
+  await expect(page.getByRole("dialog", { name: "Edit card" })).toBeVisible();
+});
+
+test("a custom Metadata URL brings a preview while the title still opens the Target URL, in one undoable edit", async ({
+  page,
+}) => {
+  await addCards(page, [MISSING]);
+  const editor = await edit(page, nowhere);
+  await editor.getByRole("radio", { name: "Custom Metadata URL" }).check();
+  const field = editor.getByRole("textbox", { name: "Custom Metadata URL" });
+  await field.fill("not a url");
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor.getByRole("alert")).toContainText("http");
+  await field.fill(OTHER);
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+
+  const other = card(page, "Other page");
+  await expect(other.getByRole("link", { name: "Other page" })).toHaveAttribute(
+    "href",
+    MISSING,
+  );
+  await expect(other.locator(".nopreview")).toHaveCount(0);
+
+  await page.keyboard.press("Control+z");
+  await expect(card(page, nowhere).locator(".nopreview")).toHaveCount(1);
+});
+
+test("a manual preview wins, hides the mark, and clears", async ({ page }) => {
+  await addCards(page, [MISSING]);
+  let editor = await edit(page, nowhere);
+  await editor.getByRole("textbox", { name: "Preview title" }).fill("Mine");
+  await editor.getByRole("textbox", { name: "Preview image URL" }).fill(IMAGE);
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+  const mine = card(page, "Mine");
+  await expect(mine.getByRole("link", { name: "Mine" })).toHaveAttribute(
+    "href",
+    MISSING,
+  );
+  await expect(mine.locator(".nopreview")).toHaveCount(0);
+  await expect(mine.locator(".image")).toHaveCSS(
+    "background-image",
+    `url("${IMAGE}")`,
+  );
+
+  editor = await edit(page, "Mine");
+  await editor.getByRole("button", { name: "Clear manual preview" }).click();
+  await editor.getByRole("button", { name: "Save" }).click();
+  await expect(editor).toHaveCount(0);
+  await expect(card(page, nowhere).locator(".nopreview")).toHaveCount(1);
+  await expect(card(page, nowhere).locator(".image")).toHaveCount(0);
 });

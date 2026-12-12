@@ -1,4 +1,4 @@
-import { itemSite, type Item, type Preview } from "@sortpile/core";
+import { itemSite, metadataUrl, type Item, type Preview } from "@sortpile/core";
 
 /** How a preview shows on a Card and a Pile row (§7.2, §7.3). */
 
@@ -40,4 +40,30 @@ export class PreviewImage {
   readonly onbroken = (url: string): void => {
     this.#broken = url;
   };
+}
+
+/** What the "no preview" mark says when the page gave a preview with no title and no image. */
+export const EMPTY_PREVIEW_REASON =
+  "The page gave no title or image. Set a manual preview or a custom Metadata URL.";
+
+/**
+ * Why an Item shows no preview (§5.4), for the "no preview" mark: the server's error for its Metadata URL,
+ * or that its preview has neither a title nor an image. Undefined when the Item has a preview, is still
+ * waiting for one (no answer yet), is a Plain-text Item, or has a manual preview. `errors` is what the
+ * server answered with an error this session, by Metadata URL.
+ */
+export function noPreviewReason(
+  item: Item,
+  errors: ReadonlyMap<string, string>,
+): string | undefined {
+  if (item.text !== undefined || item.manualPreview !== undefined)
+    return undefined;
+  const { preview } = item;
+  if (preview === undefined) {
+    const url = metadataUrl(item);
+    return url === undefined ? undefined : errors.get(url);
+  }
+  return preview.title.trim() === "" && preview.imageUrl === undefined
+    ? EMPTY_PREVIEW_REASON
+    : undefined;
 }
