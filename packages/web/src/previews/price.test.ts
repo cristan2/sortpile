@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   discountText,
   majorAmountText,
-  parseMajorAmount,
+  parseMinorAmount,
   priceFace,
 } from "./price.ts";
 
@@ -67,16 +67,23 @@ describe("the editor's amount", () => {
     expect(majorAmountText(1500, "JPY")).toBe("1500");
   });
 
-  it("reads a point or a comma", () => {
-    expect(parseMajorAmount(" 35.99 ")).toBe(35.99);
-    expect(parseMajorAmount("35,99")).toBe(35.99);
-    expect(parseMajorAmount("0")).toBe(0);
+  it("reads a point or a comma, in minor units", () => {
+    expect(parseMinorAmount(" 35.99 ", "EUR")).toBe(3599);
+    expect(parseMinorAmount("35,9", "EUR")).toBe(3590);
+    expect(parseMinorAmount("0", "EUR")).toBe(0);
+    expect(parseMinorAmount("1500", "JPY")).toBe(1500);
   });
 
   it("refuses what isn't an amount", () => {
-    expect(parseMajorAmount("")).toBeUndefined();
-    expect(parseMajorAmount("-3")).toBeUndefined();
-    expect(parseMajorAmount("abc")).toBeUndefined();
-    expect(parseMajorAmount("1.2.3")).toBeUndefined();
+    expect(parseMinorAmount("", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("-3", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("abc", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("1.2.3", "EUR")).toBeUndefined();
+  });
+
+  it("refuses more decimals than the currency has, and amounts too large to keep", () => {
+    expect(parseMinorAmount("35.999", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("1500.5", "JPY")).toBeUndefined();
+    expect(parseMinorAmount("99999999999999999", "EUR")).toBeUndefined();
   });
 });

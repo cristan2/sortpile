@@ -244,14 +244,18 @@ export class AppStore {
    */
   get showPrices(): boolean {
     const { activeBoardId } = this.state.settings;
-    return activeBoardId === null
-      ? true
-      : (this.state.boards[activeBoardId]?.showPrices ?? true);
+    return (
+      (activeBoardId === null
+        ? undefined
+        : this.state.boards[activeBoardId]?.showPrices) ?? true
+    );
   }
 
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries and previews its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
+    // A Backup from before I3b has no Store country.
+    this.fillStoreCountry(navigator.languages);
     void this.loadCatalogEntries();
     void this.loadPreviews();
   }

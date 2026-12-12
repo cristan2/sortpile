@@ -1,17 +1,12 @@
 <script lang="ts">
-  import {
-    itemPreview,
-    itemTitle,
-    shownPrice,
-    type Item,
-  } from "@sortpile/core";
+  import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import {
     noPreviewReason,
     previewFacts,
     PreviewImage,
   } from "../previews/face.svelte.ts";
-  import { priceFace } from "../previews/price.ts";
+  import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
@@ -48,11 +43,8 @@
 
   /** The Price, when the active Board shows prices (§5.7.7). */
   const sources = $derived(store.state.sources);
-  const price = $derived(
-    store.showPrices
-      ? priceFace(shownPrice(item, { sources }, Date.now()))
-      : undefined,
-  );
+  const showPrices = $derived(store.showPrices);
+  const price = $derived(itemPriceFace(item, sources, showPrices));
 
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));

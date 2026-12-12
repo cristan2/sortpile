@@ -2,8 +2,11 @@ import {
   currencyDigits,
   discountPercent,
   formatPrice,
+  shownPrice,
+  type Item,
   type Price,
   type ShownPrice,
+  type State,
   type Timestamp,
 } from "@sortpile/core";
 
@@ -66,6 +69,21 @@ export function priceFace(
   };
 }
 
+/**
+ * What an Item's face shows for its Price, or undefined when the Board hides prices or the Item has none.
+ * `sources` keeps its identity while the Sources don't change, so a caller's `$derived` doesn't work it out
+ * again on every change to the State. Staleness is judged now, when the face is drawn.
+ */
+export function itemPriceFace(
+  item: Item,
+  sources: State["sources"],
+  showPrices: boolean,
+): PriceFace | undefined {
+  return showPrices
+    ? priceFace(shownPrice(item, { sources }, Date.now()))
+    : undefined;
+}
+
 /** An amount in whole minor units as the editor's field shows it, in major units: `35.99` for 3599 EUR. */
 export function majorAmountText(amount: number, currency: string): string {
   const digits = currencyDigits(currency);
@@ -73,11 +91,19 @@ export function majorAmountText(amount: number, currency: string): string {
 }
 
 /**
- * The amount typed in the editor's Price field, in major units, as a number: `35.99` or `35,99`. Undefined
- * for anything else, a negative amount included.
+ * The amount typed in the editor's Price field, in major units (`35.99` or `35,99`), as whole minor units of
+ * `currency`: 3599 for EUR. Undefined for anything else: a negative amount, more decimals than the currency
+ * has, or an amount too large to keep exactly.
  */
-export function parseMajorAmount(text: string): number | undefined {
-  const normalized = text.trim().replace(",", ".");
-  if (!/^\d+(\.\d+)?$/.test(normalized)) return undefined;
-  return Number(normalized);
+export function parseMinorAmount(
+  text: string,
+  currency: string,
+): number | undefined {
+  const match = /^(\d+)(?:[.,](\d+))?$/.exec(text.trim());
+  if (match === null) return undefined;
+  const [, whole = "", fraction = ""] = match;
+  const digits = currencyDigits(currency);
+  if (fraction.length > digits) return undefined;
+  const minor = Number(whole + fraction.padEnd(digits, "0"));
+  return Number.isSafeInteger(minor) ? minor : undefined;
 }

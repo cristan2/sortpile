@@ -6,7 +6,6 @@
     itemTypes,
     STORE_COUNTRIES,
     storeCountryOf,
-    toMinorUnits,
     type Card,
     type Item,
     type ItemType,
@@ -17,7 +16,7 @@
   } from "@sortpile/core";
   import { untrack } from "svelte";
   import { catalogLabels, typeLabels } from "../names.ts";
-  import { majorAmountText, parseMajorAmount } from "../previews/price.ts";
+  import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
@@ -112,12 +111,10 @@
   /** The Manual price the fields hold, or null for none; undefined when the amount isn't one. */
   function typedPrice(): NewManualPrice | null | undefined {
     if (priceAmount.trim() === "") return null;
-    const major = parseMajorAmount(priceAmount);
-    if (major === undefined) return undefined;
-    return {
-      amount: toMinorUnits(major, priceCurrency),
-      currency: priceCurrency,
-    };
+    const amount = parseMinorAmount(priceAmount, priceCurrency);
+    return amount === undefined
+      ? undefined
+      : { amount, currency: priceCurrency };
   }
 
   /** The operations for what changed. A blank title override or note clears it. */
@@ -204,7 +201,7 @@
       return;
     }
     if (typedPrice() === undefined) {
-      problem = "A price is an amount such as 35.99.";
+      problem = `A price is an amount such as 35.99, with no more decimals than ${priceCurrency} has.`;
       return;
     }
     const operations = changes(next);
@@ -337,7 +334,7 @@
         </div>
         <button
           type="button"
-          disabled={priceAmount === ""}
+          disabled={priceAmount.trim() === ""}
           onclick={() => (priceAmount = "")}
         >
           Clear manual price

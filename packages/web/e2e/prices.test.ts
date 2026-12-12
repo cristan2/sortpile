@@ -139,7 +139,7 @@ test("the editor refuses a price that isn't an amount", async ({ page }) => {
   await dialog.getByRole("textbox", { name: "Price" }).fill("cheap");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "A price is an amount such as 35.99.",
+    /^A price is an amount such as 35\.99, with no more decimals than [A-Z]{3} has\.$/,
   );
 });
 
