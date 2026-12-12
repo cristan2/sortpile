@@ -2,6 +2,7 @@ import {
   changesOf,
   History,
   metadataUrl,
+  NO_OPEN_PILE_ID,
   OperationError,
   type ApplyResult,
   type CatalogEntry,
@@ -279,6 +280,11 @@ export class Session {
   /** Opens a Pile in the Piles panel, which shows one at a time (§7.2). */
   openPile(openPileId: Id): void {
     this.#setSettings({ openPileId });
+  }
+
+  /** Closes the open Pile, so that none is open (§7.2). */
+  closePile(): void {
+    this.#setSettings({ openPileId: NO_OPEN_PILE_ID });
   }
 
   /** Sorts a Pile, or puts it back in its Initial order with `null`. A view setting, so not undone (§10.4). */

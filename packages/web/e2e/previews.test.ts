@@ -115,8 +115,7 @@ test("Cards show the fetched title, site, rating and image, and a failing URL ke
   );
   await expect(missing.locator(".image")).toHaveCount(0);
 
-  // The Items are in My pile too, placed, and its rows show the same previews.
-  await page.getByRole("button", { name: /^My pile/ }).click();
+  // The Items are in My pile too, placed, and My pile is open, so its rows show the same previews.
   await page.getByRole("checkbox", { name: "Show placed" }).check();
   const rows = page.locator(".items > .item .title");
   await expect(rows).toHaveText([

@@ -21,6 +21,8 @@ import {
 } from "../sources/letterboxd/export.ts";
 import { planExportRefresh } from "../sources/letterboxd/refresh.ts";
 import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
+import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
+import { piles } from "./piles.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
 
@@ -46,6 +48,9 @@ export class AppStore {
   #search = $state("");
 
   readonly #session: Session;
+  /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
+  loading: ReadonlyMap<Id, PileLoading>;
+  readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
@@ -62,12 +67,14 @@ export class AppStore {
       state: () => this.#session.state,
       fetch: fetchPreviews,
       store: (fetched) => this.#session.setPreviews(fetched),
+      onchange: () => this.#updateLoading(),
     });
     this.#previews = previews;
     const catalog = new CatalogMatcher({
       state: () => this.#session.state,
       fetch: fetchCatalogMatches,
       store: (entries) => this.#session.setCatalogEntries(entries),
+      onchange: () => this.#updateLoading(),
     });
     this.#catalog = catalog;
     const session = new Session(
@@ -84,6 +91,16 @@ export class AppStore {
     this.canRedo = $state(session.canRedo);
     this.error = $state(session.error);
     this.refreshing = $state.raw(session.refreshing);
+    this.loading = $state.raw(NOT_LOADING);
+  }
+
+  /** Recounts the Items that wait: once per pass and per settled request, not once per Item. */
+  #updateLoading(): void {
+    if (this.loading === undefined) return;
+    this.loading = this.#loadingTracker.update(
+      piles(this.#session.state),
+      (item) => this.#catalog.isWaiting(item) || this.#previews.isWaiting(item),
+    );
   }
 
   get search(): string {
@@ -193,6 +210,10 @@ export class AppStore {
 
   openPile(pileId: Id): void {
     this.#session.openPile(pileId);
+  }
+
+  closePile(): void {
+    this.#session.closePile();
   }
 
   setPileSort(pileId: Id, sort: Sort): void {

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Board, Id } from "@sortpile/core";
-  import { MY_PILE_ID } from "@sortpile/core";
+  import { MY_PILE_ID, NO_OPEN_PILE_ID } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
   import { piles, placedItemIds } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
@@ -19,11 +19,13 @@
   const settings = $derived(store.state.settings);
   const all = $derived(piles(store.state));
   const placed = $derived(placedItemIds(store.state, board));
-  /** The open Pile: the stored one, or My pile when none is stored or it is gone. */
-  const openId: Id = $derived(
-    all.some((pile) => pile.id === settings.openPileId)
-      ? (settings.openPileId as Id)
-      : MY_PILE_ID,
+  /** The open Pile: the stored one, or My pile when none is stored or it is gone; none once it was closed. */
+  const openId: Id | null = $derived(
+    settings.openPileId === NO_OPEN_PILE_ID
+      ? null
+      : all.some((pile) => pile.id === settings.openPileId)
+        ? (settings.openPileId as Id)
+        : MY_PILE_ID,
   );
 
   /** Not stored: off again on every start (§7.2). */
@@ -71,7 +73,9 @@
         {placed}
         {showPlaced}
         open={pile.id === openId}
+        loading={store.loading.get(pile.id)}
         onopen={() => store.openPile(pile.id)}
+        onclose={() => store.closePile()}
         onsettings={(source) => sourceDialog.edit(source)}
         onapplyoptions={(source) => applyDialog.show(source)}
         ondeletesource={(source) => deleteDialog.show(source)}

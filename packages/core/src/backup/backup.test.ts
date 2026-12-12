@@ -154,6 +154,7 @@ describe("Backup", () => {
     expect(open("gone")).toBeNull();
     expect(open("s")).toBe("s");
     expect(open("my-pile")).toBe("my-pile");
+    expect(open("no-pile")).toBe("no-pile");
   });
 
   it.each([
