@@ -20,10 +20,9 @@ export interface Entity {
 /** The filter of a Board or List (§10). Always `null` until milestone V defines it. */
 export type Filter = null;
 
-/** The sort of a Board or List (§10). Always `null` until milestone V defines it. */
 export type SortDirection = "asc" | "desc";
 
-/** A sort (§10.4): `null` is the Initial order. V adds fields to it. */
+/** The sort of a Pile (§10.4): `null` is the Initial order. Milestone V adds fields, and sorts for Boards and Lists. */
 export type Sort = {
   readonly field: "title";
   readonly direction: SortDirection;
