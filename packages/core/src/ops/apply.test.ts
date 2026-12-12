@@ -659,7 +659,10 @@ describe("Items", () => {
         ...withPreview,
         items: {
           ...withPreview.items,
-          [item]: { ...custom, preview: withPreview.items[item]!.preview },
+          [item]: {
+            ...custom,
+            preview: withPreview.items[item]!.preview,
+          } as Item,
         },
       },
       {
