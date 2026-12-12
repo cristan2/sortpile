@@ -33,7 +33,7 @@ async function pileCommand(page: Page, pile: string, command: string) {
 async function setRows(page: Page, pile: string, rows: string): Promise<void> {
   await pileCommand(page, pile, "Settings…");
   await rowsField(page).fill(rows);
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 

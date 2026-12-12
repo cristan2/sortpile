@@ -199,7 +199,7 @@ test("a film Source without shared metadata keeps its Target URL's face", async 
   await dialog
     .getByRole("checkbox", { name: "Use shared metadata (TMDB for films)" })
     .check();
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(rows(page).first().locator(".title")).toHaveText(
     "boxd.it/arrival",
@@ -283,7 +283,7 @@ test("the TMDB choice is disabled, with the reason, for a film with no catalog e
   ).toHaveAccessibleDescription("This Item has no catalog entry.");
 });
 
-test("applying a Pile's import options to all its Items replaces their overrides, in one undoable step", async ({
+test("Save and apply to all Items replaces the Items' overrides, in one undoable step", async ({
   page,
 }) => {
   await addFilms(page, "Watchlist", [`${ARRIVAL} | Arrival | 2016`], true);
@@ -293,17 +293,18 @@ test("applying a Pile's import options to all its Items replaces their overrides
   await expect(cardTitle(page)).toHaveText("boxd.it/arrival");
 
   await page.getByRole("button", { name: "Pile menu: Watchlist" }).click();
-  await page
-    .getByRole("button", { name: "Apply import options to all Items…" })
-    .click();
-  const confirm = page.getByRole("dialog", {
-    name: "Apply import options to “Watchlist”",
-  });
-  await expect(confirm).toContainText(
-    "An Item that is also in another Pile changes there too.",
+  await expect(
+    page.getByRole("button", { name: "Apply import options to all Items…" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Settings…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(
+    "Save keeps the Items already in this Pile",
   );
-  await confirm.getByRole("button", { name: "Apply to all" }).click();
-  await expect(confirm).toHaveCount(0);
+  await dialog
+    .getByRole("button", { name: "Save and apply to all Items" })
+    .click();
+  await expect(dialog).toHaveCount(0);
   await expect(cardTitle(page)).toHaveText("Arrival");
 
   await page.keyboard.press("Control+z");
