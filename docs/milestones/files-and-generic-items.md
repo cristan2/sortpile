@@ -15,7 +15,7 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | I1 | [Generic provider: JSON-LD, better fallbacks, Prices and the page's type](../build-log/I1.md) | Server | Agent | T3 | In progress (step/I1-generic-provider-json-ld) |
-| I2 | [Item editor: custom Metadata URL, manual preview and the "no preview" indicator](../build-log/I2.md) | Web | Agent | F5 | Ready |
+| I2 | [Item editor: custom Metadata URL, manual preview and the "no preview" indicator](../build-log/I2.md) | Web | Agent | F5 | In progress (step/I2-item-editor-custom-metadata) |
 | I3a | [Prices in core: Manual price, Include prices, Show prices and the Store country](../build-log/I3a.md) | Core | Agent | I1 | Blocked |
 | I3b | [Prices on screen: the Card face, the Show/Hide prices toggle and the editor](../build-log/I3b.md) | Web | Agent | I2, I3a | Blocked |
 | I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | Blocked |
