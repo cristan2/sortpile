@@ -159,6 +159,8 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   await expect(dialog).toHaveCount(0);
   await expect(rowTitles(page)).toHaveCount(5);
   const cornetto = "Letterboxd list: Cornetto trilogy";
+  // A closed Pile shows no status line (F15): its error shows once it is opened.
+  await pileHeader(page, cornetto).click();
   await expect(pileRegion(page, cornetto)).toContainText(
     "This export has no list Cornetto trilogy.",
   );
@@ -166,7 +168,6 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   await expect(pileRegion(page, cornetto)).not.toContainText(
     "The export refreshed",
   );
-  await pileHeader(page, cornetto).click();
   await expect(rowTitles(page)).toHaveCount(3);
   // Letterboxd pages are never asked for (ADR 0004).
   expect(previews.filter((body) => body.includes("boxd"))).toEqual([]);

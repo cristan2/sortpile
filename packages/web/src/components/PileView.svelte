@@ -66,7 +66,10 @@
   /** The quick find of the open Pile (§10.3): never stored, and cleared when another Pile opens. */
   let query = $state("");
   $effect(() => {
-    if (!open) query = "";
+    if (!open) {
+      query = "";
+      renaming = false;
+    }
   });
   /** An Item matches on its own text: a Pile has no Cards to override or note it. */
   const noCard = {} as Card;
@@ -219,15 +222,22 @@
     <button
       class="plain header"
       aria-expanded={open}
+      title={pile.name}
       onclick={open ? onclose : onopen}
     >
-      <span class="name">{pile.name}</span>
-      <span class="counts">
-        {pile.items.length}
-        {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
-      </span>
+      {#if open}
+        <span class="name">{pile.name}</span>
+        <span class="counts">
+          {pile.items.length}
+          {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
+        </span>
+      {:else}
+        <!-- Closed: one line, the name cut with an ellipsis and the count always shown (§7.2). -->
+        <span class="name closed-name">{pile.name}</span>
+        <span class="counts closed-count">({pile.items.length})</span>
+      {/if}
     </button>
-    {#if source !== undefined}
+    {#if open && source !== undefined}
       <button
         class="plain"
         aria-label="Refresh {pile.name}"
@@ -308,18 +318,20 @@
       </Menu>
     {/if}
   </div>
-  <!-- Always this tall, so the rows below don't jump when the bar comes and goes. -->
-  <div class="loading">
-    {#if loading !== undefined}
-      <progress
-        aria-label="Loading {pile.name}"
-        max={loading.total}
-        value={loading.loaded}
-      ></progress>
-      <span class="counts">Loading {loading.loaded} of {loading.total}</span>
-    {/if}
-  </div>
-  {#if source !== undefined}
+  {#if open}
+    <!-- Always this tall, so the rows below don't jump when the bar comes and goes. -->
+    <div class="loading">
+      {#if loading !== undefined}
+        <progress
+          aria-label="Loading {pile.name}"
+          max={loading.total}
+          value={loading.loaded}
+        ></progress>
+        <span class="counts">Loading {loading.loaded} of {loading.total}</span>
+      {/if}
+    </div>
+  {/if}
+  {#if open && source !== undefined}
     {#if refreshing}
       <p class="status">Refreshing…</p>
     {:else if source.lastError !== undefined}
@@ -431,6 +443,21 @@
     justify-content: space-between;
     gap: var(--space-2);
     text-align: start;
+  }
+
+  .header:has(.closed-name) {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+  }
+
+  .closed-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .closed-count {
+    flex: none;
   }
 
   .status {

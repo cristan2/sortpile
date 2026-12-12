@@ -298,3 +298,41 @@ test("clicking the open Pile's header closes it, and a reload keeps it closed; o
   await expect(header(page)).toHaveAttribute("aria-expanded", "true");
   await expect(rows(page)).toHaveCount(2);
 });
+
+test("a closed Source Pile shows only its name and Item count, and opening it shows its row", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "+ Add source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog
+    .getByRole("textbox", { name: "Rows" })
+    .fill("Alpha\nBravo\nCharlie");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const source = panel(page).getByRole("button", { name: /^Wishlist/ });
+  await expect(source).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
+  ).toBeVisible();
+  await expect(source).toContainText("3 items · 3 unplaced");
+
+  await source.click();
+  await expect(source).toHaveText(/^\s*Wishlist\s*\(3\)\s*$/);
+  await expect(
+    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
+  ).toHaveCount(0);
+  await expect(
+    panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
+  ).toHaveCount(0);
+
+  await source.click();
+  await expect(
+    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
+  ).toBeVisible();
+});
