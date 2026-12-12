@@ -37,9 +37,16 @@ function fullState(): State {
       rating: 5,
       releaseDate: "2020",
       description: "d",
+      price: {
+        amount: 3599,
+        currency: "EUR",
+        originalAmount: 5999,
+        fetchedAt: 1,
+      },
       fetchedAt: 1,
     },
     manualPreview: { title: "M" },
+    manualPrice: { amount: 1000, currency: "RON", fetchedAt: 1 },
     catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
     catalogQuery: { title: "A", year: 2001 },
     origins: [{ sourceId: "s", receivedIndex: 0, sourceRank: 1 }],
@@ -58,6 +65,7 @@ function fullState(): State {
     },
     type: "mixed",
     useSharedMetadata: false,
+    includePrices: false,
     mergeDuplicates: { enabled: true, preferSourceId: "s" },
     autoRefresh: false,
     lastRefreshedAt: null,
@@ -65,6 +73,7 @@ function fullState(): State {
   };
   return {
     ...state,
+    settings: { ...state.settings, storeCountry: "RO" },
     items: { ...state.items, [item.id]: item },
     sources: { s: source },
   };
@@ -112,6 +121,42 @@ describe("Backup", () => {
     file.schemaVersion = 2;
     delete file.data.settings.pileSorts;
     expect(fromBackup(JSON.stringify(file)).settings.pileSorts).toEqual({});
+  });
+
+  it("restores a Backup from before prices with them set as §5.7 has it", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    file.schemaVersion = 3;
+    file.data.sources.s.kind = "steam-wishlist";
+    delete file.data.sources.s.includePrices;
+    for (const board of Object.values<any>(file.data.boards))
+      delete board.showPrices;
+    delete file.data.settings.storeCountry;
+    const restored = fromBackup(JSON.stringify(file));
+    expect(restored.sources["s"]!.includePrices).toBe(true);
+    expect(Object.values(restored.boards).map((b) => b.showPrices)).toEqual([
+      true,
+    ]);
+    expect(restored.settings).not.toHaveProperty("storeCountry");
+  });
+
+  it.each([
+    [
+      "a Store country that isn't a two-letter code",
+      (f: any) => (f.data.settings.storeCountry = "Romania"),
+    ],
+    [
+      "a Manual price with no currency",
+      (f: any) =>
+        delete Object.values<any>(f.data.items).find((i) => i.manualPrice)
+          .manualPrice.currency,
+    ],
+    [
+      "a Board without showPrices",
+      (f: any) => delete first(f.data.boards).showPrices,
+    ],
+  ])("refuses %s", (_name, change) => {
+    expect(() => fromBackup(edited(change))).toThrow(BackupError);
   });
 
   it("migrates an older Backup", () => {

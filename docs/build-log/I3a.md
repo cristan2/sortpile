@@ -27,3 +27,8 @@
   - [ ] The new operations undo and redo.
   - [ ] `npm run check` passes.
 - **Notes:**
+  - A Manual price always shows, even where no Pile the Item is in includes prices: the gate of §5.7.5 applies to fetched Prices, since the owner typed this one. The fetched Price beside it follows the gate.
+  - "Include prices" stays on the Source and is read as Prices show, so `applyImportOptions` gives Items nothing for it. `addSource` and `setSourceOptions` refuse it on for the Letterboxd kinds; every other kind offers it, off by default except the Steam wishlist.
+  - The country table: US, RO, DE and GB are measured; the rest follow Steam's supported currencies, with the regional USD groups (Latin America, MENA, CIS, South Asia) in USD. I4 may correct entries as it measures more.
+  - A Price's minor units follow Intl's digits for its currency (JPY 0, KWD 3). Whether Steam's `*_in_cents` agrees for zero-digit currencies is I4's to check.
+  - The formatter shows the narrow symbol where the locale's symbol is only the code (`35,99 €` rather than `35,99 EUR` in `ro-RO`). `storeCountryOfLocale` is there for I3b's fill on load.

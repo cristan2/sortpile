@@ -12,11 +12,19 @@ export const MAX_PREVIEW_URLS = 500;
  */
 export const PREVIEW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * How old a fetched Price may get before it is fetched again: 1 day *(default, §5.7.6)*. Prices change
+ * faster than the rest of a preview.
+ */
+export const PRICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 /** Longest URL accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 
 export interface PreviewsRequest {
   readonly urls: readonly string[];
+  /** The Store country (§5.7.3), as a two-letter code: the only part of the Settings the server sees (ADR 0002). */
+  readonly country?: string;
 }
 
 /** Why a URL has no preview: not a URL, no provider for it, or a fetch that failed or was refused. */

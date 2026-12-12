@@ -1013,6 +1013,7 @@ function addSource(state: State, itemIds: Id[]): State {
     config: { fileName: "games.txt" },
     type: "game",
     useSharedMetadata: false,
+    includePrices: false,
     autoRefresh: false,
     lastRefreshedAt: null,
     itemIds,

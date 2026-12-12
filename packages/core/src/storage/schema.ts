@@ -52,10 +52,40 @@ const addPileSorts: Migration = {
   }),
 };
 
+/**
+ * Version 4 (I3a, §5.7): Sources gain `includePrices`, on for the Steam wishlist and off for every other
+ * kind, and Boards `showPrices`, on. The Store country stays missing: the web app fills it from the
+ * browser's locale, which core can't read.
+ */
+const addPrices: Migration = {
+  from: 3,
+  to: 4,
+  migrate: (data) => ({
+    ...data,
+    sources: mapRecords(data.sources, (source) => ({
+      includePrices: (source as { kind?: unknown }).kind === "steam-wishlist",
+      ...source,
+    })),
+    boards: mapRecords(data.boards, (board) => ({
+      showPrices: true,
+      ...board,
+    })),
+  }),
+};
+
+function mapRecords(
+  records: Readonly<Record<string, object>> | undefined,
+  change: (record: object) => object,
+): Record<string, object> {
+  return Object.fromEntries(
+    Object.entries(records ?? {}).map(([id, record]) => [id, change(record)]),
+  );
+}
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 3,
-  migrations: [dropMetadataProvider, addPileSorts],
+  version: 4,
+  migrations: [dropMetadataProvider, addPileSorts, addPrices],
 };
 
 /** The data was written by a newer version of sortpile, so this one must not touch it. */

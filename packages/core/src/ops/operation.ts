@@ -8,6 +8,7 @@ import type {
   Source,
 } from "../model/types.ts";
 import type { SourceRow } from "../sources/rows.ts";
+import type { NewManualPrice } from "./itemOptions.ts";
 
 /**
  * Every change to Boards, Lists, Cards, Items or Sources, as a plain serializable object (§9.1).
@@ -26,6 +27,12 @@ export type Operation =
       readonly kind: "setBoardCompact";
       readonly boardId: Id;
       readonly compact: boolean;
+    }
+  | {
+      /** Show/Hide prices (§5.7.7): hides every Price on the Board and in the Piles panel while it is active. */
+      readonly kind: "setBoardShowPrices";
+      readonly boardId: Id;
+      readonly showPrices: boolean;
     }
   | {
       readonly kind: "reorderBoards";
@@ -88,6 +95,11 @@ export type Operation =
       readonly customMetadataUrl?: string;
       /** The title and image typed by hand (§5.1): a value sets it, `null` clears it, absent leaves it. */
       readonly manualPreview?: ManualPreview | null;
+      /**
+       * The Price typed by hand (§5.7.4), in whole minor units: a value sets it, typed now, `null` clears
+       * it, absent leaves it. The fetched Price stays.
+       */
+      readonly manualPrice?: NewManualPrice | null;
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
   | {
@@ -125,7 +137,8 @@ export type Operation =
       /**
        * Gives every Item of a Source's Pile the Source's import options (§5.5.3), as if it came in now:
        * its Type (from its URL for a `mixed` Source) and its metadata mode. An Item is shared, so one
-       * that is also in another Pile changes there too.
+       * that is also in another Pile changes there too. "Include prices" needs nothing here: it stays on
+       * the Source, and which Prices show is worked out from it as they show (§5.7.5).
        */
       readonly kind: "applyImportOptions";
       readonly sourceId: Id;
@@ -146,13 +159,17 @@ export type Operation =
     }
   | RestoreOperation;
 
-/** What the Add Source dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared metadata, no auto-refresh. */
+/**
+ * What the Add Source dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared
+ * metadata, no auto-refresh, and "Include prices" as its kind has it (§5.7.5).
+ */
 export interface NewSource {
   readonly kind: Source["kind"];
   readonly name: string;
   readonly config: Source["config"];
   readonly type?: ItemType | "mixed";
   readonly useSharedMetadata?: boolean;
+  readonly includePrices?: boolean;
   readonly autoRefresh?: boolean;
 }
 
@@ -164,6 +181,8 @@ export interface SourceOptions {
   readonly config?: Source["config"];
   readonly type?: ItemType | "mixed";
   readonly useSharedMetadata?: boolean;
+  /** §5.7.5. Takes effect at once, since it decides only which Prices show. */
+  readonly includePrices?: boolean;
   readonly autoRefresh?: boolean;
 }
 

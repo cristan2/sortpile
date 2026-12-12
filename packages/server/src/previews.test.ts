@@ -351,6 +351,18 @@ describe("parsePreviewsRequest", () => {
     });
   });
 
+  it("takes a Store country as a two-letter code, and refuses anything else", () => {
+    expect(parsePreviewsRequest({ urls: ["a"], country: "RO" })).toEqual({
+      urls: ["a"],
+      country: "RO",
+    });
+    for (const country of ["ro", "ROU", "Romania", 40, null]) {
+      expect(parsePreviewsRequest({ urls: ["a"], country })).toEqual({
+        error: "The country must be a two-letter code, such as RO",
+      });
+    }
+  });
+
   it("refuses a URL that isn't a string", () => {
     expect(parsePreviewsRequest({ urls: ["a", 3] })).toEqual({
       error: "Every URL must be a string",

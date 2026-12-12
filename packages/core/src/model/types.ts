@@ -33,6 +33,8 @@ export interface Board extends Entity {
   /** The Lists in their Initial order. */
   readonly listIds: readonly Id[];
   readonly compact: boolean;
+  /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
+  readonly showPrices: boolean;
   readonly filter: Filter;
   readonly sort: Sort;
 }
@@ -126,6 +128,8 @@ interface ItemFields extends Entity {
   readonly type?: ItemType;
   readonly preview?: Preview;
   readonly manualPreview?: ManualPreview;
+  /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
+  readonly manualPrice?: Price;
   readonly catalogEntry?: CatalogEntry;
   /** The title and year its Source row gave, to look up its catalog entry with (§5.5.4). */
   readonly catalogQuery?: TitleYearQuery;
@@ -168,6 +172,8 @@ export interface Source extends Entity {
   readonly type: ItemType | "mixed";
   /** Import option: new Items get `metadataMode = catalog`, which shows the catalog entry's preview once one exists. */
   readonly useSharedMetadata: boolean;
+  /** Import option (§5.7.5): its Items' fetched Prices show. Always false for a kind that doesn't offer it. */
+  readonly includePrices: boolean;
   readonly mergeDuplicates?: {
     readonly enabled: boolean;
     readonly preferSourceId: Id;
@@ -198,4 +204,9 @@ export interface Settings {
   readonly boardOrder: readonly Id[];
   /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
   readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
+  /**
+   * The Store country (§5.7.3): an ISO 3166 two-letter code. Missing until the web app fills it from the
+   * browser's locale, which core can't read.
+   */
+  readonly storeCountry?: string;
 }

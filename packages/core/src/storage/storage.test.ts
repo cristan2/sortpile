@@ -76,8 +76,8 @@ describe("migrate", () => {
       },
     } as StoredData;
     expect(migrate(data, 1, currentSchema).sources).toEqual({
-      a: { id: "a", type: "film" },
-      b: { id: "b", type: "game" },
+      a: { id: "a", type: "film", includePrices: false },
+      b: { id: "b", type: "game", includePrices: false },
     });
   });
 
@@ -88,6 +88,28 @@ describe("migrate", () => {
     expect(migrate(data, 2, currentSchema).settings).toMatchObject({
       pileSorts: {},
     });
+  });
+
+  it("adds includePrices to schema 3 Sources, showPrices to Boards, and no Store country", () => {
+    const data = {
+      ...emptyState(),
+      boards: { b: { id: "b", compact: true } },
+      sources: {
+        w: { id: "w", kind: "steam-wishlist" },
+        l: { id: "l", kind: "steam-library" },
+        f: { id: "f", kind: "letterboxd-zip" },
+      },
+    } as StoredData;
+    const migrated = migrate(data, 3, currentSchema);
+    expect(migrated.sources).toEqual({
+      w: { id: "w", kind: "steam-wishlist", includePrices: true },
+      l: { id: "l", kind: "steam-library", includePrices: false },
+      f: { id: "f", kind: "letterboxd-zip", includePrices: false },
+    });
+    expect(migrated.boards).toEqual({
+      b: { id: "b", compact: true, showPrices: true },
+    });
+    expect(migrated.settings).not.toHaveProperty("storeCountry");
   });
 
   it("refuses newer data and a gap in the migrations", () => {

@@ -1,5 +1,6 @@
 // `POST /api/previews` (SPEC §12.2): every URL's Preview, from the cache or from its provider.
 import {
+  isCountryCode,
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   normalizeUrl,
@@ -56,7 +57,12 @@ export function parsePreviewsRequest(
       };
     }
   }
-  return { urls: urls as string[] };
+  const country: unknown = (body as { country?: unknown }).country;
+  if (country === undefined) return { urls: urls as string[] };
+  if (!isCountryCode(country)) {
+    return { error: "The country must be a two-letter code, such as RO" };
+  }
+  return { urls: urls as string[], country };
 }
 
 /** A key to fetch, waiting for its batch. */
