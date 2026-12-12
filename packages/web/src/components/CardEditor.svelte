@@ -1,11 +1,13 @@
 <script lang="ts">
   import {
     catalogOfType,
+    isUrl,
     itemTitle,
     itemTypes,
     type Card,
     type Item,
     type ItemType,
+    type ManualPreview,
     type MetadataMode,
     type Operation,
   } from "@sortpile/core";
@@ -16,7 +18,8 @@
   /**
    * The Card editor of §3.3: the Card's title override and note, and in a section of its own the Item's
    * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
-   * whether its metadata comes from its catalog entry or its own page. Save applies everything changed
+   * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
+   * manual preview, a title and an image typed by hand (§5.4). Save applies everything changed
    * as one operation; Esc and Cancel discard.
    */
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
@@ -33,6 +36,9 @@
   /** The Type select's value: `""` for none. */
   let type: ItemType | "" = $state(untrack(() => item.type ?? ""));
   let metadataMode: MetadataMode = $state(untrack(() => item.metadataMode));
+  let customUrl = $state(untrack(() => item.customMetadataUrl ?? ""));
+  let manualTitle = $state(untrack(() => item.manualPreview?.title ?? ""));
+  let manualImage = $state(untrack(() => item.manualPreview?.imageUrl ?? ""));
 
   /** The Catalog of the chosen Type (§5.5.2): `product` and `other` have none. */
   const typeCatalog = $derived(catalogOfType(type === "" ? undefined : type));
@@ -66,6 +72,14 @@
     element.showModal();
   }
 
+  /** The manual preview the fields hold, or null for none. A blank title with an image is kept: the image shows alone. */
+  function typedPreview(): ManualPreview | null {
+    const title = manualTitle.trim();
+    const imageUrl = manualImage.trim();
+    if (title === "" && imageUrl === "") return null;
+    return { title, ...(imageUrl === "" ? {} : { imageUrl }) };
+  }
+
   /** The operations for what changed. A blank title override or note clears it. */
   function changes(next: string): Operation[] {
     const operations: Operation[] = [];
@@ -88,7 +102,22 @@
     // A new Target URL resets the mode (it drops the catalog entry), so the chosen one is sent again.
     const modeChanged =
       isUrlItem && (contentChanged || metadataMode !== item.metadataMode);
-    if (contentChanged || typeChanged || modeChanged) {
+    const customChanged =
+      isUrlItem &&
+      metadataMode === "custom" &&
+      customUrl.trim() !== (item.customMetadataUrl ?? "");
+    const manual = typedPreview();
+    const manualChanged =
+      isUrlItem &&
+      ((manual?.title ?? null) !== (item.manualPreview?.title ?? null) ||
+        (manual?.imageUrl ?? null) !== (item.manualPreview?.imageUrl ?? null));
+    if (
+      contentChanged ||
+      typeChanged ||
+      modeChanged ||
+      customChanged ||
+      manualChanged
+    ) {
       // The Item keeps its kind: a Plain-text Item stays one, whatever is typed.
       operations.push({
         kind: "editItem",
@@ -99,7 +128,10 @@
             ? { targetUrl: next }
             : { text: next }),
         ...(typeChanged ? { type: nextType } : {}),
+        // Before the mode, which needs it.
+        ...(customChanged ? { customMetadataUrl: customUrl.trim() } : {}),
         ...(modeChanged ? { metadataMode } : {}),
+        ...(manualChanged ? { manualPreview: manual } : {}),
       });
     }
     return operations;
@@ -115,6 +147,14 @@
     const next = content.trim();
     if (!isUrlItem && next === "") {
       problem = "An Item needs some text.";
+      return;
+    }
+    if (isUrlItem && metadataMode === "custom" && !isUrl(customUrl.trim())) {
+      problem = "A custom Metadata URL starts with http:// or https://.";
+      return;
+    }
+    if (isUrlItem && manualImage.trim() !== "" && !isUrl(manualImage.trim())) {
+      problem = "A manual preview's image URL starts with http:// or https://.";
       return;
     }
     const operations = changes(next);
@@ -183,13 +223,17 @@
             <input type="radio" bind:group={metadataMode} value="target" />
             Its own page
           </label>
-          {#if item.metadataMode === "custom"}
-            <label class="check">
-              <input type="radio" bind:group={metadataMode} value="custom" />
-              Custom Metadata URL
-            </label>
+          <label class="check">
+            <input type="radio" bind:group={metadataMode} value="custom" />
+            Custom Metadata URL
+          </label>
+          {#if metadataMode === "custom"}
+            <input
+              bind:value={customUrl}
+              placeholder="https://…"
+              aria-label="Custom Metadata URL"
+            />
           {/if}
-          <!-- The custom Metadata URL and the manual preview (§5.4) come here in milestone "Files and generic Items". -->
           {#if item.catalogEntry === undefined}
             <p id="{id}-catalog">
               {metadataMode === "catalog"
@@ -202,6 +246,27 @@
               of its Type.
             </p>
           {/if}
+        </fieldset>
+        <fieldset class="choice">
+          <legend>Manual preview</legend>
+          <label>
+            Preview title
+            <input bind:value={manualTitle} />
+          </label>
+          <label>
+            Preview image URL
+            <input bind:value={manualImage} placeholder="https://…" />
+          </label>
+          <button
+            type="button"
+            disabled={manualTitle === "" && manualImage === ""}
+            onclick={() => {
+              manualTitle = "";
+              manualImage = "";
+            }}
+          >
+            Clear manual preview
+          </button>
         </fieldset>
       {/if}
     </fieldset>

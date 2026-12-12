@@ -27,7 +27,12 @@ import type {
   RestorePatch,
   SourceOptions,
 } from "./operation.ts";
-import { withMetadataMode, withType } from "./itemOptions.ts";
+import {
+  withCustomMetadataUrl,
+  withManualPreview,
+  withMetadataMode,
+  withType,
+} from "./itemOptions.ts";
 import {
   applyImportOptions,
   deleteSource,
@@ -264,8 +269,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       }
       let next = content === undefined ? item : withContent(item, content);
       if (op.type !== undefined) next = withType(next, op.type ?? undefined);
+      if (op.customMetadataUrl !== undefined)
+        next = withCustomMetadataUrl(next, op.customMetadataUrl);
       if (op.metadataMode !== undefined)
         next = withMetadataMode(next, op.metadataMode);
+      if (op.manualPreview !== undefined)
+        next = withManualPreview(next, op.manualPreview ?? undefined);
       tx.update("items", next);
       return;
     }
