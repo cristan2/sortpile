@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   isCountryCode,
   STORE_COUNTRIES,
+  storeCountryCode,
   storeCountryOf,
   storeCountryOfLocale,
 } from "./countries.ts";
@@ -12,6 +13,20 @@ describe("Store countries", () => {
     expect(storeCountryOf("DE").currency).toBe("EUR");
     expect(storeCountryOf("GB").currency).toBe("GBP");
     expect(storeCountryOf("US").currency).toBe("USD");
+  });
+
+  it("prices European countries without a Steam currency in EUR, and Iceland in USD", () => {
+    for (const code of ["AL", "CZ", "RS", "MC"]) {
+      expect(storeCountryOf(code).currency).toBe("EUR");
+    }
+    expect(storeCountryOf("IS").currency).toBe("USD");
+    expect(storeCountryOf("LI").currency).toBe("CHF");
+  });
+
+  it("keeps the countries of Steam's regional USD groups, which pay their own prices", () => {
+    for (const code of ["VE", "IQ", "UZ", "LK", "TR"]) {
+      expect(storeCountryOf(code)).toMatchObject({ code, currency: "USD" });
+    }
   });
 
   it("has each country once, with a two-letter code and a currency code", () => {
@@ -28,6 +43,18 @@ describe("Store countries", () => {
     expect(storeCountryOf("ZZ").code).toBe("US");
     expect(storeCountryOf(undefined).code).toBe("US");
     expect(storeCountryOf("ro").code).toBe("RO");
+  });
+
+  it("leaves a country that pays the standard USD prices to the fallback", () => {
+    expect(storeCountryOf("NG").code).toBe("US");
+  });
+
+  it("gives a request the setting, else the locale's country, else the fallback", () => {
+    expect(storeCountryCode("RO", "en-GB")).toBe("RO");
+    expect(storeCountryCode("NG", "en-GB")).toBe("US");
+    expect(storeCountryCode(undefined, "en-GB")).toBe("GB");
+    expect(storeCountryCode(undefined, "en-NG")).toBe("US");
+    expect(storeCountryCode(undefined, undefined)).toBe("US");
   });
 
   it("reads a country from a locale", () => {

@@ -1,13 +1,26 @@
 // The Steam provider: store pages' previews and Provider tags from `IStoreBrowseService/GetItems`
-// (SPEC §5.3, §12.4). The facts it relies on are in docs/measurements/T2.md.
-import { SITE_NAMES, type FetchedPreview } from "@sortpile/core";
+// and Prices (SPEC §5.3, §5.7.2, §12.4). The facts it relies on are in docs/measurements/T2.md and
+// prices.md.
+import {
+  currencyDigits,
+  SITE_NAMES,
+  storeCountryOf,
+  type FetchedPreview,
+  type Price,
+  type StoreCountry,
+} from "@sortpile/core";
 import { UncachedError, type MetadataCache } from "../../cache.ts";
 import type { Provider } from "../provider.ts";
 
 /** Most appids in one GetItems call (§12.4). Calls of up to 261 worked; GET's URL length is the limit. */
 export const STEAM_BATCH_SIZE = 200;
-/** GetItems answers nothing without a country. It sets prices and what is visible, not the preview. */
+/**
+ * The country asked for when a request sends none: GetItems answers nothing without one. The country
+ * sets the Prices and what is visible, not the rest of the preview.
+ */
 export const STEAM_COUNTRY_CODE = "US";
+/** The minor units digits of GetItems' `*_in_cents` amounts: hundredths in every currency, ¥1,400 is 140000. */
+const STEAM_AMOUNT_DIGITS = 2;
 /** The language of names, descriptions, review labels and tag names. */
 export const STEAM_LANGUAGE = "english";
 /** Most Provider tags per game, heaviest first. */
@@ -39,7 +52,7 @@ export function tagNamesKey(language: string): string {
 /** Tag names by tag id, as decimal text. */
 export type SteamTagNames = Readonly<Record<string, string>>;
 
-/** The answer when an appid isn't on the store, or isn't visible in `STEAM_COUNTRY_CODE`. */
+/** The answer when an appid isn't on the store, or isn't visible in the country asked for. */
 export const NOT_ON_STORE = "Steam has no store page for this app";
 
 export interface SteamProviderOptions {
@@ -75,6 +88,13 @@ interface StoreItem {
     readonly header?: string;
   };
   readonly tags?: readonly { readonly tagid?: number }[];
+  readonly is_free?: boolean;
+  /** Missing for a free game, and for one that can't be bought. Amounts are decimal text. */
+  readonly best_purchase_option?: {
+    readonly final_price_in_cents?: string;
+    /** Only during a discount. */
+    readonly original_price_in_cents?: string;
+  };
 }
 
 export function createSteamProvider(options: SteamProviderOptions): Provider {
@@ -130,13 +150,16 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
     return entry.preview;
   }
 
-  async function fetchItems(appids: readonly number[]): Promise<StoreItem[]> {
+  async function fetchItems(
+    appids: readonly number[],
+    country: string,
+  ): Promise<StoreItem[]> {
     const url = new URL(GET_ITEMS_URL);
     url.searchParams.set(
       "input_json",
       JSON.stringify({
         ids: appids.map((appid) => ({ appid })),
-        context: { language: STEAM_LANGUAGE, country_code: STEAM_COUNTRY_CODE },
+        context: { language: STEAM_LANGUAGE, country_code: country },
         data_request: {
           include_assets: true,
           include_release: true,
@@ -158,7 +181,12 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
     name: "steam",
     maxBatch: options.batchSize ?? STEAM_BATCH_SIZE,
     handles: (key) => STEAM_KEY.test(key),
-    async fetchMany(keys) {
+    // A country the Store country table leaves out pays the standard USD prices, the fallback's
+    // (core's `storeCountryOf`), so it is asked as that one and shares its cache entries.
+    countryFor: (requested) =>
+      storeCountryOf(requested ?? STEAM_COUNTRY_CODE).code,
+    async fetchMany(keys, requested) {
+      const country = storeCountryOf(requested ?? STEAM_COUNTRY_CODE);
       const results = new Map<string, FetchedPreview | Error>();
       const appids = keys.flatMap((key) => {
         const appid = appidOf(key);
@@ -170,7 +198,10 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
       let items: StoreItem[];
       let names: SteamTagNames;
       try {
-        [items, names] = await Promise.all([fetchItems(appids), tagNames()]);
+        [items, names] = await Promise.all([
+          fetchItems(appids, country.code),
+          tagNames(),
+        ]);
       } catch (error) {
         // The whole batch failed for a passing reason: none of it is cached.
         const failure =
@@ -191,7 +222,7 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
           KEY_PREFIX + appid,
           item === undefined || item.success !== SUCCESS || !item.name
             ? new Error(NOT_ON_STORE)
-            : previewOf(item, item.name, names, fetchedAt),
+            : previewOf(item, item.name, names, fetchedAt, country),
         );
       }
       return results;
@@ -220,6 +251,7 @@ function previewOf(
   title: string,
   names: SteamTagNames,
   fetchedAt: number,
+  country: StoreCountry,
 ): FetchedPreview {
   const imageUrl = headerUrlOf(item);
   const reviews = item.reviews?.summary_filtered;
@@ -229,6 +261,7 @@ function previewOf(
     typeof reviews?.percent_positive === "number";
   const releaseDate = releaseDateOf(item.release);
   const description = item.basic_info?.short_description;
+  const price = priceOf(item, fetchedAt, country);
   // A tag Steam added after the tag names were cached has no name yet, and is left out until they're fetched again.
   const providerTags = (item.tags ?? []).flatMap((tag) => {
     const name = tag.tagid === undefined ? undefined : names[String(tag.tagid)];
@@ -244,9 +277,52 @@ function previewOf(
       : {}),
     ...(releaseDate === undefined ? {} : { releaseDate }),
     ...(description ? { description } : {}),
+    ...(price === undefined ? {} : { price }),
     fetchedAt,
     providerTags,
   };
+}
+
+/**
+ * The Price in the country (§5.7.2), in its currency from the Store country table, since GetItems names
+ * none. A free game costs 0; a game that is neither free nor for sale has none.
+ */
+function priceOf(
+  item: StoreItem,
+  fetchedAt: number,
+  country: StoreCountry,
+): Price | undefined {
+  const { currency, code } = country;
+  const option = item.best_purchase_option;
+  const amount = minorUnitsOf(option?.final_price_in_cents, currency);
+  if (amount === undefined) {
+    return item.is_free === true
+      ? { amount: 0, currency, fetchedAt, country: code }
+      : undefined;
+  }
+  const originalAmount = minorUnitsOf(
+    option?.original_price_in_cents,
+    currency,
+  );
+  return {
+    amount,
+    currency,
+    ...(originalAmount === undefined ? {} : { originalAmount }),
+    fetchedAt,
+    country: code,
+  };
+}
+
+/** A GetItems amount, hundredths as decimal text, in whole minor units of the currency; undefined when it isn't one. */
+function minorUnitsOf(
+  hundredths: string | undefined,
+  currency: string,
+): number | undefined {
+  if (hundredths === undefined || !/^\d+$/.test(hundredths)) return undefined;
+  const amount = Math.round(
+    Number(hundredths) * 10 ** (currencyDigits(currency) - STEAM_AMOUNT_DIGITS),
+  );
+  return Number.isSafeInteger(amount) ? amount : undefined;
 }
 
 /**

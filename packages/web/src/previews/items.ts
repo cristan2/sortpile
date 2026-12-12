@@ -1,6 +1,7 @@
 import {
   metadataUrl,
   normalizeUrl,
+  PRICE_MAX_AGE_MS,
   type ApplyResult,
   type FetchedPreview,
   type Id,
@@ -17,12 +18,29 @@ import {
 /** Starts the key of a Letterboxd page (§5.2), which no provider may fetch (ADR 0004). */
 const LETTERBOXD_KEY_PREFIX = "letterboxd:";
 
+/** What decides whether an Item's fetched Price must be fetched again (§5.7.6). */
+export interface PriceCheck {
+  /** Whether a Pile the Item is in includes prices (core's `pricesIncluded`): only then is its Price kept fresh. */
+  readonly included: boolean;
+  /** The Store country the previews are asked for now. */
+  readonly country: string;
+  /** How old a Price may get; `PRICE_MAX_AGE_MS` when missing. */
+  readonly maxAge?: number;
+}
+
 /**
  * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
- * `maxAge`. Never for a Letterboxd page: its preview came with its Source row (§6), and fetching the page
- * would be scraping (ADR 0004). An Item in catalog mode with a TMDB entry has a TMDB Metadata URL.
+ * `maxAge`, or, when `prices` says its Prices are included, a Price older than the price age or fetched
+ * for another Store country (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
+ * (§6), and fetching the page would be scraping (ADR 0004). An Item in catalog mode with a TMDB entry has
+ * a TMDB Metadata URL.
  */
-export function needsPreview(item: Item, now: number, maxAge: number): boolean {
+export function needsPreview(
+  item: Item,
+  now: number,
+  maxAge: number,
+  prices?: PriceCheck,
+): boolean {
   const url = metadataUrl(item);
   if (url === undefined) return false;
   // `boxd.it` and `letterboxd.com` both hold "boxd": a cheap test spares the rest a normalization.
@@ -31,7 +49,14 @@ export function needsPreview(item: Item, now: number, maxAge: number): boolean {
     normalizeUrl(url)?.startsWith(LETTERBOXD_KEY_PREFIX) === true
   )
     return false;
-  return item.preview === undefined || now - item.preview.fetchedAt > maxAge;
+  if (item.preview === undefined || now - item.preview.fetchedAt > maxAge)
+    return true;
+  const price = item.preview.price;
+  if (prices?.included !== true || price === undefined) return false;
+  return (
+    now - price.fetchedAt > (prices.maxAge ?? PRICE_MAX_AGE_MS) ||
+    (price.country !== undefined && price.country !== prices.country)
+  );
 }
 
 /**

@@ -11,23 +11,34 @@ export interface StoreCountry {
 }
 
 /**
- * Steam's store countries and the currency of each, by name. Steam's `GetItems` answer names no currency,
- * so this table is the only source of a Steam Price's currency (measurements/prices.md §2). US, RO, DE and
- * GB were measured; the rest follow Steam's list of supported currencies, where every country of a
- * regional pricing group (Latin America, Middle East and North Africa, CIS, South Asia) pays in USD.
+ * The countries whose Steam Prices differ from the United States', and the currency of each. Steam's
+ * `GetItems` answer names no currency, so this table is the only source of a Steam Price's currency.
+ *
+ * Steam prices a country in its own currency when it supports that currency, otherwise in USD, except
+ * that countries in Europe pay EUR (Steamworks' "Supported Currencies"). Four regional groups (CIS, Latin
+ * America, Middle East and North Africa, South Asia) pay their own, lower USD prices. Every other country
+ * pays the standard USD prices, the United States', which is what `storeCountryOf` falls back to; they are
+ * left out. Every row was measured on 2026-12-12 (measurements/prices.md §4).
  */
 export const STORE_COUNTRIES: readonly StoreCountry[] = [
+  ["AD", "Andorra", "EUR"],
   ["AE", "United Arab Emirates", "AED"],
+  ["AL", "Albania", "EUR"],
+  ["AM", "Armenia", "USD"],
   ["AR", "Argentina", "USD"],
   ["AT", "Austria", "EUR"],
   ["AU", "Australia", "AUD"],
   ["AZ", "Azerbaijan", "USD"],
+  ["BA", "Bosnia and Herzegovina", "EUR"],
   ["BD", "Bangladesh", "USD"],
   ["BE", "Belgium", "EUR"],
   ["BG", "Bulgaria", "EUR"],
+  ["BH", "Bahrain", "USD"],
   ["BO", "Bolivia", "USD"],
   ["BR", "Brazil", "BRL"],
+  ["BT", "Bhutan", "USD"],
   ["BY", "Belarus", "USD"],
+  ["BZ", "Belize", "USD"],
   ["CA", "Canada", "CAD"],
   ["CH", "Switzerland", "CHF"],
   ["CL", "Chile", "CLP"],
@@ -48,52 +59,81 @@ export const STORE_COUNTRIES: readonly StoreCountry[] = [
   ["GB", "United Kingdom", "GBP"],
   ["GE", "Georgia", "USD"],
   ["GR", "Greece", "EUR"],
+  ["GT", "Guatemala", "USD"],
+  ["GY", "Guyana", "USD"],
   ["HK", "Hong Kong", "HKD"],
+  ["HN", "Honduras", "USD"],
   ["HR", "Croatia", "EUR"],
   ["HU", "Hungary", "EUR"],
   ["ID", "Indonesia", "IDR"],
   ["IE", "Ireland", "EUR"],
   ["IL", "Israel", "ILS"],
   ["IN", "India", "INR"],
-  ["IS", "Iceland", "EUR"],
+  ["IQ", "Iraq", "USD"],
+  ["IS", "Iceland", "USD"],
   ["IT", "Italy", "EUR"],
   ["JO", "Jordan", "USD"],
   ["JP", "Japan", "JPY"],
+  ["KG", "Kyrgyzstan", "USD"],
   ["KR", "South Korea", "KRW"],
   ["KW", "Kuwait", "KWD"],
   ["KZ", "Kazakhstan", "KZT"],
+  ["LB", "Lebanon", "USD"],
   ["LI", "Liechtenstein", "CHF"],
+  ["LK", "Sri Lanka", "USD"],
   ["LT", "Lithuania", "EUR"],
   ["LU", "Luxembourg", "EUR"],
   ["LV", "Latvia", "EUR"],
+  ["LY", "Libya", "USD"],
   ["MA", "Morocco", "USD"],
+  ["MC", "Monaco", "EUR"],
+  ["MD", "Moldova", "USD"],
+  ["ME", "Montenegro", "EUR"],
+  ["MK", "North Macedonia", "EUR"],
   ["MT", "Malta", "EUR"],
   ["MX", "Mexico", "MXN"],
   ["MY", "Malaysia", "MYR"],
+  ["NI", "Nicaragua", "USD"],
   ["NL", "Netherlands", "EUR"],
   ["NO", "Norway", "NOK"],
+  ["NP", "Nepal", "USD"],
   ["NZ", "New Zealand", "NZD"],
+  ["OM", "Oman", "USD"],
+  ["PA", "Panama", "USD"],
   ["PE", "Peru", "PEN"],
   ["PH", "Philippines", "PHP"],
   ["PK", "Pakistan", "USD"],
   ["PL", "Poland", "PLN"],
+  ["PS", "Palestine", "USD"],
   ["PT", "Portugal", "EUR"],
   ["PY", "Paraguay", "USD"],
   ["QA", "Qatar", "QAR"],
   ["RO", "Romania", "EUR"],
+  ["RS", "Serbia", "EUR"],
   ["RU", "Russia", "RUB"],
   ["SA", "Saudi Arabia", "SAR"],
+  ["SD", "Sudan", "USD"],
   ["SE", "Sweden", "EUR"],
   ["SG", "Singapore", "SGD"],
   ["SI", "Slovenia", "EUR"],
   ["SK", "Slovakia", "EUR"],
+  ["SM", "San Marino", "EUR"],
+  ["SR", "Suriname", "USD"],
+  ["SV", "El Salvador", "USD"],
   ["TH", "Thailand", "THB"],
+  ["TJ", "Tajikistan", "USD"],
+  ["TM", "Turkmenistan", "USD"],
+  ["TN", "Tunisia", "USD"],
   ["TR", "Türkiye", "USD"],
   ["TW", "Taiwan", "TWD"],
   ["UA", "Ukraine", "UAH"],
   ["US", "United States", "USD"],
   ["UY", "Uruguay", "UYU"],
+  ["UZ", "Uzbekistan", "USD"],
+  ["VA", "Vatican City", "EUR"],
+  ["VE", "Venezuela", "USD"],
   ["VN", "Vietnam", "VND"],
+  ["YE", "Yemen", "USD"],
   ["ZA", "South Africa", "ZAR"],
 ].map(([code, name, currency]) => ({
   code: code!,
@@ -111,7 +151,10 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === "string" && /^[A-Z]{2}$/.test(value);
 }
 
-/** The Store country with this code, or the United States for an unknown or missing one. */
+/**
+ * The Store country with this code, or the United States for an unknown or missing one: a country the
+ * table leaves out pays the standard USD prices, as the United States does.
+ */
 export function storeCountryOf(code: string | undefined): StoreCountry {
   return (
     (code === undefined ? undefined : byCode.get(code.toUpperCase())) ??
@@ -131,4 +174,19 @@ export function storeCountryOfLocale(locale: string): string | undefined {
     return undefined;
   }
   return region !== undefined && byCode.has(region) ? region : undefined;
+}
+
+/**
+ * The Store country a previews request carries (§5.7.3): the setting, or until it is set the browser
+ * locale's country, or else the fallback.
+ */
+export function storeCountryCode(
+  setting: string | undefined,
+  locale: string | undefined,
+): string {
+  if (setting !== undefined) return storeCountryOf(setting).code;
+  return (
+    (locale === undefined ? undefined : storeCountryOfLocale(locale)) ??
+    FALLBACK_STORE_COUNTRY_CODE
+  );
 }

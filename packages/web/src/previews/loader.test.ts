@@ -12,6 +12,8 @@ import { PreviewLoader } from "./loader.ts";
 
 const NOW = 1_000_000;
 const MAX_AGE = 1000;
+const PRICE_MAX_AGE = 100;
+const COUNTRY = "RO";
 
 /** A State whose My pile holds the given lines, in order. */
 function stateWith(lines: readonly string[]): State {
@@ -40,10 +42,12 @@ function setup(
   options: { batchSize?: number; maxParallel?: number } = {},
 ) {
   const requests: string[][] = [];
+  const countries: string[] = [];
   let running = 0;
   let mostRunning = 0;
-  const fetch = vi.fn(async (sent: readonly string[]) => {
+  const fetch = vi.fn(async (sent: readonly string[], country: string) => {
     requests.push([...sent]);
+    countries.push(country);
     running++;
     mostRunning = Math.max(mostRunning, running);
     await new Promise((resolve) => setTimeout(resolve));
@@ -60,8 +64,13 @@ function setup(
     for (const [u, p] of fetched) stored.set(u, p);
   });
   const loader = new PreviewLoader(
-    { state: () => state, fetch, store },
-    { maxAge: MAX_AGE, now: () => NOW, ...options },
+    { state: () => state, fetch, store, country: () => COUNTRY },
+    {
+      maxAge: MAX_AGE,
+      priceMaxAge: PRICE_MAX_AGE,
+      now: () => NOW,
+      ...options,
+    },
   );
   return {
     loader,
@@ -69,6 +78,7 @@ function setup(
     store,
     stored,
     requests,
+    countries,
     mostRunning: () => mostRunning,
   };
 }
@@ -116,6 +126,49 @@ describe("PreviewLoader", () => {
     const { loader, requests } = setup(state);
     await loader.load();
     expect(requests).toEqual([[url(2), url(3)]]);
+  });
+
+  it("asks again for a Price older than the price age, or for another Store country, while its Prices are included", async () => {
+    let state = stateWith(urls(5));
+    const [fresh, old, other, excluded, failing] = Object.values(state.items);
+    const price = (fetchedAt: number, country = COUNTRY) => ({
+      amount: 999,
+      currency: "EUR",
+      fetchedAt,
+      country,
+    });
+    const priced = (fetchedAt: number, country?: string) => ({
+      ...preview("Priced"),
+      price: price(fetchedAt, country),
+    });
+    state = {
+      ...state,
+      items: {
+        [fresh!.id]: { ...fresh!, preview: priced(NOW - PRICE_MAX_AGE) },
+        [old!.id]: { ...old!, preview: priced(NOW - PRICE_MAX_AGE - 1) },
+        [other!.id]: { ...other!, preview: priced(NOW, "US") },
+        // In no Pile that includes prices: its Price isn't kept fresh.
+        [excluded!.id]: {
+          ...excluded!,
+          inMyPile: false,
+          preview: priced(NOW - PRICE_MAX_AGE - 1),
+        },
+        [failing!.id]: {
+          ...failing!,
+          preview: priced(NOW - PRICE_MAX_AGE - 1),
+        },
+      },
+    };
+    const { loader, requests, countries, stored } = setup(state, (u) =>
+      u === url(5)
+        ? { error: "Steam has no store page for this app" }
+        : preview(u),
+    );
+    await loader.load();
+    expect(requests).toEqual([[url(2), url(3), url(5)]]);
+    expect(countries).toEqual([COUNTRY]);
+    // A failed fetch stores nothing, so the Item keeps its old Price.
+    expect([...stored.keys()]).toEqual([url(2), url(3)]);
   });
 
   it("asks only for the given Items, and only once for a URL several Items share", async () => {
@@ -200,7 +253,7 @@ describe("PreviewLoader", () => {
     const store = vi.fn();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const loader = new PreviewLoader(
-      { state: () => state, fetch, store },
+      { state: () => state, fetch, store, country: () => COUNTRY },
       { maxAge: MAX_AGE, now: () => NOW },
     );
     await loader.load();

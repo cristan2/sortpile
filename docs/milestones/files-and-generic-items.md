@@ -18,7 +18,7 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I2 | [Item editor: custom Metadata URL, manual preview and the "no preview" indicator](../build-log/I2.md) | Web | Agent | F5 | Done |
 | I3a | [Prices in core: Manual price, Include prices, Show prices and the Store country](../build-log/I3a.md) | Core | Agent | I1 | Done |
 | I3b | [Prices on screen: the Card face, the Show/Hide prices toggle and the editor](../build-log/I3b.md) | Web | Agent | I2, I3a | In progress (step/I3b-prices-on-screen-the) |
-| I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | In progress (step/I4-steam-prices-by-country) |
+| I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | Done |
 | I5 | [Type from the page, and the "Type?" chip](../build-log/I5.md) | Shared | Agent | I1, I3a | Ready |
-| I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Blocked |
+| I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Ready |
 | I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6 | Blocked |

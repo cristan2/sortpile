@@ -3,7 +3,7 @@ import { serve } from "@hono/node-server";
 import type { FetchedPreview } from "@sortpile/core";
 import { createApp } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
-import { MetadataCache } from "./cache.ts";
+import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { portFrom } from "./config.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
@@ -18,7 +18,8 @@ import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
 const app = createApp({
-  cache: new MetadataCache<FetchedPreview>(),
+  // A preview with a Price stays fresh only as long as its Price (§12.3).
+  cache: new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs }),
   queues: new ProviderQueues(),
   // The generic provider handles only generic keys, so service providers can go anywhere in the list.
   providers: [
