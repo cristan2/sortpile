@@ -16,6 +16,7 @@ import {
 } from "../../net/safe-fetch.ts";
 import { lookUpPreviews } from "../../previews.ts";
 import { ProviderQueues } from "../../queue.ts";
+import { BLOCKED_MESSAGE } from "./page.ts";
 import { createGenericProvider, urlsToTry } from "./provider.ts";
 
 const NOW = 1_700_000_000_000;
@@ -263,4 +264,52 @@ describe("the generic provider's fallbacks", () => {
       expect(asked).toEqual(["https://victim.test/item"]);
     },
   );
+
+  it.each([401, 403, 429])(
+    "answers an HTTP %i with the blocks-automatic-previews error, cached like any failure",
+    async (status) => {
+      const fetchPage = (): Promise<FetchedPage> => {
+        throw new FetchError(
+          `The page answered HTTP ${status}`,
+          "response",
+          status,
+        );
+      };
+      const { result, cached } = await lookUp(
+        "http://victim.test/item",
+        fetchPage,
+      );
+      expect(result).toEqual({ error: BLOCKED_MESSAGE });
+      expect(cached).toEqual({ ok: false, error: BLOCKED_MESSAGE });
+    },
+  );
+
+  it("answers a bot-check page with no title and no metadata the same way", async () => {
+    const fetchPage = async (url: string): Promise<FetchedPage> => ({
+      url: new URL(url),
+      contentType: "text/html",
+      body: Buffer.from("<html><body>Checking your browser</body></html>"),
+      truncated: false,
+    });
+    const { result } = await lookUp("http://victim.test/item", fetchPage);
+    expect(result).toEqual({ error: BLOCKED_MESSAGE });
+  });
+
+  it("passes the page's type on, unmapped", async () => {
+    const results = await createGenericProvider({
+      fetchPage: async (url) => ({
+        url: new URL(url),
+        contentType: "text/html",
+        body: Buffer.from(
+          '<script type="application/ld+json">{"@type":"VideoGame","name":"G"}</script>',
+        ),
+        truncated: false,
+      }),
+      now: () => NOW,
+    }).fetchMany(["url:victim.test/g"]);
+    expect(results.get("url:victim.test/g")).toMatchObject({
+      title: "G",
+      pageType: "VideoGame",
+    });
+  });
 });

@@ -32,6 +32,8 @@ export interface PreviewError {
  */
 export interface FetchedPreview extends Preview {
   readonly providerTags?: readonly string[];
+  /** A page's JSON-LD `@type`, as given, for the web app to map to an Item type (§5.5.1). Not stored. */
+  readonly pageType?: string;
 }
 
 export type PreviewResult = FetchedPreview | PreviewError;

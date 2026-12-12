@@ -53,7 +53,9 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
 
 /** The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). */
 export function withFetchedPreview(item: Item, fetched: FetchedPreview): Item {
-  const { providerTags = [], ...preview } = fetched;
+  // `pageType` is for mapping an Item type (I5); it is not part of the stored preview.
+  const { providerTags = [], pageType, ...preview } = fetched;
+  void pageType;
   return { ...item, preview: preview satisfies Preview, providerTags };
 }
 
