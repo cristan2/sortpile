@@ -275,6 +275,7 @@ function previewOf(
     ...(releaseDate === undefined ? {} : { releaseDate }),
     ...(description ? { description } : {}),
     ...(price === undefined ? {} : { price }),
+    country: country.code,
     fetchedAt,
     providerTags,
   };

@@ -57,6 +57,20 @@ describe("shownPrice", () => {
     expect(shownPrice(both, { sources }, now)?.price).toEqual(fetched);
   });
 
+  it("marks a fetched Price from another Store country stale, with its country", () => {
+    const bought = { ...fetched, country: "RO" };
+    const pricedItem = item({
+      ...inPile("wishlist"),
+      preview: { title: "T", site: "S", price: bought, fetchedAt: now },
+    });
+    expect(shownPrice(pricedItem, { sources }, now, "RO")?.stale).toBe(false);
+    expect(shownPrice(pricedItem, { sources }, now)?.stale).toBe(false);
+    expect(shownPrice(pricedItem, { sources }, now, "US")).toMatchObject({
+      stale: true,
+      otherCountry: "RO",
+    });
+  });
+
   it("shows nothing fetched when no Pile the Item is in includes prices", () => {
     expect(
       shownPrice(item(inPile("library")), { sources }, now),

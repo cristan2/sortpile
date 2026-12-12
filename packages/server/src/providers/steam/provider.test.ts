@@ -163,6 +163,7 @@ describe("the Steam provider", () => {
       description:
         'The "Perpetual Testing Initiative" has been expanded to allow you to design co-op puzzles for you and your friends!',
       price: { amount: 999, currency: "USD", fetchedAt: NOW, country: "US" },
+      country: "US",
       fetchedAt: NOW,
       providerTags: expect.arrayContaining(["Puzzle"]) as string[],
     });
@@ -206,6 +207,19 @@ describe("the Steam provider", () => {
     });
     // The T2 recording of Hades II has no purchase option and isn't free.
     expect(await priceOf("steam:app:1145350")).toBeUndefined();
+  });
+
+  it("gives every preview the Store country it answered for, with or without a Price", async () => {
+    expect(
+      ((await fetchOne(DOTA, fakeSteam(), "RO")) as FetchedPreview).country,
+    ).toBe("RO");
+    const unpriced = (await fetchOne("steam:app:1145350")) as FetchedPreview;
+    expect(unpriced.price).toBeUndefined();
+    expect(unpriced.country).toBe(STEAM_COUNTRY_CODE);
+    // A country the table leaves out is answered as the fallback.
+    expect(
+      ((await fetchOne(DOTA, fakeSteam(), "NG")) as FetchedPreview).country,
+    ).toBe("US");
   });
 
   it("turns Steam's hundredths into the currency's minor units", async () => {

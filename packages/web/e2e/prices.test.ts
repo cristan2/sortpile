@@ -241,3 +241,53 @@ test("the Store country can be chosen, and sets the Manual price's currency", as
     page.getByRole("dialog").getByRole("combobox", { name: "Currency" }),
   ).toHaveValue("GBP");
 });
+
+test("a Price kept after a failed fetch for a new Store country shows muted, with its country", async ({
+  page,
+}) => {
+  const STEAM = "https://store.steampowered.com/app/620/";
+  let failing = false;
+  await page.route("**/api/previews", async (route) => {
+    const { urls } = route.request().postDataJSON() as { urls: string[] };
+    const previews = Object.fromEntries(
+      urls.map((url) => [
+        url,
+        failing
+          ? { error: "Down" }
+          : {
+              title: "Portal 2",
+              site: "Steam",
+              price: {
+                amount: 999,
+                currency: "USD",
+                fetchedAt: Date.now(),
+                country: "US",
+              },
+              country: "US",
+              fetchedAt: Date.now(),
+            },
+      ]),
+    );
+    await route.fulfill({ json: { previews } });
+  });
+  await page.getByRole("button", { name: "Boards" }).click();
+  const country = page.getByRole("combobox", { name: "Store country" });
+  await expect(country).toHaveValue("US");
+  await page.keyboard.press("Escape");
+  await addCard(page, STEAM);
+  const amount = card(page, "Portal 2").locator(".price .amount");
+  await expect(amount).toHaveText("$9.99");
+  await expect(amount).not.toHaveClass(/stale/);
+
+  failing = true;
+  await page.getByRole("button", { name: "Boards" }).click();
+  await country.selectOption({ label: "United Kingdom" });
+  await page.keyboard.press("Escape");
+  // The next load asks again for the new country; the failed fetch leaves the old Price.
+  await page.reload();
+  await expect(amount).toHaveClass(/stale/);
+  await expect(amount).toHaveAttribute(
+    "title",
+    /^Price for United States from .+\. Couldn't update it\.$/,
+  );
+});
