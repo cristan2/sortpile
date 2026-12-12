@@ -311,7 +311,6 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - IMDb CSV and Trakt Sources
 - books with Open Library
 - itch.io
-- price ("at last refresh")
 - named filter views
 - Board groups (word to be decided)
 - user accounts with Postgres or the user's cloud storage

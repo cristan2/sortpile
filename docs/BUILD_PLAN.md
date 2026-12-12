@@ -15,15 +15,15 @@ Read a step's file only for the step you are working on, a step it depends on, o
 
 | Milestone | Status |
 |---|---|
-| [Setup](milestones/setup.md) | done |
-| [Board slice](milestones/board-slice.md) | done |
-| [Server and Steam](milestones/server-and-steam.md) | done |
-| [Films](milestones/films.md) | ready |
-| [Filtering and sorting](milestones/filtering-and-sorting.md) | unrefined |
-| [Files and generic Items](milestones/files-and-generic-items.md) | unrefined |
-| [GOG and duplicates](milestones/gog-and-duplicates.md) | unrefined |
-| [Deploy and share](milestones/deploy-and-share.md) | unrefined |
-| [After the prototype](milestones/after-the-prototype.md) | unrefined |
+| [S: Setup](milestones/setup.md) | done |
+| [B: Board slice](milestones/board-slice.md) | done |
+| [T: Server and Steam](milestones/server-and-steam.md) | done |
+| [F: Films](milestones/films.md) | ready |
+| [I: Files and generic Items](milestones/files-and-generic-items.md) | unrefined |
+| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | unrefined |
+| [G: GOG and duplicates](milestones/gog-and-duplicates.md) | unrefined |
+| [D: Deploy and share](milestones/deploy-and-share.md) | unrefined |
+| [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
 
 A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, and **unrefined** when it is an outline with no steps yet. `npm run step -- done` keeps these up to date.
 
