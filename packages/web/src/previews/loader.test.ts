@@ -217,4 +217,27 @@ describe("PreviewLoader", () => {
     await loader.load();
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("counts a URL as waiting while queued or in a request, and not once answered or failed", async () => {
+    const state = stateWith(urls(3));
+    const items = Object.values(state.items);
+    const { loader } = setup(
+      state,
+      (u) => (u === url(2) ? { error: "Gone" } : preview(u)),
+      { batchSize: 1, maxParallel: 1 },
+    );
+    const done = loader.load();
+    expect(items.every((item) => loader.isWaiting(item))).toBe(true);
+    await done;
+    expect(items.some((item) => loader.isWaiting(item))).toBe(false);
+  });
+
+  it("counts every Item that shares a waiting URL", async () => {
+    const state = stateWith([url(1), url(1)]);
+    const items = Object.values(state.items);
+    const { loader } = setup(state);
+    const done = loader.load();
+    expect(items.map((item) => loader.isWaiting(item))).toEqual([true, true]);
+    await done;
+  });
 });

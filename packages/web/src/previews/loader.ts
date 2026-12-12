@@ -5,6 +5,7 @@ import {
   PREVIEW_MAX_AGE_MS,
   type FetchedPreview,
   type Id,
+  type Item,
   type PreviewsResponse,
   type State,
 } from "@sortpile/core";
@@ -30,6 +31,8 @@ export interface PreviewLoaderDeps {
   readonly fetch: (urls: readonly string[]) => Promise<PreviewsResponse>;
   /** Keeps what a request brought, keyed by Metadata URL. */
   readonly store: (previews: ReadonlyMap<string, FetchedPreview>) => void;
+  /** Called when the set of waiting URLs may have changed: after a pass is queued and after a request settles. */
+  readonly onchange?: () => void;
 }
 
 /**
@@ -87,7 +90,14 @@ export class PreviewLoader {
       this.#queue.push(url);
     }
     this.#pump();
+    this.#deps.onchange?.();
     return this.#whenIdle();
+  }
+
+  /** Whether the Item's Metadata URL is queued or in a request now. A failed or answered one isn't waiting. */
+  isWaiting(item: Item): boolean {
+    const url = metadataUrl(item);
+    return url !== undefined && this.#pending.has(url);
   }
 
   #whenIdle(): Promise<void> {
@@ -102,6 +112,7 @@ export class PreviewLoader {
       this.#running++;
       void this.#request(batch).finally(() => {
         this.#running--;
+        this.#deps.onchange?.();
         this.#pump();
         if (this.#running === 0 && this.#queue.length === 0) {
           const waiting = this.#idle;

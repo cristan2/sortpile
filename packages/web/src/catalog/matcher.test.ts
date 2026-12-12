@@ -158,4 +158,30 @@ describe("CatalogMatcher", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
+
+  it("counts a query as waiting from when it is queued until its request settles, answered or failed", async () => {
+    const state = stateWith([film(1), film(2), film(3)]);
+    const items = Object.values(state.items);
+    const { matcher } = setup(state, (q, i) =>
+      i === 0 ? entryOf(q) : i === 1 ? null : { error: "Down" },
+    );
+    expect(items.some((item) => matcher.isWaiting(item))).toBe(false);
+    const done = matcher.load();
+    expect(items.every((item) => matcher.isWaiting(item))).toBe(true);
+    await done;
+    expect(items.some((item) => matcher.isWaiting(item))).toBe(false);
+  });
+
+  it("tells when the waiting set may have changed", async () => {
+    const onchange = vi.fn();
+    const state = stateWith([film(1)]);
+    const matcher = new CatalogMatcher({
+      state: () => state,
+      fetch: async (sent) => ({ matches: sent.map(entryOf) }),
+      store: () => {},
+      onchange,
+    });
+    await matcher.load();
+    expect(onchange).toHaveBeenCalledTimes(2);
+  });
 });

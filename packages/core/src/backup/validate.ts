@@ -5,6 +5,7 @@ import {
   itemTypes,
   metadataModes,
   MY_PILE_ID,
+  NO_OPEN_PILE_ID,
   sourceKinds,
   themes,
   type Board,
@@ -44,6 +45,7 @@ function withOpenPile(state: State): State {
   if (
     openPileId === null ||
     openPileId === MY_PILE_ID ||
+    openPileId === NO_OPEN_PILE_ID ||
     Object.hasOwn(state.sources, openPileId)
   )
     return state;

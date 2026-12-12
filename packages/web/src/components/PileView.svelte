@@ -16,6 +16,7 @@
     newChoices,
   } from "../sources/letterboxd/refresh.ts";
   import type { Pile } from "../state/piles.ts";
+  import type { PileLoading } from "../state/loading.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import Menu from "./Menu.svelte";
@@ -37,7 +38,9 @@
     placed,
     showPlaced,
     open,
+    loading,
     onopen,
+    onclose,
     onsettings,
     onapplyoptions,
     ondeletesource,
@@ -47,7 +50,9 @@
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
     open: boolean;
+    loading: PileLoading | undefined;
     onopen: () => void;
+    onclose: () => void;
     onsettings: (source: Source) => void;
     onapplyoptions: (source: Source) => void;
     ondeletesource: (source: Source) => void;
@@ -213,7 +218,11 @@
 
 <section bind:this={section} class="pile" class:open aria-label={pile.name}>
   <div class="header-row">
-    <button class="plain header" aria-expanded={open} onclick={onopen}>
+    <button
+      class="plain header"
+      aria-expanded={open}
+      onclick={open ? onclose : onopen}
+    >
       <span class="name">{pile.name}</span>
       <span class="counts">
         {pile.items.length}
@@ -310,6 +319,17 @@
       </Menu>
     {/if}
   </div>
+  <!-- Always this tall, so the rows below don't jump when the bar comes and goes. -->
+  <div class="loading">
+    {#if loading !== undefined}
+      <progress
+        aria-label="Loading {pile.name}"
+        max={loading.total}
+        value={loading.loaded}
+      ></progress>
+      <span class="counts">Loading {loading.loaded} of {loading.total}</span>
+    {/if}
+  </div>
   {#if source !== undefined}
     {#if refreshing}
       <p class="status">Refreshing…</p>
@@ -376,6 +396,7 @@
 
 <style>
   .pile {
+    border-bottom: 1px solid var(--color-border);
     display: flex;
     flex: none;
     flex-direction: column;
@@ -384,6 +405,22 @@
 
   .pile.open {
     flex: 0 1 auto;
+  }
+
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    box-sizing: border-box;
+    height: 1rem;
+    padding-inline: var(--space-2);
+    font-size: var(--font-size-small);
+  }
+
+  .loading progress {
+    flex: 1;
+    min-width: 0;
+    height: 0.5rem;
   }
 
   .header-row {

@@ -6,9 +6,10 @@ import {
   type CatalogMatchResponse,
   type CatalogQuery,
   type Id,
+  type Item,
   type State,
 } from "@sortpile/core";
-import { catalogQueryKey } from "./items.ts";
+import { catalogQueryKey, neededQueryKey } from "./items.ts";
 
 /** Most `POST /api/catalog/match` requests under way at once. */
 export const MAX_PARALLEL_CATALOG_REQUESTS = 1;
@@ -29,6 +30,8 @@ export interface CatalogMatcherDeps {
   ) => Promise<CatalogMatchResponse>;
   /** Keeps the entries found, keyed by `catalogQueryKey`. */
   readonly store: (entries: ReadonlyMap<string, CatalogEntry>) => void;
+  /** Called when the set of waiting queries may have changed: after a pass is queued and after a request settles. */
+  readonly onchange?: () => void;
 }
 
 /**
@@ -89,7 +92,14 @@ export class CatalogMatcher {
     }
     if (known.size > 0) this.#deps.store(known);
     this.#pump();
+    this.#deps.onchange?.();
     return this.#whenIdle();
+  }
+
+  /** Whether the Item's catalog query is queued or in a request now. A failed or answered one isn't waiting. */
+  isWaiting(item: Item): boolean {
+    const key = neededQueryKey(item);
+    return key !== undefined && this.#pending.has(key);
   }
 
   #whenIdle(): Promise<void> {
@@ -104,6 +114,7 @@ export class CatalogMatcher {
       this.#running++;
       void this.#request(batch).finally(() => {
         this.#running--;
+        this.#deps.onchange?.();
         this.#pump();
         if (this.#running === 0 && this.#queue.length === 0) {
           const waiting = this.#idle;

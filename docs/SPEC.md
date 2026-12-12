@@ -163,7 +163,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 ### §7.2 Piles panel
 
 - Each Pile is a row: name, Item count, unplaced count, refresh button, error indicator, and a menu (rename, settings, delete Source).
-- **One Pile is open at a time**. Its Items show as a compact list (small image + title) that you can drag from.
+- While a Pile's Items wait for their catalog entries or previews, its row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
+- **One Pile is open at a time**. Its Items show as a compact list (small image + title) that you can drag from, and clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default.
 - "Add Source" button at the bottom.
 - The panel's own filter and sort controls (§10).

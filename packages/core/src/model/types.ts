@@ -173,11 +173,14 @@ export type Theme = (typeof themes)[number];
 /** Identifies My pile wherever a Pile is named by id (`Settings.openPileId`). Other Piles use their Source's id. */
 export const MY_PILE_ID = "my-pile";
 
+/** Stored as `Settings.openPileId` when the owner closed the open Pile: no Pile is open. (`null` means none chosen: My pile shows.) */
+export const NO_OPEN_PILE_ID = "no-pile";
+
 /** The one Settings record. */
 export interface Settings {
   readonly theme: Theme;
   readonly pilesPanelOpen: boolean;
-  /** A Source id, or `MY_PILE_ID`. */
+  /** A Source id, `MY_PILE_ID`, `NO_OPEN_PILE_ID`, or `null`: none chosen, so My pile is open. */
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;
   readonly boardOrder: readonly Id[];

@@ -319,3 +319,33 @@ test("About shows TMDB's logo and notice", async ({ page }) => {
     "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   );
 });
+
+test("a new Pile shows a progress bar and its count while its answers are held back, and loses them when they come", async ({
+  page,
+}) => {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  // Registered after the mock's, so it answers first: it waits, then hands the request on.
+  await page.route("**/api/catalog/match", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await addFilms(
+    page,
+    "Watchlist",
+    [`${ARRIVAL} | Arrival | 2016`, `${SHAUN} | Shaun of the Dead | 2004`],
+    true,
+  );
+  const bar = panel(page).getByRole("progressbar", {
+    name: "Loading Watchlist",
+  });
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveAttribute("max", "2");
+  await expect(bar).toHaveJSProperty("value", 0);
+  await expect(panel(page).getByText("Loading 0 of 2")).toBeVisible();
+  release();
+  await expect(bar).toHaveCount(0);
+  await expect(panel(page).getByText(/Loading \d+ of/)).toHaveCount(0);
+  // A Pile with nothing to load never shows a bar.
+  await expect(panel(page).getByRole("progressbar")).toHaveCount(0);
+});

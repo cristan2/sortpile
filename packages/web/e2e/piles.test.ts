@@ -282,3 +282,19 @@ test("a Pile's sort survives a reload, and Pile order restores the ranking", asy
   await page.reload();
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
 });
+
+test("clicking the open Pile's header closes it, and a reload keeps it closed; opening another closes the first", async ({
+  page,
+}) => {
+  await expect(header(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(rows(page)).toHaveCount(2);
+  await header(page).click();
+  await expect(header(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(rows(page)).toHaveCount(0);
+  await page.reload();
+  await expect(header(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(rows(page)).toHaveCount(0);
+  await header(page).click();
+  await expect(header(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(rows(page)).toHaveCount(2);
+});
