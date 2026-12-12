@@ -237,11 +237,13 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - **List filter**: a List shows the Cards that pass the Board filter AND its own filter.
 - **Pile filter**: in the Piles panel.
 
+Until V's Pile filter, an open Pile has a text search (§10.1) that isn't saved: it clears when another Pile opens.
+
 Each level shows its active-filter count and a clear control, and the Board has "reset all". Every filter is saved with its Board, List or Pile and survives reloads. Named views come after the prototype.
 
 ### §10.4 Sorting
 
-Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, the user's arrangement of Lists). Any sort is a temporary view of that order and is saved with its Pile, List or Board. **Reset** returns to the Initial order.
+Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, the user's arrangement of Lists). Any sort is a temporary view of that order and is saved with its Pile, List or Board. A Pile's sort is saved in Settings by Pile id (a Source's sort goes when the Source is deleted), and until V it is Title A–Z, Title Z–A, or Pile order (no sort). **Reset** returns to the Initial order.
 
 - A Pile or a List sorts its Items by any field in §10.1, ascending or descending.
 - **Sorting a Board rearranges its Lists**, not the Cards in them: by title, number of Cards, or dominant Type.

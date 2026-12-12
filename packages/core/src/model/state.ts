@@ -38,6 +38,7 @@ export const defaultSettings: Settings = {
   openPileId: null,
   activeBoardId: null,
   boardOrder: [],
+  pileSorts: {},
 };
 
 /** The state of a first run: no data, default Settings. */

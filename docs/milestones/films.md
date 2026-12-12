@@ -26,6 +26,6 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F9 | [Fix - Refreshing from an export no longer looks like adding Sources](../build-log/F9.md) | Web | Agent | F7 | Done |
 | F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | Parked |
 | F11 | [Fix - The site label names where the title's link goes](../build-log/F11.md) | Shared | Agent | F5 | Done |
-| F12 | [Improvement - Search and sort in a Pile](../build-log/F12.md) | Shared | Agent | F5 | In progress (step/F12-search-and-sort-in) |
+| F12 | [Improvement - Search and sort in a Pile](../build-log/F12.md) | Shared | Agent | F5 | Done |
 | F13 | [Fix - Source settings save and apply to all Items](../build-log/F13.md) | Web | Agent | F5 | Ready |
 | F14 | [Improvement - Pile loading progress, dividers, and closing the open Pile](../build-log/F14.md) | Web | Agent | F12 | Ready |

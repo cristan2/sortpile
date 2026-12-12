@@ -547,6 +547,25 @@ describe("deleteSource", () => {
     expect(result.state.lists[list]!.cardIds).toHaveLength(1);
   });
 
+  it("drops the Source's Pile sort, and undoing brings it back", () => {
+    const { state, sourceId } = placedFixture();
+    const sort = { field: "title", direction: "desc" } as const;
+    const before = state();
+    const sorted = {
+      ...before,
+      settings: { ...before.settings, pileSorts: { [sourceId]: sort } },
+    };
+    const result = run(sorted, {
+      kind: "deleteSource",
+      sourceId,
+      keepCards: true,
+    });
+    expect(result.state.settings.pileSorts).toEqual({});
+    expect(run(result.state, result.inverse).state.settings.pileSorts).toEqual({
+      [sourceId]: sort,
+    });
+  });
+
   it("with Delete Cards, deletes its Items and their Cards", () => {
     const { state, sourceId, list } = placedFixture();
     const result = run(state(), {

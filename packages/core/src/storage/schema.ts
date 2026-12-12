@@ -42,10 +42,20 @@ const dropMetadataProvider: Migration = {
   }),
 };
 
+/** Version 3 (F12): Settings gain `pileSorts`, empty, so every Pile is in its Initial order. */
+const addPileSorts: Migration = {
+  from: 2,
+  to: 3,
+  migrate: (data) => ({
+    ...data,
+    settings: { pileSorts: {}, ...data.settings },
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 2,
-  migrations: [dropMetadataProvider],
+  version: 3,
+  migrations: [dropMetadataProvider, addPileSorts],
 };
 
 /** The data was written by a newer version of sortpile, so this one must not touch it. */
