@@ -181,12 +181,9 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
     name: "steam",
     maxBatch: options.batchSize ?? STEAM_BATCH_SIZE,
     handles: (key) => STEAM_KEY.test(key),
-    // A country the Store country table leaves out pays the standard USD prices, the fallback's
-    // (core's `storeCountryOf`), so it is asked as that one and shares its cache entries.
-    countryFor: (requested) =>
-      storeCountryOf(requested ?? STEAM_COUNTRY_CODE).code,
+    countryFor: (requested) => steamCountryOf(requested).code,
     async fetchMany(keys, requested) {
-      const country = storeCountryOf(requested ?? STEAM_COUNTRY_CODE);
+      const country = steamCountryOf(requested);
       const results = new Map<string, FetchedPreview | Error>();
       const appids = keys.flatMap((key) => {
         const appid = appidOf(key);
@@ -281,6 +278,15 @@ function previewOf(
     fetchedAt,
     providerTags,
   };
+}
+
+/**
+ * The Store country GetItems is asked for: the request's, or `STEAM_COUNTRY_CODE` when it sent none. A
+ * country the Store country table leaves out pays the standard USD prices, the fallback's (core's
+ * `storeCountryOf`), so it is asked as that one and shares its cache entries.
+ */
+function steamCountryOf(requested: string | undefined): StoreCountry {
+  return storeCountryOf(requested ?? STEAM_COUNTRY_CODE);
 }
 
 /**
