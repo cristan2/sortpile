@@ -82,10 +82,20 @@ function mapRecords(
   );
 }
 
+/** Version 5 (I5, §5.5.1): Settings gain `typeMappings`, empty. */
+const addTypeMappings: Migration = {
+  from: 4,
+  to: 5,
+  migrate: (data) => ({
+    ...data,
+    settings: { typeMappings: {}, ...data.settings },
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 4,
-  migrations: [dropMetadataProvider, addPileSorts, addPrices],
+  version: 5,
+  migrations: [dropMetadataProvider, addPileSorts, addPrices, addTypeMappings],
 };
 
 /** The data was written by a newer version of sortpile, so this one must not touch it. */

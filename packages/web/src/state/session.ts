@@ -13,6 +13,7 @@ import {
   type Context,
   type FetchedPreview,
   type Id,
+  type ItemType,
   type Item,
   type Operation,
   type Settings,
@@ -299,6 +300,29 @@ export class Session {
     );
     this.#setSettings({
       pileSorts: sort === null ? rest : { ...rest, [pileId]: sort },
+    });
+  }
+
+  /**
+   * The owner's answer to a "Type?" chip (§5.5.1): the Item takes `type`, as does every other Item with no
+   * Type whose page gave the same JSON-LD type, in one undoable step. The pair is remembered in
+   * `typeMappings`, a setting, so it is not undone.
+   */
+  assignPageType(itemId: Id, type: ItemType): void {
+    const state = this.#history.state;
+    const pageType = state.items[itemId]?.pageType;
+    if (pageType === undefined) return;
+    const operations: Operation[] = Object.values(state.items)
+      .filter(
+        (item) =>
+          item.type === undefined &&
+          item.pageType === pageType &&
+          item.targetUrl !== undefined,
+      )
+      .map((item) => ({ kind: "editItem", itemId: item.id, type }));
+    if (operations.length > 0) this.do({ kind: "batch", operations });
+    this.#setSettings({
+      typeMappings: { ...state.settings.typeMappings, [pageType]: type },
     });
   }
 

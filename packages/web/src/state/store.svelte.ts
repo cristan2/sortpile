@@ -2,6 +2,7 @@ import type {
   ApplyResult,
   Context,
   Id,
+  ItemType,
   Operation,
   State,
   Storage,
@@ -230,6 +231,11 @@ export class AppStore {
 
   setPileSort(pileId: Id, sort: Sort): void {
     this.#session.setPileSort(pileId, sort);
+  }
+
+  /** Types the Item a "Type?" chip is on, and its kin, and remembers the mapping (§5.5.1). */
+  assignPageType(itemId: Id, type: ItemType): void {
+    this.#session.assignPageType(itemId, type);
   }
 
   setTheme(theme: Theme): void {

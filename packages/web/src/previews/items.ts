@@ -2,10 +2,12 @@ import {
   metadataUrl,
   normalizeUrl,
   PRICE_MAX_AGE_MS,
+  typeOfPage,
   type ApplyResult,
   type FetchedPreview,
   type Id,
   type Item,
+  type ItemType,
   type Preview,
   type State,
 } from "@sortpile/core";
@@ -76,12 +78,29 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
     .map(([id]) => id);
 }
 
-/** The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). */
-export function withFetchedPreview(item: Item, fetched: FetchedPreview): Item {
-  // `pageType` is for mapping an Item type (I5); it is not part of the stored preview.
+/**
+ * The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). An Item with no Type
+ * takes the Type its page's JSON-LD type gives, through core's table and then `mappings` (§5.5.1); a Type
+ * already set is never changed. A page type in neither stays on the Item as `pageType`, for the "Type?"
+ * chip.
+ */
+export function withFetchedPreview(
+  item: Item,
+  fetched: FetchedPreview,
+  mappings: Readonly<Record<string, ItemType>> = {},
+): Item {
   const { providerTags = [], pageType, ...preview } = fetched;
-  void pageType;
-  return { ...item, preview: preview satisfies Preview, providerTags };
+  const { pageType: _old, ...rest } = item;
+  void _old;
+  const stored = { ...rest, preview: preview satisfies Preview, providerTags };
+  if (
+    item.type !== undefined ||
+    pageType === undefined ||
+    item.text !== undefined
+  )
+    return stored;
+  const type = typeOfPage(pageType, mappings);
+  return type === undefined ? { ...stored, pageType } : { ...stored, type };
 }
 
 /**
@@ -102,7 +121,11 @@ export function itemsWithPreviews(
       item.preview.fetchedAt > fetched.fetchedAt
     )
       continue;
-    changed[item.id] = withFetchedPreview(item, fetched);
+    changed[item.id] = withFetchedPreview(
+      item,
+      fetched,
+      state.settings.typeMappings,
+    );
   }
   return changed;
 }

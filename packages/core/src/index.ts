@@ -8,6 +8,7 @@ export * from "./model/item.ts";
 export * from "./model/catalog.ts";
 export * from "./model/countries.ts";
 export * from "./model/price.ts";
+export * from "./model/page-type.ts";
 export { textMatcher } from "./filter/text.ts";
 export { sortItems } from "./filter/sort.ts";
 export * from "./ops/operation.ts";

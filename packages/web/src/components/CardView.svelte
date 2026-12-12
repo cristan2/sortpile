@@ -17,6 +17,7 @@
   import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
+  import TypeChip from "./TypeChip.svelte";
 
   /**
    * The Card face of §7.3: the badge, the image, the title over the site and rating line, and the Price on
@@ -134,6 +135,7 @@
           no preview
         </button>
       {/if}
+      <TypeChip {item} />
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>
         <!-- Apart from the icon, so that the compact face still reads it out. -->

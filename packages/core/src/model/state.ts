@@ -39,6 +39,7 @@ export const defaultSettings: Settings = {
   activeBoardId: null,
   boardOrder: [],
   pileSorts: {},
+  typeMappings: {},
 };
 
 /** The state of a first run: no data, default Settings. */
