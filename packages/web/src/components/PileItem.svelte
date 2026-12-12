@@ -11,6 +11,7 @@
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
   import PriceView from "./PriceView.svelte";
+  import TypeChip from "./TypeChip.svelte";
 
   /**
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
@@ -97,6 +98,7 @@
       ⚠
     </span>
   {/if}
+  <TypeChip {item} />
   {#if price !== undefined}
     <PriceView {price} row />
   {/if}

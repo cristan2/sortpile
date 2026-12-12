@@ -117,3 +117,16 @@ describe("migrate", () => {
     expect(() => migrate(emptyState(), 0, schema)).toThrow("No migration");
   });
 });
+
+describe("the migration to version 5", () => {
+  it("gives Settings empty typeMappings, and keeps existing ones", () => {
+    const data = { ...emptyState(), settings: {} } as StoredData;
+    expect(migrate(data, 4, currentSchema).settings).toEqual({
+      typeMappings: {},
+    });
+    const kept = { ...emptyState(), settings: { typeMappings: { A: "game" } } };
+    expect(migrate(kept as StoredData, 4, currentSchema).settings).toEqual({
+      typeMappings: { A: "game" },
+    });
+  });
+});

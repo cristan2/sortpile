@@ -131,6 +131,11 @@ interface ItemFields extends Entity {
   /** The Metadata URL when `metadataMode` is `custom`. */
   readonly customMetadataUrl?: string;
   readonly type?: ItemType;
+  /**
+   * The JSON-LD type of its page, kept while the Item has no Type and the type is in neither core's table
+   * nor `Settings.typeMappings`: it shows the "Type?" chip (§5.5.1).
+   */
+  readonly pageType?: string;
   readonly preview?: Preview;
   readonly manualPreview?: ManualPreview;
   /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
@@ -214,4 +219,6 @@ export interface Settings {
    * browser's locale, which core can't read.
    */
   readonly storeCountry?: string;
+  /** The owner's own JSON-LD type → Type pairs (§5.5.1), added to core's table. Empty by default. */
+  readonly typeMappings: Readonly<Record<string, ItemType>>;
 }

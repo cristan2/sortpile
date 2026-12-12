@@ -201,6 +201,7 @@ const itemFields = object<Item>({
   catalogQuery: optional(
     object<TitleYearQuery>({ title: string, year: number }),
   ),
+  pageType: optional(string),
   providerTags: array(string),
   userTags: array(string),
   origins: array(
@@ -271,6 +272,12 @@ const state = object<State>({
         pileSort(sort, `${path}.${id}`);
     },
     storeCountry: optional(is(isCountryCode)),
+    typeMappings: (value, path) => {
+      if (!isObject(value)) fail(path);
+      const itemType = oneOf(...itemTypes);
+      for (const [pageType, type] of Object.entries(value))
+        itemType(type, `${path}.${pageType}`);
+    },
   }),
 });
 
