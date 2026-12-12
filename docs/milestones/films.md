@@ -25,4 +25,4 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F8 | [Owner trial with films](../build-log/F8.md) | Human | Human | F5, F7 | Ready |
 | F9 | [Fix - Refreshing from an export no longer looks like adding Sources](../build-log/F9.md) | Web | Agent | F7 | Done |
 | F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | Parked |
-| F11 | [Fix - The site label names where the title's link goes](../build-log/F11.md) | Shared | Agent | F5 | In progress (step/F11-site-label) |
+| F11 | [Fix - The site label names where the title's link goes](../build-log/F11.md) | Shared | Agent | F5 | Done |

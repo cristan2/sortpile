@@ -8,7 +8,7 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
 2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data.
-3. **Non-commercial** (ADR 0001). TMDB attribution is shown wherever TMDB data appears and in the About panel.
+3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
 6. **Desktop first.** Mouse and keyboard. Touch works through pointer events but isn't polished. No phone layout in the prototype.
@@ -170,7 +170,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.3 Card face
 
-- **Normal**: a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps), title (the override if set), a small site label, rating if any, a `#N` Rank-on-list badge, a note icon when there is a note. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
+- **Normal**: a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps), title (the override if set), a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), rating if any, a `#N` Rank-on-list badge, a note icon when there is a note. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
 - **Compact** (per Board): title only, one line, with the badge.
 
 ### §7.4 Adding by hand

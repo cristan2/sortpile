@@ -1,5 +1,5 @@
 // The TMDB provider: film previews and Provider tags from `GET /3/movie/{id}` (SPEC §5.3, §12.4, §12.6).
-import type { FetchedPreview } from "@sortpile/core";
+import { SITE_NAMES, type FetchedPreview } from "@sortpile/core";
 import { UncachedError } from "../../cache.ts";
 import type { Env } from "../../env.ts";
 import type { Provider } from "../provider.ts";
@@ -125,7 +125,7 @@ function previewOf(
   );
   return {
     title,
-    site: "TMDB",
+    site: SITE_NAMES.tmdb,
     ...(imageUrl === undefined ? {} : { imageUrl }),
     ...(rated
       ? { rating: Math.round((movie.vote_average ?? 0) * RATING_SCALE) }

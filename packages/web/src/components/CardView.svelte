@@ -47,7 +47,7 @@
    * The site label and the rating, as one run of text: a span apiece cost the performance budget (§14.1)
    * about 8 ms on the 1,000-Card Board.
    */
-  const facts = $derived(previewFacts(preview));
+  const facts = $derived(previewFacts(item, preview));
   // Checked again here so that no other scheme can ever become a link.
   const href = $derived(
     item.targetUrl !== undefined && isUrl(item.targetUrl)
