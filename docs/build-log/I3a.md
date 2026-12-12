@@ -22,10 +22,10 @@
   9. Add a formatter that shows a Price in major units with its currency, in a given locale: `35,99 €`, and "Free" for 0. It uses `Intl.NumberFormat`, which core may use (it isn't browser-only).
   10. Test the migration, the Backup round trip, `shownPrice` (Manual price, fetched, no Pile including prices, My pile) and the operations' undo.
 - **Done when:**
-  - [ ] An older Backup restores with the new fields set as in Do 2.
-  - [ ] `shownPrice` follows §5.7.4 and §5.7.5.
-  - [ ] The new operations undo and redo.
-  - [ ] `npm run check` passes.
+  - [x] An older Backup restores with the new fields set as in Do 2.
+  - [x] `shownPrice` follows §5.7.4 and §5.7.5.
+  - [x] The new operations undo and redo.
+  - [x] `npm run check` passes.
 - **Notes:**
   - A Manual price always shows, even where no Pile the Item is in includes prices: the gate of §5.7.5 applies to fetched Prices, since the owner typed this one. The fetched Price beside it follows the gate.
   - "Include prices" stays on the Source and is read as Prices show, so `applyImportOptions` gives Items nothing for it. `addSource` and `setSourceOptions` refuse it on for the Letterboxd kinds; every other kind offers it, off by default except the Steam wishlist.
