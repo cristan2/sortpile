@@ -169,6 +169,10 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   await placeOnNext(page, "Arrival");
   const card = page.locator(".cards > .card");
   await expect(card.locator(".facts")).toHaveText("Letterboxd · ★ 76");
+  await expect(card.locator(".image")).toHaveAttribute(
+    "style",
+    new RegExp(POSTER.replaceAll(/[./]/g, "\\$&")),
+  );
   await expect(card.getByRole("link", { name: "Arrival" })).toHaveAttribute(
     "href",
     ARRIVAL,

@@ -152,6 +152,19 @@ describe("itemSite", () => {
     ).toBe("Letterboxd");
   });
 
+  it("never names the catalog's site when the Target URL has no site of its own", () => {
+    expect(
+      itemSite(
+        item({
+          targetUrl: "ftp://example.com/arrival",
+          metadataMode: "catalog",
+          catalogEntry: { catalog: "tmdb", id: "329865", url: tmdb },
+          preview: tmdbPreview,
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it("names each known site of §5.2 by its one name", () => {
     const sites: [string, string][] = [
       ["https://store.steampowered.com/app/620/Portal_2/", "Steam"],

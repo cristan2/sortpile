@@ -10,11 +10,11 @@ export const SITE_NAMES = {
   igdb: "IGDB",
 } as const;
 
-export type KnownSite = keyof typeof SITE_NAMES;
+type KnownSite = keyof typeof SITE_NAMES;
 
 /**
- * The hosts of the services with keys in §5.2, as `siteOfHost` gives them. By host rather than by key, so
- * a service's other pages, and IGDB's, whose URLs carry no id to key, read the same.
+ * The hosts of the services with keys in §5.2, as `siteOfHost` gives them. Matched by host rather than by
+ * key, so a service's pages that have no key (a Letterboxd profile, any IGDB page) still read its name.
  */
 const SERVICE_HOSTS: Readonly<Record<string, KnownSite>> = {
   "store.steampowered.com": "steam",
