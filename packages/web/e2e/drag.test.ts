@@ -148,7 +148,7 @@ test("a drag re-renders no List until the drop", async ({ page }) => {
 });
 
 test("a click and a double-click on a Card still work", async ({ page }) => {
-  await card(page, "Bravo").locator(".details").dblclick();
+  await card(page, "Bravo").locator(".title").dblclick();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 

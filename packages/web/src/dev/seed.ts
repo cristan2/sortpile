@@ -26,6 +26,9 @@ const NOTE_EVERY = 5;
 /** Every URL Item has a preview (T8); every Nth one has no image in it, and every Nth one no rating. */
 const NO_IMAGE_EVERY = 4;
 const NO_RATING_EVERY = 3;
+/** Every Nth URL Item has no Price (§5.7), and every Nth one with a Price has a discount. */
+const NO_PRICE_EVERY = 2;
+const DISCOUNT_EVERY = 5;
 /** A small image that needs no network, so the timed tests measure the Board and not the downloads. */
 const SEED_IMAGE_URL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAJCAIAAAC0SDtlAAAAFElEQVR4nGOIrl9GEmIY1TAoNAAA7mDYAWRh42gAAAAASUVORK5CYII=";
@@ -79,6 +82,18 @@ export function seedState(previewsFetchedAt?: number): State {
         site: "example.com",
         ...(n % NO_IMAGE_EVERY === 0 ? {} : { imageUrl: SEED_IMAGE_URL }),
         ...(n % NO_RATING_EVERY === 0 ? {} : { rating: n % 101 }),
+        ...(n % NO_PRICE_EVERY === 0
+          ? {}
+          : {
+              price: {
+                amount: (n % 60) * 100 + 99,
+                currency: "EUR",
+                ...(n % DISCOUNT_EVERY === 0
+                  ? { originalAmount: (n % 60) * 200 + 99 }
+                  : {}),
+                fetchedAt,
+              },
+            }),
         fetchedAt,
       };
       return [item.id, { ...item, preview }];

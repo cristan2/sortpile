@@ -22,6 +22,7 @@
   --color-border: light-dark(#c8c8c8, #444444);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
+  --color-success: light-dark(#1b6e2e, #8fd19e);
   --color-error-bg: light-dark(#fce8e6, #4a1c1a);
   --color-backdrop: light-dark(#00000066, #000000a6);
   --color-focus: light-dark(#0b57d0, #8ab4f8);

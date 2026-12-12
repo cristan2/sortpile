@@ -229,6 +229,26 @@ export class AppStore {
     this.#session.setTheme(theme);
   }
 
+  setStoreCountry(code: string): void {
+    this.#session.setStoreCountry(code);
+  }
+
+  /** Fills a missing Store country from the browser's locales (§5.7.3). */
+  fillStoreCountry(locales: readonly string[]): void {
+    this.#session.fillStoreCountry(locales);
+  }
+
+  /**
+   * Whether the active Board shows prices (§5.7.7): its Show/Hide prices toggle, which the Piles panel
+   * follows too. With no Board open, prices show.
+   */
+  get showPrices(): boolean {
+    const { activeBoardId } = this.state.settings;
+    return activeBoardId === null
+      ? true
+      : (this.state.boards[activeBoardId]?.showPrices ?? true);
+  }
+
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries and previews its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);

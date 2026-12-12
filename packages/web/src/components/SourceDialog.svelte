@@ -1,8 +1,10 @@
 <script lang="ts">
   import {
+    defaultIncludePrices,
     itemsInOtherPiles,
     itemTypes,
     MAX_NAME_LENGTH,
+    offersIncludePrices,
     type Id,
     type ItemType,
     type Operation,
@@ -53,6 +55,8 @@
   /** The import options (§5.5.3). */
   let type: ItemType | "mixed" = $state("mixed");
   let useSharedMetadata = $state(false);
+  /** "Include prices" (§5.7.5), for the kinds that offer it. */
+  let includePrices = $state(false);
   let problem = $state("");
   let busy = $state(false);
   /** The Letterboxd export picked, and the paths of its files ticked. */
@@ -68,6 +72,12 @@
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
   );
+  /** Whether the kind offers "Include prices": the Letterboxd kinds don't (§5.7.5). */
+  const pricesOffered = $derived(
+    kind !== undefined && offersIncludePrices(kind),
+  );
+  /** "Include prices" as the operations take it: left out where it isn't offered. */
+  const pricesOption = $derived(pricesOffered ? { includePrices } : {});
   /** Whether the dialog adds Sources from an uploaded file rather than from fields. */
   const uploading = $derived(editing === null && adapter?.upload === true);
   /** The export's files that aren't Sources yet. */
@@ -97,6 +107,7 @@
     autoRefresh = source.autoRefresh;
     type = source.type;
     useSharedMetadata = source.useSharedMetadata;
+    includePrices = source.includePrices;
     inOtherPiles = itemsInOtherPiles(store.state, source.id);
     open();
   }
@@ -127,6 +138,7 @@
     nameTyped = false;
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
+    includePrices = next !== undefined && defaultIncludePrices(next);
     letterboxd = null;
     alreadyRefreshed = false;
     ticked = new Set();
@@ -258,6 +270,7 @@
                 config: { ...next.config },
                 type,
                 useSharedMetadata,
+                ...pricesOption,
                 autoRefresh,
               },
             },
@@ -279,6 +292,7 @@
           config: { ...next.config },
           type,
           useSharedMetadata,
+          ...pricesOption,
           autoRefresh,
         },
         rows,
@@ -415,12 +429,19 @@
       <input type="checkbox" bind:checked={useSharedMetadata} disabled={busy} />
       Use shared metadata (TMDB for films)
     </label>
+    {#if pricesOffered}
+      <label class="check">
+        <input type="checkbox" bind:checked={includePrices} disabled={busy} />
+        Include prices
+      </label>
+    {/if}
     {#if editing !== null}
       <p class="hint">
         Save keeps the Items already in this Pile as they are: Type and shared
         metadata apply to Items added from now on. “Save and apply to all Items”
         also gives every Item of this Pile this Type and metadata choice,
         replacing choices made in an Item's editor.
+        {#if pricesOffered}“Include prices” takes effect at once.{/if}
         {#if inOtherPiles > 0}
           {inOtherPiles}
           {inOtherPiles === 1 ? "of its Items is" : "of its Items are"} also in another

@@ -1,9 +1,12 @@
 import {
   changesOf,
+  FALLBACK_STORE_COUNTRY_CODE,
   History,
   metadataUrl,
   NO_OPEN_PILE_ID,
   OperationError,
+  storeCountryOf,
+  storeCountryOfLocale,
   type ApplyResult,
   type CatalogEntry,
   type Changes,
@@ -301,6 +304,23 @@ export class Session {
 
   setTheme(theme: Theme): void {
     this.#setSettings({ theme });
+  }
+
+  /** Sets the Store country (§5.7.3), a code of core's table. A setting, so not undone. */
+  setStoreCountry(storeCountry: string): void {
+    this.#setSettings({ storeCountry: storeCountryOf(storeCountry).code });
+  }
+
+  /**
+   * Fills a missing Store country from the browser's locales, the first the table knows, or the fallback
+   * country when none is (§5.7.3, I3a). A Store country already set stays.
+   */
+  fillStoreCountry(locales: readonly string[]): void {
+    if (this.#history.state.settings.storeCountry !== undefined) return;
+    const found = locales
+      .map((locale) => storeCountryOfLocale(locale))
+      .find((code) => code !== undefined);
+    this.setStoreCountry(found ?? FALLBACK_STORE_COUNTRY_CODE);
   }
 
   /**

@@ -195,6 +195,28 @@ describe("the Piles panel's settings", () => {
   });
 });
 
+describe("the Store country", () => {
+  it("is filled from the first locale the table knows, and stored", async () => {
+    const { session, reload } = await setup();
+    session.fillStoreCountry(["xx", "ro-RO", "de-DE"]);
+    expect(session.canUndo).toBe(false);
+    expect((await reload()).settings.storeCountry).toBe("RO");
+  });
+
+  it("falls back to the United States when no locale is known", async () => {
+    const { session } = await setup();
+    session.fillStoreCountry([]);
+    expect(session.state.settings.storeCountry).toBe("US");
+  });
+
+  it("is not filled again once set", async () => {
+    const { session } = await setup();
+    session.setStoreCountry("GB");
+    session.fillStoreCountry(["de-DE"]);
+    expect(session.state.settings.storeCountry).toBe("GB");
+  });
+});
+
 describe("Session refresh", () => {
   async function withSource() {
     const env = await setup();
