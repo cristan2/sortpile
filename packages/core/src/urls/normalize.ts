@@ -63,7 +63,7 @@ export function urlOfGenericKey(
     : undefined;
 }
 
-/** Starts every key of a GOG game known only by its slug (�5.2). */
+/** Starts every key of a GOG game known only by its slug (§5.2). */
 const GOG_SLUG_KEY_PREFIX = "gog:slug:";
 /** Where a GOG game page lives; the language is fixed, as the key keeps none. */
 const GOG_GAME_PAGE = "https://www.gog.com/en/game/";
