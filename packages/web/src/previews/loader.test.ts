@@ -171,6 +171,44 @@ describe("PreviewLoader", () => {
     expect([...stored.keys()]).toEqual([url(2), url(3)]);
   });
 
+  it("after the Store country changes, asks again for a Steam game with no Price or no country, not a generic page", async () => {
+    const steam = (n: number) => `https://store.steampowered.com/app/${n}/`;
+    let state = stateWith([steam(10), steam(20), steam(30), url(4), steam(50)]);
+    const [noPrice, noCountry, same, generic, other] = Object.values(
+      state.items,
+    );
+    const price = {
+      amount: 999,
+      currency: "EUR",
+      fetchedAt: NOW,
+      country: COUNTRY,
+    };
+    state = {
+      ...state,
+      items: {
+        // Answered for another country, with no Price.
+        [noPrice!.id]: {
+          ...noPrice!,
+          preview: { ...preview("A"), country: "US" },
+        },
+        // Fetched before the country was kept, and had no Price.
+        [noCountry!.id]: { ...noCountry!, preview: preview("B") },
+        [same!.id]: {
+          ...same!,
+          preview: { ...preview("C"), country: COUNTRY },
+        },
+        [generic!.id]: { ...generic!, preview: preview("D") },
+        [other!.id]: {
+          ...other!,
+          preview: { ...preview("E"), price, country: "US" },
+        },
+      },
+    };
+    const { loader, requests } = setup(state);
+    await loader.load();
+    expect(requests).toEqual([[steam(10), steam(20), steam(50)]]);
+  });
+
   it("asks only for the given Items, and only once for a URL several Items share", async () => {
     const state = stateWith([url(1), url(2), url(3)]);
     const [first, , third] = Object.keys(state.items);

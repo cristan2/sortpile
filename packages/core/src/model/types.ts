@@ -97,6 +97,11 @@ export interface Preview {
   readonly releaseDate?: string;
   readonly description?: string;
   readonly price?: Price;
+  /**
+   * The Store country a provider that prices by country (Steam) answered for, with or without a Price
+   * (§5.7.3). Missing for other providers and for previews fetched before it was kept.
+   */
+  readonly country?: string;
   readonly fetchedAt: Timestamp;
 }
 

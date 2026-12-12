@@ -24,7 +24,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam) answered for, with or without a Price.
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
@@ -150,7 +150,7 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and defaulting from the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam now). Only the two-letter code reaches the server (ADR 0002).
 4. A **Manual price**, typed in the Item editor (amount and currency), wins over the fetched one. The editor offers "clear manual price".
 5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. My pile always includes prices. An Item's fetched Price shows when any Pile it is in includes prices. That rule covers fetched Prices only: a Manual price always shows, though the Board's Show/Hide prices toggle (7) still hides it.
-6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it."
+6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Steam game is fetched again, with or without a Price.
 7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
 
 ## §6 Source kinds

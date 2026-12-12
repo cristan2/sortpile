@@ -22,7 +22,20 @@
   >
     {#if price.manual}
       <span class="icon" role="img" aria-label="Your price" title="Your price">
-        ✏︎
+        <svg
+          class="pencil"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M11.5 1.5l3 3-9 9-4 1 1-4z M10.3 2.7l3 3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linejoin="round"
+          />
+        </svg>
       </span>
     {/if}
     {#if price.stale !== undefined}
@@ -58,6 +71,12 @@
 
   .icon {
     margin-inline-end: var(--space-1);
+  }
+
+  .pencil {
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
   }
 
   .stale,

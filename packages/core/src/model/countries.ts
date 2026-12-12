@@ -151,6 +151,11 @@ export function isCountryCode(value: unknown): value is string {
   return typeof value === "string" && /^[A-Z]{2}$/.test(value);
 }
 
+/** The name of the Store country with this code, or undefined when the table lacks it. */
+export function storeCountryName(code: string): string | undefined {
+  return byCode.get(code)?.name;
+}
+
 /**
  * The Store country with this code, or the United States for an unknown or missing one: a country the
  * table leaves out pays the standard USD prices, as the United States does.
