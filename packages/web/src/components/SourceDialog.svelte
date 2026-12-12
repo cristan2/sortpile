@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    itemsInOtherPiles,
     itemTypes,
     MAX_NAME_LENGTH,
     type Id,
@@ -29,7 +30,8 @@
   /**
    * The Add Source dialog (§4.1), also the settings of an existing Source (§7.2): kind, name, the
    * kind's fields, the import options (§5.5.3) and automatic refresh. Changing the import options in
-   * the settings changes only Items added later. Adding fetches first, and only a fetch that works adds the
+   * the settings changes only Items added later, unless "Save and apply to all Items" is chosen: then one
+   * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile's refresh button does.
    *
    * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
@@ -58,6 +60,10 @@
   let ticked: ReadonlySet<string> = $state.raw(new Set());
   /** Whether `letterboxd` is an export that already refreshed the Piles, uploaded to one of them. */
   let alreadyRefreshed = $state(false);
+  /** Set by "Save and apply to all Items", so that the submit also applies the import options. */
+  let applyToAll = false;
+  /** How many Items of the edited Source's Pile are also in other Piles. */
+  let inOtherPiles = $state(0);
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
@@ -91,6 +97,7 @@
     autoRefresh = source.autoRefresh;
     type = source.type;
     useSharedMetadata = source.useSharedMetadata;
+    inOtherPiles = itemsInOtherPiles(store.state, source.id);
     open();
   }
 
@@ -110,6 +117,7 @@
   function open(): void {
     problem = "";
     busy = false;
+    applyToAll = false;
     dialog.showModal();
   }
 
@@ -216,6 +224,8 @@
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    const apply = applyToAll;
+    applyToAll = false;
     if (uploading) {
       if (letterboxd !== null) {
         try {
@@ -251,6 +261,9 @@
                 autoRefresh,
               },
             },
+            ...(apply
+              ? [{ kind: "applyImportOptions" as const, sourceId }]
+              : []),
           ],
         });
         if (done !== undefined) dialog.close();
@@ -404,7 +417,15 @@
     </label>
     {#if editing !== null}
       <p class="hint">
-        Type and shared metadata apply to Items added from now on.
+        Save keeps the Items already in this Pile as they are: Type and shared
+        metadata apply to Items added from now on. “Save and apply to all Items”
+        also gives every Item of this Pile this Type and metadata choice,
+        replacing choices made in an Item's editor.
+        {#if inOtherPiles > 0}
+          {inOtherPiles}
+          {inOtherPiles === 1 ? "of its Items is" : "of its Items are"} also in another
+          Pile, and change there too.
+        {/if}
       </p>
     {/if}
     <!-- The duplicate option (§5.6) comes here in milestone G. -->
@@ -421,6 +442,19 @@
       <button type="button" disabled={busy} onclick={() => dialog.close()}>
         Cancel
       </button>
+      {#if editing !== null}
+        <!-- Not a submit button: Enter in a field must submit with Save, the form's default button. -->
+        <button
+          type="button"
+          disabled={busy || adapter === undefined}
+          onclick={(e) => {
+            applyToAll = true;
+            e.currentTarget.form?.requestSubmit();
+          }}
+        >
+          Save and apply to all Items
+        </button>
+      {/if}
       <button
         type="submit"
         disabled={busy ||

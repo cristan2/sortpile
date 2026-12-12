@@ -4,7 +4,6 @@
   import { getStore } from "../state/store.svelte.ts";
   import { piles, placedItemIds } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
-  import ApplyOptionsDialog from "./ApplyOptionsDialog.svelte";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import PileView from "./PileView.svelte";
   import SourceDialog from "./SourceDialog.svelte";
@@ -34,7 +33,6 @@
   const hasSources = $derived(all.length > 1);
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
-  let applyDialog: ApplyOptionsDialog;
 </script>
 
 <aside
@@ -77,7 +75,6 @@
         onopen={() => store.openPile(pile.id)}
         onclose={() => store.closePile()}
         onsettings={(source) => sourceDialog.edit(source)}
-        onapplyoptions={(source) => applyDialog.show(source)}
         ondeletesource={(source) => deleteDialog.show(source)}
         onexport={(exp) => sourceDialog.addFromExport(exp)}
       />
@@ -101,7 +98,6 @@
 </aside>
 <SourceDialog bind:this={sourceDialog} />
 <DeleteSourceDialog bind:this={deleteDialog} />
-<ApplyOptionsDialog bind:this={applyDialog} />
 
 <style>
   .piles {

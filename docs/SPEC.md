@@ -119,7 +119,7 @@ Every provider returns the same `Preview` shape plus `providerTags`, which the w
 
    The Catalog is the one for the Item's Type. A choice of metadata provider comes back only if a Type gets a second one.
 
-   Each Item can override these in its editor, and the Pile header menu has "apply to all Items of this Pile".
+   Each Item can override these in its editor, and the Source settings dialog has "Save and apply to all Items", which saves the options and gives them to every Item of the Pile in one undoable step. Save alone changes only Items added later.
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
    - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG);
    - IMDb tt-id → TMDB `/find`;
