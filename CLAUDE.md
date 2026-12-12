@@ -16,13 +16,16 @@ Read these in parts, as the work needs them, not whole:
 
 Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 
-- Find a Ready step with `npm run step -- ready`, and claim it on `main` with `npm run step -- claim <ID>`.
+- Find a Ready step with `npm run step -- ready`, and claim it with `npm run step -- claim <ID>`. From a worktree it commits the claim on `origin/main` and pushes it, so `main` needn't be checked out there.
 - Work on its branch, `step/<ID>-<slug>`.
 - Finish with the done checklist, which ends with `npm run step -- done <ID>` and an open pull request.
 - Never merge your own branch. Don't start a step that isn't Ready.
 - Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its milestone's table.
 - One step per session: stop when its pull request is open.
 - Right after opening a step's pull request, start the review yourself: a fresh session, on a model at least as strong, that runs `/code-review` against `main` and pushes its fixes to the pull request's branch. Don't wait to be asked, unless a decision is still the owner's to make; then ask first.
+  - Start it in the step's own worktree (`use_worktree: false`): it is already on the branch and installed, so the review needs no new install and pushes straight to the branch.
+  - Size the review to the change. For a small one (a Fix step, or a diff of a few files), tell it to review both axes itself in one pass, without sub-agents. Keep the two parallel sub-agents for larger steps.
+  - Tell it to run `npm run check` and `npm run e2e` once, before it pushes, and only if it changed code.
 
 ## Rules that are easy to break
 
@@ -47,7 +50,7 @@ npm run check          # typecheck + lint + tests: must pass before asking for a
 npm run e2e            # Playwright tests of the web app (uses Edge; not part of check)
 npm run dev            # the web app on Vite (T1 adds the server)
 npm run format         # prettier --write
-npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one on main, mark one Done
+npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done
 ```
 
 ## Environment

@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["build-plan.ts", "build-plan.test.ts", "step.ts"]
+  "include": ["build-plan.ts", "build-plan.test.ts", "step.ts", "install.ts"]
 }

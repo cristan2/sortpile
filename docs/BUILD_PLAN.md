@@ -45,7 +45,7 @@ A milestone is **done** when every step in it is Done, **ready** when at least o
 **Picking up a step:**
 
 1. `npm run step -- ready` lists the Ready steps. Pick one whose owner fits you (Agent or Human).
-2. On a clean, up-to-date `main`, run `npm run step -- claim <ID>`. It sets the step to `In progress (step/<ID>-<slug>)`, commits that change alone, and creates and switches to the branch. Pass `--slug <slug>` when the one it makes from the title is poor.
+2. With a clean working tree, run `npm run step -- claim <ID>`. It sets the step to `In progress (step/<ID>-<slug>)`, commits that change alone on `main`, and creates and switches to the branch. On `main` itself it must be up to date, and the commit stays local. Anywhere else, such as a worktree while `main` is checked out in another, it commits on a detached `origin/main` and pushes that to `main`. Pass `--slug <slug>` when the one it makes from the title is poor.
 3. Read the step's file (`build-log/<ID>.md`) and its § references in SPEC.md, then do the work.
 4. If the step turns out too big for one session (roughly one focused change, a few hundred lines plus tests), stop and split it into sub-steps (`B4a`, `B4b`) before continuing: a file and a table row for each.
 
@@ -74,6 +74,6 @@ A milestone is **done** when every step in it is Done, **ready** when at least o
 - [ ] `SPEC.md` updated if the design changed.
 - [ ] Any deviation (a swapped library, a changed default, a dropped detail) written in the **Notes** of the step's file.
 - [ ] `npm run step -- done <ID>` run, and its change to the milestone file and this file included in the step's last commit.
-- [ ] The pull request opened. Then, in a fresh session on a model at least as strong as the one that implemented the step, `/code-review` against `main`, with its findings fixed or listed in the pull request with a reason.
+- [ ] The pull request opened. Then, in a fresh session on a model at least as strong as the one that implemented the step, `/code-review` against `main`, with its findings fixed or listed in the pull request with a reason. The review runs in the step's worktree, and is sized to the change: one pass without sub-agents for a small one (see `CLAUDE.md`).
 
 The human owner reviews the branch and merges it into `main`. Agents don't merge their own branches.
