@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createIdGenerator, ID_LENGTH, sequentialIds } from "./ids.ts";
-import { metadataUrl, parseLines } from "./item.ts";
+import { itemSite, metadataUrl, parseLines } from "./item.ts";
 import type { Item } from "./types.ts";
 
 describe("parseLines", () => {
@@ -71,6 +71,126 @@ describe("metadataUrl", () => {
   it("is undefined for a Plain-text Item", () => {
     expect(
       metadataUrl({ ...base, text: "Hades", metadataMode: "target" }),
+    ).toBeUndefined();
+  });
+});
+
+describe("itemSite", () => {
+  const base = {
+    id: "i",
+    createdAt: 0,
+    updatedAt: 0,
+    providerTags: [],
+    userTags: [],
+    origins: [],
+    inMyPile: true,
+  };
+  const letterboxd = "https://letterboxd.com/film/arrival-2016/";
+  const tmdb = "https://www.themoviedb.org/movie/329865";
+  const tmdbPreview = { title: "Arrival", site: "TMDB", fetchedAt: 1 };
+  const item = (fields: Partial<Item>): Item =>
+    ({
+      ...base,
+      targetUrl: letterboxd,
+      metadataMode: "target",
+      ...fields,
+    }) as Item;
+
+  it("keeps the preview's site in target mode", () => {
+    expect(
+      itemSite(
+        item({ preview: { title: "T", site: "Letterboxd", fetchedAt: 1 } }),
+      ),
+    ).toBe("Letterboxd");
+    expect(
+      itemSite(
+        item({
+          targetUrl: "https://example.com/x",
+          preview: { title: "T", site: "Example Store", fetchedAt: 1 },
+        }),
+      ),
+    ).toBe("Example Store");
+    expect(itemSite(item({}))).toBeUndefined();
+  });
+
+  it("keeps the preview's site in catalog mode with no catalog entry, whose Metadata URL is the Target URL", () => {
+    expect(
+      itemSite(
+        item({
+          metadataMode: "catalog",
+          preview: { title: "T", site: "Letterboxd", fetchedAt: 1 },
+        }),
+      ),
+    ).toBe("Letterboxd");
+  });
+
+  it("names the Target URL's site in catalog mode, not the catalog's", () => {
+    expect(
+      itemSite(
+        item({
+          metadataMode: "catalog",
+          catalogEntry: { catalog: "tmdb", id: "329865", url: tmdb },
+          preview: tmdbPreview,
+        }),
+      ),
+    ).toBe("Letterboxd");
+  });
+
+  it("names the Target URL's site in custom mode, even before a preview", () => {
+    expect(
+      itemSite(
+        item({
+          targetUrl: "https://www.amazon.com/dp/B0",
+          metadataMode: "custom",
+          customMetadataUrl: tmdb,
+          preview: tmdbPreview,
+        }),
+      ),
+    ).toBe("amazon.com");
+    expect(
+      itemSite(item({ metadataMode: "custom", customMetadataUrl: tmdb })),
+    ).toBe("Letterboxd");
+  });
+
+  it("never names the catalog's site when the Target URL has no site of its own", () => {
+    expect(
+      itemSite(
+        item({
+          targetUrl: "ftp://example.com/arrival",
+          metadataMode: "catalog",
+          catalogEntry: { catalog: "tmdb", id: "329865", url: tmdb },
+          preview: tmdbPreview,
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("names each known site of §5.2 by its one name", () => {
+    const sites: [string, string][] = [
+      ["https://store.steampowered.com/app/620/Portal_2/", "Steam"],
+      ["https://www.gog.com/en/game/portal_2", "GOG"],
+      ["https://letterboxd.com/film/arrival-2016/", "Letterboxd"],
+      ["https://boxd.it/aBcD", "Letterboxd"],
+      [tmdb, "TMDB"],
+      ["https://www.igdb.com/games/portal-2", "IGDB"],
+    ];
+    for (const [targetUrl, site] of sites) {
+      expect(
+        itemSite(
+          item({
+            targetUrl,
+            metadataMode: "custom",
+            customMetadataUrl: "https://example.com/other",
+            preview: { title: "T", site: "example.com", fetchedAt: 1 },
+          }),
+        ),
+      ).toBe(site);
+    }
+  });
+
+  it("has no site for a Plain-text Item", () => {
+    expect(
+      itemSite({ ...base, text: "Hades", metadataMode: "target" }),
     ).toBeUndefined();
   });
 });

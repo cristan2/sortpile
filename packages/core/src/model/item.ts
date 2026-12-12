@@ -1,3 +1,4 @@
+import { siteNameOfUrl } from "../urls/sites.ts";
 import type { Card, Item, ItemContent, Preview } from "./types.ts";
 
 const urlPattern = /^https?:\/\//i;
@@ -59,6 +60,19 @@ export function itemPreview(item: Item): Partial<Preview> {
     ...(title === undefined ? {} : { title }),
     ...(imageUrl === undefined ? {} : { imageUrl }),
   };
+}
+
+/**
+ * The site label an Item shows (§7.3): the site its title opens. When the preview comes from another page
+ * (catalog or custom mode), that is the Target URL's site, never the preview's, which names the other page.
+ * Worked out as it shows, so stored previews keep the site their provider named.
+ */
+export function itemSite(item: Item): string | undefined {
+  const { targetUrl } = item;
+  if (targetUrl === undefined || metadataUrl(item) === targetUrl) {
+    return item.preview?.site;
+  }
+  return siteNameOfUrl(targetUrl);
 }
 
 /** What an Item is called (§5.1): its preview's title, else its text, else its Target URL's host and path. */

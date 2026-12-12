@@ -5,6 +5,7 @@ import {
   isUrl,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  SITE_NAMES,
   type Source,
   type SourceKind,
   type SourceRow,
@@ -29,7 +30,7 @@ export const DIARY_FILE = "diary.csv";
 const LIST_FOLDER = "lists/";
 
 /** The site a Letterboxd row's preview names. */
-export const LETTERBOXD_SITE = "Letterboxd";
+export const LETTERBOXD_SITE = SITE_NAMES.letterboxd;
 
 /**
  * The config keys of a Letterboxd Source. It holds the file's path in the ZIP and the username, never

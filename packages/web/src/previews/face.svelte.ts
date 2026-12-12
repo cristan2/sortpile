@@ -1,13 +1,14 @@
-import type { Preview } from "@sortpile/core";
+import { itemSite, type Item, type Preview } from "@sortpile/core";
 
 /** How a preview shows on a Card and a Pile row (§7.2, §7.3). */
 
-/** The site label and the rating, as one run of text, such as "Steam · ★ 93". Empty when there is neither. */
-export function previewFacts(preview: Partial<Preview>): string {
-  return [
-    preview.site,
-    preview.rating === undefined ? undefined : `★ ${preview.rating}`,
-  ]
+/**
+ * The site label and the rating, as one run of text, such as "Steam · ★ 93". Empty when there is neither.
+ * The site is the one the item's title opens (`itemSite`); the rating is its preview's, whatever its source.
+ */
+export function previewFacts(item: Item, preview: Partial<Preview>): string {
+  const { rating } = preview;
+  return [itemSite(item), rating === undefined ? undefined : `★ ${rating}`]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
 }

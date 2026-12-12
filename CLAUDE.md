@@ -35,7 +35,7 @@ Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 - **Tests never call real external services.** Replay recorded fixtures.
 - **No hard-coded tuning numbers.** Every number SPEC marks *(default)* is a named constant or a setting.
 - **Performance and legibility first** (SPEC §1, §14.1): no animations beyond the drag ghost, no UI kit, and the B8 performance tests stay green.
-- **Non-commercial** (ADR 0001), with TMDB attribution wherever TMDB data shows.
+- **Non-commercial** (ADR 0001), with TMDB's attribution (logo and notice) in the About panel (SPEC §1.3).
 
 ## Commands
 

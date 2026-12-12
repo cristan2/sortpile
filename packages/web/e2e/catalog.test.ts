@@ -129,7 +129,7 @@ test.beforeEach(async ({ page }) => {
   await name.press("Enter");
 });
 
-test("films in catalog mode show TMDB's title, poster and site once matched; one without a match keeps its URL face", async ({
+test("films in catalog mode show TMDB's title, poster and rating once matched, labelled with the site their title opens; one without a match keeps its URL face", async ({
   page,
 }) => {
   await addFilms(
@@ -143,7 +143,7 @@ test("films in catalog mode show TMDB's title, poster and site once matched; one
   await expect(arrival.locator(".title")).toHaveText("Arrival");
   await expect(arrival.locator(".title")).toHaveAttribute(
     "title",
-    "Arrival · TMDB · ★ 76",
+    "Arrival · Letterboxd · ★ 76",
   );
   await expect(arrival.locator("img")).toHaveAttribute("src", POSTER);
   await expect(rows(page).nth(1).locator(".title")).toHaveText("boxd.it/shaun");
@@ -164,6 +164,19 @@ test("films in catalog mode show TMDB's title, poster and site once matched; one
   expect(requests.catalog[1]).toEqual([
     { title: "Shaun of the Dead", year: 2004 },
   ]);
+
+  // Its Card names Letterboxd too, the site its title opens (§7.3).
+  await placeOnNext(page, "Arrival");
+  const card = page.locator(".cards > .card");
+  await expect(card.locator(".facts")).toHaveText("Letterboxd · ★ 76");
+  await expect(card.locator(".image")).toHaveAttribute(
+    "style",
+    new RegExp(POSTER.replaceAll(/[./]/g, "\\$&")),
+  );
+  await expect(card.getByRole("link", { name: "Arrival" })).toHaveAttribute(
+    "href",
+    ARRIVAL,
+  );
 });
 
 test("a film Source without shared metadata keeps its Target URL's face", async ({

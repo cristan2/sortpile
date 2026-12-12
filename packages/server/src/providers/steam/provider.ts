@@ -1,6 +1,6 @@
 // The Steam provider: store pages' previews and Provider tags from `IStoreBrowseService/GetItems`
 // (SPEC §5.3, §12.4). The facts it relies on are in docs/measurements/T2.md.
-import type { FetchedPreview } from "@sortpile/core";
+import { SITE_NAMES, type FetchedPreview } from "@sortpile/core";
 import { UncachedError, type MetadataCache } from "../../cache.ts";
 import type { Provider } from "../provider.ts";
 
@@ -236,7 +236,7 @@ function previewOf(
   });
   return {
     title,
-    site: "steam",
+    site: SITE_NAMES.steam,
     ...(imageUrl === undefined ? {} : { imageUrl }),
     ...(reviewed ? { rating: reviews.percent_positive } : {}),
     ...(reviewed && reviews.review_score_label

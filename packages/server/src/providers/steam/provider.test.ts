@@ -134,7 +134,7 @@ describe("the Steam provider", () => {
     const steam = fakeSteam();
     expect(await fetchOne("steam:app:620", steam)).toEqual({
       title: "Portal 2",
-      site: "steam",
+      site: "Steam",
       imageUrl:
         "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/faffc0f560786e2f05104a8d2fac837c6969bf13/header.jpg?t=1790187113",
       rating: 98,

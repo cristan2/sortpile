@@ -30,7 +30,9 @@
   const imageUrl = $derived(image.url);
   /** The row has room for the title only; the rest of the preview shows on hover. */
   const tooltip = $derived(
-    [title, previewFacts(preview)].filter((part) => part !== "").join(" · "),
+    [title, previewFacts(item, preview)]
+      .filter((part) => part !== "")
+      .join(" · "),
   );
 
   /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
