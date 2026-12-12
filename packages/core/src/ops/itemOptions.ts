@@ -1,11 +1,12 @@
 // An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the import options a Source gives it, and the
 // overrides of the Item editor.
 import { typeOfUrl } from "../model/catalog.ts";
-import { metadataUrl } from "../model/item.ts";
+import { isUrl, metadataUrl } from "../model/item.ts";
 import type {
   Item,
   ItemContent,
   ItemType,
+  ManualPreview,
   MetadataMode,
   Source,
 } from "../model/types.ts";
@@ -73,6 +74,44 @@ export function withMetadataMode(item: Item, mode: MetadataMode): Item {
   return metadataUrl(next) === metadataUrl(item)
     ? next
     : without(next, "preview");
+}
+
+/**
+ * The Item with a custom Metadata URL (§5.4). While its mode is `custom`, the URL is the Metadata URL, so
+ * a new one drops the old preview, as with a mode change. Throws for a Plain-text Item or a URL that
+ * isn't `http(s)`.
+ */
+export function withCustomMetadataUrl(item: Item, url: string): Item {
+  if (item.text !== undefined) {
+    throw new OperationError(
+      "invalid",
+      "A Plain-text Item has no Metadata URL to choose.",
+    );
+  }
+  if (!isUrl(url)) {
+    throw new OperationError(
+      "invalid",
+      "A custom Metadata URL starts with http:// or https://.",
+    );
+  }
+  if (item.customMetadataUrl === url) return item;
+  const next: Item = { ...item, customMetadataUrl: url };
+  return metadataUrl(next) === metadataUrl(item)
+    ? next
+    : without(next, "preview");
+}
+
+/** The Item with a manual preview (§5.1), or none. A manual preview wins over `preview`, which it leaves alone. */
+export function withManualPreview(
+  item: Item,
+  manualPreview: ManualPreview | undefined,
+): Item {
+  if (manualPreview === undefined) {
+    return item.manualPreview === undefined
+      ? item
+      : (omit(item, "manualPreview") as Item);
+  }
+  return { ...item, manualPreview };
 }
 
 /** The Item without an optional field. `omit` loses which of text and Target URL an Item has; neither key is either. */

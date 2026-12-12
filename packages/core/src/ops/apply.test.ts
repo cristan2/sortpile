@@ -622,6 +622,71 @@ describe("Items", () => {
     expect(text.manualPreview).toEqual({ title: "Mine" });
   });
 
+  it("editItem sets a custom Metadata URL and a manual preview, each in one operation", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://example.com/page",
+    }) as [Id];
+    const withPreview: State = {
+      ...f.get(),
+      items: {
+        ...f.get().items,
+        [item]: {
+          ...f.get().items[item]!,
+          preview: { title: "Old", site: "example.com", fetchedAt: 1 },
+        },
+      },
+    };
+    const custom = run(withPreview, {
+      kind: "editItem",
+      itemId: item,
+      customMetadataUrl: "https://other.example/page",
+      metadataMode: "custom",
+      manualPreview: { title: "Mine", imageUrl: "https://img.example/a.png" },
+    }).state.items[item]!;
+    expect(custom).toMatchObject({
+      targetUrl: "https://example.com/page",
+      metadataMode: "custom",
+      customMetadataUrl: "https://other.example/page",
+      manualPreview: { title: "Mine", imageUrl: "https://img.example/a.png" },
+    });
+    expect(custom.preview).toBeUndefined();
+    expect(metadataUrl(custom)).toBe("https://other.example/page");
+    // A new URL in the custom mode drops the preview that belonged to the old one.
+    const again = run(
+      {
+        ...withPreview,
+        items: {
+          ...withPreview.items,
+          [item]: {
+            ...custom,
+            preview: withPreview.items[item]!.preview,
+          } as Item,
+        },
+      },
+      {
+        kind: "editItem",
+        itemId: item,
+        customMetadataUrl: "https://third.example/",
+      },
+    ).state.items[item]!;
+    expect(again.preview).toBeUndefined();
+    const cleared = run(withPreview, {
+      kind: "editItem",
+      itemId: item,
+      manualPreview: null,
+    }).state.items[item]!;
+    expect(cleared.manualPreview).toBeUndefined();
+    expect(() =>
+      run(withPreview, {
+        kind: "editItem",
+        itemId: item,
+        customMetadataUrl: "ftp://x",
+      }),
+    ).toThrow(/http/);
+  });
+
   it("editItem sets and clears the Type", () => {
     const f = fixture();
     const [item] = f.step({

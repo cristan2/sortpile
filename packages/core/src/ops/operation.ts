@@ -2,6 +2,7 @@ import type { Collection, RecordOf } from "../model/state.ts";
 import type {
   Id,
   ItemType,
+  ManualPreview,
   MetadataMode,
   Settings,
   Source,
@@ -80,6 +81,13 @@ export type Operation =
        * always `target`, and `custom` needs a custom Metadata URL. A new Metadata URL drops the old preview.
        */
       readonly metadataMode?: MetadataMode;
+      /**
+       * The page its preview comes from when `metadataMode` is `custom` (§5.4): an `http(s)` URL, set before
+       * the mode. Changing it while the mode is `custom` drops the old preview.
+       */
+      readonly customMetadataUrl?: string;
+      /** The title and image typed by hand (§5.1): a value sets it, `null` clears it, absent leaves it. */
+      readonly manualPreview?: ManualPreview | null;
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
   | {

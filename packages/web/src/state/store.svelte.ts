@@ -50,6 +50,8 @@ export class AppStore {
   readonly #session: Session;
   /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
   loading: ReadonlyMap<Id, PileLoading>;
+  /** The Metadata URLs the server answered with an error this session, with the error (§5.4). */
+  previewErrors: ReadonlyMap<string, string>;
   readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
@@ -92,10 +94,13 @@ export class AppStore {
     this.error = $state(session.error);
     this.refreshing = $state.raw(session.refreshing);
     this.loading = $state.raw(NOT_LOADING);
+    this.previewErrors = $state.raw(previews.failures());
   }
 
   /** Recounts the Items that wait: once per pass and per settled request, not once per Item. */
   #updateLoading(): void {
+    if (this.#previews.failureCount !== this.previewErrors.size)
+      this.previewErrors = this.#previews.failures();
     if (this.loading === undefined) return;
     this.loading = this.#loadingTracker.update(
       piles(this.#session.state),
