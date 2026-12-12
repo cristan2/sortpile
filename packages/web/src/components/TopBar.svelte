@@ -4,7 +4,7 @@
   import BoardsMenu from "./BoardsMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
 
-  /** The top bar of §7.1: the boards menu, the Board name, the text search and the compact toggle. */
+  /** The top bar of §7.1: the boards menu, the Board name, the text search, and the compact and Show prices toggles. */
   let { board }: { board: Board | undefined } = $props();
 
   const store = getStore();
@@ -45,7 +45,7 @@
       placeholder="Search ( / )"
       onkeydown={onsearchkeydown}
     />
-    <label class="compact">
+    <label class="toggle">
       <input
         type="checkbox"
         checked={board.compact}
@@ -57,6 +57,19 @@
           })}
       />
       Compact
+    </label>
+    <label class="toggle">
+      <input
+        type="checkbox"
+        checked={board.showPrices}
+        onchange={(event) =>
+          store.do({
+            kind: "setBoardShowPrices",
+            boardId: board.id,
+            showPrices: event.currentTarget.checked,
+          })}
+      />
+      Show prices
     </label>
   {/if}
 </header>
@@ -83,7 +96,7 @@
     margin-inline-start: auto;
   }
 
-  .compact {
+  .toggle {
     display: flex;
     align-items: center;
     gap: var(--space-2);

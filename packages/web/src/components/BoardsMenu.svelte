@@ -1,5 +1,11 @@
 <script lang="ts">
-  import type { Board, Id, Theme } from "@sortpile/core";
+  import {
+    STORE_COUNTRIES,
+    storeCountryOf,
+    type Board,
+    type Id,
+    type Theme,
+  } from "@sortpile/core";
   import { tick } from "svelte";
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut } from "../keyboard.ts";
@@ -13,7 +19,7 @@
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme setting, then Backup, Restore, Export and About. A Board's row drags to reorder (§8), or
+   * the theme and Store country settings, then Backup, Restore, Export and About. A Board's row drags to reorder (§8), or
    * moves with Alt+↑/↓.
    */
   const store = getStore();
@@ -166,6 +172,17 @@
       >
         {#each themes as theme (theme.value)}
           <option value={theme.value}>{theme.label}</option>
+        {/each}
+      </select>
+    </label>
+    <label class="row">
+      Store country
+      <select
+        value={storeCountryOf(settings.storeCountry).code}
+        onchange={(event) => store.setStoreCountry(event.currentTarget.value)}
+      >
+        {#each STORE_COUNTRIES as country (country.code)}
+          <option value={country.code}>{country.name}</option>
         {/each}
       </select>
     </label>

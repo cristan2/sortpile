@@ -1,17 +1,24 @@
 <script lang="ts">
-  import { itemPreview, itemTitle, type Item } from "@sortpile/core";
+  import {
+    itemPreview,
+    itemTitle,
+    shownPrice,
+    type Item,
+  } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import {
     noPreviewReason,
     previewFacts,
     PreviewImage,
   } from "../previews/face.svelte.ts";
+  import { priceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import Menu from "./Menu.svelte";
+  import PriceView from "./PriceView.svelte";
 
   /**
-   * A compact Item row of a Pile (§7.2): image and title. It drags onto the Board's Lists (§8.4). Its
+   * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
    * menu deletes it from My pile, asking first when it has Cards (§4.6).
    */
   let {
@@ -37,6 +44,14 @@
     [title, previewFacts(item, preview)]
       .filter((part) => part !== "")
       .join(" · "),
+  );
+
+  /** The Price, when the active Board shows prices (§5.7.7). */
+  const sources = $derived(store.state.sources);
+  const price = $derived(
+    store.showPrices
+      ? priceFace(shownPrice(item, { sources }, Date.now()))
+      : undefined,
   );
 
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
@@ -89,6 +104,9 @@
     >
       ⚠
     </span>
+  {/if}
+  {#if price !== undefined}
+    <PriceView {price} row />
   {/if}
   {#if placed}
     <span class="visually-hidden">(placed)</span>
