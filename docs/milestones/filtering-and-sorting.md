@@ -14,7 +14,7 @@ V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, w
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | In progress (step/V1-steam-store-facts-for) |
+| V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | Done |
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | In progress (step/V2-letterboxd-ratings-and-likes) |
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Blocked |
 

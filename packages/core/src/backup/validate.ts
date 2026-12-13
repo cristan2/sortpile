@@ -2,11 +2,14 @@ import { isUrl } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import {
   catalogs,
+  deckCompatibilities,
   itemTypes,
   metadataModes,
   MY_PILE_ID,
   NO_OPEN_PILE_ID,
+  productKinds,
   sourceKinds,
+  storePlatforms,
   themes,
   type Board,
   type Card,
@@ -20,6 +23,7 @@ import {
   type Settings,
   type Sort,
   type Source,
+  type StoreFacts,
   type TitleYearQuery,
 } from "../model/types.ts";
 import { isCountryCode } from "../model/countries.ts";
@@ -144,6 +148,15 @@ const manualPrice = object<Price>({
   country: optional(is(isCountryCode)),
 });
 
+const storeFacts = object<StoreFacts>({
+  platforms: optional(array(oneOf(...storePlatforms))),
+  deckCompatibility: optional(oneOf(...deckCompatibilities)),
+  vrOnly: optional(boolean),
+  earlyAccess: optional(boolean),
+  comingSoon: optional(boolean),
+  productKind: optional(oneOf(...productKinds)),
+});
+
 const board = object<Board>({
   ...entity,
   name: string,
@@ -189,6 +202,7 @@ const itemFields = object<Item>({
       description: optional(string),
       price: optional(price),
       country: optional(is(isCountryCode)),
+      storeFacts: optional(storeFacts),
       fetchedAt: number,
     }),
   ),
