@@ -2,7 +2,7 @@
   import { hasTag, mergeTags, splitTags } from "@sortpile/core";
 
   /**
-   * The Item editor's User tags (§7, §4.3): the Item's own as chips the user removes, a text input that
+   * The Item editor's User tags (§3.3, §4.3): the Item's own as chips the user removes, a text input that
    * adds one or several (comma-separated) on Enter or with Add, and the tags its Sources delivered, shown
    * apart and not editable. The input suggests the tags other Items have, from the state (ADR 0002).
    */
@@ -42,7 +42,8 @@
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key !== "Enter") return;
+    // An Enter that ends an IME composition commits the text; it doesn't add it yet.
+    if (event.key !== "Enter" || event.isComposing) return;
     // Enter adds the tag rather than saving the editor.
     event.preventDefault();
     add();

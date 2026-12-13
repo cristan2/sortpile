@@ -29,9 +29,8 @@
    * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
    * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
    * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
-   * major units and a currency (§5.7.4); a blank amount clears it, and User tags (UserTagsField). Save
-   * applies everything changed
-   * as one operation; Esc and Cancel discard.
+   * major units and a currency (§5.7.4), where a blank amount clears it, and its User tags (§4.3,
+   * `UserTagsField`). Save applies everything changed as one operation; Esc and Cancel discard.
    */
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
     $props();
