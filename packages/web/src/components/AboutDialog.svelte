@@ -4,8 +4,10 @@
   import tmdbLogo from "../assets/tmdb-logo.svg";
   import { getStore } from "../state/store.svelte.ts";
 
-  /** The About panel: the version, §11.2's notice, and TMDB's attribution (§1.3, ADR 0001). */
+  /** The About panel: the version, §11.2's notice, and TMDB's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
   const store = getStore();
+  /** IsThereAnyDeal's terms ask an app to link to it (§1.3). */
+  const ITAD_URL = "https://isthereanydeal.com/";
 
   let dialog: HTMLDialogElement;
   let refused = $state(false);
@@ -29,6 +31,10 @@
       This product uses the TMDB API but is not endorsed or certified by TMDB.
     </p>
   </div>
+  <p>
+    Prices of Humble and Fanatical games come from the API of
+    <a href={ITAD_URL} target="_blank" rel="noreferrer">IsThereAnyDeal</a>.
+  </p>
   {#if refused}
     <p>
       This browser did not agree to keep your data, so it may delete it, for

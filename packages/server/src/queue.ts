@@ -15,9 +15,27 @@ export interface QueueLimits {
  */
 export const GENERIC_MAX_WAITING = 100;
 
+/**
+ * IsThereAnyDeal's rate limit: 1,000 requests per 5 minutes *(default)* for an account with a verified
+ * email (docs/measurements/I6.md §3.2).
+ */
+export const ITAD_RATE_LIMIT = { requests: 1000, windowMs: 5 * 60 * 1000 };
+/**
+ * Most IsThereAnyDeal requests one batch of the ITAD provider makes: a title lookup, then one price call
+ * per shop (Humble, Fanatical).
+ */
+export const ITAD_REQUESTS_PER_BATCH = 3;
+
 /** The defaults of SPEC §12.4. Steam batches 200 appids per request, so it needs no interval of its own. */
 export const PROVIDER_LIMITS = {
   steam: { concurrency: 1, minIntervalMs: 0 },
+  // One batch at a time, spaced so that even batches that all miss the cache stay under the limit.
+  itad: {
+    concurrency: 1,
+    minIntervalMs:
+      (ITAD_RATE_LIMIT.windowMs / ITAD_RATE_LIMIT.requests) *
+      ITAD_REQUESTS_PER_BATCH,
+  },
   igdb: { concurrency: 4, minIntervalMs: 250 },
   tmdb: { concurrency: 20, minIntervalMs: 50 },
   generic: {

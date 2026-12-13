@@ -175,11 +175,13 @@ function toResult(entry: CacheEntry<FetchedPreview>): PreviewResult {
 }
 
 /**
- * The cache key of a provider's entry for one Store country, such as `steam:app:620|country:RO`. Only
- * the keys of a provider with `countryFor` get one, and Steam's (`steam:app:<appid>`) hold no `|`.
+ * The cache key of a provider's entry for one Store country, such as `country:RO|steam:app:620`. Only
+ * the keys of a provider with `countryFor` get one. The country comes first: no normalized key (§5.2)
+ * starts with `country:`, and a generic key may hold a `|`, so a country key can never equal another
+ * URL's key, and two never share one.
  */
 export function countryKey(key: string, country: string): string {
-  return `${key}|country:${country}`;
+  return `country:${country}|${key}`;
 }
 
 /** Fetches one batch on the provider's queue and settles each key's wait. Never rejects. */

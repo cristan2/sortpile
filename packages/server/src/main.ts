@@ -5,7 +5,12 @@ import { createApp } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { portFrom } from "./config.ts";
+import { hasKey } from "./env.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
+import {
+  createItadProvider,
+  type ItadGameId,
+} from "./providers/itad/provider.ts";
 import {
   createSteamProvider,
   type SteamTagNames,
@@ -17,17 +22,33 @@ import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
+// A preview with a Price stays fresh only as long as its Price (§12.3).
+const cache = new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs });
+const queues = new ProviderQueues();
+const generic = createGenericProvider();
 const app = createApp({
-  // A preview with a Price stays fresh only as long as its Price (§12.3).
-  cache: new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs }),
-  queues: new ProviderQueues(),
-  // The generic provider handles only generic keys, so service providers can go anywhere in the list.
+  cache,
+  queues,
+  // Asked in order. The generic provider handles every generic key, so it comes last; the ITAD
+  // provider, before it, takes Humble's and Fanatical's game pages.
   providers: [
     // A second connection to the same cache file, typed for the tag names it keeps under their own key.
     createSteamProvider({ tagCache: new MetadataCache<SteamTagNames>() }),
     // Without TMDB_TOKEN it answers TMDB keys with an error, and the other providers still work (§12.6).
     createTmdbProvider(),
-    createGenericProvider(),
+    // Only with ITAD_API_KEY: without it these pages stay with the generic provider, with no Price (§12.6).
+    ...(hasKey("ITAD_API_KEY")
+      ? [
+          createItadProvider({
+            page: generic,
+            pageCache: cache,
+            queues,
+            // Another connection to the same cache file, for game ids under their `itad:title:` keys.
+            idCache: new MetadataCache<ItadGameId>(),
+          }),
+        ]
+      : []),
+    generic,
   ],
   steam: createSteamSources(),
   letterboxd: createLetterboxdSources(),

@@ -13,10 +13,12 @@ export const FRESH_MS = PREVIEW_MAX_AGE_MS;
 
 /**
  * How long a preview stays fresh: one with a Price only as long as its Price, 1 day *(default, §12.3)*,
- * since one fetch brings both. For the previews cache's `freshMsOf`.
+ * since one fetch brings both. So does one answered for a Store country without a Price (a game not on
+ * sale there yet, or an IsThereAnyDeal failure): the store may have a Price for it tomorrow. For the
+ * previews cache's `freshMsOf`.
  */
 export function previewFreshMs(preview: FetchedPreview): number {
-  return preview.price === undefined
+  return preview.price === undefined && preview.country === undefined
     ? FRESH_MS
     : Math.min(FRESH_MS, PRICE_MAX_AGE_MS);
 }

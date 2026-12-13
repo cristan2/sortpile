@@ -8,7 +8,7 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
 2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data.
-3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
+3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask, and so is a link to IsThereAnyDeal, whose terms ask an app using its API to link to it or mention it. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
 6. **Desktop first.** Mouse and keyboard. Touch works through pointer events but isn't polished. No phone layout in the prototype.
@@ -24,7 +24,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam) answered for, with or without a Price.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price.
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
@@ -101,6 +101,7 @@ The server picks a provider by the normalized key:
 - TMDB: details by id
 - IGDB: games by id
 - **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7). Until GOG has its own provider, the generic provider also handles `gog:slug:<slug>` keys, reading `https://www.gog.com/en/game/<slug>`; `gog:product:<id>` keys stay unhandled
+- **ITAD**, only while `ITAD_API_KEY` is set: a Humble store page (`humblebundle.com/store/<slug>`) or a Fanatical game page (`fanatical.com/<language>/game/<slug>`). Its preview is the generic provider's, fetched once for every Store country; IsThereAnyDeal adds that shop's Price in the Store country (§5.7.2). Without the key, or for the two stores' bundles and other pages, the generic provider keeps them, with no Price
 
 Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item, and the generic provider the page's type.
 
@@ -143,14 +144,15 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 
 ### §5.7 Prices
 
-1. A **Price** is `{ amount, currency, originalAmount?, fetchedAt, country? }`: whole minor units (cents) and an ISO 4217 currency code. `originalAmount` is set only when the store shows a discount. `country` is the Store country a Price was fetched for, set only where Prices depend on it (Steam), so that a Price for another country is fetched again. An amount of 0 is a free game, shown as "Free". The app always shows the amount in major units with the currency's symbol, in the browser's number format: `35,99 €`.
+1. A **Price** is `{ amount, currency, originalAmount?, fetchedAt, country? }`: whole minor units (cents) and an ISO 4217 currency code. `originalAmount` is set only when the store shows a discount. `country` is the Store country a Price was fetched for, set only where Prices depend on it (Steam, ITAD), so that a Price for another country is fetched again. An amount of 0 is a free game, shown as "Free". The app always shows the amount in major units with the currency's symbol, in the browser's number format: `35,99 €`.
 2. Where fetched Prices come from:
    - **Steam**: `GetItems` with the Store country; the currency comes from core's table of Store countries, because Steam's answer names none (measurements/prices.md). The table lists the countries whose Prices differ from the United States'; any other country is asked as the United States, which charges it the same;
+   - **ITAD** (Humble and Fanatical games, docs/measurements/I6.md): IsThereAnyDeal's game id for the page's title, an exact match after the store's own words (` | Humble Bundle`) and trademark signs are cut, then `/games/prices/v3` for that shop (Humble 37, Fanatical 6) in the Store country, without vouchers. The shop's deal gives the amount and currency, and its regular amount as `originalAmount` during a discount. No title match, no deal at that shop, or an IsThereAnyDeal failure gives no Price, and the preview stays; a failure is logged. Bundles have Manual prices only;
    - **generic**: a JSON-LD `Offer` (`price`, `priceCurrency`, and a `StrikethroughPrice` specification as `originalAmount`). Its currency is the one the page served the server's location.
-3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and defaulting from the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam now). Only the two-letter code reaches the server (ADR 0002).
+3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and defaulting from the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam, and Humble and Fanatical games through IsThereAnyDeal). Only the two-letter code reaches the server (ADR 0002).
 4. A **Manual price**, typed in the Item editor (amount and currency), wins over the fetched one. The editor offers "clear manual price".
 5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. My pile always includes prices. An Item's fetched Price shows when any Pile it is in includes prices. That rule covers fetched Prices only: a Manual price always shows, though the Board's Show/Hide prices toggle (7) still hides it.
-6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Steam game is fetched again, with or without a Price.
+6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Item whose preview was answered for a country (Steam games, Humble and Fanatical games) is fetched again, with or without a Price.
 7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
 
 ## §6 Source kinds
@@ -298,15 +300,15 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `GET /api/letterboxd/diary?user=` → `{ items: [{ title, year, url, watchedAt, tmdbId? }] }`, the diary entries of the user's RSS feed. Not cached: it's user data.
    - `POST /api/catalog/match` `{ queries: ({ title, year } | { imdbId })[] }` → `{ matches }` in request order: a catalog entry, `null` for no match, or `{ error, retryLater? }` (exact-match lookups, §5.5.4). Cached in the metadata cache.
    - later: `GET /api/gog/...`
-3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*, and a Price for 1 day *(default)*. A provider whose Prices depend on the country (Steam) caches them per country. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
-4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches.
+3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*, and a Price, or a preview answered for a Store country without one, for 1 day *(default)*. A provider whose Prices depend on the country (Steam, ITAD) caches them per country, under `country:<code>|<key>`. ITAD's game ids are cached by title (`itad:title:<title>`), and the page ITAD's preview comes from under the page's own key, as the generic provider would. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
+4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches, IsThereAnyDeal one batch at a time, spaced to stay under its 1,000 requests per 5 minutes, and nothing sent to it during a 429's `Retry-After`.
 5. **Generic fetch safety (SSRF)**:
    - only `http`/`https` on ports 80 and 443;
    - the hostname is resolved, and private, loopback and link-local addresses are refused, including after redirects (at most 3);
    - 5 s timeout *(default)*;
    - only the first 1 MB *(default)* of HTML is read;
    - a `User-Agent` naming sortpile, with no user data.
-6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned. A feature whose key is missing answers with a clear error, and the rest still works.
+6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`, `ITAD_API_KEY`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned. A feature whose key is missing answers with a clear error, and the rest still works.
 
 ## §13 Share links (milestone D)
 

@@ -185,3 +185,15 @@ test("closing About gives the focus back to the boards menu", async ({
   await page.keyboard.press("Escape");
   await expect(boardsMenu(page)).toBeFocused();
 });
+
+test("About credits TMDB and links to IsThereAnyDeal, as their terms ask (§1.3)", async ({
+  page,
+}) => {
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "About" }).click();
+  const about = page.getByRole("dialog", { name: "About sortpile" });
+  await expect(about.getByRole("img", { name: "TMDB" })).toBeVisible();
+  await expect(
+    about.getByRole("link", { name: "IsThereAnyDeal" }),
+  ).toHaveAttribute("href", "https://isthereanydeal.com/");
+});
