@@ -43,7 +43,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `itemIds` in Pile order.
 - **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
 
-Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `typeMappings` (§5.5.1).
+Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `pilesPanelWidth` (optional), `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `typeMappings` (§5.5.1).
 
 Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
@@ -176,21 +176,22 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
-- List width 260 px *(default)*.
+- List width 338 px *(default)*.
+- The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
 - System font stack, plain CSS with custom properties, light and dark themes.
 
 ### §7.2 Piles panel
 
 - A closed Pile's row shows only its name and Item count in parentheses ("Letterboxd list: Watchlist 2 (61)"), on one line: the name is cut with an ellipsis, and the count always shows. The open Pile's row adds the unplaced count, refresh button, error indicator, loading progress, last refresh, and a menu (rename, settings, delete Source). "Refresh all" and automatic refresh still refresh closed Piles; their results show once the Pile is opened.
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
-- **One Pile is open at a time**. Its Items show as a compact list (small image + title, and the Price on the right with its discount, §5.7) that you can drag from, and clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
+- **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from My pile, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default.
 - "Add Source" button at the bottom.
 - The panel's own filter and sort controls (§10).
 
 ### §7.3 Card face
 
-- **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set) over a line with a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), the rating if any, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
+- **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set, cut with an ellipsis after two lines, its full text in a tooltip) over a line with a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), the rating if any, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
 - **Compact** (per Board): one line: the badge, the title, and the final Price on the right, without the discount.
 - **A Manual price** shows a small pencil icon before it, with the tooltip "Your price". When there is also a fetched Price, it shows under the Manual price, struck through and muted, with the tooltip "Fetched: <price> (<date>)" (the normal face only).
 
