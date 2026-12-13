@@ -31,7 +31,7 @@ export function pricesIncluded(item: Item, sources: State["sources"]): boolean {
 }
 
 /**
- * The Price an Item shows (§5.7), or undefined for none. A Manual price always shows, since the user
+ * The Price an Item shows (§5.7), or undefined for none. Films show none. Otherwise a Manual price always shows, since the user
  * typed it, with the fetched Price beside it. A fetched Price shows only when a Pile the Item is in
  * includes prices. A fetched Price older than `PRICE_MAX_AGE_MS`, or fetched for a Store country other than
  * `country` (when given), is `stale`. Whether the Board shows prices at all (`Board.showPrices`) is the caller's.
@@ -42,6 +42,8 @@ export function shownPrice(
   now: Timestamp,
   country?: string,
 ): ShownPrice | undefined {
+  // A film has no Price, not even a Manual one, which stays stored but hidden (§5.7.4).
+  if (item.type === "film") return undefined;
   const fetched = pricesIncluded(item, state.sources)
     ? item.preview?.price
     : undefined;
