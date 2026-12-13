@@ -164,6 +164,12 @@ describe("the Steam provider", () => {
         'The "Perpetual Testing Initiative" has been expanded to allow you to design co-op puzzles for you and your friends!',
       price: { amount: 999, currency: "USD", fetchedAt: NOW, country: "US" },
       country: "US",
+      // The Prices recording has no `platforms`.
+      storeFacts: {
+        earlyAccess: false,
+        comingSoon: false,
+        productKind: "game",
+      },
       fetchedAt: NOW,
       providerTags: expect.arrayContaining(["Puzzle"]) as string[],
     });
@@ -276,6 +282,86 @@ describe("the Steam provider", () => {
     expect(quarter.releaseDate).toBe("2026");
   });
 
+  it("asks for the platforms", async () => {
+    const steam = fakeSteam();
+    await fetchOne("steam:app:1145350", steam);
+    expect(steam.getItems[0]).toMatchObject({
+      data_request: { include_platforms: true },
+    });
+  });
+
+  it("keeps the store facts the wishlist page filters by", async () => {
+    const facts = async (appid: number) =>
+      ((await fetchOne(`steam:app:${appid}`)) as FetchedPreview).storeFacts;
+    // Slay the Spire 2: in Early Access, on every platform, Deck Verified.
+    expect(await facts(2868840)).toEqual({
+      platforms: ["windows", "mac", "linux"],
+      vrOnly: false,
+      deckCompatibility: "verified",
+      earlyAccess: true,
+      comingSoon: false,
+      productKind: "game",
+    });
+    // Half-Life: Alyx: VR-only, Windows only, Unsupported on the Deck.
+    expect(await facts(546560)).toEqual({
+      platforms: ["windows"],
+      vrOnly: true,
+      deckCompatibility: "unsupported",
+      earlyAccess: false,
+      comingSoon: false,
+      productKind: "game",
+    });
+    // Salticidae Story: coming soon, on Windows and Linux, not yet reviewed for the Deck.
+    expect(await facts(286180)).toMatchObject({
+      platforms: ["windows", "linux"],
+      deckCompatibility: "untested",
+      comingSoon: true,
+    });
+    expect(await facts(1145350)).toMatchObject({
+      platforms: ["windows", "mac"],
+    });
+    expect(await facts(323180)).toMatchObject({ productKind: "soundtrack" });
+  });
+
+  it("names every kind of product, and any other one as other", async () => {
+    const hades = ITEMS.find((item) => item.id === 1145350);
+    const kindOf = async (type: number | undefined) => {
+      const steam = fakeSteam({
+        getItems: () =>
+          answer({ response: { store_items: [{ ...hades, type }] } }, 1),
+      });
+      const preview = (await fetchOne(
+        "steam:app:1145350",
+        steam,
+      )) as FetchedPreview;
+      return preview.storeFacts?.productKind;
+    };
+    expect(await kindOf(4)).toBe("dlc");
+    expect(await kindOf(6)).toBe("software");
+    expect(await kindOf(3)).toBe("other");
+    expect(await kindOf(undefined)).toBeUndefined();
+  });
+
+  it("leaves out the platform facts when Steam gives no platforms", async () => {
+    const hades = ITEMS.find((item) => item.id === 1145350);
+    const steam = fakeSteam({
+      getItems: () =>
+        answer(
+          { response: { store_items: [{ ...hades, platforms: undefined }] } },
+          1,
+        ),
+    });
+    const preview = (await fetchOne(
+      "steam:app:1145350",
+      steam,
+    )) as FetchedPreview;
+    expect(preview.storeFacts).toEqual({
+      earlyAccess: false,
+      comingSoon: false,
+      productKind: "game",
+    });
+  });
+
   it("fails only the appids Steam doesn't return", async () => {
     const results = await provider(fakeSteam()).fetchMany([
       "steam:app:620",
@@ -364,8 +450,8 @@ describe("Steam previews through the endpoint", () => {
     const urls = appids.map(
       (id) => `https://store.steampowered.com/app/${id}/`,
     );
-    const previews = await lookUpPreviews(urls, services(steam, 4));
-    expect(steam.getItems.map((call) => call.ids.length)).toEqual([4, 2]);
+    const previews = await lookUpPreviews(urls, services(steam, 5));
+    expect(steam.getItems.map((call) => call.ids.length)).toEqual([5, 3]);
     expect(
       steam.getItems.flatMap((call) => call.ids.map((id) => id.appid)),
     ).toEqual(appids);

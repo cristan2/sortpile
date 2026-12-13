@@ -70,6 +70,14 @@ _Avoid_: Custom price, override price
 The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam, or Humble and Fanatical through IsThereAnyDeal. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
 _Avoid_: Region, locale, currency setting
 
+**Store facts**:
+What a store says about the game it sells, kept in its preview for filtering: its platforms, Steam Deck compatibility, whether it is VR-only, in Early Access or coming soon, and its kind of product. Only Steam gives them. A missing one is unknown, not false.
+_Avoid_: Store info, store metadata
+
+**Kind of product**:
+What a store sells under a page: a game, DLC, software, a soundtrack or other. A store fact, not the Item's Type: a soundtrack's Item may still have the Type game.
+_Avoid_: Type, product type, app type
+
 **Metadata provider**:
 The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, or the generic provider, which reads any page's own description of itself (its structured data, Open Graph tags and title).
 _Avoid_: Scraper, fetcher

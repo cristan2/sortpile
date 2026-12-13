@@ -24,7 +24,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, storeFacts?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price. `storeFacts` are a Steam game's store facts (§5.1).
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
@@ -84,6 +84,8 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 
 A Card and a Pile row show the Item's preview. It is the `manualPreview` if one is set, otherwise the `preview` fetched from the Metadata URL. Without either, the row shows the bare URL's host and path. A Plain-text Item shows its text.
 
+A Steam game's preview also holds its **store facts**, what the store says about the game it sells, for filtering (§10.1): `storeFacts: { platforms?, deckCompatibility?, vrOnly?, earlyAccess?, comingSoon?, productKind? }`. `platforms` lists `windows`, `mac` and `linux` (Steam's "SteamOS + Linux"); `deckCompatibility` is `verified`, `playable`, `unsupported` or `untested` (Steam's "Unknown"); `productKind` is `game`, `dlc`, `software`, `soundtrack` or `other`, and is never called a type, which is the Item's (§5.5). A missing field means unknown, never false; previews fetched before store facts were kept have none until they are fetched again (§12.3). They are not shown on the Card or the Pile row.
+
 ### §5.2 Identity and normalization
 
 `core/urls` normalizes known URLs into a stable key, used as the cache key and as Item identity within a Source:
@@ -96,7 +98,7 @@ A Card and a Pile row show the Item's preview. It is the `manualPreview` if one 
 ### §5.3 Metadata providers (server, §12)
 
 The server picks a provider by the normalized key:
-- Steam: `IStoreBrowseService/GetItems`
+- Steam: `IStoreBrowseService/GetItems`, with `include_platforms` for the store facts (§5.1): `platforms.windows`, `.mac`, `.steamos_linux`, `.steam_deck_compat_category` (3 Verified, 2 Playable, 1 Unsupported, 0 Unknown) and `.vr_support.vrhmd_only`, then `is_early_access`, `is_coming_soon` and `type` (0 game, 4 DLC, 6 software, 11 soundtrack, any other value other). GetItems leaves out a flag that is false; without `platforms`, the platforms, Deck and VR facts are unknown (measurements/T2.md §4)
 - GOG: `api.gog.com/products`
 - TMDB: details by id
 - IGDB: games by id
@@ -241,6 +243,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - **Type**, **site**
 - **source rank**, **date added to Source**, **Rank on list**
 - **rating**, **release date**
+- **store facts** (§5.1), of Steam games: **platform**, **Steam Deck compatibility**, **VR-only**, **Early Access**, **coming soon**, **kind of product**
+- **discount**: from the Price, whether it has an `originalAmount` (§5.7) and how much it is off
 - **Placed** (on this Board), **Orphan**
 - **Provider tags**, **User tags**
 - **text**: matches the title, title override, note and text
