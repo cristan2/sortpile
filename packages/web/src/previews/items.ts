@@ -63,6 +63,9 @@ export function needsPreview(
     now - price.fetchedAt > (prices.maxAge ?? PRICE_MAX_AGE_MS)
   )
     return true;
+  // A Price kept after a failed fetch (`withFetchedPreview`) may be for another country than its preview.
+  if (price?.country !== undefined && price.country !== prices.country)
+    return true;
   const country = item.preview.country ?? price?.country;
   if (country !== undefined) return country !== prices.country;
   // Fetched before the country was kept: a Steam game with no Price may have one in this country.
@@ -90,7 +93,8 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
 }
 
 /**
- * The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). An Item with no Type
+ * The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). When the preview
+ * says its Price couldn't be fetched (`priceFailed`), the Item keeps the Price it had. An Item with no Type
  * takes the Type its page's JSON-LD type gives, through core's table and then `mappings` (§5.5.1); a Type
  * already set is never changed. A page type in neither stays on the Item as `pageType`, for the "Type?"
  * chip.
@@ -100,10 +104,24 @@ export function withFetchedPreview(
   fetched: FetchedPreview,
   mappings: Readonly<Record<string, ItemType>> = {},
 ): Item {
-  const { providerTags = [], pageType, ...preview } = fetched;
+  const {
+    providerTags = [],
+    pageType,
+    priceFailed,
+    ...fetchedPreview
+  } = fetched;
   const { pageType: _old, ...rest } = item;
   void _old;
-  const stored = { ...rest, preview: preview satisfies Preview, providerTags };
+  // A Price the store couldn't update stays, with its own date and country, so it shows as one it
+  // couldn't update (§5.7.6).
+  const oldPrice = item.preview?.price;
+  const preview: Preview =
+    priceFailed === true &&
+    fetchedPreview.price === undefined &&
+    oldPrice !== undefined
+      ? { ...fetchedPreview, price: oldPrice }
+      : fetchedPreview;
+  const stored = { ...rest, preview, providerTags };
   if (
     item.type !== undefined ||
     pageType === undefined ||

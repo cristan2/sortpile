@@ -280,6 +280,8 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
       const fetchedAt = now();
       /** The Price of each key that has one. */
       const prices = new Map<string, Price>();
+      /** Set when IsThereAnyDeal failed: the web app then keeps the Price it had (§5.7.6). */
+      let priceFailed = false;
       if (hasKey(KEY_NAME, env)) {
         try {
           const titles = new Map<string, string>(); // key → lookup title
@@ -308,8 +310,9 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
             }
           }
         } catch (error) {
-          // The previews stay, without a Price: a wrong Price is worse than none, and so is silence.
+          // The previews stay, without a new Price: a wrong Price is worse than none, and so is silence.
           prices.clear();
+          priceFailed = true;
           log(
             `sortpile could not get Prices from IsThereAnyDeal: ${
               error instanceof ItadError ? error.message : "unexpected answer"
@@ -331,6 +334,7 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
         results.set(key, {
           ...page,
           ...(price === undefined ? {} : { price }),
+          ...(priceFailed ? { priceFailed: true as const } : {}),
           country,
           fetchedAt,
         });

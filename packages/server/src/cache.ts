@@ -12,12 +12,19 @@ import { DatabaseSync, type StatementSync } from "node:sqlite";
 export const FRESH_MS = PREVIEW_MAX_AGE_MS;
 
 /**
+ * How long a preview whose Price couldn't be fetched stays fresh: not at all, so the next request asks
+ * the store again. The provider's own queue and a 429's wait keep that within the store's limits.
+ */
+export const PRICE_FAILED_FRESH_MS = 0;
+
+/**
  * How long a preview stays fresh: one with a Price only as long as its Price, 1 day *(default, §12.3)*,
  * since one fetch brings both. So does one answered for a Store country without a Price (a game not on
  * sale there yet, or an IsThereAnyDeal failure): the store may have a Price for it tomorrow. For the
  * previews cache's `freshMsOf`.
  */
 export function previewFreshMs(preview: FetchedPreview): number {
+  if (preview.priceFailed === true) return PRICE_FAILED_FRESH_MS;
   return preview.price === undefined && preview.country === undefined
     ? FRESH_MS
     : Math.min(FRESH_MS, PRICE_MAX_AGE_MS);

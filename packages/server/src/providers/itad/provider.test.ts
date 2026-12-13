@@ -325,6 +325,7 @@ describe("the ITAD provider", () => {
       s.idCache.get(itadTitleKey("No Such Game sortpile fixture")),
     ).toEqual({ ok: true, preview: null });
     expect(s.logs).toEqual([]);
+    expect(previews[NO_MATCH]?.priceFailed).toBeUndefined();
   });
 
   it("asks a request without a country as the United States", async () => {
@@ -368,18 +369,26 @@ describe("the ITAD provider", () => {
     expect(again[GUNS]?.price?.fetchedAt).toBe(s.clock.now);
   });
 
-  it("keeps the preview without a Price, and says why in the log, when IsThereAnyDeal fails", async () => {
+  it("keeps the preview without a Price, marked so the web app keeps its old one, and says why in the log, when IsThereAnyDeal fails", async () => {
     const s = setup({ override: () => answer({}, 500) });
     const previews = await previewsOf(s, [GUNS, HELLDIVERS], "RO");
     expect(previews[GUNS]).toMatchObject({
       title: "Guns of Eschaton | Humble Bundle",
       country: "RO",
+      priceFailed: true,
     });
+    expect(previews[HELLDIVERS]?.priceFailed).toBe(true);
+    // Not kept: the next request asks IsThereAnyDeal again.
+    await previewsOf(s, [GUNS], "RO");
+    expect(s.itad.calls).toHaveLength(2);
     expect(previews[GUNS]?.price).toBeUndefined();
     expect(previews[HELLDIVERS]?.price).toBeUndefined();
-    expect(s.logs).toEqual([
-      "sortpile could not get Prices from IsThereAnyDeal: IsThereAnyDeal answered HTTP 500",
-    ]);
+    // Once per batch: the first request's and the second's.
+    expect(s.logs).toEqual(
+      Array(2).fill(
+        "sortpile could not get Prices from IsThereAnyDeal: IsThereAnyDeal answered HTTP 500",
+      ),
+    );
     expect(s.logs.join()).not.toContain(KEY);
   });
 

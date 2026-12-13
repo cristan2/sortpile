@@ -1,6 +1,6 @@
 import type { FetchedPreview, Item } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { withFetchedPreview } from "./items.ts";
+import { needsPreview, withFetchedPreview } from "./items.ts";
 
 const item = (fields: Partial<Item> = {}): Item =>
   ({
@@ -57,5 +57,58 @@ describe("withFetchedPreview and the page's type (§5.5.1)", () => {
   it("leaves a Plain-text Item alone", () => {
     const plain = { ...item(), targetUrl: undefined, text: "hello" } as Item;
     expect(withFetchedPreview(plain, fetched("Movie")).type).toBeUndefined();
+  });
+});
+
+describe("withFetchedPreview when the store's Price couldn't be fetched (§5.7.6)", () => {
+  const oldPrice = {
+    amount: 4499,
+    currency: "EUR",
+    originalAmount: 4999,
+    fetchedAt: 1,
+    country: "RO",
+  };
+  const priced = item({
+    preview: {
+      title: "Old",
+      site: "S",
+      price: oldPrice,
+      country: "RO",
+      fetchedAt: 1,
+    },
+  });
+  const failed: FetchedPreview = {
+    title: "T",
+    site: "S",
+    country: "DE",
+    fetchedAt: 5,
+    priceFailed: true,
+  };
+
+  it("keeps the old Price, with its own date and country, and stores no flag", () => {
+    const stored = withFetchedPreview(priced, failed);
+    expect(stored.preview).toEqual({
+      title: "T",
+      site: "S",
+      country: "DE",
+      fetchedAt: 5,
+      price: oldPrice,
+    });
+  });
+
+  it("drops the old Price when the store answered that it has none", () => {
+    const { priceFailed: _, ...answered } = failed;
+    void _;
+    expect(withFetchedPreview(priced, answered).preview?.price).toBeUndefined();
+  });
+
+  it("asks again for a kept Price of another country", () => {
+    const stored = withFetchedPreview(priced, failed);
+    expect(
+      needsPreview(stored, 5, Number.MAX_SAFE_INTEGER, {
+        included: true,
+        country: "DE",
+      }),
+    ).toBe(true);
   });
 });

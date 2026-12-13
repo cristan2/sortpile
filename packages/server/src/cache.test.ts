@@ -47,6 +47,12 @@ describe("MetadataCache", () => {
       ok: true,
       preview: { title: "B", site: "s", fetchedAt: time },
     });
+    // A Price that couldn't be fetched: asked again at once.
+    cache.put("failed", {
+      ok: true,
+      preview: { title: "D", site: "s", fetchedAt: time, priceFailed: true },
+    });
+    expect(cache.get("failed")).toBeUndefined();
     // Answered for a Store country without a Price: the store may have one tomorrow.
     cache.put("unpriced", {
       ok: true,
