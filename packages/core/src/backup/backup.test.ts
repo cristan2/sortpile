@@ -43,6 +43,14 @@ function fullState(): State {
         originalAmount: 5999,
         fetchedAt: 1,
       },
+      storeFacts: {
+        platforms: ["windows", "linux"],
+        deckCompatibility: "verified",
+        vrOnly: false,
+        earlyAccess: true,
+        comingSoon: false,
+        productKind: "game",
+      },
       fetchedAt: 1,
     },
     manualPreview: { title: "M" },
@@ -149,7 +157,36 @@ describe("Backup", () => {
     expect(restored.settings).not.toHaveProperty("storeCountry");
   });
 
+  it("restores a Backup whose previews have no store facts, or only some", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    const preview = Object.values<any>(file.data.items).find(
+      (i) => i.preview,
+    ).preview;
+    preview.storeFacts = { productKind: "dlc" };
+    expect(() => fromBackup(JSON.stringify(file))).not.toThrow();
+    delete preview.storeFacts;
+    const restored = fromBackup(JSON.stringify(file));
+    expect(
+      Object.values(restored.items).find((i) => i.preview)?.preview,
+    ).not.toHaveProperty("storeFacts");
+  });
+
   it.each([
+    [
+      "a Steam Deck compatibility in Steam's numbers",
+      (f: any) =>
+        (Object.values<any>(f.data.items).find(
+          (i) => i.preview,
+        ).preview.storeFacts.deckCompatibility = 3),
+    ],
+    [
+      "a platform it doesn't know",
+      (f: any) =>
+        Object.values<any>(f.data.items)
+          .find((i) => i.preview)
+          .preview.storeFacts.platforms.push("amiga"),
+    ],
     [
       "a Store country that isn't a two-letter code",
       (f: any) => (f.data.settings.storeCountry = "Romania"),

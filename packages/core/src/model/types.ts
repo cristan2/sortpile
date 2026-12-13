@@ -85,6 +85,48 @@ export interface Price {
   readonly country?: string;
 }
 
+/** The platforms a store sells a game for: `linux` is Steam's "SteamOS + Linux". */
+export const storePlatforms = ["windows", "mac", "linux"] as const;
+export type StorePlatform = (typeof storePlatforms)[number];
+
+/**
+ * How well a game runs on the Steam Deck, by Valve's review: `untested` is Steam's "Unknown", a game
+ * Valve hasn't reviewed, which is a store fact, unlike a preview without the field.
+ */
+export const deckCompatibilities = [
+  "verified",
+  "playable",
+  "unsupported",
+  "untested",
+] as const;
+export type DeckCompatibility = (typeof deckCompatibilities)[number];
+
+/** What a store sells under a page: never the Item's Type, which says what the Item is (GLOSSARY). */
+export const productKinds = [
+  "game",
+  "dlc",
+  "software",
+  "soundtrack",
+  "other",
+] as const;
+export type ProductKind = (typeof productKinds)[number];
+
+/**
+ * What a store says about the game it sells, for filtering (§10.1). Each field is missing when the
+ * store didn't say, which means unknown, never false. Set only by the Steam provider (§5.3).
+ */
+export interface StoreFacts {
+  /** The platforms it is sold for; empty when the store names none. */
+  readonly platforms?: readonly StorePlatform[];
+  readonly deckCompatibility?: DeckCompatibility;
+  /** Playable only with a VR headset. */
+  readonly vrOnly?: boolean;
+  readonly earlyAccess?: boolean;
+  /** Not released yet. */
+  readonly comingSoon?: boolean;
+  readonly productKind?: ProductKind;
+}
+
 /** A preview as last fetched from the Metadata URL (§5.1, §5.3). */
 export interface Preview {
   readonly title: string;
@@ -102,6 +144,8 @@ export interface Preview {
    * (§5.7.3). Missing for other providers and for previews fetched before it was kept.
    */
   readonly country?: string;
+  /** Missing for providers other than Steam, and for Steam previews fetched before they were kept. */
+  readonly storeFacts?: StoreFacts;
   readonly fetchedAt: Timestamp;
 }
 
@@ -218,10 +262,17 @@ export const MY_PILE_ID = "my-pile";
 /** Stored as `Settings.openPileId` when the owner closed the open Pile: no Pile is open. (`null` means none chosen: My pile shows.) */
 export const NO_OPEN_PILE_ID = "no-pile";
 
+/** The Piles panel's default, minimum and maximum width in px (§7.1) *(default)*. */
+export const PILES_WIDTH_DEFAULT = 320;
+export const PILES_WIDTH_MIN = 200;
+export const PILES_WIDTH_MAX = 640;
+
 /** The one Settings record. */
 export interface Settings {
   readonly theme: Theme;
   readonly pilesPanelOpen: boolean;
+  /** The Piles panel's width in px when open (§7.1). Missing: `PILES_WIDTH_DEFAULT`. */
+  readonly pilesPanelWidth?: number;
   /** A Source id, `MY_PILE_ID`, `NO_OPEN_PILE_ID`, or `null`: none chosen, so My pile is open. */
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;

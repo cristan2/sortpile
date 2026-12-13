@@ -115,7 +115,7 @@
     <div class="image" style:background-image={cssUrl(imageUrl)}></div>
   {/if}
   <div class="body">
-    <div class="title" id="{id}-title">
+    <div class="title" id="{id}-title" {title}>
       {#if href !== undefined}
         <a {href} target="_blank" rel="noopener noreferrer">{title}</a>
       {:else}
@@ -191,8 +191,14 @@
     min-width: 0;
   }
 
+  /* At most two lines, cut with an ellipsis; the full title is the tooltip (§7.3). */
   .title {
+    display: -webkit-box;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--card-title-lines);
+    line-clamp: var(--card-title-lines);
   }
 
   /* Clear of the ✕: the Price when there is one, otherwise the title. */
@@ -246,6 +252,7 @@
   }
 
   :global(.compact) .title {
+    display: block;
     flex: 1;
     min-width: 0;
     overflow: hidden;

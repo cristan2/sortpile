@@ -195,6 +195,19 @@ describe("the Piles panel's settings", () => {
   });
 });
 
+describe("the Piles panel's width", () => {
+  it("is stored within its limits and not undone", async () => {
+    const { session, reload } = await setup();
+    session.setPilesPanelWidth(400.4);
+    expect(session.canUndo).toBe(false);
+    expect((await reload()).settings.pilesPanelWidth).toBe(400);
+    session.setPilesPanelWidth(1);
+    expect(session.state.settings.pilesPanelWidth).toBe(200);
+    session.setPilesPanelWidth(9999);
+    expect(session.state.settings.pilesPanelWidth).toBe(640);
+  });
+});
+
 describe("the Store country", () => {
   it("is filled from the first locale the table knows, and stored", async () => {
     const { session, reload } = await setup();

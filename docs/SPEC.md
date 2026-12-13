@@ -24,7 +24,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
-  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price.
+  - `preview?`: `{ title, site, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, storeFacts?, fetchedAt }`, where `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price. `storeFacts` are a Steam game's store facts (§5.1).
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
@@ -43,7 +43,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `itemIds` in Pile order.
 - **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
 
-Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `typeMappings` (§5.5.1).
+Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `pilesPanelWidth` (optional), `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `typeMappings` (§5.5.1).
 
 Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
@@ -84,6 +84,8 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 
 A Card and a Pile row show the Item's preview. It is the `manualPreview` if one is set, otherwise the `preview` fetched from the Metadata URL. Without either, the row shows the bare URL's host and path. A Plain-text Item shows its text.
 
+A Steam game's preview also holds its **store facts**, what the store says about the game it sells, for filtering (§10.1): `storeFacts: { platforms?, deckCompatibility?, vrOnly?, earlyAccess?, comingSoon?, productKind? }`. `platforms` lists `windows`, `mac` and `linux` (Steam's "SteamOS + Linux"); `deckCompatibility` is `verified`, `playable`, `unsupported` or `untested` (Steam's "Unknown"); `productKind` is `game`, `dlc`, `software`, `soundtrack` or `other`, and is never called a type, which is the Item's (§5.5). A missing field means unknown, never false; previews fetched before store facts were kept have none until they are fetched again (§12.3). They are not shown on the Card or the Pile row.
+
 ### §5.2 Identity and normalization
 
 `core/urls` normalizes known URLs into a stable key, used as the cache key and as Item identity within a Source:
@@ -96,7 +98,7 @@ A Card and a Pile row show the Item's preview. It is the `manualPreview` if one 
 ### §5.3 Metadata providers (server, §12)
 
 The server picks a provider by the normalized key:
-- Steam: `IStoreBrowseService/GetItems`
+- Steam: `IStoreBrowseService/GetItems`, with `include_platforms` for the store facts (§5.1): `platforms.windows`, `.mac`, `.steamos_linux`, `.steam_deck_compat_category` (3 Verified, 2 Playable, 1 Unsupported, 0 Unknown) and `.vr_support.vrhmd_only`, then `is_early_access`, `is_coming_soon` and `type` (0 game, 4 DLC, 6 software, 11 soundtrack, any other value other). GetItems leaves out a flag that is false; without `platforms`, the platforms, Deck and VR facts are unknown (measurements/T2.md §4)
 - GOG: `api.gog.com/products`
 - TMDB: details by id
 - IGDB: games by id
@@ -176,21 +178,22 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
-- List width 260 px *(default)*.
+- List width 338 px *(default)*.
+- The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
 - System font stack, plain CSS with custom properties, light and dark themes.
 
 ### §7.2 Piles panel
 
 - A closed Pile's row shows only its name and Item count in parentheses ("Letterboxd list: Watchlist 2 (61)"), on one line: the name is cut with an ellipsis, and the count always shows. The open Pile's row adds the unplaced count, refresh button, error indicator, loading progress, last refresh, and a menu (rename, settings, delete Source). "Refresh all" and automatic refresh still refresh closed Piles; their results show once the Pile is opened.
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
-- **One Pile is open at a time**. Its Items show as a compact list (small image + title, and the Price on the right with its discount, §5.7) that you can drag from, and clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
+- **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from My pile, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default.
 - "Add Source" button at the bottom.
 - The panel's own filter and sort controls (§10).
 
 ### §7.3 Card face
 
-- **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set) over a line with a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), the rating if any, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
+- **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set, cut with an ellipsis after two lines, its full text in a tooltip) over a line with a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), the rating if any, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
 - **Compact** (per Board): one line: the badge, the title, and the final Price on the right, without the discount.
 - **A Manual price** shows a small pencil icon before it, with the tooltip "Your price". When there is also a fetched Price, it shows under the Manual price, struck through and muted, with the tooltip "Fetched: <price> (<date>)" (the normal face only).
 
@@ -241,6 +244,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - **Type**, **site**
 - **source rank**, **date added to Source**, **Rank on list**
 - **rating**, **release date**
+- **store facts** (§5.1), of Steam games: **platform**, **Steam Deck compatibility**, **VR-only**, **Early Access**, **coming soon**, **kind of product**
+- **discount**: from the Price, whether it has an `originalAmount` (§5.7) and how much it is off
 - **Own rating** and **Liked**, by Source: a Letterboxd Source's (`letterboxd-zip`, `letterboxd-diary`) from `origins` (§2, §6). An Item without one is unrated, which a range like "4 stars or more" leaves out
 - **Placed** (on this Board), **Orphan**
 - **Provider tags**, **User tags**

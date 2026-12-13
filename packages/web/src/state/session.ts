@@ -4,6 +4,8 @@ import {
   History,
   metadataUrl,
   NO_OPEN_PILE_ID,
+  PILES_WIDTH_MAX,
+  PILES_WIDTH_MIN,
   OperationError,
   storeCountryOf,
   storeCountryOfLocale,
@@ -279,6 +281,15 @@ export class Session {
   /** Opens or collapses the Piles panel (§7.1). */
   setPilesPanelOpen(pilesPanelOpen: boolean): void {
     this.#setSettings({ pilesPanelOpen });
+  }
+
+  /** Sets the open Piles panel's width, within its limits (§7.1). A view setting, so not undone. */
+  setPilesPanelWidth(width: number): void {
+    this.#setSettings({
+      pilesPanelWidth: Math.round(
+        Math.min(PILES_WIDTH_MAX, Math.max(PILES_WIDTH_MIN, width)),
+      ),
+    });
   }
 
   /** Opens a Pile in the Piles panel, which shows one at a time (§7.2). */

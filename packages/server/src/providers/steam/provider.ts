@@ -6,8 +6,12 @@ import {
   SITE_NAMES,
   storeCountryOf,
   type FetchedPreview,
+  type DeckCompatibility,
   type Price,
+  type ProductKind,
   type StoreCountry,
+  type StoreFacts,
+  type StorePlatform,
 } from "@sortpile/core";
 import { UncachedError, type MetadataCache } from "../../cache.ts";
 import type { Provider } from "../provider.ts";
@@ -40,6 +44,32 @@ const ASSET_BASE_URL =
 const FILENAME_PLACEHOLDER = "${FILENAME}";
 /** GetItems' `success` for an entry it found. */
 const SUCCESS = 1;
+
+/** GetItems' `type`, Steam's kind of product, in words; any other value is `other`. */
+const PRODUCT_KINDS: ReadonlyMap<number, ProductKind> = new Map([
+  [0, "game"],
+  [4, "dlc"],
+  [6, "software"],
+  [11, "soundtrack"],
+]);
+
+/** GetItems' `platforms.steam_deck_compat_category`, in words; any other value is left out. */
+const DECK_COMPATIBILITIES: ReadonlyMap<number, DeckCompatibility> = new Map([
+  [3, "verified"],
+  [2, "playable"],
+  [1, "unsupported"],
+  [0, "untested"],
+]);
+
+/** The `platforms` flags of each platform, in `storePlatforms`' order. */
+const PLATFORM_FLAGS: readonly (readonly [
+  StorePlatform,
+  "windows" | "mac" | "steamos_linux",
+])[] = [
+  ["windows", "windows"],
+  ["mac", "mac"],
+  ["linux", "steamos_linux"],
+];
 
 const KEY_PREFIX = "steam:app:";
 const STEAM_KEY = /^steam:app:(\d+)$/;
@@ -89,6 +119,19 @@ interface StoreItem {
   };
   readonly tags?: readonly { readonly tagid?: number }[];
   readonly is_free?: boolean;
+  /** Steam's kind of product. */
+  readonly type?: number;
+  /** Like every flag GetItems gives, missing when false. */
+  readonly is_early_access?: boolean;
+  readonly is_coming_soon?: boolean;
+  /** Only with `include_platforms`. Each platform's flag is missing when false. */
+  readonly platforms?: {
+    readonly windows?: boolean;
+    readonly mac?: boolean;
+    readonly steamos_linux?: boolean;
+    readonly vr_support?: { readonly vrhmd_only?: boolean };
+    readonly steam_deck_compat_category?: number;
+  };
   /** Missing for a free game, and for one that can't be bought. Amounts are decimal text. */
   readonly best_purchase_option?: {
     readonly final_price_in_cents?: string;
@@ -166,6 +209,7 @@ export function createSteamProvider(options: SteamProviderOptions): Provider {
           include_reviews: true,
           include_basic_info: true,
           include_tag_count: STEAM_TAG_COUNT,
+          include_platforms: true,
         },
       }),
     );
@@ -276,8 +320,38 @@ function previewOf(
     ...(description ? { description } : {}),
     ...(price === undefined ? {} : { price }),
     country: country.code,
+    storeFacts: storeFactsOf(item),
     fetchedAt,
     providerTags,
+  };
+}
+
+/**
+ * The store facts of an entry GetItems found (§10.1). GetItems leaves out a flag that is false, so a
+ * missing `is_early_access` is a game not in Early Access; but without `platforms` nothing is known of
+ * the platforms, the Steam Deck or VR, so those are left out.
+ */
+function storeFactsOf(item: StoreItem): StoreFacts {
+  const { platforms } = item;
+  const deck =
+    platforms?.steam_deck_compat_category === undefined
+      ? undefined
+      : DECK_COMPATIBILITIES.get(platforms.steam_deck_compat_category);
+  return {
+    ...(platforms === undefined
+      ? {}
+      : {
+          platforms: PLATFORM_FLAGS.flatMap(([platform, flag]) =>
+            platforms[flag] === true ? [platform] : [],
+          ),
+          vrOnly: platforms.vr_support?.vrhmd_only === true,
+        }),
+    ...(deck === undefined ? {} : { deckCompatibility: deck }),
+    earlyAccess: item.is_early_access === true,
+    comingSoon: item.is_coming_soon === true,
+    ...(typeof item.type === "number"
+      ? { productKind: PRODUCT_KINDS.get(item.type) ?? "other" }
+      : {}),
   };
 }
 
