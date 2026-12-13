@@ -1,4 +1,5 @@
 import type { Context } from "../model/ids.ts";
+import { typeOfUrl } from "../model/catalog.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
@@ -192,7 +193,14 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       // My pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
       const itemIds = contents.map(() => tx.newId("items")).sort();
       contents.forEach((content, index) => {
-        tx.put("items", newItem(itemIds[index] as Id, now, content));
+        const type =
+          content.targetUrl === undefined
+            ? undefined
+            : typeOfUrl(content.targetUrl);
+        tx.put("items", {
+          ...newItem(itemIds[index] as Id, now, content),
+          ...(type === undefined ? {} : { type }),
+        });
       });
       created.push(...itemIds);
       if (list === undefined || itemIds.length === 0) return;

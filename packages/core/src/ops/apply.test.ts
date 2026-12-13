@@ -378,6 +378,28 @@ describe("addItemsFromLines", () => {
     expect(Object.keys(state.cards)).toHaveLength(0);
   });
 
+  it("gives each URL the Type its domain implies, and none to other URLs and text", () => {
+    const lines = [
+      ["https://store.steampowered.com/app/1145360/", "game"],
+      ["https://www.gog.com/en/game/hades", "game"],
+      ["https://letterboxd.com/film/heat-1995/", "film"],
+      ["https://www.imdb.com/title/tt0113277/", "film"],
+      ["https://example.com/page", undefined],
+      ["just text", undefined],
+    ] as const;
+    const { state, createdIds } = run(fixture().state, {
+      kind: "addItemsFromLines",
+      text: lines.map(([line]) => line).join("\n"),
+    });
+    const types = Object.fromEntries(
+      createdIds.map((id) => {
+        const item = state.items[id]!;
+        return [item.targetUrl ?? item.text, item.type];
+      }),
+    );
+    for (const [line, type] of lines) expect(types[line]).toBe(type);
+  });
+
   it("adds Items with Cards at an index of a List, in one operation", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "x\ny", listId: f.l1 });

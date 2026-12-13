@@ -10,6 +10,7 @@
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
   import PriceView from "./PriceView.svelte";
+  import LetterboxdChip from "./LetterboxdChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
   /**
@@ -114,6 +115,7 @@
       ⚠
     </span>
   {/if}
+  <LetterboxdChip {item} />
   <TypeChip {item} />
   {#if price !== undefined}
     <PriceView {price} row />

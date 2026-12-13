@@ -17,6 +17,7 @@
   import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
+  import LetterboxdChip from "./LetterboxdChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
   /**
@@ -136,6 +137,7 @@
           no preview
         </button>
       {/if}
+      <LetterboxdChip {item} />
       <TypeChip {item} />
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>

@@ -1,4 +1,10 @@
-import { itemSite, metadataUrl, type Item, type Preview } from "@sortpile/core";
+import {
+  itemSite,
+  metadataUrl,
+  normalizeUrl,
+  type Item,
+  type Preview,
+} from "@sortpile/core";
 
 /** How a preview shows on a Card and a Pile row (§7.2, §7.3). */
 
@@ -66,4 +72,23 @@ export function noPreviewReason(
   return preview.title.trim() === "" && preview.imageUrl === undefined
     ? EMPTY_PREVIEW_REASON
     : undefined;
+}
+
+/** What a bare Letterboxd Item tells the user (§7.3): its page can't be read (ADR 0004), so how to get the film in. */
+export const LETTERBOXD_ADVICE =
+  "Letterboxd pages can't be read directly. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.";
+
+/**
+ * Whether an Item is a Letterboxd page with nothing to show (§7.3): no preview, no manual preview and no
+ * catalog entry. Items of a Letterboxd Source always have their row's preview, so in practice only
+ * hand-added ones.
+ */
+export function isBareLetterboxd(item: Item): boolean {
+  return (
+    item.targetUrl !== undefined &&
+    normalizeUrl(item.targetUrl)?.startsWith("letterboxd:") === true &&
+    item.preview === undefined &&
+    item.manualPreview === undefined &&
+    item.catalogEntry === undefined
+  );
 }

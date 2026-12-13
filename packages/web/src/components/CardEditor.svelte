@@ -20,6 +20,10 @@
   } from "@sortpile/core";
   import { untrack } from "svelte";
   import { catalogLabels, typeLabels } from "../names.ts";
+  import {
+    isBareLetterboxd,
+    LETTERBOXD_ADVICE,
+  } from "../previews/face.svelte.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import UserTagsField from "./UserTagsField.svelte";
@@ -340,30 +344,35 @@
           </button>
         </fieldset>
       {/if}
-      <fieldset class="choice">
-        <legend>Manual price</legend>
-        <div class="price">
-          <label>
-            Price
-            <input bind:value={priceAmount} inputmode="decimal" />
-          </label>
-          <label>
-            Currency
-            <select bind:value={priceCurrency}>
-              {#each currencies as currency (currency)}
-                <option value={currency}>{currency}</option>
-              {/each}
-            </select>
-          </label>
-        </div>
-        <button
-          type="button"
-          disabled={priceAmount.trim() === ""}
-          onclick={() => (priceAmount = "")}
-        >
-          Clear manual price
-        </button>
-      </fieldset>
+      {#if isBareLetterboxd(item)}
+        <p>{LETTERBOXD_ADVICE}</p>
+      {/if}
+      {#if type !== "film"}
+        <fieldset class="choice">
+          <legend>Manual price</legend>
+          <div class="price">
+            <label>
+              Price
+              <input bind:value={priceAmount} inputmode="decimal" />
+            </label>
+            <label>
+              Currency
+              <select bind:value={priceCurrency}>
+                {#each currencies as currency (currency)}
+                  <option value={currency}>{currency}</option>
+                {/each}
+              </select>
+            </label>
+          </div>
+          <button
+            type="button"
+            disabled={priceAmount.trim() === ""}
+            onclick={() => (priceAmount = "")}
+          >
+            Clear manual price
+          </button>
+        </fieldset>
+      {/if}
       <UserTagsField
         bind:tags={userTags}
         bind:pending={pendingTag}
