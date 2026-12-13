@@ -1,5 +1,6 @@
 // The Source operations of SPEC §4: refresh with the Orphan rule, top-up, and Source deletion.
 import { metadataUrl } from "../model/item.ts";
+import { mergeTags } from "../model/tags.ts";
 import type {
   Id,
   Item,
@@ -134,7 +135,14 @@ function originOf(
       : { addedToSourceAt: row.addedToSourceAt }),
     ...ownRatingOf(row),
     ...(row.liked === true ? { liked: true } : {}),
+    ...userTagsOf(row),
   };
+}
+
+/** The User tags a row delivers, as origin fields: none when it has none. */
+function userTagsOf(row: SourceRow): Pick<Origin, "userTags"> {
+  const userTags = mergeTags(row.userTags);
+  return userTags.length === 0 ? {} : { userTags };
 }
 
 /** The Own rating a row or an origin holds, with its date, as origin fields. */

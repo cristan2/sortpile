@@ -100,6 +100,11 @@ export type Operation =
        * it, absent leaves it. The fetched Price stays.
        */
       readonly manualPrice?: NewManualPrice | null;
+      /**
+       * The User tags the user gives the Item in sortpile, replacing its own (§4.3): trimmed, each once
+       * without case. Its Sources' tags stay on its origins. Absent leaves them.
+       */
+      readonly userTags?: readonly string[];
     }
   | { readonly kind: "deleteItem"; readonly itemId: Id }
   | {

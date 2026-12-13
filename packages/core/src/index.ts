@@ -9,6 +9,7 @@ export * from "./model/catalog.ts";
 export * from "./model/countries.ts";
 export * from "./model/price.ts";
 export * from "./model/rating.ts";
+export * from "./model/tags.ts";
 export * from "./model/page-type.ts";
 export { textMatcher } from "./filter/text.ts";
 export { sortItems } from "./filter/sort.ts";

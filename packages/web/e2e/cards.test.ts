@@ -119,6 +119,47 @@ test("edits a Card's title override and note, and its Item", async ({
   await expect(noteIcon(page)).toBeHidden();
 });
 
+test("adds and removes the Item's User tags in the editor, and Undo reverses it", async ({
+  page,
+}) => {
+  await add(page, "Hades");
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const newTag = dialog.getByRole("combobox", { name: "New tag" });
+  const yourTags = dialog.getByRole("list", { name: "Your tags" });
+
+  await cards(page).dblclick();
+  // Enter adds a tag rather than saving; commas add several, each once whatever its case.
+  await newTag.fill("roguelike, Co-op");
+  await newTag.press("Enter");
+  await expect(dialog).toBeVisible();
+  await newTag.fill("co-op");
+  await newTag.press("Enter");
+  await expect(yourTags.locator(".tag")).toHaveText(["roguelike", "Co-op"]);
+  // A tag typed but not added is saved too.
+  await newTag.fill("couch");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await cards(page).dblclick();
+  await expect(yourTags.locator(".tag")).toHaveText([
+    "roguelike",
+    "Co-op",
+    "couch",
+  ]);
+  await dialog.getByRole("button", { name: "Remove tag Co-op" }).click();
+  await expect(yourTags.locator(".tag")).toHaveText(["roguelike", "couch"]);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.keyboard.press("Control+z");
+  await cards(page).dblclick();
+  await expect(yourTags.locator(".tag")).toHaveText([
+    "roguelike",
+    "Co-op",
+    "couch",
+  ]);
+});
+
 test("refuses a Target URL that isn't one", async ({ page }) => {
   await add(page, "https://example.com/a");
   await cards(page).press("Enter");

@@ -33,6 +33,8 @@ export type SourceRow = ItemContent & {
   readonly ownRating?: number;
   readonly ownRatedAt?: Timestamp;
   readonly liked?: true;
+  /** The User tags the Source gives the Item (a Letterboxd diary entry's Tags), kept on its origin. */
+  readonly userTags?: readonly string[];
   readonly preview?: RowPreview;
   readonly catalogQuery?: TitleYearQuery;
   readonly catalogEntry?: CatalogEntry;
