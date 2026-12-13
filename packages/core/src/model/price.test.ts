@@ -57,6 +57,16 @@ describe("shownPrice", () => {
     expect(shownPrice(both, { sources }, now)?.price).toEqual(fetched);
   });
 
+  it("shows no Price for a film, Manual or fetched", () => {
+    const film = item({ ...inPile("wishlist"), type: "film" });
+    expect(shownPrice(film, { sources }, now)).toBeUndefined();
+    expect(
+      shownPrice({ ...film, manualPrice: manual }, { sources }, now),
+    ).toBeUndefined();
+    const game = { ...film, type: "game" as const, manualPrice: manual };
+    expect(shownPrice(game, { sources }, now)?.price).toEqual(manual);
+  });
+
   it("marks a fetched Price from another Store country stale, with its country", () => {
     const bought = { ...fetched, country: "RO" };
     const pricedItem = item({
