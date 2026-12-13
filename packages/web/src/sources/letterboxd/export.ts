@@ -5,6 +5,7 @@ import {
   isUrl,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  ownRatingFromStars,
   SITE_NAMES,
   type Source,
   type SourceKind,
@@ -27,6 +28,10 @@ export const PROFILE_FILE = "profile.csv";
 export const WATCHLIST_FILE = "watchlist.csv";
 export const WATCHED_FILE = "watched.csv";
 export const DIARY_FILE = "diary.csv";
+/** The member's star rating of each film they rated, with the day they rated it. */
+export const RATINGS_FILE = "ratings.csv";
+/** The films the member likes. */
+export const LIKED_FILMS_FILE = "likes/films.csv";
 const LIST_FOLDER = "lists/";
 
 /** The site a Letterboxd row's preview names. */
@@ -135,16 +140,21 @@ export function parseList(text: string): {
   return { name, rows: header === undefined ? [] : withHeader(header, rows) };
 }
 
-/** A `YYYY-MM-DD` date as the timestamp of its midnight UTC, or undefined. */
+/**
+ * A `YYYY-MM-DD` date as the timestamp of its midnight UTC, or undefined, also for a day the month
+ * doesn't have (`2026-02-31`), which `Date.UTC` would roll over into the next month.
+ */
 export function parseDate(value: string | undefined): Timestamp | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value?.trim() ?? "");
+  const text = value?.trim() ?? "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (match === null) return undefined;
   const time = Date.UTC(
     Number(match[1]),
     Number(match[2]) - 1,
     Number(match[3]),
   );
-  return Number.isNaN(time) ? undefined : time;
+  if (Number.isNaN(time)) return undefined;
+  return new Date(time).toISOString().slice(0, 10) === text ? time : undefined;
 }
 
 /**
@@ -171,8 +181,80 @@ export function filmTitle(name: string, year: string): string {
 }
 
 /**
+ * The member's own ratings and likes in an export, by the film's `boxd.it` link: `ratings.csv` and
+ * `likes/films.csv` (§6). These links are the films', as in `watched.csv`, the watchlist and the lists,
+ * so every Letterboxd Source looks its rows up here. (`diary.csv`'s links are diary entries', so its
+ * `Rating` column isn't read.)
+ */
+export interface OwnFilmData {
+  readonly ratings: ReadonlyMap<
+    string,
+    { readonly ownRating: number; readonly ownRatedAt?: Timestamp }
+  >;
+  readonly liked: ReadonlySet<string>;
+  /**
+   * The latest day the export's dated files name: it was made no earlier. A film it doesn't rate was
+   * unrated as of that day, so a refresh keeps a rating the feed dated later (§4.3).
+   */
+  readonly asOf?: Timestamp;
+}
+
+/** No ratings and no likes: an export lacking both files. */
+export const NO_OWN_DATA: OwnFilmData = {
+  ratings: new Map(),
+  liked: new Set(),
+};
+
+/** The files whose `Date` column says when the member did something: the export is no older. */
+const DATED_FILES = [
+  RATINGS_FILE,
+  LIKED_FILMS_FILE,
+  WATCHED_FILE,
+  DIARY_FILE,
+  WATCHLIST_FILE,
+] as const;
+
+/** The latest `Date` of the export's dated files, or undefined when none has one. */
+function exportAsOf(files: ExportFiles): Timestamp | undefined {
+  let latest: Timestamp | undefined;
+  for (const file of DATED_FILES)
+    for (const record of parseTable(files.get(file) ?? "")) {
+      const date = parseDate(record["Date"]);
+      if (date !== undefined && (latest === undefined || date > latest))
+        latest = date;
+    }
+  return latest;
+}
+
+/** The own ratings and likes of an export; an export without the files has none. */
+export function ownFilmData(files: ExportFiles): OwnFilmData {
+  const ratings = new Map<
+    string,
+    { ownRating: number; ownRatedAt?: Timestamp }
+  >();
+  for (const record of parseTable(files.get(RATINGS_FILE) ?? "")) {
+    const uri = record["Letterboxd URI"]?.trim() ?? "";
+    const ownRating = ownRatingFromStars(record["Rating"]);
+    if (uri === "" || ownRating === undefined) continue;
+    const ownRatedAt = parseDate(record["Date"]);
+    ratings.set(uri, {
+      ownRating,
+      ...(ownRatedAt === undefined ? {} : { ownRatedAt }),
+    });
+  }
+  const liked = new Set<string>();
+  for (const record of parseTable(files.get(LIKED_FILMS_FILE) ?? "")) {
+    const uri = record["Letterboxd URI"]?.trim() ?? "";
+    if (uri !== "") liked.add(uri);
+  }
+  const asOf = exportAsOf(files);
+  return { ratings, liked, ...(asOf === undefined ? {} : { asOf }) };
+}
+
+/**
  * A film row as a Source row, or undefined when it has no `http(s)` URL (an `orphaned/` file can have
- * none). Its preview is "Name (Year)" from Letterboxd, and its `catalogQuery` the name and year.
+ * none). Its preview is "Name (Year)" from Letterboxd, its `catalogQuery` the name and year, and its
+ * Own rating and like the member's in `own`. An unrated film's row is dated by the export's `asOf`.
  */
 function filmRow(
   record: Record<string, string>,
@@ -181,9 +263,13 @@ function filmRow(
     rank?: number | undefined;
     addedToSourceAt?: Timestamp | undefined;
   },
+  own: OwnFilmData,
 ): SourceRow | undefined {
   const targetUrl = url?.trim() ?? "";
   if (!isUrl(targetUrl)) return undefined;
+  const rating =
+    own.ratings.get(targetUrl) ??
+    (own.asOf === undefined ? undefined : { ownRatedAt: own.asOf });
   const name = record["Name"] ?? "";
   const yearText = record["Year"] ?? "";
   const year = parseYear(yearText);
@@ -202,6 +288,8 @@ function filmRow(
     ...(extra.addedToSourceAt === undefined
       ? {}
       : { addedToSourceAt: extra.addedToSourceAt }),
+    ...rating,
+    ...(own.liked.has(targetUrl) ? { liked: true } : {}),
   };
 }
 
@@ -210,27 +298,41 @@ function present<T>(value: T | undefined): value is T {
 }
 
 /** The watchlist's rows, in its own order: oldest added first (§6). */
-export function watchlistRows(text: string): SourceRow[] {
+export function watchlistRows(
+  text: string,
+  own: OwnFilmData = NO_OWN_DATA,
+): SourceRow[] {
   return parseTable(text)
     .map((record) =>
-      filmRow(record, record["Letterboxd URI"], {
-        addedToSourceAt: parseDate(record["Date"]),
-      }),
+      filmRow(
+        record,
+        record["Letterboxd URI"],
+        { addedToSourceAt: parseDate(record["Date"]) },
+        own,
+      ),
     )
     .filter(present);
 }
 
 /** A list's rows, ranked by `Position`. */
-export function listRows(text: string): SourceRow[] {
+export function listRows(
+  text: string,
+  own: OwnFilmData = NO_OWN_DATA,
+): SourceRow[] {
   return parseList(text)
     .rows.map((record) => {
       const position = Number(record["Position"]);
-      return filmRow(record, record["URL"], {
-        ...(record["Position"]?.trim() !== "" && Number.isFinite(position)
-          ? { rank: position }
-          : {}),
-        addedToSourceAt: parseDate(record["Date"]),
-      });
+      return filmRow(
+        record,
+        record["URL"],
+        {
+          ...(record["Position"]?.trim() !== "" && Number.isFinite(position)
+            ? { rank: position }
+            : {}),
+          addedToSourceAt: parseDate(record["Date"]),
+        },
+        own,
+      );
     })
     .filter(present);
 }
@@ -246,7 +348,11 @@ function filmKey(record: Record<string, string>): string {
  * `watched.csv`'s order; films with no diary entry are left unranked, so they come last in
  * `watched.csv`'s order (§6).
  */
-export function diaryRows(watched: string, diary: string): SourceRow[] {
+export function diaryRows(
+  watched: string,
+  diary: string,
+  own: OwnFilmData = NO_OWN_DATA,
+): SourceRow[] {
   const latest = new Map<string, Timestamp>();
   for (const entry of parseTable(diary)) {
     const date = parseDate(entry["Watched Date"]);
@@ -258,10 +364,15 @@ export function diaryRows(watched: string, diary: string): SourceRow[] {
   return parseTable(watched)
     .map((record) => {
       const date = latest.get(filmKey(record));
-      return filmRow(record, record["Letterboxd URI"], {
-        rank: date === undefined ? undefined : diaryRank(date),
-        addedToSourceAt: parseDate(record["Date"]),
-      });
+      return filmRow(
+        record,
+        record["Letterboxd URI"],
+        {
+          rank: date === undefined ? undefined : diaryRank(date),
+          addedToSourceAt: parseDate(record["Date"]),
+        },
+        own,
+      );
     })
     .filter(present);
 }
@@ -276,8 +387,8 @@ function missingMessage(kind: SourceKind, config: Source["config"]): string {
 }
 
 /**
- * The rows of a Letterboxd Source from an export. Throws, with the message its Pile header shows, when
- * the export lacks its file.
+ * The rows of a Letterboxd Source from an export, with the member's own ratings and likes. Throws, with
+ * the message its Pile header shows, when the export lacks its file.
  */
 export function letterboxdRows(
   kind: SourceKind,
@@ -287,13 +398,16 @@ export function letterboxdRows(
   const path = config[LETTERBOXD_CONFIG.file] ?? "";
   const text = exp.files.get(path);
   if (text === undefined) throw new Error(missingMessage(kind, config));
+  const own = ownFilmData(exp.files);
   if (kind === "letterboxd-diary") {
     // Every export has `diary.csv`, if only its header: without it the ranks would quietly be lost.
     const diary = exp.files.get(
       config[LETTERBOXD_CONFIG.diaryFile] ?? DIARY_FILE,
     );
     if (diary === undefined) throw new Error(missingMessage(kind, config));
-    return diaryRows(text, diary);
+    return diaryRows(text, diary, own);
   }
-  return path.startsWith(LIST_FOLDER) ? listRows(text) : watchlistRows(text);
+  return path.startsWith(LIST_FOLDER)
+    ? listRows(text, own)
+    : watchlistRows(text, own);
 }

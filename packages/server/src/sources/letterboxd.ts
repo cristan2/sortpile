@@ -6,6 +6,7 @@ import {
   LETTERBOXD_USERNAME,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  ownRatingFromStars,
   type LetterboxdDiaryEntry,
   type LetterboxdDiaryResponse,
 } from "@sortpile/core";
@@ -32,6 +33,35 @@ const WATCHED_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A positive whole number, as `letterboxd:filmYear` and `tmdb:movieId` hold. */
 const WHOLE = /^\d{1,10}$/;
+
+/** An RSS `pubDate`'s day, month and year: `Tue, 8 Dec 2026 09:12:40 +1300`. */
+const PUB_DATE = /^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\b/;
+
+const MONTHS = [
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "may",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "oct",
+  "nov",
+  "dec",
+] as const;
+
+/** The day of an RSS `pubDate` in its own time zone, `YYYY-MM-DD`, or undefined. */
+export function pubDay(pubDate: string): string | undefined {
+  const match = PUB_DATE.exec(pubDate.trim());
+  if (match === null) return undefined;
+  const month = MONTHS.indexOf(
+    (match[2] ?? "").toLowerCase() as (typeof MONTHS)[number],
+  );
+  if (month < 0) return undefined;
+  return `${match[3]}-${String(month + 1).padStart(2, "0")}-${(match[1] ?? "").padStart(2, "0")}`;
+}
 
 export interface LetterboxdSources {
   diary(user: string): Promise<LetterboxdDiaryResponse>;
@@ -171,12 +201,26 @@ function entryOf(item: FeedElement): LetterboxdDiaryEntry | undefined {
     return undefined;
   const tmdbText = field(item, "tmdb:movieId") ?? "";
   const tmdbId = WHOLE.test(tmdbText) ? Number(tmdbText) : 0;
-  return { title, year, url, watchedAt, ...(tmdbId > 0 ? { tmdbId } : {}) };
+  const stars = field(item, "letterboxd:memberRating") ?? "";
+  const ratedOn = pubDay(field(item, "pubDate") ?? "");
+  return {
+    title,
+    year,
+    url,
+    watchedAt,
+    ...(tmdbId > 0 ? { tmdbId } : {}),
+    ...(ownRatingFromStars(stars) !== undefined
+      ? { memberRating: stars, ...(ratedOn === undefined ? {} : { ratedOn }) }
+      : {}),
+    memberLike: field(item, "letterboxd:memberLike") === "Yes",
+  };
 }
 
 /**
  * The feed's diary entries, one per film with its latest watched date, in the feed's order of each
- * film's first entry (newest logged first). Throws when the text isn't an RSS feed.
+ * film's first entry (newest logged first). A film's like is its newest logged entry's, and its rating
+ * that of its newest logged entry that has one (a rewatch logged without stars doesn't unrate it).
+ * Throws when the text isn't an RSS feed.
  */
 export function diaryEntries(xml: string): LetterboxdDiaryEntry[] {
   const document = parseDocument(xml, { xmlMode: true });
@@ -204,19 +248,35 @@ export function diaryEntries(xml: string): LetterboxdDiaryEntry[] {
     const entry = entryOf(item);
     if (entry === undefined) continue;
     const known = films.get(entry.url);
-    // Entries come newest logged first, not newest watched (F1 §3): the latest date wins.
-    if (known === undefined) films.set(entry.url, entry);
-    else if (entry.watchedAt > known.watchedAt)
-      films.set(entry.url, { ...entry, ...withTmdb(known, entry) });
+    films.set(entry.url, known === undefined ? entry : merged(known, entry));
   }
   return [...films.values()];
 }
 
-/** Keeps a TMDB id one entry of the film had and the other lacks. */
-function withTmdb(
-  a: LetterboxdDiaryEntry,
-  b: LetterboxdDiaryEntry,
-): Partial<LetterboxdDiaryEntry> {
-  const tmdbId = b.tmdbId ?? a.tmdbId;
-  return tmdbId === undefined ? {} : { tmdbId };
+/**
+ * One film's entry of two of its feed entries, `newer` logged after `older` (the feed lists entries
+ * newest logged first, not newest watched, F1 §3): the latest watched date, a TMDB id either has, the
+ * newer entry's like, and the newer entry's rating, or the older one's when the newer has none.
+ */
+function merged(
+  newer: LetterboxdDiaryEntry,
+  older: LetterboxdDiaryEntry,
+): LetterboxdDiaryEntry {
+  const watched = older.watchedAt > newer.watchedAt ? older : newer;
+  const tmdbId = watched.tmdbId ?? newer.tmdbId ?? older.tmdbId;
+  const rated = newer.memberRating === undefined ? older : newer;
+  return {
+    title: watched.title,
+    year: watched.year,
+    url: watched.url,
+    watchedAt: watched.watchedAt,
+    ...(tmdbId === undefined ? {} : { tmdbId }),
+    ...(rated.memberRating === undefined
+      ? {}
+      : {
+          memberRating: rated.memberRating,
+          ...(rated.ratedOn === undefined ? {} : { ratedOn: rated.ratedOn }),
+        }),
+    memberLike: newer.memberLike,
+  };
 }

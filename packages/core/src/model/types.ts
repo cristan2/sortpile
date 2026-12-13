@@ -173,6 +173,15 @@ export interface Origin {
   readonly sourceRank?: number;
   readonly receivedIndex: number;
   readonly addedToSourceAt?: Timestamp;
+  /**
+   * The user's own rating of the Item at this Source (a Letterboxd star rating), 0 to 100 like the
+   * preview's `rating`, in steps of `OWN_RATING_PER_HALF_STAR`. Missing means unrated, never 0.
+   */
+  readonly ownRating?: number;
+  /** When the user gave `ownRating`, as the Source says: which of two disagreeing readings is newer. */
+  readonly ownRatedAt?: Timestamp;
+  /** Whether the user liked the Item at this Source (a Letterboxd like). Missing means not liked. */
+  readonly liked?: true;
 }
 
 interface ItemFields extends Entity {

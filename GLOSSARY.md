@@ -21,7 +21,7 @@ An Item that has lost its last Source but still has at least one Card. It moves 
 _Avoid_: Stale item, removed item
 
 **Top-up**:
-A refresh that only adds Items to a Source's Pile and never removes one, used when the service shows only its latest entries, as the Letterboxd diary's RSS feed does.
+A refresh that only adds Items to a Source's Pile and never removes one, used when the service shows only its latest entries, as the Letterboxd diary's RSS feed does. It also brings the Own rating and Liked of the Items it already holds up to date.
 _Avoid_: Sync, partial refresh
 
 **Letterboxd export**:
@@ -31,6 +31,14 @@ _Avoid_: Archive, backup, Letterboxd data
 **Pile order**:
 The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam wishlist order), otherwise the order in which the Source delivered the Items.
 _Avoid_: Priority
+
+**Own rating**:
+The user's own rating of an Item at a Source, such as their Letterboxd stars. It belongs to the Source that delivered it, like the Source's rank, and is on the same 0 to 100 scale as a preview's rating, so ½ star is 10 and 5 stars are 100. An unrated Item has none, never 0.
+_Avoid_: Rating (that is the provider's, in the preview), score, user rating
+
+**Liked**:
+Said of an Item the user liked at a Source, such as a film they hearted on Letterboxd. It belongs to the Source that delivered it.
+_Avoid_: Favourite, loved, starred
 
 ## Items
 

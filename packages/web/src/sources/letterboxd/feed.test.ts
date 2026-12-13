@@ -10,6 +10,9 @@ const ARRIVAL = {
   url: "https://letterboxd.com/film/arrival-2016/",
   watchedAt: "2026-12-07",
   tmdbId: 329865,
+  memberRating: "4.5",
+  ratedOn: "2026-12-08",
+  memberLike: true,
 };
 
 describe("feedRow", () => {
@@ -25,14 +28,25 @@ describe("feedRow", () => {
       },
       rank: diaryRank(parseDate("2026-12-07")!),
       addedToSourceAt: parseDate("2026-12-07"),
+      ownRating: 90,
+      ownRatedAt: parseDate("2026-12-08"),
+      liked: true,
     });
   });
 
   it("leaves out the catalog entry of a film without a TMDB id", () => {
     const { title, year, url, watchedAt } = ARRIVAL;
-    expect(feedRow({ title, year, url, watchedAt })).not.toHaveProperty(
-      "catalogEntry",
-    );
+    expect(
+      feedRow({ title, year, url, watchedAt, memberLike: false }),
+    ).not.toHaveProperty("catalogEntry");
+  });
+
+  it("leaves out the Own rating and like of an unrated film the member doesn't like", () => {
+    const { title, year, url, watchedAt } = ARRIVAL;
+    const row = feedRow({ title, year, url, watchedAt, memberLike: false });
+    expect(row).not.toHaveProperty("ownRating");
+    expect(row).not.toHaveProperty("ownRatedAt");
+    expect(row).not.toHaveProperty("liked");
   });
 
   it("ranks a film as an export row of the same latest watched date", () => {

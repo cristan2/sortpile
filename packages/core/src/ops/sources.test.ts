@@ -982,3 +982,211 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
     expect(pile(result.state, sourceId)).toEqual(["a", "b"]);
   });
 });
+
+describe("Own ratings and likes on the origin", () => {
+  const DAY = 86_400_000;
+  const film = (
+    path: string,
+    own: Pick<SourceRow, "ownRating" | "ownRatedAt" | "liked"> = {},
+  ): SourceRow => ({ targetUrl: `https://boxd.it/${path}`, ...own });
+  const originOf = (state: State, sourceId: Id, path: string) =>
+    itemAt(state, sourceId, path).origins.find((o) => o.sourceId === sourceId);
+
+  it("keeps a row's Own rating, its date and like on the origin, and nothing for an unrated, unliked row", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 70, ownRatedAt: DAY, liked: true }),
+      film("b"),
+    ]);
+    expect(originOf(state(), sourceId, "a")).toMatchObject({
+      ownRating: 70,
+      ownRatedAt: DAY,
+      liked: true,
+    });
+    const b = originOf(state(), sourceId, "b")!;
+    expect(Object.keys(b)).not.toContain("ownRating");
+    expect(Object.keys(b)).not.toContain("ownRatedAt");
+    expect(Object.keys(b)).not.toContain("liked");
+  });
+
+  it("replaces them on every refresh, removing a rating and a like the Source no longer has; Undo brings them back", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 70, ownRatedAt: DAY, liked: true }),
+      film("b", { ownRating: 40 }),
+    ]);
+    const history = new History(state(), ctx);
+    const before = history.state;
+    history.do({
+      kind: "refreshSource",
+      sourceId,
+      rows: [film("a"), film("b", { ownRating: 100, ownRatedAt: 2 * DAY })],
+    });
+    const a = originOf(history.state, sourceId, "a")!;
+    expect(Object.keys(a)).not.toContain("ownRating");
+    expect(Object.keys(a)).not.toContain("liked");
+    expect(originOf(history.state, sourceId, "b")).toMatchObject({
+      ownRating: 100,
+      ownRatedAt: 2 * DAY,
+    });
+    history.undo();
+    expect(history.state).toEqual(before);
+    expect(originOf(history.state, sourceId, "a")).toMatchObject({
+      ownRating: 70,
+      liked: true,
+    });
+  });
+
+  it("checks a refresh that changes only a rating restores exactly", () => {
+    const { state, sourceId } = fixture([film("a", { ownRating: 70 })]);
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [film("a", { ownRating: 80 })],
+    });
+    expect(originOf(result.state, sourceId, "a")?.ownRating).toBe(80);
+  });
+
+  describe("a top-up", () => {
+    const held = () =>
+      fixture([
+        film("a", { ownRating: 70, ownRatedAt: 10 * DAY, liked: true }),
+        film("b"),
+      ]);
+
+    it("gives an Item the Pile holds the row's newer rating and its like", () => {
+      const { state, sourceId } = held();
+      const result = run(state(), {
+        kind: "topUpSource",
+        sourceId,
+        rows: [
+          film("a", { ownRating: 90, ownRatedAt: 11 * DAY }),
+          film("b", { ownRating: 30, ownRatedAt: DAY, liked: true }),
+        ],
+      });
+      const a = originOf(result.state, sourceId, "a")!;
+      expect(a).toMatchObject({ ownRating: 90, ownRatedAt: 11 * DAY });
+      expect(Object.keys(a)).not.toContain("liked");
+      expect(originOf(result.state, sourceId, "b")).toMatchObject({
+        ownRating: 30,
+        ownRatedAt: DAY,
+        liked: true,
+      });
+      // The Items keep their rank and place.
+      expect(pile(result.state, sourceId)).toEqual(["a", "b"]);
+    });
+
+    it("keeps a rating dated later than the row's, and one the row lacks", () => {
+      const { state, sourceId } = held();
+      const older = run(state(), {
+        kind: "topUpSource",
+        sourceId,
+        rows: [film("a", { ownRating: 20, ownRatedAt: 9 * DAY, liked: true })],
+      });
+      expect(originOf(older.state, sourceId, "a")).toMatchObject({
+        ownRating: 70,
+        ownRatedAt: 10 * DAY,
+      });
+      const unrated = run(state(), {
+        kind: "topUpSource",
+        sourceId,
+        rows: [film("a", { liked: true })],
+      });
+      expect(originOf(unrated.state, sourceId, "a")).toEqual(
+        originOf(state(), sourceId, "a"),
+      );
+      expect(unrated.state.items).toEqual(state().items);
+    });
+
+    it("lets a row's rating of the same day win, and replaces an undated rating", () => {
+      const { state, sourceId } = fixture([
+        film("a", { ownRating: 70, ownRatedAt: DAY }),
+        film("b", { ownRating: 70 }),
+      ]);
+      const result = run(state(), {
+        kind: "topUpSource",
+        sourceId,
+        rows: [
+          film("a", { ownRating: 60, ownRatedAt: DAY }),
+          film("b", { ownRating: 50 }),
+        ],
+      });
+      expect(originOf(result.state, sourceId, "a")?.ownRating).toBe(60);
+      expect(originOf(result.state, sourceId, "b")?.ownRating).toBe(50);
+    });
+
+    it("tops up only the first of rows repeating one identity", () => {
+      const { state, sourceId } = held();
+      const result = run(state(), {
+        kind: "topUpSource",
+        sourceId,
+        rows: [
+          film("b", { ownRating: 30 }),
+          film("b", { ownRating: 90, liked: true }),
+        ],
+      });
+      expect(originOf(result.state, sourceId, "b")).toEqual(
+        expect.objectContaining({ ownRating: 30 }),
+      );
+      expect(Object.keys(originOf(result.state, sourceId, "b")!)).not.toContain(
+        "liked",
+      );
+    });
+  });
+});
+
+describe("a full refresh and a newer Own rating", () => {
+  const DAY = 86_400_000;
+  const film = (
+    path: string,
+    own: Pick<SourceRow, "ownRating" | "ownRatedAt"> = {},
+  ): SourceRow => ({ targetUrl: `https://boxd.it/${path}`, ...own });
+  const originOf = (state: State, sourceId: Id, path: string) =>
+    itemAt(state, sourceId, path).origins.find((o) => o.sourceId === sourceId);
+
+  it("keeps a rating dated later than an older export's rating or unrated day", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 90, ownRatedAt: 20 * DAY }),
+      film("b", { ownRating: 80, ownRatedAt: 20 * DAY }),
+    ]);
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        film("a", { ownRating: 50, ownRatedAt: 10 * DAY }),
+        film("b", { ownRatedAt: 15 * DAY }),
+      ],
+    });
+    expect(originOf(result.state, sourceId, "a")).toMatchObject({
+      ownRating: 90,
+      ownRatedAt: 20 * DAY,
+    });
+    expect(originOf(result.state, sourceId, "b")).toMatchObject({
+      ownRating: 80,
+      ownRatedAt: 20 * DAY,
+    });
+  });
+
+  it("takes a newer export's rating, and clears a rating a newer export no longer has", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 90, ownRatedAt: 10 * DAY }),
+      film("b", { ownRating: 80, ownRatedAt: 10 * DAY }),
+      film("c", { ownRating: 70 }),
+    ]);
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        film("a", { ownRating: 50, ownRatedAt: 10 * DAY }),
+        film("b", { ownRatedAt: 12 * DAY }),
+        film("c"),
+      ],
+    });
+    expect(originOf(result.state, sourceId, "a")).toMatchObject({
+      ownRating: 50,
+    });
+    for (const path of ["b", "c"]) {
+      const origin = originOf(result.state, sourceId, path)!;
+      expect(Object.keys(origin)).not.toContain("ownRating");
+      expect(Object.keys(origin)).not.toContain("ownRatedAt");
+    }
+  });
+});
