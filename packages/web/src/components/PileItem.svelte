@@ -9,13 +9,12 @@
   import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { cardCount } from "../state/piles.ts";
-  import Menu from "./Menu.svelte";
   import PriceView from "./PriceView.svelte";
   import TypeChip from "./TypeChip.svelte";
 
   /**
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
-   * menu deletes it from My pile, asking first when it has Cards (§4.6).
+   * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6).
    */
   let {
     item,
@@ -51,26 +50,42 @@
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));
 
-  /** Set while the menu asks for confirmation: how many Cards the deletion removes too. */
+  /** Set while the ✕ asks for confirmation: how many Cards the deletion removes too. */
   let confirming: number | null = $state(null);
+  let deleteBox: HTMLElement | undefined = $state();
 
-  function askDelete(close: () => void): void {
+  function askDelete(): void {
     const cards = cardCount(store.state, item.id);
     if (cards > 0) {
-      confirming = cards;
+      confirming = confirming === null ? cards : null;
       return;
     }
-    close();
     ondelete();
   }
 
-  /** Forgets a question that was left unanswered when the menu closed. */
-  function clearConfirmOnClose(): () => void {
-    return () => (confirming = null);
+  function confirmDelete(): void {
+    confirming = null;
+    ondelete();
   }
 
-  const focus = (node: HTMLElement) => node.focus();
+  const focusFirst = (panel: HTMLElement) =>
+    panel.querySelector<HTMLElement>("button")?.focus();
+
+  /** Esc or a click outside dismisses the question, like a menu's. */
+  function dismissOnEscape(event: KeyboardEvent): void {
+    if (confirming !== null && event.key === "Escape") {
+      confirming = null;
+      deleteBox?.querySelector("button")?.focus();
+    }
+  }
+
+  function dismissOnOutside(event: PointerEvent): void {
+    if (confirming !== null && !deleteBox?.contains(event.target as Node))
+      confirming = null;
+  }
 </script>
+
+<svelte:window onkeydown={dismissOnEscape} onpointerdown={dismissOnOutside} />
 
 <li
   class="item"
@@ -106,42 +121,37 @@
   {#if placed}
     <span class="visually-hidden">(placed)</span>
   {/if}
-  <Menu label="Item menu: {title}" align="end">
-    {#snippet trigger()}⋯{/snippet}
-    {#snippet children(close)}
-      <div {@attach clearConfirmOnClose}>
-        {#if confirming === null}
-          <button class="plain danger" onclick={() => askDelete(close)}>
-            Delete item
-          </button>
-        {:else}
-          <p>
-            Also removes {confirming}
-            {confirming === 1 ? "Card" : "Cards"}
-          </p>
-          <button
-            class="danger"
-            onclick={() => {
-              close();
-              ondelete();
-            }}
-          >
-            Delete
-          </button>
-          <button {@attach focus} onclick={close}>Cancel</button>
-        {/if}
+  <span class="delete-box" bind:this={deleteBox}>
+    <button
+      class="plain delete"
+      aria-label="Delete item"
+      title="Delete item"
+      aria-expanded={confirming !== null}
+      onclick={askDelete}
+    >
+      ✕
+    </button>
+    {#if confirming !== null}
+      <div class="confirm" data-no-drag {@attach focusFirst}>
+        <p>
+          Also removes {confirming}
+          {confirming === 1 ? "Card" : "Cards"}
+        </p>
+        <button class="danger" onclick={confirmDelete}>Delete</button>
+        <button onclick={() => (confirming = null)}>Cancel</button>
       </div>
-    {/snippet}
-  </Menu>
+    {/if}
+  </span>
 </li>
 
 <style>
   .item {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-2);
     margin-top: var(--space-1);
-    padding-inline-start: var(--space-2);
+    padding-inline: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     cursor: grab;
@@ -178,6 +188,37 @@
 
   .placed img {
     opacity: var(--placed-image-opacity);
+  }
+
+  /* Over the Price, as the Card's ✕ is, so that it doesn't move it. */
+  .delete {
+    position: absolute;
+    top: 50%;
+    right: var(--space-1);
+    transform: translateY(-50%);
+    padding-block: 0;
+    background: var(--color-surface);
+    /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
+    opacity: 0;
+  }
+
+  .item:hover .delete,
+  .item:focus-within .delete {
+    opacity: 1;
+  }
+
+  .confirm {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: var(--z-menu);
+    box-sizing: border-box;
+    min-width: var(--menu-min-width);
+    max-width: var(--menu-width);
+    padding: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
   }
 
   p {

@@ -209,10 +209,17 @@ export const MY_PILE_ID = "my-pile";
 /** Stored as `Settings.openPileId` when the owner closed the open Pile: no Pile is open. (`null` means none chosen: My pile shows.) */
 export const NO_OPEN_PILE_ID = "no-pile";
 
+/** The Piles panel's default, minimum and maximum width in px (§7.1) *(default)*. */
+export const PILES_WIDTH_DEFAULT = 320;
+export const PILES_WIDTH_MIN = 200;
+export const PILES_WIDTH_MAX = 640;
+
 /** The one Settings record. */
 export interface Settings {
   readonly theme: Theme;
   readonly pilesPanelOpen: boolean;
+  /** The Piles panel's width in px when open (§7.1). Missing: `PILES_WIDTH_DEFAULT`. */
+  readonly pilesPanelWidth?: number;
   /** A Source id, `MY_PILE_ID`, `NO_OPEN_PILE_ID`, or `null`: none chosen, so My pile is open. */
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;

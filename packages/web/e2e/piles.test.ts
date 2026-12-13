@@ -36,8 +36,8 @@ async function addList(page: Page, title: string): Promise<void> {
 }
 
 async function deleteItem(page: Page, title: string): Promise<void> {
-  await page.getByRole("button", { name: `Item menu: ${title}` }).click();
-  await page.getByRole("button", { name: "Delete item" }).click();
+  await row(page, title).hover();
+  await row(page, title).getByRole("button", { name: "Delete item" }).click();
 }
 
 /** Switches Boards from the boards menu. */
@@ -163,6 +163,10 @@ test("deletes an Item, asking first when it has Cards, and undoes it", async ({
   await expect(panel(page)).toContainText("Also removes 1 Card");
   await page.getByRole("button", { name: "Cancel" }).click();
   await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+
+  await deleteItem(page, "Alpha");
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).not.toContainText("Also removes");
 
   await deleteItem(page, "Alpha");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
@@ -335,4 +339,34 @@ test("a closed Source Pile shows only its name and Item count, and opening it sh
   await expect(
     panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
   ).toBeVisible();
+});
+
+test("the panel's edge resizes it by mouse and keyboard, within limits, and a reload keeps it", async ({
+  page,
+}) => {
+  const handle = page.getByRole("separator", { name: "Resize piles panel" });
+  const width = async () => (await panel(page).boundingBox())!.width;
+  await expect(handle).toHaveAttribute("aria-valuenow", "320");
+  expect(await width()).toBe(320);
+
+  await handle.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(handle).toHaveAttribute("aria-valuenow", "336");
+  await page.keyboard.press("End");
+  await expect(handle).toHaveAttribute("aria-valuenow", "640");
+  await page.keyboard.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "200");
+
+  const box = (await handle.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(450, y);
+  await page.mouse.up();
+  expect(await width()).toBe(450);
+
+  await page.reload();
+  expect(await width()).toBe(450);
+  await handle.dblclick();
+  expect(await width()).toBe(320);
 });

@@ -264,6 +264,7 @@ const state = object<State>({
   settings: object<Settings>({
     theme: oneOf(...themes),
     pilesPanelOpen: boolean,
+    pilesPanelWidth: optional(number),
     openPileId: nullable(string),
     activeBoardId: nullable(string),
     boardOrder: ids,

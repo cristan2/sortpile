@@ -26,4 +26,4 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I9 | [Fix - A GOG game link gets its preview from the page until GOG has a provider](../build-log/I9.md) | Server | Agent | I1 | Done |
 | I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Done |
 | I11 | [Humble and Fanatical game Prices from IsThereAnyDeal](../build-log/I11.md) | Shared | Agent | I6 | Done |
-| I12 | [Improvement - A resizable Piles panel, roomier Pile rows, wider Lists](../build-log/I12.md) | Web | Agent | I3b | In progress (step/I12-a-resizable-piles-panel) |
+| I12 | [Improvement - A resizable Piles panel, roomier Pile rows, wider Lists](../build-log/I12.md) | Web | Agent | I3b | Done |

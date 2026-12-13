@@ -221,6 +221,10 @@ export class AppStore {
     this.#session.setPilesPanelOpen(open);
   }
 
+  setPilesPanelWidth(width: number): void {
+    this.#session.setPilesPanelWidth(width);
+  }
+
   openPile(pileId: Id): void {
     this.#session.openPile(pileId);
   }
