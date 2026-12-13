@@ -2,10 +2,10 @@
 // provider) and their Price in the Store country from IsThereAnyDeal (SPEC §5.3, §5.7.2). The facts it
 // relies on are in docs/measurements/I6.md.
 import {
-  currencyDigits,
   FALLBACK_STORE_COUNTRY_CODE,
   type FetchedPreview,
   type Price,
+  toMinorUnits,
 } from "@sortpile/core";
 import {
   UncachedError,
@@ -13,7 +13,7 @@ import {
   type MetadataCache,
 } from "../../cache.ts";
 import { hasKey, requireKey, type Env } from "../../env.ts";
-import { PROVIDER_BUSY } from "../../previews.ts";
+import { chunks, PROVIDER_BUSY } from "../../previews.ts";
 import { QueueFullError, type ProviderQueues } from "../../queue.ts";
 import type { Provider } from "../provider.ts";
 
@@ -45,7 +45,11 @@ const MS_PER_SECOND = 1000;
  * Bundles and every other page of the two stores stay with the generic provider.
  */
 const STORE_PAGES: readonly (readonly [RegExp, number])[] = [
-  [/^url:humblebundle\.com\/store\/[^/?]+(\?.*)?$/, ITAD_SHOPS.humble],
+  // `store/search` is the store's search page, not a game's.
+  [
+    /^url:humblebundle\.com\/store\/(?!search(?:\?|$))[^/?]+(\?.*)?$/,
+    ITAD_SHOPS.humble,
+  ],
   [
     /^url:fanatical\.com\/[a-z]{2}(-[a-z]{2})?\/game\/[^/?]+(\?.*)?$/,
     ITAD_SHOPS.fanatical,
@@ -319,9 +323,13 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
       }
 
       for (const [key, preview] of found) {
-        const price = prices.get(key) ?? preview.price;
+        // Only IsThereAnyDeal's Price: one the page gave would be the server's country's, not the Store
+        // country's (§5.7.2).
+        const { price: _pagePrice, ...page } = preview;
+        void _pagePrice;
+        const price = prices.get(key);
         results.set(key, {
-          ...preview,
+          ...page,
           ...(price === undefined ? {} : { price }),
           country,
           fetchedAt,
@@ -379,7 +387,7 @@ function priceOf(
 function minorUnitsOf(amount: unknown, currency: string): number | undefined {
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0)
     return undefined;
-  const minor = Math.round(amount * 10 ** currencyDigits(currency));
+  const minor = toMinorUnits(amount, currency);
   return Number.isSafeInteger(minor) ? minor : undefined;
 }
 
@@ -392,12 +400,4 @@ function retryAfterMs(header: string | null, now: number): number {
     if (!Number.isNaN(date)) return Math.max(0, date - now);
   }
   return ITAD_DEFAULT_RETRY_AFTER_MS;
-}
-
-function chunks<T>(items: readonly T[], size: number): T[][] {
-  const result: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    result.push(items.slice(i, i + size));
-  }
-  return result;
 }

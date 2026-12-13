@@ -103,7 +103,10 @@ function fakeItad(override?: (call: Call) => Response) {
   return { calls, fetch: fetchFn };
 }
 
-/** Stands for the generic provider: each page's recorded title, or an error for any other key. */
+/**
+ * Stands for the generic provider: each page's recorded title, or an error for any other key. Each page
+ * also gives a Price of its own, which the real pages don't, to show that only IsThereAnyDeal's is kept.
+ */
 function fakePage() {
   const fetched: string[] = [];
   const page: Provider = {
@@ -125,6 +128,7 @@ function fakePage() {
                     site: key.includes("fanatical")
                       ? "Fanatical"
                       : "Humble Bundle",
+                    price: { amount: 1, currency: "USD", fetchedAt: NOW - 1 },
                     fetchedAt: NOW - 1,
                   },
             ];
@@ -224,6 +228,8 @@ describe("itadShopOf", () => {
     "url:humblebundle.com/games/humble-15th-anniversary-indie-icons-showcase-holiday-encore",
     "url:humblebundle.com/books/ultimate-ai-agents-and-applications-manning-books-bookbundle",
     "url:humblebundle.com/store",
+    "url:humblebundle.com/store/search",
+    "url:humblebundle.com/store/search?sort=bestselling",
     "url:fanatical.com/en/pick-and-mix/build-your-own-killer-bundle",
     "url:fanatical.com/en/bundle/some-bundle",
     "url:example.com/store/guns-of-eschaton",

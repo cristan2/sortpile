@@ -216,7 +216,8 @@ async function runBatch(
   }
 }
 
-function chunks<T>(items: readonly T[], size: number): T[][] {
+/** `items` in runs of at most `size` (at least 1). */
+export function chunks<T>(items: readonly T[], size: number): T[][] {
   const result: T[][] = [];
   const step = Math.max(1, size);
   for (let i = 0; i < items.length; i += step) {
