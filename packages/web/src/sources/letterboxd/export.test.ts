@@ -185,10 +185,12 @@ describe("the fixture export", () => {
           ],
         ),
       );
+    // An unrated film is dated by the export's latest day, ratings.csv's Dune.
+    const asOf = Date.UTC(2026, 11, 6);
     expect(own("letterboxd-zip", "lists/cornetto-trilogy.csv")).toEqual({
-      "Shaun of the Dead (2004)": [undefined, undefined, true],
+      "Shaun of the Dead (2004)": [undefined, asOf, true],
       "Hot Fuzz (2007)": [70, Date.UTC(2025, 5, 14), undefined],
-      "The World's End (2013)": [undefined, undefined, undefined],
+      "The World's End (2013)": [undefined, asOf, undefined],
     });
     expect(own("letterboxd-zip", "lists/to-rewatch.csv")).toMatchObject({
       "The Thing (1982)": [90, Date.UTC(2023, 1, 11), undefined],
@@ -198,10 +200,10 @@ describe("the fixture export", () => {
       // ratings.csv's, by the film's link; not diary.csv's 4 of the first viewing.
       "Dune (2021)": [90, Date.UTC(2026, 11, 6), undefined],
       "The Thing (2011)": [40, Date.UTC(2023, 7, 20), undefined],
-      "Shaun of the Dead (2004)": [undefined, undefined, true],
-      "Pulp Fiction (1994)": [undefined, undefined, undefined],
+      "Shaun of the Dead (2004)": [undefined, asOf, true],
+      "Pulp Fiction (1994)": [undefined, asOf, undefined],
     });
-    // Unrated and unliked films carry neither, not even as undefined.
+    // Unrated and unliked films carry neither, not even as undefined: only the day they were unrated.
     const pulp = letterboxdRows(
       "letterboxd-diary",
       { file: "watched.csv", diaryFile: "diary.csv" },

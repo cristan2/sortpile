@@ -1132,3 +1132,61 @@ describe("Own ratings and likes on the origin", () => {
     });
   });
 });
+
+describe("a full refresh and a newer Own rating", () => {
+  const DAY = 86_400_000;
+  const film = (
+    path: string,
+    own: Pick<SourceRow, "ownRating" | "ownRatedAt"> = {},
+  ): SourceRow => ({ targetUrl: `https://boxd.it/${path}`, ...own });
+  const originOf = (state: State, sourceId: Id, path: string) =>
+    itemAt(state, sourceId, path).origins.find((o) => o.sourceId === sourceId);
+
+  it("keeps a rating dated later than an older export's rating or unrated day", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 90, ownRatedAt: 20 * DAY }),
+      film("b", { ownRating: 80, ownRatedAt: 20 * DAY }),
+    ]);
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        film("a", { ownRating: 50, ownRatedAt: 10 * DAY }),
+        film("b", { ownRatedAt: 15 * DAY }),
+      ],
+    });
+    expect(originOf(result.state, sourceId, "a")).toMatchObject({
+      ownRating: 90,
+      ownRatedAt: 20 * DAY,
+    });
+    expect(originOf(result.state, sourceId, "b")).toMatchObject({
+      ownRating: 80,
+      ownRatedAt: 20 * DAY,
+    });
+  });
+
+  it("takes a newer export's rating, and clears a rating a newer export no longer has", () => {
+    const { state, sourceId } = fixture([
+      film("a", { ownRating: 90, ownRatedAt: 10 * DAY }),
+      film("b", { ownRating: 80, ownRatedAt: 10 * DAY }),
+      film("c", { ownRating: 70 }),
+    ]);
+    const result = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [
+        film("a", { ownRating: 50, ownRatedAt: 10 * DAY }),
+        film("b", { ownRatedAt: 12 * DAY }),
+        film("c"),
+      ],
+    });
+    expect(originOf(result.state, sourceId, "a")).toMatchObject({
+      ownRating: 50,
+    });
+    for (const path of ["b", "c"]) {
+      const origin = originOf(result.state, sourceId, path)!;
+      expect(Object.keys(origin)).not.toContain("ownRating");
+      expect(Object.keys(origin)).not.toContain("ownRatedAt");
+    }
+  });
+});

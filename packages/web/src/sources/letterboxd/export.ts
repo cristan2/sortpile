@@ -192,6 +192,11 @@ export interface OwnFilmData {
     { readonly ownRating: number; readonly ownRatedAt?: Timestamp }
   >;
   readonly liked: ReadonlySet<string>;
+  /**
+   * The latest day the export's dated files name: it was made no earlier. A film it doesn't rate was
+   * unrated as of that day, so a refresh keeps a rating the feed dated later (§4.3).
+   */
+  readonly asOf?: Timestamp;
 }
 
 /** No ratings and no likes: an export lacking both files. */
@@ -199,6 +204,27 @@ export const NO_OWN_DATA: OwnFilmData = {
   ratings: new Map(),
   liked: new Set(),
 };
+
+/** The files whose `Date` column says when the member did something: the export is no older. */
+const DATED_FILES = [
+  RATINGS_FILE,
+  LIKED_FILMS_FILE,
+  WATCHED_FILE,
+  DIARY_FILE,
+  WATCHLIST_FILE,
+] as const;
+
+/** The latest `Date` of the export's dated files, or undefined when none has one. */
+function exportAsOf(files: ExportFiles): Timestamp | undefined {
+  let latest: Timestamp | undefined;
+  for (const file of DATED_FILES)
+    for (const record of parseTable(files.get(file) ?? "")) {
+      const date = parseDate(record["Date"]);
+      if (date !== undefined && (latest === undefined || date > latest))
+        latest = date;
+    }
+  return latest;
+}
 
 /** The own ratings and likes of an export; an export without the files has none. */
 export function ownFilmData(files: ExportFiles): OwnFilmData {
@@ -221,13 +247,14 @@ export function ownFilmData(files: ExportFiles): OwnFilmData {
     const uri = record["Letterboxd URI"]?.trim() ?? "";
     if (uri !== "") liked.add(uri);
   }
-  return { ratings, liked };
+  const asOf = exportAsOf(files);
+  return { ratings, liked, ...(asOf === undefined ? {} : { asOf }) };
 }
 
 /**
  * A film row as a Source row, or undefined when it has no `http(s)` URL (an `orphaned/` file can have
  * none). Its preview is "Name (Year)" from Letterboxd, its `catalogQuery` the name and year, and its
- * Own rating and like the member's in `own`.
+ * Own rating and like the member's in `own`. An unrated film's row is dated by the export's `asOf`.
  */
 function filmRow(
   record: Record<string, string>,
@@ -240,7 +267,9 @@ function filmRow(
 ): SourceRow | undefined {
   const targetUrl = url?.trim() ?? "";
   if (!isUrl(targetUrl)) return undefined;
-  const rating = own.ratings.get(targetUrl);
+  const rating =
+    own.ratings.get(targetUrl) ??
+    (own.asOf === undefined ? undefined : { ownRatedAt: own.asOf });
   const name = record["Name"] ?? "";
   const yearText = record["Year"] ?? "";
   const year = parseYear(yearText);

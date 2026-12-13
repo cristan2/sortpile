@@ -149,6 +149,29 @@ function ownRatingOf(
 }
 
 /**
+ * The origin a refresh gives an Item the Pile already holds (§4.3): `origin`, the row's, but with the
+ * Own rating of `old` when `old`'s is dated later than the row's rating or the row's unrated day. A row
+ * without a date replaces it, as do rows of Sources that don't date ratings.
+ */
+function refreshedOrigin(
+  origin: Origin,
+  row: SourceRow,
+  old: Origin | undefined,
+): Origin {
+  if (
+    old?.ownRating === undefined ||
+    old.ownRatedAt === undefined ||
+    row.ownRatedAt === undefined ||
+    old.ownRatedAt <= row.ownRatedAt
+  )
+    return origin;
+  return {
+    ...omit(origin, "ownRating", "ownRatedAt"),
+    ...ownRatingOf(old),
+  };
+}
+
+/**
  * The origin of an Item the Pile already holds, after a top-up row of it (§4.3): the row's like, and
  * the row's Own rating unless the origin's is dated later. A top-up row without a rating keeps the
  * origin's: a diary entry logged without stars doesn't unrate the film (§6). Undefined when nothing
@@ -254,7 +277,11 @@ export function refreshSource(
             ...existing,
             origins: [
               ...existing.origins.filter((o) => o.sourceId !== source.id),
-              origin,
+              refreshedOrigin(
+                origin,
+                row,
+                existing.origins.find((o) => o.sourceId === source.id),
+              ),
             ],
           },
           content,

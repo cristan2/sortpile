@@ -24,6 +24,8 @@ export type RowPreview = Omit<Preview, "fetchedAt">;
  * and year to look its catalog entry up with (§5.5.4). A row whose Source names the film's catalog entry
  * itself (a Letterboxd RSS entry's `tmdb:movieId`) brings that exact match. A row may bring the user's
  * own rating, when they gave it, and like (Letterboxd's), which its refresh keeps on the Item's origin.
+ * Its `ownRatedAt` is when the rating was given, or, on a row without one, the day the Source knew the
+ * Item unrated: a refresh keeps an origin's rating dated later than either (§4.3).
  */
 export type SourceRow = ItemContent & {
   readonly rank?: number;
