@@ -351,3 +351,4 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - a total of the Prices on a List, with a rule for mixed currencies
 - user-made Types
 - IsThereAnyDeal or store-specific providers for Prices, if the I6 spike leaves them out
+- a practical way to add a Letterboxd film by hand, which today needs a new export upload or a diary entry to show properly

@@ -10,7 +10,7 @@ Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added 
 
 Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
-I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5. I9 and I10 fix two bugs the I7 trial found. They can run alongside each other and I6 and I8, and the trial goes on without them. I11 is the provider the I6 spike recommends; the owner's IsThereAnyDeal key is in `.env`. I12 makes the Piles panel, its rows and the Lists roomier, as the owner asked during the trial; it can run alongside anything.
+I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and I5 can run alongside I3b. I8 fixes two gaps the I4 review found, and can run alongside I5. I9 and I10 fix two bugs the I7 trial found. They can run alongside each other and I6 and I8, and the trial goes on without them. I11 is the provider the I6 spike recommends; the owner's IsThereAnyDeal key is in `.env`. I12 makes the Piles panel, its rows and the Lists roomier, as the owner asked during the trial; it can run alongside anything. I13 fixes what the owner found adding films by hand: hand-added links take their Type from the domain, films show no Price, and a bare Letterboxd link says why it stays bare. It can run alongside anything.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -27,3 +27,4 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Done |
 | I11 | [Humble and Fanatical game Prices from IsThereAnyDeal](../build-log/I11.md) | Shared | Agent | I6 | Done |
 | I12 | [Improvement - A resizable Piles panel, roomier Pile rows, wider Lists](../build-log/I12.md) | Web | Agent | I3b | Done |
+| I13 | [Fix - Hand-added links get their Type from the domain, films show no Price, and Letterboxd links say why they stay bare](../build-log/I13.md) | Shared | Agent | I5, I3b | Ready |
