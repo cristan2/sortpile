@@ -107,7 +107,7 @@ A label a Source or Catalog attaches to an Item, such as a Steam store tag or a 
 _Avoid_: Genre (it is just one kind), category
 
 **User tag**:
-A label the user attaches to an Item. It is shared across all Boards.
+A label the user attaches to an Item. It is shared across all Boards. The user adds and removes their own in sortpile; those they gave the Item at a Source (a Letterboxd diary entry's Tags) come with the Source, are changed only there, and are shown with the user's own.
 _Avoid_: Label, category
 
 ## Boards

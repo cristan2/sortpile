@@ -644,6 +644,24 @@ describe("Items", () => {
     expect(text.manualPreview).toEqual({ title: "Mine" });
   });
 
+  it("editItem replaces the Item's own User tags, each once, and Undo restores them", () => {
+    const f = fixture();
+    const [item] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://example.com/page",
+    }) as [Id];
+    const result = run(f.get(), {
+      kind: "editItem",
+      itemId: item,
+      userTags: ["Co-op ", "co-op", "", "couch"],
+    });
+    expect(result.state.items[item]!.userTags).toEqual(["Co-op", "couch"]);
+    expect(
+      run(result.state, { kind: "editItem", itemId: item, userTags: [] }).state
+        .items[item]!.userTags,
+    ).toEqual([]);
+  });
+
   it("editItem sets a custom Metadata URL and a manual preview, each in one operation", () => {
     const f = fixture();
     const [item] = f.step({

@@ -229,6 +229,7 @@ const itemFields = object<Item>({
       ownRating: optional(is(isOwnRating)),
       ownRatedAt: optional(number),
       liked: optional(is((v) => v === true)),
+      userTags: optional(array(string)),
     }),
   ),
   originalSourceId: optional(string),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState, type State } from "../model/state.ts";
+import { allUserTags } from "../model/tags.ts";
 import type { Id, Item } from "../model/types.ts";
 import {
   cardsOnlyFromSource,
@@ -1129,6 +1130,65 @@ describe("Own ratings and likes on the origin", () => {
       expect(Object.keys(originOf(result.state, sourceId, "b")!)).not.toContain(
         "liked",
       );
+    });
+  });
+});
+
+describe("User tags a Source delivers, on the origin", () => {
+  const film = (path: string, userTags?: string[]): SourceRow => ({
+    targetUrl: `https://boxd.it/${path}`,
+    ...(userTags === undefined ? {} : { userTags }),
+  });
+
+  it("keeps a row's tags on its origin, each once, and none for a row without", () => {
+    const { state, sourceId } = fixture([
+      film("a", [" cinema", "IMAX", "imax", ""]),
+      film("b"),
+    ]);
+    expect(itemAt(state(), sourceId, "a").origins[0]?.userTags).toEqual([
+      "cinema",
+      "IMAX",
+    ]);
+    expect(
+      Object.keys(itemAt(state(), sourceId, "b").origins[0]!),
+    ).not.toContain("userTags");
+  });
+
+  it("on a refresh replaces the Source's tags and leaves the user's own; Undo brings them back", () => {
+    const { state, step, sourceId } = fixture([film("a", ["cinema", "imax"])]);
+    const id = itemAt(state(), sourceId, "a").id;
+    // The user adds a tag in sortpile, and removes one of their own.
+    step({ kind: "editItem", itemId: id, userTags: ["mine", "gone"] });
+    step({ kind: "editItem", itemId: id, userTags: ["mine"] });
+    const history = new History(state(), ctx);
+    const before = history.state;
+    // On Letterboxd, "imax" is removed and "rewatch" added.
+    history.do({
+      kind: "refreshSource",
+      sourceId,
+      rows: [film("a", ["cinema", "rewatch"])],
+    });
+    const item = itemAt(history.state, sourceId, "a");
+    expect(item.userTags).toEqual(["mine"]);
+    expect(item.origins[0]?.userTags).toEqual(["cinema", "rewatch"]);
+    expect(allUserTags(item)).toEqual(["mine", "cinema", "rewatch"]);
+    history.do({ kind: "refreshSource", sourceId, rows: [film("a")] });
+    expect(allUserTags(itemAt(history.state, sourceId, "a"))).toEqual(["mine"]);
+    history.undo();
+    history.undo();
+    expect(history.state).toEqual(before);
+  });
+
+  it("is left alone by a top-up, whose rows bring none", () => {
+    const { state, sourceId } = fixture([film("a", ["cinema"])]);
+    const result = run(state(), {
+      kind: "topUpSource",
+      sourceId,
+      rows: [{ ...film("a"), liked: true }],
+    });
+    expect(itemAt(result.state, sourceId, "a").origins[0]).toMatchObject({
+      liked: true,
+      userTags: ["cinema"],
     });
   });
 });

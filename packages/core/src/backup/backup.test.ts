@@ -65,6 +65,7 @@ function fullState(): State {
         ownRating: 70,
         ownRatedAt: 1,
         liked: true,
+        userTags: ["cinema"],
       },
     ],
     originalSourceId: "s",
@@ -252,13 +253,14 @@ describe("Backup", () => {
     expect(fromBackup(text, schema).sources).toEqual({});
   });
 
-  it("restores a Backup from before Own ratings and likes, its origins without them", () => {
+  it("restores a Backup from before Own ratings, likes and a Source's User tags, its origins without them", () => {
     const state = fullState();
     const file = JSON.parse(toBackup(state));
     const origin = first(file.data.items).origins[0];
     delete origin.ownRating;
     delete origin.ownRatedAt;
     delete origin.liked;
+    delete origin.userTags;
     expect(first(fromBackup(JSON.stringify(file)).items).origins).toEqual([
       { sourceId: "s", receivedIndex: 0, sourceRank: 1 },
     ]);
@@ -294,6 +296,10 @@ describe("Backup", () => {
     [
       "an Own rating of 0",
       edited((f) => (first(f.data.items).origins[0].ownRating = 0)),
+    ],
+    [
+      "a Source's User tag that isn't text",
+      edited((f) => (first(f.data.items).origins[0].userTags = [1])),
     ],
     [
       "a like of false",

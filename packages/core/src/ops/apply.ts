@@ -1,6 +1,7 @@
 import type { Context } from "../model/ids.ts";
 import { typeOfUrl } from "../model/catalog.ts";
 import { isUrl, parseLines } from "../model/item.ts";
+import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import type {
   Card,
@@ -296,6 +297,8 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         next = withManualPreview(next, op.manualPreview ?? undefined);
       if (op.manualPrice !== undefined)
         next = withManualPrice(next, op.manualPrice ?? undefined, now);
+      if (op.userTags !== undefined)
+        next = { ...next, userTags: mergeTags(op.userTags) };
       tx.update("items", next);
       return;
     }

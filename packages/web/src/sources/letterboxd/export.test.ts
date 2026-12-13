@@ -218,6 +218,35 @@ describe("the fixture export", () => {
     ).toBe(false);
   });
 
+  it("gives every Letterboxd Source's films the User tags of their diary entries, by name and year", () => {
+    const exp = fixture();
+    const tags = (kind: "letterboxd-zip" | "letterboxd-diary", file: string) =>
+      Object.fromEntries(
+        letterboxdRows(kind, { file, diaryFile: "diary.csv" }, exp).map(
+          (row) => [row.preview?.title, row.userTags],
+        ),
+      );
+    // Dune's two entries, "cinema, imax" and "cinema, rewatch", each tag once.
+    expect(tags("letterboxd-diary", "watched.csv")).toMatchObject({
+      "Dune (2021)": ["cinema", "imax", "rewatch"],
+      "Hot Fuzz (2007)": ["comedy", "w/ friends"],
+      "The Thing (1982)": undefined,
+      "Pulp Fiction (1994)": undefined,
+    });
+    expect(tags("letterboxd-zip", "lists/cornetto-trilogy.csv")).toEqual({
+      "Shaun of the Dead (2004)": undefined,
+      "Hot Fuzz (2007)": ["comedy", "w/ friends"],
+      "The World's End (2013)": undefined,
+    });
+    // A film with no diary entry brings none, not even as undefined.
+    const pulp = letterboxdRows(
+      "letterboxd-diary",
+      { file: "watched.csv", diaryFile: "diary.csv" },
+      exp,
+    ).find((row) => row.preview?.title === "Pulp Fiction (1994)")!;
+    expect(Object.keys(pulp)).not.toContain("userTags");
+  });
+
   it("reads an export without ratings.csv or likes/films.csv as having none", () => {
     const exp = fixture();
     const files = new Map(exp.files);

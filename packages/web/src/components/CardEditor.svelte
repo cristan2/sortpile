@@ -1,9 +1,13 @@
 <script lang="ts">
   import {
+    allUserTags,
     catalogOfType,
     isUrl,
     itemTitle,
     itemTypes,
+    mergeTags,
+    sourceUserTags,
+    splitTags,
     STORE_COUNTRIES,
     storeCountryOf,
     type Card,
@@ -22,14 +26,15 @@
   } from "../previews/face.svelte.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import UserTagsField from "./UserTagsField.svelte";
 
   /**
    * The Card editor of §3.3: the Card's title override and note, and in a section of its own the Item's
    * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
    * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
    * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
-   * major units and a currency (§5.7.4); a blank amount clears it. Save applies everything changed
-   * as one operation; Esc and Cancel discard.
+   * major units and a currency (§5.7.4), where a blank amount clears it, and its User tags (§4.3,
+   * `UserTagsField`). Save applies everything changed as one operation; Esc and Cancel discard.
    */
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
     $props();
@@ -64,6 +69,19 @@
         storeCountryOf(store.state.settings.storeCountry).currency,
     ),
   );
+  /** The Item's own User tags as edited, and the tag typed but not added yet, which Save adds. */
+  let userTags = $state(untrack(() => [...item.userTags]));
+  let pendingTag = $state("");
+  const sourceTags = untrack(() => sourceUserTags(item));
+  /** Other Items' User tags, to suggest: read from the state when the editor opens (ADR 0002). */
+  const tagSuggestions = untrack(() =>
+    mergeTags(
+      ...Object.values(store.state.items)
+        .filter((other) => other.id !== item.id)
+        .map(allUserTags),
+    ).sort((a, b) => a.localeCompare(b)),
+  );
+
   /** The currencies of the Store country table, and the Manual price's own if the table has it not. */
   const currencies = [
     ...new Set([
@@ -156,8 +174,13 @@
     const priceChanged =
       (price?.amount ?? null) !== (item.manualPrice?.amount ?? null) ||
       (price !== null && price.currency !== item.manualPrice?.currency);
+    const nextTags = mergeTags(userTags, splitTags(pendingTag));
+    const tagsChanged =
+      nextTags.length !== item.userTags.length ||
+      nextTags.some((tag, index) => tag !== item.userTags[index]);
     if (
       contentChanged ||
+      tagsChanged ||
       typeChanged ||
       modeChanged ||
       customChanged ||
@@ -179,6 +202,7 @@
         ...(modeChanged ? { metadataMode } : {}),
         ...(manualChanged ? { manualPreview: manual } : {}),
         ...(priceChanged ? { manualPrice: price } : {}),
+        ...(tagsChanged ? { userTags: nextTags } : {}),
       });
     }
     return operations;
@@ -349,6 +373,12 @@
           </button>
         </fieldset>
       {/if}
+      <UserTagsField
+        bind:tags={userTags}
+        bind:pending={pendingTag}
+        {sourceTags}
+        suggestions={tagSuggestions}
+      />
     </fieldset>
     {#if problem !== ""}
       <p class="danger" role="alert">{problem}</p>

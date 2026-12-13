@@ -7,6 +7,8 @@ import {
   MIN_CATALOG_YEAR,
   ownRatingFromStars,
   SITE_NAMES,
+  mergeTags,
+  splitTags,
   type Source,
   type SourceKind,
   type SourceRow,
@@ -193,6 +195,11 @@ export interface OwnFilmData {
   >;
   readonly liked: ReadonlySet<string>;
   /**
+   * The User tags the member gave each film in `diary.csv` (its `Tags`, `cinema, imax`), the union of its
+   * entries', by `filmKey`: the diary's URIs are entries', so a film is matched by its name and year.
+   */
+  readonly tags: ReadonlyMap<string, readonly string[]>;
+  /**
    * The latest day the export's dated files name: it was made no earlier. A film it doesn't rate was
    * unrated as of that day, so a refresh keeps a rating the feed dated later (§4.3).
    */
@@ -203,6 +210,7 @@ export interface OwnFilmData {
 export const NO_OWN_DATA: OwnFilmData = {
   ratings: new Map(),
   liked: new Set(),
+  tags: new Map(),
 };
 
 /** The files whose `Date` column says when the member did something: the export is no older. */
@@ -248,13 +256,30 @@ export function ownFilmData(files: ExportFiles): OwnFilmData {
     if (uri !== "") liked.add(uri);
   }
   const asOf = exportAsOf(files);
-  return { ratings, liked, ...(asOf === undefined ? {} : { asOf }) };
+  return {
+    ratings,
+    liked,
+    tags: diaryTags(files.get(DIARY_FILE) ?? ""),
+    ...(asOf === undefined ? {} : { asOf }),
+  };
+}
+
+/** Each film's diary Tags, the union of its entries', by `filmKey`; films without any are left out. */
+export function diaryTags(diary: string): Map<string, string[]> {
+  const tags = new Map<string, string[]>();
+  for (const entry of parseTable(diary)) {
+    const entryTags = splitTags(entry["Tags"]);
+    if (entryTags.length === 0) continue;
+    const key = filmKey(entry);
+    tags.set(key, mergeTags(tags.get(key), entryTags));
+  }
+  return tags;
 }
 
 /**
  * A film row as a Source row, or undefined when it has no `http(s)` URL (an `orphaned/` file can have
  * none). Its preview is "Name (Year)" from Letterboxd, its `catalogQuery` the name and year, and its
- * Own rating and like the member's in `own`. An unrated film's row is dated by the export's `asOf`.
+ * Own rating, like and User tags the member's in `own`. An unrated film's row is dated by the export's `asOf`.
  */
 function filmRow(
   record: Record<string, string>,
@@ -272,6 +297,7 @@ function filmRow(
     (own.asOf === undefined ? undefined : { ownRatedAt: own.asOf });
   const name = record["Name"] ?? "";
   const yearText = record["Year"] ?? "";
+  const userTags = own.tags.get(filmKey(record));
   const year = parseYear(yearText);
   const catalogQuery: TitleYearQuery | undefined =
     name.trim() === "" || year === undefined
@@ -290,6 +316,7 @@ function filmRow(
       : { addedToSourceAt: extra.addedToSourceAt }),
     ...rating,
     ...(own.liked.has(targetUrl) ? { liked: true } : {}),
+    ...(userTags === undefined ? {} : { userTags }),
   };
 }
 

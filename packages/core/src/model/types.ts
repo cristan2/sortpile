@@ -182,6 +182,11 @@ export interface Origin {
   readonly ownRatedAt?: Timestamp;
   /** Whether the user liked the Item at this Source (a Letterboxd like). Missing means not liked. */
   readonly liked?: true;
+  /**
+   * The User tags this Source delivered (a Letterboxd diary entry's Tags), as it last delivered them:
+   * the Source's data, replaced by each refresh and not editable in sortpile (§4.3). Missing when none.
+   */
+  readonly userTags?: readonly string[];
 }
 
 interface ItemFields extends Entity {
@@ -202,6 +207,7 @@ interface ItemFields extends Entity {
   /** The title and year its Source row gave, to look up its catalog entry with (§5.5.4). */
   readonly catalogQuery?: TitleYearQuery;
   readonly providerTags: readonly string[];
+  /** The User tags the user gave the Item in sortpile; its Sources' are on its `origins` (§4.3). */
   readonly userTags: readonly string[];
   readonly origins: readonly Origin[];
   /** The first Source that delivered the Item, kept when it becomes an Orphan. */
