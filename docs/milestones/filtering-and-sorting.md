@@ -16,7 +16,7 @@ V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, w
 |---|---|---|---|---|---|
 | V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | Done |
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Done |
-| V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Ready |
+| V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | In progress (step/V3-user-tags-first-filled) |
 
 Intended steps, not yet planned:
 - Filter model and evaluation in core (fields of §10.1, three-state chips, OR within a field, AND across fields), with tests.
