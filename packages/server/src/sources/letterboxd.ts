@@ -6,6 +6,7 @@ import {
   LETTERBOXD_USERNAME,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  ownRatingFromStars,
   type LetterboxdDiaryEntry,
   type LetterboxdDiaryResponse,
 } from "@sortpile/core";
@@ -32,9 +33,6 @@ const WATCHED_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A positive whole number, as `letterboxd:filmYear` and `tmdb:movieId` hold. */
 const WHOLE = /^\d{1,10}$/;
-
-/** A `letterboxd:memberRating`: stars, one decimal at most ("4.0", "3.5"). */
-const STARS = /^\d(?:\.\d)?$/;
 
 /** An RSS `pubDate`'s day, month and year: `Tue, 8 Dec 2026 09:12:40 +1300`. */
 const PUB_DATE = /^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\b/;
@@ -211,7 +209,7 @@ function entryOf(item: FeedElement): LetterboxdDiaryEntry | undefined {
     url,
     watchedAt,
     ...(tmdbId > 0 ? { tmdbId } : {}),
-    ...(STARS.test(stars)
+    ...(ownRatingFromStars(stars) !== undefined
       ? { memberRating: stars, ...(ratedOn === undefined ? {} : { ratedOn }) }
       : {}),
     memberLike: field(item, "letterboxd:memberLike") === "Yes",

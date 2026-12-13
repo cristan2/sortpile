@@ -140,16 +140,21 @@ export function parseList(text: string): {
   return { name, rows: header === undefined ? [] : withHeader(header, rows) };
 }
 
-/** A `YYYY-MM-DD` date as the timestamp of its midnight UTC, or undefined. */
+/**
+ * A `YYYY-MM-DD` date as the timestamp of its midnight UTC, or undefined, also for a day the month
+ * doesn't have (`2026-02-31`), which `Date.UTC` would roll over into the next month.
+ */
 export function parseDate(value: string | undefined): Timestamp | undefined {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value?.trim() ?? "");
+  const text = value?.trim() ?? "";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
   if (match === null) return undefined;
   const time = Date.UTC(
     Number(match[1]),
     Number(match[2]) - 1,
     Number(match[3]),
   );
-  return Number.isNaN(time) ? undefined : time;
+  if (Number.isNaN(time)) return undefined;
+  return new Date(time).toISOString().slice(0, 10) === text ? time : undefined;
 }
 
 /**
@@ -353,8 +358,8 @@ function missingMessage(kind: SourceKind, config: Source["config"]): string {
 }
 
 /**
- * The rows of a Letterboxd Source from an export, with the member's own ratings and likes. Throws, with the message its Pile header shows, when
- * the export lacks its file.
+ * The rows of a Letterboxd Source from an export, with the member's own ratings and likes. Throws, with
+ * the message its Pile header shows, when the export lacks its file.
  */
 export function letterboxdRows(
   kind: SourceKind,
