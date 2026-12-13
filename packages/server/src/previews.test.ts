@@ -1,5 +1,5 @@
 import type { ServerResponse } from "node:http";
-import type { Preview } from "@sortpile/core";
+import { normalizeUrl, type Preview } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   startTestServer,
@@ -8,6 +8,7 @@ import {
 } from "../test/test-server.ts";
 import { MetadataCache } from "./cache.ts";
 import {
+  countryKey,
   lookUpPreviews,
   MAX_MISSES_PER_REQUEST,
   parsePreviewsRequest,
@@ -329,6 +330,17 @@ describe("lookUpPreviews: what is fetched is what the key stands for", () => {
     expect(first[poisoned]).toMatchObject({ title: "/item?id=7" });
     expect(second[clean]).toMatchObject({ title: "/item?id=7" });
     expect(server.requests.map((r) => r.url)).toEqual(["/item?id=7"]);
+  });
+});
+
+describe("countryKey", () => {
+  it("can't equal another URL's key, even one that holds a |", () => {
+    const key = countryKey("url:example.com/a", "RO");
+    expect(key).toBe("country:RO|url:example.com/a");
+    expect(normalizeUrl("https://example.com/a|country:RO")).not.toBe(key);
+    expect(countryKey("url:example.com/a|country:US", "RO")).not.toBe(
+      countryKey("url:example.com/a", "US"),
+    );
   });
 });
 

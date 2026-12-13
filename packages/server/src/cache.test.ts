@@ -47,10 +47,23 @@ describe("MetadataCache", () => {
       ok: true,
       preview: { title: "B", site: "s", fetchedAt: time },
     });
+    // A Price that couldn't be fetched: asked again at once.
+    cache.put("failed", {
+      ok: true,
+      preview: { title: "D", site: "s", fetchedAt: time, priceFailed: true },
+    });
+    expect(cache.get("failed")).toBeUndefined();
+    // Answered for a Store country without a Price: the store may have one tomorrow.
+    cache.put("unpriced", {
+      ok: true,
+      preview: { title: "C", site: "s", fetchedAt: time, country: "RO" },
+    });
     time += PRICE_MAX_AGE_MS - 1;
     expect(cache.get("priced")).toBeDefined();
+    expect(cache.get("unpriced")).toBeDefined();
     time += 1;
     expect(cache.get("priced")).toBeUndefined();
+    expect(cache.get("unpriced")).toBeUndefined();
     expect(cache.get("plain")).toBeDefined();
   });
 

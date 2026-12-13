@@ -80,7 +80,7 @@ export interface Price {
   readonly fetchedAt: Timestamp;
   /**
    * The Store country it was fetched for (§5.7.3), set only by a store whose Prices depend on the
-   * country (Steam), so a Price for another country is fetched again.
+   * country (Steam, ITAD), so a Price for another country is fetched again.
    */
   readonly country?: string;
 }
@@ -98,7 +98,7 @@ export interface Preview {
   readonly description?: string;
   readonly price?: Price;
   /**
-   * The Store country a provider that prices by country (Steam) answered for, with or without a Price
+   * The Store country a provider that prices by country (Steam, ITAD) answered for, with or without a Price
    * (§5.7.3). Missing for other providers and for previews fetched before it was kept.
    */
   readonly country?: string;

@@ -67,7 +67,7 @@ A Price the user typed for an Item. It wins over the fetched Price, which is kep
 _Avoid_: Custom price, override price
 
 **Store country**:
-The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
+The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam, or Humble and Fanatical through IsThereAnyDeal. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
 _Avoid_: Region, locale, currency setting
 
 **Metadata provider**:

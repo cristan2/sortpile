@@ -5,6 +5,7 @@ export const SECRET_NAMES = [
   "TWITCH_CLIENT_ID",
   "TWITCH_CLIENT_SECRET",
   "TMDB_TOKEN",
+  "ITAD_API_KEY",
 ] as const;
 
 export type SecretName = (typeof SECRET_NAMES)[number];

@@ -42,6 +42,12 @@ export interface FetchedPreview extends Preview {
   readonly providerTags?: readonly string[];
   /** A page's JSON-LD `@type`, as given, for the web app to map to an Item type (§5.5.1). Not stored. */
   readonly pageType?: string;
+  /**
+   * Set when the store's Price couldn't be fetched this time (an IsThereAnyDeal failure), so the
+   * preview has none: the web app keeps the Price it had, shown as one it couldn't update (§5.7.6),
+   * rather than dropping it. Not stored.
+   */
+  readonly priceFailed?: true;
 }
 
 export type PreviewResult = FetchedPreview | PreviewError;
