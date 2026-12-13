@@ -22,11 +22,15 @@ export type RowPreview = Omit<Preview, "fetchedAt">;
  * (§4.2), and when it was added to the Source, when the Source says. A row may also bring the Item's
  * preview, for Sources whose pages no provider may fetch (a Letterboxd export, ADR 0004), and the title
  * and year to look its catalog entry up with (§5.5.4). A row whose Source names the film's catalog entry
- * itself (a Letterboxd RSS entry's `tmdb:movieId`) brings that exact match.
+ * itself (a Letterboxd RSS entry's `tmdb:movieId`) brings that exact match. A row may bring the user's
+ * own rating, when they gave it, and like (Letterboxd's), which its refresh keeps on the Item's origin.
  */
 export type SourceRow = ItemContent & {
   readonly rank?: number;
   readonly addedToSourceAt?: Timestamp;
+  readonly ownRating?: number;
+  readonly ownRatedAt?: Timestamp;
+  readonly liked?: true;
   readonly preview?: RowPreview;
   readonly catalogQuery?: TitleYearQuery;
   readonly catalogEntry?: CatalogEntry;

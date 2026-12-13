@@ -24,6 +24,7 @@ import {
 } from "../model/types.ts";
 import { isCountryCode } from "../model/countries.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
+import { isOwnRating } from "../model/rating.ts";
 import { damaged } from "./errors.ts";
 
 /**
@@ -211,6 +212,9 @@ const itemFields = object<Item>({
       sourceRank: optional(number),
       receivedIndex: number,
       addedToSourceAt: optional(number),
+      ownRating: optional(is(isOwnRating)),
+      ownRatedAt: optional(number),
+      liked: optional(is((v) => v === true)),
     }),
   ),
   originalSourceId: optional(string),

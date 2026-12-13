@@ -49,7 +49,16 @@ function fullState(): State {
     manualPrice: { amount: 1000, currency: "RON", fetchedAt: 1 },
     catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
     catalogQuery: { title: "A", year: 2001 },
-    origins: [{ sourceId: "s", receivedIndex: 0, sourceRank: 1 }],
+    origins: [
+      {
+        sourceId: "s",
+        receivedIndex: 0,
+        sourceRank: 1,
+        ownRating: 70,
+        ownRatedAt: 1,
+        liked: true,
+      },
+    ],
     originalSourceId: "s",
   };
   const source: Source = {
@@ -206,6 +215,18 @@ describe("Backup", () => {
     expect(fromBackup(text, schema).sources).toEqual({});
   });
 
+  it("restores a Backup from before Own ratings and likes, its origins without them", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    const origin = first(file.data.items).origins[0];
+    delete origin.ownRating;
+    delete origin.ownRatedAt;
+    delete origin.liked;
+    expect(first(fromBackup(JSON.stringify(file)).items).origins).toEqual([
+      { sourceId: "s", receivedIndex: 0, sourceRank: 1 },
+    ]);
+  });
+
   it("closes an open Pile that names no Source", () => {
     const open = (id: string) =>
       fromBackup(edited((f) => (f.data.settings.openPileId = id))).settings
@@ -229,6 +250,18 @@ describe("Backup", () => {
       edited((f) => (first(f.data.items).targetUrl = "javascript:1")),
     ],
     ["a missing Item", edited((f) => (f.data.items = {}))],
+    [
+      "an Own rating off the half stars",
+      edited((f) => (first(f.data.items).origins[0].ownRating = 75)),
+    ],
+    [
+      "an Own rating of 0",
+      edited((f) => (first(f.data.items).origins[0].ownRating = 0)),
+    ],
+    [
+      "a like of false",
+      edited((f) => (first(f.data.items).origins[0].liked = false)),
+    ],
     ["a stray List", edited((f) => (first(f.data.boards).listIds = []))],
     ["a Board out of order", edited((f) => (f.data.settings.boardOrder = []))],
     [

@@ -132,6 +132,48 @@ function originOf(
     ...(row.addedToSourceAt === undefined
       ? {}
       : { addedToSourceAt: row.addedToSourceAt }),
+    ...ownRatingOf(row),
+    ...(row.liked === true ? { liked: true } : {}),
+  };
+}
+
+/** The Own rating a row or an origin holds, with its date, as origin fields. */
+function ownRatingOf(
+  from: Pick<Origin, "ownRating" | "ownRatedAt">,
+): Pick<Origin, "ownRating" | "ownRatedAt"> {
+  if (from.ownRating === undefined) return {};
+  return {
+    ownRating: from.ownRating,
+    ...(from.ownRatedAt === undefined ? {} : { ownRatedAt: from.ownRatedAt }),
+  };
+}
+
+/**
+ * The origin of an Item the Pile already holds, after a top-up row of it (§4.3): the row's like, and
+ * the row's Own rating unless the origin's is dated later. A top-up row without a rating keeps the
+ * origin's: a diary entry logged without stars doesn't unrate the film (§6). Undefined when nothing
+ * changes.
+ */
+function toppedUpOrigin(origin: Origin, row: SourceRow): Origin | undefined {
+  const replaceRating =
+    row.ownRating !== undefined &&
+    !(
+      origin.ownRating !== undefined &&
+      origin.ownRatedAt !== undefined &&
+      (row.ownRatedAt === undefined || row.ownRatedAt < origin.ownRatedAt)
+    );
+  const rating = ownRatingOf(replaceRating ? row : origin);
+  const liked = row.liked === true ? { liked: true as const } : {};
+  if (
+    rating.ownRating === origin.ownRating &&
+    rating.ownRatedAt === origin.ownRatedAt &&
+    liked.liked === origin.liked
+  )
+    return undefined;
+  return {
+    ...omit(origin, "ownRating", "ownRatedAt", "liked"),
+    ...rating,
+    ...liked,
   };
 }
 
@@ -242,9 +284,10 @@ export function refreshSource(
 /**
  * Tops a Source up with the rows of a fetch that holds only its latest entries (§4.3, the Letterboxd
  * diary's RSS feed, §6), and returns the ids of the Items it created. Rows the Pile already holds, by
- * identity, are left as they are; an Orphan of this Source is re-adopted as `refreshSource` does; other
- * rows become new Items. No Item is removed, and the Items already there keep their rank, so the Pile
- * order only places the new ones among them. The Source is marked refreshed.
+ * identity, keep their Item as it is but for the row's like and Own rating (`toppedUpOrigin`); an Orphan
+ * of this Source is re-adopted as `refreshSource` does; other rows become new Items. No Item is removed,
+ * and the Items already there keep their rank, so the Pile order only places the new ones among them.
+ * The Source is marked refreshed.
  */
 export function topUpSource(
   tx: Transaction,
@@ -254,12 +297,16 @@ export function topUpSource(
   const contents = rows.map(contentOf);
   const keyOf = identityOf(source);
   const held: Record<Id, Item> = {};
+  /** The Pile's Items by identity, until a row tops one up. */
+  const heldByKey = new Map<string, Item>();
   const seen = new Set<string>();
   let nextIndex = 0;
   for (const id of source.itemIds) {
     const item = tx.require("items", id);
     held[id] = item;
-    seen.add(keyOf(item));
+    const itemKey = keyOf(item);
+    seen.add(itemKey);
+    if (!heldByKey.has(itemKey)) heldByKey.set(itemKey, item);
     const origin = item.origins.find((o) => o.sourceId === source.id);
     if (origin !== undefined)
       nextIndex = Math.max(nextIndex, origin.receivedIndex + 1);
@@ -271,6 +318,16 @@ export function topUpSource(
   contents.forEach((content, index) => {
     const row = rows[index] as SourceRow;
     const key = keyOf(withCatalogQuery(content, row));
+    const heldItem = heldByKey.get(key);
+    if (heldItem !== undefined) {
+      heldByKey.delete(key);
+      const item = withToppedUpOrigin(heldItem, source.id, row);
+      if (item !== heldItem) {
+        tx.update("items", item);
+        held[item.id] = item;
+      }
+      return;
+    }
     if (seen.has(key)) return;
     seen.add(key);
     const origin = originOf(source, row, nextIndex++);
@@ -303,6 +360,16 @@ export function topUpSource(
     lastRefreshedAt: tx.now,
   });
   return created;
+}
+
+/** The Item with its origin of `sourceId` topped up by `row`, or the Item itself when nothing changes. */
+function withToppedUpOrigin(item: Item, sourceId: Id, row: SourceRow): Item {
+  const index = item.origins.findIndex((o) => o.sourceId === sourceId);
+  const origin = item.origins[index];
+  if (origin === undefined) return item;
+  const next = toppedUpOrigin(origin, row);
+  if (next === undefined) return item;
+  return { ...item, origins: item.origins.with(index, next) };
 }
 
 /**

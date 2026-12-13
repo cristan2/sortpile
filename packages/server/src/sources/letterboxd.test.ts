@@ -13,6 +13,7 @@ import {
   feedUrl,
   filmUrl,
   MAX_FEED_BYTES,
+  pubDay,
 } from "./letterboxd.ts";
 import { createSteamSources } from "./steam.ts";
 
@@ -73,6 +74,63 @@ describe("diaryEntries", () => {
       url: "https://letterboxd.com/film/arrival-2016/",
       watchedAt: "2026-12-07",
       tmdbId: 329865,
+      memberRating: "4.5",
+      ratedOn: "2026-12-08",
+      memberLike: true,
+    });
+  });
+
+  it("reads the member's rating and like, leaving the rating out of an unrated film", () => {
+    const byTitle = (title: string) =>
+      entries.find((entry) => entry.title === title);
+    expect(byTitle("Hot Fuzz")).toMatchObject({
+      memberRating: "3.5",
+      ratedOn: "2025-06-14",
+      memberLike: false,
+    });
+    expect(byTitle("The World's End")).toMatchObject({ memberLike: true });
+    expect(byTitle("The World's End")).not.toHaveProperty("memberRating");
+    expect(byTitle("The World's End")).not.toHaveProperty("ratedOn");
+    expect(byTitle("Blade Runner 2049")).toMatchObject({ memberLike: false });
+    expect(byTitle("Blade Runner 2049")).not.toHaveProperty("memberRating");
+  });
+
+  it("keeps a film's rating from an older entry when its newest is logged without stars", () => {
+    // Mad Max's rewatch, logged last, has no stars; its first entry gave 4.
+    expect(
+      entries.find((entry) => entry.title === "Mad Max: Fury Road"),
+    ).toMatchObject({ memberRating: "4.0", ratedOn: "2026-12-07" });
+  });
+
+  it("takes a film's like and rating from its newest logged entry", () => {
+    const item = (link: string, pubDate: string, stars: string, like: string) =>
+      `<item><title>T</title><link>${link}</link><pubDate>${pubDate}</pubDate>` +
+      `<letterboxd:watchedDate>2026-01-01</letterboxd:watchedDate>` +
+      `<letterboxd:filmTitle>T</letterboxd:filmTitle><letterboxd:filmYear>2000</letterboxd:filmYear>` +
+      `${stars === "" ? "" : `<letterboxd:memberRating>${stars}</letterboxd:memberRating>`}` +
+      `<letterboxd:memberLike>${like}</letterboxd:memberLike></item>`;
+    const feed = (...items: string[]) =>
+      `<?xml version="1.0"?><rss><channel>${items.join("")}</channel></rss>`;
+    const [newerRated] = diaryEntries(
+      feed(
+        item(
+          "https://letterboxd.com/u/film/t/1/",
+          "Sat, 2 Jan 2027 01:00:00 +0000",
+          "2.5",
+          "No",
+        ),
+        item(
+          "https://letterboxd.com/u/film/t/",
+          "Fri, 1 Jan 2027 01:00:00 +0000",
+          "5.0",
+          "Yes",
+        ),
+      ),
+    );
+    expect(newerRated).toMatchObject({
+      memberRating: "2.5",
+      ratedOn: "2027-01-02",
+      memberLike: false,
     });
   });
 
@@ -86,6 +144,9 @@ describe("diaryEntries", () => {
       url: "https://letterboxd.com/film/mad-max-fury-road/",
       watchedAt: "2026-12-03",
       tmdbId: 76341,
+      memberRating: "4.0",
+      ratedOn: "2026-12-07",
+      memberLike: true,
     });
     expect(entries.find((entry) => entry.title === "Dune")?.url).toBe(
       "https://letterboxd.com/film/dune-2021/",
@@ -119,6 +180,15 @@ describe("diaryEntries", () => {
     expect(diaryEntries(feed).map((entry) => entry.title)).not.toContain(
       "Arrival",
     );
+  });
+});
+
+describe("pubDay", () => {
+  it("reads an RSS date's day in its own time zone", () => {
+    expect(pubDay("Tue, 8 Dec 2026 09:12:40 +1300")).toBe("2026-12-08");
+    expect(pubDay("14 Jun 2025 11:20:31 +1200")).toBe("2025-06-14");
+    expect(pubDay("")).toBeUndefined();
+    expect(pubDay("Tue, 8 Foo 2026 09:12:40 +1300")).toBeUndefined();
   });
 });
 

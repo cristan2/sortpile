@@ -174,6 +174,65 @@ describe("the fixture export", () => {
     });
   });
 
+  it("gives every Letterboxd Source's films the member's Own rating and like, from ratings.csv and likes/films.csv", () => {
+    const exp = fixture();
+    const own = (kind: "letterboxd-zip" | "letterboxd-diary", file: string) =>
+      Object.fromEntries(
+        letterboxdRows(kind, { file, diaryFile: "diary.csv" }, exp).map(
+          (row) => [
+            row.preview?.title,
+            [row.ownRating, row.ownRatedAt, row.liked],
+          ],
+        ),
+      );
+    expect(own("letterboxd-zip", "lists/cornetto-trilogy.csv")).toEqual({
+      "Shaun of the Dead (2004)": [undefined, undefined, true],
+      "Hot Fuzz (2007)": [70, Date.UTC(2025, 5, 14), undefined],
+      "The World's End (2013)": [undefined, undefined, undefined],
+    });
+    expect(own("letterboxd-zip", "lists/to-rewatch.csv")).toMatchObject({
+      "The Thing (1982)": [90, Date.UTC(2023, 1, 11), undefined],
+    });
+    const diary = own("letterboxd-diary", "watched.csv");
+    expect(diary).toMatchObject({
+      // ratings.csv's, by the film's link; not diary.csv's 4 of the first viewing.
+      "Dune (2021)": [90, Date.UTC(2026, 11, 6), undefined],
+      "The Thing (2011)": [40, Date.UTC(2023, 7, 20), undefined],
+      "Shaun of the Dead (2004)": [undefined, undefined, true],
+      "Pulp Fiction (1994)": [undefined, undefined, undefined],
+    });
+    // Unrated and unliked films carry neither, not even as undefined.
+    const pulp = letterboxdRows(
+      "letterboxd-diary",
+      { file: "watched.csv", diaryFile: "diary.csv" },
+      exp,
+    ).find((row) => row.preview?.title === "Pulp Fiction (1994)")!;
+    expect(Object.keys(pulp)).not.toContain("ownRating");
+    expect(Object.keys(pulp)).not.toContain("liked");
+    expect(
+      letterboxdRows("letterboxd-zip", { file: "watchlist.csv" }, exp).some(
+        (row) => row.ownRating !== undefined || row.liked !== undefined,
+      ),
+    ).toBe(false);
+  });
+
+  it("reads an export without ratings.csv or likes/films.csv as having none", () => {
+    const exp = fixture();
+    const files = new Map(exp.files);
+    files.delete("ratings.csv");
+    files.delete("likes/films.csv");
+    const rows = letterboxdRows(
+      "letterboxd-zip",
+      { file: "lists/cornetto-trilogy.csv" },
+      { ...exp, files },
+    );
+    expect(
+      rows.some(
+        (row) => row.ownRating !== undefined || row.liked !== undefined,
+      ),
+    ).toBe(false);
+  });
+
   it("skips rows with no URL, and leaves a row without a year with no catalog query", () => {
     const rows = watchlistRows(
       "Date,Name,Year,Letterboxd URI\r\n2020-01-01,Gone,2000,\r\n2020-01-02,Undated,,https://boxd.it/u\r\n",
