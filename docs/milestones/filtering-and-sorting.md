@@ -4,13 +4,21 @@ Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work
 
 Its steps' IDs start with `V`.
 
-**Unrefined.** This is an outline. It gets real steps in a planning session near the end of milestone I, so that the controls can be designed against real games, films and generic Items.
+**Partly refined.** V1–V3 were planned on 2026-12-13, ahead of the rest: they fetch and keep the data the filters will use (T2 §4 measured Steam's). The outline below gets real steps in a planning session near the end of milestone I, so that the controls can be designed against real games, films and generic Items.
 
 SPEC: §10, §8.9.
 
 F12 already gives a Pile a search (not saved) and a sort by title, with `Sort`'s first shape in core. Milestone I adds prices, so price becomes a filter and sort field here.
 
-Intended steps:
+V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, which touches the same Letterboxd and refresh code.
+
+| ID | Step | Track | Owner | Depends on | Status |
+|---|---|---|---|---|---|
+| V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | Ready |
+| V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Ready |
+| V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Blocked |
+
+Intended steps, not yet planned:
 - Filter model and evaluation in core (fields of §10.1, three-state chips, OR within a field, AND across fields), with tests.
 - Board filter bar, List filters and Pile filters, saved and reset, with active-filter counts.
 - Sorting and the Initial order: Pile and List sorts, Board sort of Lists, Reset, "Keep this order".
