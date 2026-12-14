@@ -1,0 +1,73 @@
+{
+  "pages": 1,
+  "currentlyShownProductCount": 5,
+  "productCount": 5,
+  "products": [
+    {
+      "id": "2093619782",
+      "slug": "cyberpunk_2077",
+      "title": "Cyberpunk 2077",
+      "productType": "pack",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077",
+      "price": {
+        "final": "$17.99",
+        "base": "$59.99",
+        "discount": "-70%",
+        "finalMoney": {
+          "amount": "17.99",
+          "currency": "USD",
+          "discount": "42.00"
+        },
+        "baseMoney": {
+          "amount": "59.99",
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "id": "1597316373",
+      "slug": "cyberpunk_2077_redmod",
+      "title": "Cyberpunk 2077 REDmod",
+      "productType": "dlc",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077_redmod",
+      "price": {
+        "final": "$0.00",
+        "base": "$0.00",
+        "discount": null,
+        "finalMoney": {
+          "amount": "0.00",
+          "currency": "USD",
+          "discount": "0.00"
+        },
+        "baseMoney": {
+          "amount": "0.00",
+          "currency": "USD"
+        }
+      }
+    },
+    {
+      "id": "1274966284",
+      "slug": "cyberpunk_2077_ultimate_edition",
+      "title": "Cyberpunk 2077: Ultimate Edition",
+      "productType": "pack",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077_ultimate_edition",
+      "price": {
+        "final": "$31.99",
+        "base": "$79.99",
+        "discount": "-60%",
+        "finalMoney": {
+          "amount": "31.99",
+          "currency": "USD",
+          "discount": "48.00"
+        },
+        "baseMoney": {
+          "amount": "79.99",
+          "currency": "USD"
+        }
+      }
+    }
+  ]
+}

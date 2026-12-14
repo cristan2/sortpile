@@ -1,0 +1,100 @@
+{
+  "sortBy": "date_added",
+  "page": 2,
+  "totalProducts": 156,
+  "totalPages": 2,
+  "productsPerPage": 100,
+  "contentSystemCompatibility": null,
+  "products": [
+    {
+      "id": 2084944775,
+      "slug": "hexplore",
+      "url": "/en/game/hexplore",
+      "title": "Hexplore",
+      "type": 1,
+      "isGame": true,
+      "isMovie": false,
+      "availability": {
+        "isAvailable": true,
+        "isAvailableInAccount": true
+      },
+      "buyable": true,
+      "isComingSoon": false,
+      "price": {
+        "currency": "RON",
+        "amount": "3.39",
+        "baseAmount": "22.59",
+        "finalAmount": "3.39",
+        "isDiscounted": true,
+        "discountPercentage": 85,
+        "discountDifference": "19.20",
+        "symbol": "RON",
+        "isFree": false,
+        "discount": 85,
+        "isBonusStoreCreditIncluded": false,
+        "bonusStoreCreditAmount": "0.00",
+        "promoId": "2026_winter_sale_2"
+      }
+    },
+    {
+      "id": 1988363275,
+      "slug": "encased_a_scifi_postapocalyptic_rpg",
+      "url": "/en/game/encased_a_scifi_postapocalyptic_rpg",
+      "title": "Encased: A Sci-Fi Post-Apocalyptic RPG",
+      "type": 1,
+      "isGame": true,
+      "isMovie": false,
+      "availability": {
+        "isAvailable": true,
+        "isAvailableInAccount": true
+      },
+      "buyable": true,
+      "isComingSoon": false,
+      "price": {
+        "currency": "RON",
+        "amount": "119.19",
+        "baseAmount": "119.19",
+        "finalAmount": "119.19",
+        "isDiscounted": false,
+        "discountPercentage": 0,
+        "discountDifference": "0.00",
+        "symbol": "RON",
+        "isFree": false,
+        "discount": 0,
+        "isBonusStoreCreditIncluded": false,
+        "bonusStoreCreditAmount": "0.00",
+        "promoId": null
+      }
+    },
+    {
+      "id": 1312824873,
+      "slug": "fallout_new_vegas_ultimate_edition",
+      "url": "/en/game/fallout_new_vegas_ultimate_edition",
+      "title": "Fallout: New Vegas Ultimate Edition",
+      "type": 2,
+      "isGame": true,
+      "isMovie": false,
+      "availability": {
+        "isAvailable": true,
+        "isAvailableInAccount": true
+      },
+      "buyable": true,
+      "isComingSoon": false,
+      "price": {
+        "currency": "RON",
+        "amount": "26.49",
+        "baseAmount": "105.95",
+        "finalAmount": "26.49",
+        "isDiscounted": true,
+        "discountPercentage": 75,
+        "discountDifference": "79.46",
+        "symbol": "RON",
+        "isFree": false,
+        "discount": 75,
+        "isBonusStoreCreditIncluded": false,
+        "bonusStoreCreditAmount": "0.00",
+        "promoId": "2026_winter_sale_1"
+      }
+    }
+  ]
+}
