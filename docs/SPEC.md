@@ -28,7 +28,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb', id, url }`.
-  - `catalogQuery?`: `{ title, year }`, the title and year a Source row gave, used to look up the catalog entry (§5.5.4).
+  - `catalogQuery?`: `{ title, year }`, the title and year a Source row gave, or `{ gogProductId }`, the GOG product id a GOG Source row or page gave, used to look up the catalog entry (§5.5.4).
   - `providerTags: string[]`, `userTags: string[]`. `userTags` are the User tags the user gave the Item in sortpile; those its Sources deliver are on its `origins` (§4.3). The Item's User tags are both together, each once.
   - `origins`: one per Source that currently delivers the Item: `{ sourceId, sourceRank?, receivedIndex, addedToSourceAt?, ownRating?, ownRatedAt?, liked?, userTags? }`. `ownRating` is the user's Own rating at that Source, 0–100 like `preview.rating` but in steps of 10 (a Letterboxd half star), missing when unrated; `ownRatedAt` is when the Source says it was given; `liked` is `true` when the user liked the Item there, missing otherwise. `userTags` are the User tags the Source delivered (a Letterboxd diary entry's Tags), missing when none. They are the Source's data, like its rank (§6 says which Sources bring them).
   - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
@@ -38,7 +38,6 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `name` (e.g. "Steam wishlist: Ana").
   - `config`: kind-specific, e.g. a profile identifier or the original file name.
   - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`, `includePrices` (§5.7). The Type implies the Catalog (§5.5.2).
-  - `mergeDuplicates?`: `{ enabled, preferSourceId }` (§5.6).
   - `autoRefresh` (default **off**), `lastRefreshedAt`, `lastError?`.
   - `itemIds` in Pile order.
 - **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
@@ -57,12 +56,12 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
    - **Deleted** with a hover control or the Delete key on a focused Card. The Item stays in its Pile.
    - **Item deleted** with Ctrl+click on the same control or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), whatever Pile it is in, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
    - **Editable**: double-click opens the Card editor (title override, note). Editing the Item's own fields (§5.4) is in the same editor, in a separate section. It includes the Item's User tags: its own as chips with a ✕, a text input that adds one on Enter (or several, comma-separated) and suggests the tags other Items have, read from the state, and below them, apart and without a ✕, the tags its Sources delivered (§4.3). Save applies the tags with the rest, as one operation.
-4. **Once per Board.** Placing an Item that already has a Card on this Board moves that Card instead. The Piles panel shows placed Items dimmed when "show placed" is on.
+4. **Once per Board.** An Item is **Placed** on a Board when it, or one of its Duplicates (§5.6), has a Card there, so a Board never holds the same game or film twice. A Placed Item can't be dragged from its Pile (§7.2), and adding one by hand asks first (§7.4). The Piles panel hides Placed Items, and shows them dimmed when "show placed" is on.
 5. Board names and List titles are plain text, at most 200 characters *(default)*.
 
 ## §4 Piles and Sources
 
-1. **Adding a Source** opens a dialog: kind, kind-specific fields (profile, file), name (prefilled), import options (§5.5), and the duplicate option (§5.6, from milestone G on). The first fetch fills its Pile.
+1. **Adding a Source** opens a dialog: kind, kind-specific fields (profile, file), name (prefilled), and import options (§5.5). The first fetch fills its Pile. A Pile holds exactly what its Source delivers, whatever other Piles hold (§5.6).
 2. **Pile order**: the Source's own ranking when it has one (Steam wishlist priority, Letterboxd list position), otherwise the order of delivery (`receivedIndex`).
 3. **Refreshing a Source** fetches again and compares by Item identity (the normalized Target URL, §5.2, or the text for plain-text rows, or for the Letterboxd diary the film's title and year, §6):
    - New Items are added at their rank. An Orphan of this Source (an Item in My pile with no origins whose `originalSourceId` is this Source) that is delivered again is re-adopted instead: it gets this Source's origin back, returns to the Pile and leaves My pile (`inMyPile = false`), and its Cards stay as they are.
@@ -91,7 +90,7 @@ A Steam game's preview also holds its **store facts**, what the store says about
 
 `core/urls` normalizes known URLs into a stable key, used as the cache key and as Item identity within a Source:
 - `store.steampowered.com/app/<id>/...` → `steam:app:<id>`
-- `gog.com/<lang>/game/<slug>` / GOG product id → `gog:product:<id>` when the id is known, otherwise `gog:slug:<slug>`
+- `gog.com/<lang>/game/<slug>` → `gog:slug:<slug>`, from a GOG Source as from a link added by hand, so the two are the same Target URL. The GOG product id is not part of the key: an Item keeps it only to look up its catalog entry (§5.5.4)
 - `boxd.it/<code>` and `letterboxd.com/film/<slug>/` → `letterboxd:<code-or-slug>`
 - TMDB and IGDB URLs → `tmdb:movie:<id>`, `igdb:game:<id>`
 - other URLs → `url:` followed by the lower-case host without `www.`, path without a trailing slash, query without tracking parameters (`utm_*`, `ref`, `fbclid`, `gclid`). The prefix keeps a host such as `letterboxd:2000` from ever equalling a service's key.
@@ -100,10 +99,9 @@ A Steam game's preview also holds its **store facts**, what the store says about
 
 The server picks a provider by the normalized key:
 - Steam: `IStoreBrowseService/GetItems`, with `include_platforms` for the store facts (§5.1): `platforms.windows`, `.mac`, `.steamos_linux`, `.steam_deck_compat_category` (3 Verified, 2 Playable, 1 Unsupported, 0 Unknown) and `.vr_support.vrhmd_only`, then `is_early_access`, `is_coming_soon` and `type` (0 game, 4 DLC, 6 software, 11 soundtrack, any other value other). GetItems leaves out a flag that is false; without `platforms`, the platforms, Deck and VR facts are unknown (measurements/T2.md §4)
-- GOG: `api.gog.com/products`
 - TMDB: details by id
 - IGDB: games by id
-- **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7). Until GOG has its own provider, the generic provider also handles `gog:slug:<slug>` keys, reading `https://www.gog.com/en/game/<slug>`; `gog:product:<id>` keys stay unhandled
+- **generic**: fetches the page and reads what it says about itself, each field from the first of these that has it: JSON-LD (`Product`, `Movie`, `VideoGame`, `Book` and their kin, inside `@graph` and arrays too, parsed leniently: control characters in strings are tolerated), Open Graph tags, `twitter:` tags, `<meta name="description">`, `<link rel="image_src">`, `<title>`. It never guesses an image from the page's `<img>` elements. It also gives the page's JSON-LD type (§5.5.1) and its Price (§5.7). It also handles `gog:slug:<slug>` keys, reading `https://www.gog.com/en/game/<slug>`: GOG has no provider of its own, because `api.gog.com/products` has no Prices and the page has everything a preview needs
 - **ITAD**, only while `ITAD_API_KEY` is set: a Humble store page (`humblebundle.com/store/<slug>`) or a Fanatical game page (`fanatical.com/<language>/game/<slug>`). Its preview is the generic provider's, fetched once for every Store country; IsThereAnyDeal adds that shop's Price in the Store country (§5.7.2). Without the key, or for the two stores' bundles and other pages, the generic provider keeps them, with no Price
 
 Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item, and the generic provider the page's type.
@@ -124,13 +122,13 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;
-   - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`. On by default for the Letterboxd kinds, off for the others until IGDB (milestone G).
+   - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`. On by default for the Letterboxd kinds, off for the others: a game's IGDB preview has no Price and no store facts, so a Steam or GOG game keeps its store page's unless the user chooses the catalog. Catalog entries of games are fetched anyway, for Duplicates (§5.6).
 
    The Catalog is the one for the Item's Type. A choice of metadata provider comes back only if a Type gets a second one.
 
    Each Item can override these in its editor, and the Source settings dialog has "Save and apply to all Items", which saves the options and gives them to every Item of the Pile in one undoable step. Save alone changes only Items added later.
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
-   - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG);
+   - Steam appid or GOG product id → IGDB `external_games` (source 1 = Steam, 5 = GOG), for Items from Sources and Items added by hand alike;
    - IMDb tt-id → TMDB `/find`;
    - Letterboxd export row (its `catalogQuery`) → TMDB `/search/movie` with the exact title and year, accepted only when it returns exactly one film whose title matches case-insensitively once typographic punctuation (dashes, curly quotes, the ellipsis character) is mapped to ASCII. `original_title`, popularity and a release-year tiebreak are not used (F1);
    - Letterboxd RSS entry → its own `tmdb:movieId`.
@@ -140,10 +138,10 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 
 ### §5.6 Duplicates (milestone G)
 
-1. Duplicates are Items with the same `catalogEntry`, or the same normalized Target URL from different Sources. An Item added by hand (§7.4) counts as from a Source of its own, so it is a duplicate of any other Item with its Target URL, including another one added by hand. By default they stay separate Items.
-2. At import, the Source dialog offers "merge duplicates with existing Items" and "which Source wins" (its Target URL and preview are kept). A merged Item gets an origin per Source.
-3. Unmerged duplicates show a small duplicate marker. Its tooltip lists the other copies ("also in: GOG library").
-4. The Item editor has **Merge with…** (choose a duplicate, choose which one wins) and **Unmerge** (split one origin back into its own Item). A Card stays with the Item whose Target URL it showed.
+1. **Duplicates** are Items with the same `catalogEntry`, or the same normalized Target URL (§5.2), in different Piles or in the same one: two Items added by hand with one URL are Duplicates too.
+2. Duplicates are **never merged** (ADR 0006). Every Pile holds exactly what its Source delivers, and each Item keeps its own preview, Price, origins and tags.
+3. Duplicates share their **placement**: an Item is Placed on a Board when it or any of its Duplicates has a Card there (§3.4). Placing the Steam copy of a game takes the GOG copy out of the GOG library's Pile too, on that Board.
+4. A Card whose Item has Duplicates shows a small **duplicate marker**, with an accessible name. Its tooltip names the Piles that hold them ("also in: GOG library, My pile"). Clicking it does nothing. A Card shows its own Item's preview and Price only.
 
 ### §5.7 Prices
 
@@ -166,8 +164,8 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 | `steam-library` | Server: `IPlayerService/GetOwnedGames/v1` (needs `STEAM_API_KEY`, public game details) | delivery order | Private profile → a clear error |
 | `letterboxd-zip` | Browser: the user uploads the Letterboxd export ZIP, which is unzipped and parsed client-side. The user picks `watchlist.csv` and/or files from `lists/`, and each choice becomes its own Source | list `Position`, otherwise row order (the watchlist's is oldest added first) | Columns `Date, Name, Year, Letterboxd URI`. A list file has a four-line header block (a version line, the list's own header and row, a blank line), then `Position, Name, Year, URL, Description`. URLs are `boxd.it` film links (F1). Preview "Name (Year)" from the row, never fetched from Letterboxd (ADR 0004). TMDB catalog entry only by the exact rule in §5.5. Every Letterboxd Source (the diary too) looks each film up by its `boxd.it` link in `ratings.csv` (`Date, Name, Year, Letterboxd URI, Rating`, ½–5 stars: the Own rating and `ownRatedAt`) and `likes/films.csv` (Liked); an export without them gives none. Each also gets, as User tags (§4.3), the union of the `Tags` of the film's `diary.csv` entries (`cinema, imax`, split on commas and trimmed), matched by `Name` and `Year` since `diary.csv`'s URIs are entries'; a film with no diary entry gets none. A list's own `Tags` (its header block) tag the list, not its films, and aren't read |
 | `letterboxd-diary` | Browser: `watched.csv` (one row per film) and `diary.csv` (its watched dates) from the same export ZIP, chosen in the same dialog. Server: tops up (§4.3) from the user's public RSS feed `letterboxd.com/<user>/rss/`, an official feed | latest watched date, newest first: `diary.csv`'s latest `Watched Date` per film, by `Name` and `Year`; films with no diary entry last | The username comes from `profile.csv`. `diary.csv`'s URIs are diary entries, not films, so rows come from `watched.csv`. The feed holds only the latest 50 diary entries, hence the top-up. Feed entries carry their TMDB id, so they get an exact catalog entry. Rows are compared by the film's title and year (HTML entities decoded, NFC-normalized, exact case), not by URL, in the top-up and in the full refresh: the ZIP's `boxd.it` links and the feed's `letterboxd.com/film/` links never match (F1). A ZIP row that pairs with an Item from the feed keeps that Item and gives it the row's `boxd.it` URL. Own ratings and likes come from `ratings.csv` and `likes/films.csv` as for `letterboxd-zip`, never from `diary.csv`'s `Rating` (an entry's, not the film's); User tags from `diary.csv`'s `Tags`, as for `letterboxd-zip`. The feed brings no tags. The feed gives a film the `letterboxd:memberRating` of its newest logged entry that has one, dated by that entry's `pubDate` day, and the `letterboxd:memberLike` of its newest logged entry. When the export and the feed disagree, the newer rating wins (§4.3): a top-up keeps the export's when `ratings.csv`'s `Date` is later than the entry's, and a ZIP refresh keeps the feed's when the entry is later than the export's rating or, for a film the export doesn't rate, than the export's latest `Date` in `ratings.csv`, `likes/films.csv`, `watched.csv`, `diary.csv` and `watchlist.csv` |
-| `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile) | delivery order | 50 per page |
-| `gog-wishlist` | Server: the JSON in the public `gog.com/u/<user>/wishlist` page | delivery order | Paging is unsolved (spike in G). If only the first page is reachable, show "GOG returned only 100 of N" |
+| `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile; G1 measures it) | delivery order | 50 per page. The user enters their GOG profile in the Add Source dialog, as for Steam. Items get `gog:slug:` keys and their product id (§5.2) |
+| `gog-wishlist` | Server: the JSON in the public `gog.com/u/<user>/wishlist` page (G1 measures it) | delivery order | As `gog-library`. If only the first page is reachable, show "GOG returned only 100 of N" |
 | `text-file` | After the prototype. Browser: one Item per non-empty line, a URL or plain text | line order | Multi-line paste (§7.4) already reads lines this way |
 | `csv-file` | After the prototype. Browser: the user maps columns (URL, title, rank, tags, price) in a preview dialog | rank column, otherwise row order | |
 
@@ -188,7 +186,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - A closed Pile's row shows only its name and Item count in parentheses ("Letterboxd list: Watchlist 2 (61)"), on one line: the name is cut with an ellipsis, and the count always shows. The open Pile's row adds the unplaced count, refresh button, error indicator, loading progress, last refresh, and a menu (rename, settings, delete Source). "Refresh all" and automatic refresh still refresh closed Piles; their results show once the Pile is opened.
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
 - **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from My pile, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
-- "Show placed" toggle, off by default.
+- "Show placed" toggle, off by default. A Placed row (§3.4) shows dimmed and can't be dragged. Clicking it scrolls the Board to the Card that places it (its own or its Duplicate's), focuses it and highlights it with a thick accent outline and a tinted background, with no animation (§1), until the next click elsewhere or Esc.
 - "Add Source" button at the bottom.
 - The panel's own filter and sort controls (§10).
 
@@ -206,7 +204,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
 - A URL line takes the Type its domain implies (§5.5.1): a Letterboxd link is a film, a Steam link a game. A Letterboxd link gets no title or image, as its page can't be read (§7.3).
 - Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
-- A line whose URL is already an Item's Target URL still creates a new Item: a duplicate (§5.6), which gets the duplicate marker from milestone G on.
+- A line whose URL is already an Item's Target URL still creates a new Item: a Duplicate (§5.6) in My pile.
+- In a List's box, a line whose new Item is Placed on this Board already, through a Duplicate's Card, gets no second Card. An inline question under the box (not a dialog) reads "Tiny Bookshop is already on this Board, in Wishlist." with **Keep it there** and **Move it here**; for several such lines, one question covers them all ("3 of these are already on this Board"). Esc keeps them where they are. The other lines get their Cards at once.
 
 ### §7.5 Keyboard
 
@@ -226,7 +225,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
 2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
 3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point.
-4. Sources of a drag: Cards in Lists, and Item rows in the open Pile. Dropping a Pile Item creates a Card. If the Item is already on the Board, its Card moves (§3.4).
+4. Sources of a drag: Cards in Lists, and the open Pile's rows of Items that aren't Placed (§3.4). Dropping a Pile Item creates a Card.
 5. List headers drag to reorder Lists, with the same module.
 6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.
 7. Esc or a drop outside every target cancels, and nothing changes.
@@ -308,7 +307,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `POST /api/previews` `{ urls: string[], country? }` (at most 500 *(default)* URLs; `country` is the Store country, §5.7) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
    - `GET /api/letterboxd/diary?user=` → `{ items: [{ title, year, url, watchedAt, tmdbId? }] }`, the diary entries of the user's RSS feed. Not cached: it's user data.
    - `POST /api/catalog/match` `{ queries: ({ title, year } | { imdbId })[] }` → `{ matches }` in request order: a catalog entry, `null` for no match, or `{ error, retryLater? }` (exact-match lookups, §5.5.4). Cached in the metadata cache.
-   - later: `GET /api/gog/...`
+   - `GET /api/gog/library?user=` and `GET /api/gog/wishlist?user=` → `{ items: [{ slug, productId }], total? }` (shapes settled by G1). Not cached: they're user data.
 3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*, and a Price, or a preview answered for a Store country without one, for 1 day *(default)*. A provider whose Prices depend on the country (Steam, ITAD) caches them per country, under `country:<code>|<key>`. ITAD's game ids are cached by title (`itad:title:<title>`), and the page ITAD's preview comes from under the page's own key, as the generic provider would. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
 4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches, IsThereAnyDeal one batch at a time, spaced to stay under its 1,000 requests per 5 minutes, and nothing sent to it during a 429's `Retry-After`.
 5. **Generic fetch safety (SSRF)**:
