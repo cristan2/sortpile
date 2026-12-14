@@ -4,7 +4,7 @@ Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work
 
 Its steps' IDs start with `V`.
 
-**Partly refined.** V1–V3 were planned on 2026-12-13, ahead of the rest: they fetch and keep the data the filters will use (T2 §4 measured Steam's), and all three are Done. Milestone G was brought ahead of the rest on 2026-12-14. The outline below gets real steps in a planning session near the end of milestone G, so that the controls can be designed against real games, films and generic Items, GOG's and merged duplicates included. Drop the `**Partly refined.**` marker once the outline is gone.
+**Partly refined.** V1–V3 were planned on 2026-12-13, ahead of the rest: they fetch and keep the data the filters will use (T2 §4 measured Steam's), and all three are Done. Milestone G was brought ahead of the rest on 2026-12-14. The outline below gets real steps in a planning session near the end of milestone G, so that the controls can be designed against real games, films and generic Items, GOG's and Duplicates included. Drop the `**Partly refined.**` marker once the outline is gone.
 
 SPEC: §10, §8.9.
 

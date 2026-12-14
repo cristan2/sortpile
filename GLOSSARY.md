@@ -99,7 +99,7 @@ The Catalog record an Item corresponds to, e.g. "the IGDB catalog entry for Hade
 _Avoid_: Work, master, canonical item
 
 **Duplicate**:
-Two or more Items with the same catalog entry, or the same Target URL. They stay separate unless the user merges them.
+Two or more Items with the same catalog entry, or the same Target URL, in different Piles or in the same one. Duplicates are never merged: each Pile keeps its own Items, and Duplicates share only their placement on a Board.
 _Avoid_: Copy
 
 **Provider tag**:
@@ -125,7 +125,7 @@ An Item placed on a List of one Board. It can carry a title override and a note 
 _Avoid_: Note, item (when the placement is meant), ticket
 
 **Placed**:
-Said of an Item that has a Card on the current Board. Unplaced Items are what a Pile offers by default.
+Said of an Item that has a Card on the current Board, or whose Duplicate has one. Unplaced Items are what a Pile offers by default.
 _Avoid_: Used, assigned
 
 **Rank on list**:
