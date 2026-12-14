@@ -1,0 +1,1 @@
+{"_links":{"self":{"href":"https:\/\/api.gog.com\/api\/products\/prices?countryCode=XX\u0026ids=2093619782"}},"_embedded":{"items":[]},"message":"Country with code XX not found","reason":"INVALID_COUNTRY_CODE"}

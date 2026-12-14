@@ -1,0 +1,79 @@
+{
+  "page": 1,
+  "limit": 50,
+  "pages": 8,
+  "total": 362,
+  "_links": {
+    "self": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=1"
+    },
+    "first": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=1"
+    },
+    "last": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=8"
+    },
+    "next": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=2"
+    }
+  },
+  "_embedded": {
+    "items": [
+      {
+        "game": {
+          "id": "1207659252",
+          "title": "Tzar: The Burden of the Crown",
+          "url": "/en/game/tzar_the_burden_of_the_crown",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/e0618679363b68f5bd23f28e09e16d419e7b923c9ecd64b9d56e86d09740481f.png"
+        },
+        "stats": {
+          "50000000000000001": {
+            "playtime": 4,
+            "lastSession": "2025-08-02T20:36:20+00:00"
+          }
+        }
+      },
+      {
+        "game": {
+          "id": "1",
+          "title": "Fallout Classic",
+          "url": "/en/game/fallout_classic",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/0ef80c3dc9692710809e4adaf2fcd3348f9ede1f530af6182c2972c86238e71a.png"
+        },
+        "stats": []
+      },
+      {
+        "game": {
+          "id": "1207661313",
+          "title": "Quest for Glory (includes VGA Remake)",
+          "url": "/en/game/quest_for_glory",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/0cdd0a60d0ac3840e936ea06c8005d54c8bf8fa105db1ec7590178c3456971f4.png"
+        },
+        "stats": []
+      },
+      {
+        "game": {
+          "id": "1207661323",
+          "title": "Quest for Glory 2",
+          "url": "/en/game/quest_for_glory",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/0356c6db5863af0ac51ad3fd7157384aa035d3241a543e1e9e72a2c215212a74.png"
+        },
+        "stats": []
+      },
+      {
+        "game": {
+          "id": "1724299977",
+          "title": "LIMBO",
+          "url": "/en/game/limbo",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/7f8f3e94471dd27e1c83e0b95cffd5e4d63a025ea3fbd0731efb5652066a8914.png"
+        },
+        "stats": []
+      }
+    ]
+  }
+}

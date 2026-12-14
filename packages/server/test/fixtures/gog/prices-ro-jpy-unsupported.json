@@ -1,0 +1,1 @@
+{"_links":{"self":{"href":"https:\/\/api.gog.com\/api\/products\/prices?countryCode=RO\u0026currency=JPY\u0026ids=2093619782"}},"_embedded":{"items":[]},"message":"Currency JPY is not supported in RO","reason":"UNSUPPORTED_CURRENCY_FOR_COUNTRY"}

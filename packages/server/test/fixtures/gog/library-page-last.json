@@ -1,0 +1,44 @@
+{
+  "page": 8,
+  "limit": 50,
+  "pages": 8,
+  "total": 362,
+  "_links": {
+    "self": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=8"
+    },
+    "first": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=1"
+    },
+    "last": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=8"
+    },
+    "previous": {
+      "href": "http://www.gog.com/u/gog-test-user/games/stats?sort=recent_playtime&order=asc&page=7"
+    }
+  },
+  "_embedded": {
+    "items": [
+      {
+        "game": {
+          "id": "1959845271",
+          "title": "Biing!: Sex, Intrigue and Scalpels",
+          "url": "/en/game/biing_sex_intrigue_and_scalpels",
+          "achievementSupport": false,
+          "image": "https://images.gog-statics.com/7f24b74f699678450a1750d71cce31bdbe56d9a0403e9512637edb010207747d.png"
+        },
+        "stats": []
+      },
+      {
+        "game": {
+          "id": "1990946201",
+          "title": "Terroir",
+          "url": "/en/game/terroir",
+          "achievementSupport": true,
+          "image": "https://images.gog-statics.com/81a3950765951238768ca6e709d89ff4a2c483af3e6b002eb281eb47b82e6912.png"
+        },
+        "stats": []
+      }
+    ]
+  }
+}

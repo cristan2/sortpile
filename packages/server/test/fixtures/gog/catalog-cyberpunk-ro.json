@@ -1,0 +1,73 @@
+{
+  "pages": 1,
+  "currentlyShownProductCount": 5,
+  "productCount": 5,
+  "products": [
+    {
+      "id": "2093619782",
+      "slug": "cyberpunk_2077",
+      "title": "Cyberpunk 2077",
+      "productType": "pack",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077",
+      "price": {
+        "final": "71,55 lei",
+        "base": "238,45 lei",
+        "discount": "-70%",
+        "finalMoney": {
+          "amount": "71.55",
+          "currency": "RON",
+          "discount": "166.90"
+        },
+        "baseMoney": {
+          "amount": "238.45",
+          "currency": "RON"
+        }
+      }
+    },
+    {
+      "id": "1597316373",
+      "slug": "cyberpunk_2077_redmod",
+      "title": "Cyberpunk 2077 REDmod",
+      "productType": "dlc",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077_redmod",
+      "price": {
+        "final": "0,00 lei",
+        "base": "0,00 lei",
+        "discount": null,
+        "finalMoney": {
+          "amount": "0.00",
+          "currency": "RON",
+          "discount": "0.00"
+        },
+        "baseMoney": {
+          "amount": "0.00",
+          "currency": "RON"
+        }
+      }
+    },
+    {
+      "id": "1274966284",
+      "slug": "cyberpunk_2077_ultimate_edition",
+      "title": "Cyberpunk 2077: Ultimate Edition",
+      "productType": "pack",
+      "productState": "default",
+      "storeLink": "https://www.gog.com/en/game/cyberpunk_2077_ultimate_edition",
+      "price": {
+        "final": "127,19 lei",
+        "base": "317,95 lei",
+        "discount": "-60%",
+        "finalMoney": {
+          "amount": "127.19",
+          "currency": "RON",
+          "discount": "190.76"
+        },
+        "baseMoney": {
+          "amount": "317.95",
+          "currency": "RON"
+        }
+      }
+    }
+  ]
+}
