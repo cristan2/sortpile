@@ -11,6 +11,8 @@ export * from "./model/price.ts";
 export * from "./model/rating.ts";
 export * from "./model/tags.ts";
 export * from "./model/page-type.ts";
+export * from "./model/duplicates.ts";
+export * from "./model/placement.ts";
 export { textMatcher } from "./filter/text.ts";
 export { sortItems } from "./filter/sort.ts";
 export * from "./ops/operation.ts";

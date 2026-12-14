@@ -6,9 +6,10 @@
     PILES_WIDTH_DEFAULT,
     PILES_WIDTH_MAX,
     PILES_WIDTH_MIN,
+    placedItemIds,
   } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
-  import { piles, placedItemIds } from "../state/piles.ts";
+  import { piles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import PileView from "./PileView.svelte";

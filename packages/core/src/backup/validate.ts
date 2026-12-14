@@ -257,12 +257,6 @@ const source = object<Source>({
   type: oneOf(...itemTypes, "mixed"),
   useSharedMetadata: boolean,
   includePrices: boolean,
-  mergeDuplicates: optional(
-    object<NonNullable<Source["mergeDuplicates"]>>({
-      enabled: boolean,
-      preferSourceId: string,
-    }),
-  ),
   autoRefresh: boolean,
   lastRefreshedAt: nullable(number),
   lastError: optional(string),

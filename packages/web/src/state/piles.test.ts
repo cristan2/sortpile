@@ -2,13 +2,14 @@ import {
   apply,
   emptyState,
   MY_PILE_ID,
+  placedItemIds,
   sequentialIds,
   type Context,
   type Operation,
   type State,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { cardCount, piles, placedItemIds } from "./piles.ts";
+import { cardCount, piles } from "./piles.ts";
 
 const ctx: Context = { newId: sequentialIds(), now: () => 1 };
 
