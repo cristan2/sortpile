@@ -12,7 +12,7 @@ G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 fo
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| G1 | [Spike: GOG library and wishlist, product ids, and GOG Prices by country](../build-log/G1.md) | Server | Agent, Human review | I9 | Ready |
+| G1 | [Spike: GOG library and wishlist, product ids, and GOG Prices by country](../build-log/G1.md) | Server | Agent, Human review | I9 | In progress (step/G1-gog-spike) |
 | G2 | [IGDB client and catalog entries for Steam games](../build-log/G2.md) | Shared | Agent | F4 | Ready |
 | G3 | [Duplicates in core: Placed covers Duplicates](../build-log/G3.md) | Core | Agent | F4 | Ready |
 | G4 | [Placed Items on screen: no drag, find the Card, the duplicate marker, and the add box's question](../build-log/G4.md) | Web | Agent | G3 | Blocked |
