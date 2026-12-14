@@ -25,7 +25,11 @@ export interface Step {
   readonly line: number;
 }
 
-export type MilestoneStatus = "done" | "ready" | "blocked" | "unrefined";
+export type MilestoneStatus =
+  "done" | "ready" | "blocked" | "partly refined" | "unrefined";
+
+/** The line a milestone file's intro carries while it still holds an outline of steps to plan. */
+export const PARTLY_REFINED = "**Partly refined.**";
 
 interface Milestone {
   readonly file: string;
@@ -144,10 +148,17 @@ export function isReady(step: Step, steps: readonly Step[]): boolean {
   return step.dependsOn.every((entry) => isMet(entry, steps));
 }
 
-/** A milestone's status from its steps, as the contents table defines it. */
-export function milestoneStatus(steps: readonly Step[]): MilestoneStatus {
+/**
+ * A milestone's status from its steps, as the contents table defines it. `partlyRefined` says its
+ * file still holds an outline of steps to plan, so that its steps all being Done doesn't make it done.
+ */
+export function milestoneStatus(
+  steps: readonly Step[],
+  partlyRefined = false,
+): MilestoneStatus {
   if (steps.length === 0) return "unrefined";
-  if (steps.every((step) => step.status === "Done")) return "done";
+  if (steps.every((step) => step.status === "Done"))
+    return partlyRefined ? "partly refined" : "done";
   if (
     steps.some(
       (step) =>
@@ -179,8 +190,10 @@ function withStatus(files: PlanFiles, step: Step, status: string): PlanFiles {
 function withMilestoneStatuses(files: PlanFiles): PlanFiles {
   let index = files[INDEX] ?? "";
   for (const milestone of milestonesOf(index)) {
+    const text = files[milestone.file] ?? "";
     const status = milestoneStatus(
-      stepsOf(milestone.file, files[milestone.file] ?? ""),
+      stepsOf(milestone.file, text),
+      text.includes(PARTLY_REFINED),
     );
     if (status !== milestone.status)
       index = withLastCell(index, milestone.line, status);

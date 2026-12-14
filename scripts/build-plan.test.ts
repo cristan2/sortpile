@@ -129,6 +129,39 @@ describe("milestoneStatus", () => {
     expect(of("milestones/acceptance-test.md")).toBe("ready");
     expect(of("milestones/after-the-prototype.md")).toBe("blocked");
   });
+
+  it("is partly refined when every planned step is Done but an outline is left to plan", () => {
+    const steps = parseSteps(PLAN).filter(
+      (step) => step.file === "milestones/prototype.md",
+    );
+    expect(milestoneStatus(steps, true)).toBe("partly refined");
+    expect(
+      milestoneStatus(
+        steps.map((step) => ({ ...step, status: "Ready" })),
+        true,
+      ),
+    ).toBe("ready");
+    expect(milestoneStatus([], true)).toBe("unrefined");
+  });
+
+  it("keeps a partly refined milestone out of done when a step finishes", () => {
+    const files = finish(
+      {
+        ...PLAN,
+        "milestones/acceptance-test.md": (
+          PLAN["milestones/acceptance-test.md"] ?? ""
+        ).replace("Intro text.", "Intro text. **Partly refined.**"),
+      },
+      "Q4",
+    ).files;
+    expect(milestoneRow(files, "prototype")).toContain("| done |");
+    let done = finish(files, "Q1").files;
+    done = finish(done, "Q2").files;
+    done = finish(claim(done, "Q3", "step/Q3-x").files, "Q3").files;
+    expect(milestoneRow(done, "acceptance-test")).toContain(
+      "| partly refined |",
+    );
+  });
 });
 
 describe("slugOf", () => {
