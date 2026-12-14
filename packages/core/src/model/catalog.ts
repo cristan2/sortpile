@@ -3,10 +3,7 @@
 import type { CatalogQuery } from "../api/catalog.ts";
 import { IMDB_ID, STEAM_APP_ID } from "../api/catalog.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
-import { normalizeUrl } from "../urls/normalize.ts";
-
-/** Starts the key of a Steam app page (§5.2): `steam:app:<appid>`. */
-const STEAM_APP_KEY_PREFIX = "steam:app:";
+import { normalizeUrl, STEAM_APP_KEY_PREFIX } from "../urls/normalize.ts";
 import type { Catalog, Item, ItemType } from "./types.ts";
 
 /** The Catalog of each Type that has one (§5.5.2). Open Library for books comes after the prototype. */

@@ -66,6 +66,9 @@ export function urlOfGenericKey(
     : undefined;
 }
 
+/** Starts the key of a Steam app page, `steam:app:<appid>` (§5.2). */
+export const STEAM_APP_KEY_PREFIX = "steam:app:";
+
 /** Starts the key of an IGDB game page, `igdb:game:<slug>` (§5.2). */
 export const IGDB_GAME_KEY_PREFIX = "igdb:game:";
 
@@ -101,7 +104,7 @@ function serviceKey(
   switch (host) {
     case "store.steampowered.com":
       return first === "app" && second !== undefined && DIGITS.test(second)
-        ? `steam:app:${second}`
+        ? `${STEAM_APP_KEY_PREFIX}${second}`
         : undefined;
     case "gog.com": {
       // `/game/<slug>` or `/<language>/game/<slug>`.

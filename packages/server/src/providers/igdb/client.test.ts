@@ -3,6 +3,7 @@ import { UncachedError } from "../../cache.ts";
 import {
   fakeIgdb,
   IGDB_TEST_ENV,
+  igdbFixture,
   IGDB_TEST_TOKEN,
   type FakeIgdb,
 } from "../../../test/fake-igdb.ts";
@@ -83,6 +84,19 @@ describe("createIgdbClient", () => {
     expect(fake.tokenRequests).toBe(2);
   });
 
+  it("keeps a token living less than the margin for half its life, not one query", async () => {
+    const { fake, client, advance } = setUp();
+    const expiresIn = 60 * 60; // seconds: an hour, well under the margin
+    fake.expiresIn = expiresIn;
+    await client.query("games", PORTAL_2);
+    advance((expiresIn * 1000) / 2 - 1);
+    await client.query("games", PORTAL_2);
+    expect(fake.tokenRequests).toBe(1);
+    advance(1);
+    await client.query("games", PORTAL_2);
+    expect(fake.tokenRequests).toBe(2);
+  });
+
   it("gets a new token once when IGDB refuses the one it has", async () => {
     const { fake, client } = setUp();
     fake.tokenOf = (n) => `token-${n}`;
@@ -131,9 +145,7 @@ describe("createIgdbClient", () => {
     for (const [response, message] of [
       [new Response("[]", { status: 500 }), "IGDB answered HTTP 500"],
       [
-        Response.json([{ title: "Invalid Field", status: 400, cause: "x" }], {
-          status: 400,
-        }),
+        Response.json(igdbFixture("invalid-field.json"), { status: 400 }),
         "IGDB answered HTTP 400",
       ],
       [new Response("not json"), "IGDB's answer wasn't a list"],

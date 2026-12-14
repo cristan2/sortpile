@@ -32,6 +32,8 @@ const ID_KEY = "TWITCH_CLIENT_ID";
 const SECRET_KEY = "TWITCH_CLIENT_SECRET";
 const MS_PER_SECOND = 1000;
 const HTTP_UNAUTHORIZED = 401;
+/** A token living less than twice `TOKEN_RENEW_MARGIN_MS` is renewed after this fraction of its life. */
+const TOKEN_SHORT_LIFE_DIVISOR = 2;
 
 export interface IgdbClientOptions {
   /** Where the Twitch credentials are read from, on every request. */
@@ -103,9 +105,17 @@ export function createIgdbClient(options: IgdbClientOptions = {}): IgdbClient {
     ) {
       throw new UncachedError("Twitch gave no token. Ask again later");
     }
+    // A token shorter-lived than twice the margin is renewed halfway through its life instead, so it
+    // still serves the queries between: never one token request per query.
+    const lifeMs = expiresIn * MS_PER_SECOND;
     return {
       value,
-      renewAt: now() + expiresIn * MS_PER_SECOND - TOKEN_RENEW_MARGIN_MS,
+      renewAt:
+        now() +
+        Math.max(
+          lifeMs - TOKEN_RENEW_MARGIN_MS,
+          lifeMs / TOKEN_SHORT_LIFE_DIVISOR,
+        ),
     };
   }
 
@@ -155,7 +165,8 @@ export function createIgdbClient(options: IgdbClientOptions = {}): IgdbClient {
         bearer = await currentToken();
         response = await send(endpoint, body, bearer);
         if (response.status === HTTP_UNAUTHORIZED) {
-          token = undefined;
+          // Only the token refused: a query may have renewed it meanwhile.
+          if (token === bearer) token = undefined;
           throw new UncachedError(TOKEN_REFUSED);
         }
       }

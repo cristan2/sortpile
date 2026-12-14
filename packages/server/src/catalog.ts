@@ -137,8 +137,8 @@ export function matchKey(query: CatalogQuery): string {
     : `match:tmdb:title:${comparableTitle(query.title)}:${query.year}`;
 }
 
-/** A store id to look up on IGDB, waiting for its batch. */
-interface Waiting {
+/** How to settle the match of a store id waiting for its IGDB batch. */
+interface PendingMatch {
   readonly resolve: (match: CachedMatch) => void;
   readonly reject: (error: Error) => void;
 }
@@ -158,7 +158,7 @@ export async function matchCatalog(
   services: CatalogServices,
 ): Promise<CatalogMatch[]> {
   const byKey = new Map<string, Promise<CatalogMatch>>();
-  const igdbWaiting = new Map<ExternalGameSource, Map<string, Waiting>>();
+  const igdbWaiting = new Map<ExternalGameSource, Map<string, PendingMatch>>();
   let misses = 0;
   for (const query of queries) {
     const key = matchKey(query);
@@ -213,7 +213,7 @@ function toMatch(entry: CacheEntry<CachedMatch>): CatalogMatch {
  */
 async function lookUpExternalGames(
   source: ExternalGameSource,
-  batch: ReadonlyMap<string, Waiting>,
+  batch: ReadonlyMap<string, PendingMatch>,
   services: CatalogServices,
 ): Promise<void> {
   let rows: readonly unknown[];
@@ -233,7 +233,7 @@ async function lookUpExternalGames(
         : error instanceof Error
           ? error
           : new Error(String(error));
-    for (const w of batch.values()) w.reject(failure);
+    for (const pending of batch.values()) pending.reject(failure);
     return;
   }
   const games = new Map<string, Map<string, CatalogEntry>>(); // uid → game id → entry
@@ -263,9 +263,9 @@ async function lookUpExternalGames(
       url: igdbGameUrl(slug),
     });
   }
-  for (const [uid, w] of batch) {
+  for (const [uid, pending] of batch) {
     const found = [...(games.get(uid)?.values() ?? [])];
-    w.resolve(found.length === 1 ? (found[0] as CatalogEntry) : null);
+    pending.resolve(found.length === 1 ? (found[0] as CatalogEntry) : null);
   }
 }
 
