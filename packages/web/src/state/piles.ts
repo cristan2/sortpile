@@ -1,6 +1,5 @@
 import {
   MY_PILE_ID,
-  type Board,
   type Id,
   type Item,
   type Source,
@@ -39,18 +38,6 @@ export function piles(state: State): Pile[] {
       source,
     })),
   ];
-}
-
-/** The Items that are placed: those with a Card on this Board (§3.4). None without a Board. */
-export function placedItemIds(state: State, board: Board | undefined): Set<Id> {
-  const placed = new Set<Id>();
-  for (const listId of board?.listIds ?? []) {
-    for (const cardId of state.lists[listId]?.cardIds ?? []) {
-      const card = state.cards[cardId];
-      if (card !== undefined) placed.add(card.itemId);
-    }
-  }
-  return placed;
 }
 
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */

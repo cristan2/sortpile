@@ -132,6 +132,50 @@ test("adds Items with no Card; a placed one leaves the panel and comes back when
   await expect(header(page)).toContainText("2 items · 2 unplaced");
 });
 
+test("placing one copy of an Item hides its Duplicates in every Pile, and deleting its Card shows them again", async ({
+  page,
+}) => {
+  // Previews know nothing, so the rows show the bare URL (§5.1).
+  await page.route("**/api/previews", async (route) => {
+    const { urls } = route.request().postDataJSON() as { urls: string[] };
+    const previews = Object.fromEntries(
+      urls.map((url) => [url, { error: "Unknown" }]),
+    );
+    await route.fulfill({ json: { previews } });
+  });
+  const url = "https://store.example/hades";
+  await addBox(page).fill(`${url}?utm_source=mail`);
+  await addBox(page).press("Enter");
+  await addBox(page).blur();
+  await expect(header(page)).toContainText("3 items · 3 unplaced");
+
+  await page.getByRole("button", { name: "+ Add source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("textbox", { name: "Rows" }).fill(`${url}\nCharlie`);
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(dialog).toHaveCount(0);
+  const wishlist = panel(page).getByRole("button", { name: /^Wishlist/ });
+  await expect(wishlist).toContainText("2 items · 2 unplaced");
+
+  await dropOnto(page, "store.example/hades", "One");
+  await expect(cardTitles(page, "One")).toHaveText(["store.example/hades"]);
+  await expect(wishlist).toContainText("2 items · 1 unplaced");
+  await expect(rowTitles(page)).toHaveText(["Charlie"]);
+  await header(page).click();
+  await expect(header(page)).toContainText("3 items · 2 unplaced");
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
+
+  await list(page, "One").getByRole("button", { name: "Delete card" }).click();
+  await expect(header(page)).toContainText("3 items · 3 unplaced");
+  await expect(rowTitles(page)).toHaveText([
+    "Alpha",
+    "Bravo",
+    "store.example/hades",
+  ]);
+});
+
 test("shows placed Items dimmed on demand, and dropping one moves its Card", async ({
   page,
 }) => {

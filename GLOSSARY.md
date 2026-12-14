@@ -99,7 +99,7 @@ The Catalog record an Item corresponds to, e.g. "the IGDB catalog entry for Hade
 _Avoid_: Work, master, canonical item
 
 **Duplicate**:
-Two or more Items with the same catalog entry, or the same Target URL, in different Piles or in the same one. Duplicates are never merged: each Pile keeps its own Items, and Duplicates share only their placement on a Board.
+Two or more Items with the same catalog entry, or the same Target URL, in different Piles or in the same one, or joined through another Duplicate. Duplicates are never merged: each Pile keeps its own Items, and Duplicates share only their placement on a Board.
 _Avoid_: Copy
 
 **Provider tag**:

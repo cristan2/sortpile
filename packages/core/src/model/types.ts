@@ -248,10 +248,6 @@ export interface Source extends Entity {
   readonly useSharedMetadata: boolean;
   /** Import option (§5.7.5): its Items' fetched Prices show. Always false for a kind that doesn't offer it. */
   readonly includePrices: boolean;
-  readonly mergeDuplicates?: {
-    readonly enabled: boolean;
-    readonly preferSourceId: Id;
-  };
   readonly autoRefresh: boolean;
   readonly lastRefreshedAt: Timestamp | null;
   readonly lastError?: string;

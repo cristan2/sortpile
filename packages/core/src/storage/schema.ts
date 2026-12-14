@@ -92,10 +92,34 @@ const addTypeMappings: Migration = {
   }),
 };
 
+/**
+ * Version 6 (G3, ADR 0006): Sources lose `mergeDuplicates`, since Duplicates are never merged; they
+ * share their placement instead (§5.6).
+ */
+const dropMergeDuplicates: Migration = {
+  from: 5,
+  to: 6,
+  migrate: (data) => ({
+    ...data,
+    sources: mapRecords(data.sources, (source) => {
+      if (!("mergeDuplicates" in source)) return source;
+      const rest: Record<string, unknown> = { ...source };
+      delete rest["mergeDuplicates"];
+      return rest;
+    }),
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 5,
-  migrations: [dropMetadataProvider, addPileSorts, addPrices, addTypeMappings],
+  version: 6,
+  migrations: [
+    dropMetadataProvider,
+    addPileSorts,
+    addPrices,
+    addTypeMappings,
+    dropMergeDuplicates,
+  ],
 };
 
 /** The data was written by a newer version of sortpile, so this one must not touch it. */

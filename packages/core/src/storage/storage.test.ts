@@ -130,3 +130,23 @@ describe("the migration to version 5", () => {
     });
   });
 });
+
+describe("the migration to version 6", () => {
+  it("drops mergeDuplicates from Sources, and keeps the rest", () => {
+    const data = {
+      ...emptyState(),
+      sources: {
+        a: {
+          id: "a",
+          type: "game",
+          mergeDuplicates: { enabled: true, preferSourceId: "a" },
+        },
+        b: { id: "b", type: "film" },
+      },
+    } as StoredData;
+    expect(migrate(data, 5, currentSchema).sources).toEqual({
+      a: { id: "a", type: "game" },
+      b: { id: "b", type: "film" },
+    });
+  });
+});

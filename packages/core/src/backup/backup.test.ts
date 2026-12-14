@@ -84,7 +84,6 @@ function fullState(): State {
     type: "mixed",
     useSharedMetadata: false,
     includePrices: false,
-    mergeDuplicates: { enabled: true, preferSourceId: "s" },
     autoRefresh: false,
     lastRefreshedAt: null,
     itemIds: [item.id],
@@ -130,6 +129,19 @@ describe("Backup", () => {
     file.data.sources.s.metadataProvider = "tmdb";
     const restored = fromBackup(JSON.stringify(file));
     expect(restored.sources["s"]).not.toHaveProperty("metadataProvider");
+    expect(restored).toEqual(state);
+  });
+
+  it("restores a schema 5 Backup whose Source has mergeDuplicates, without it", () => {
+    const state = fullState();
+    const file = JSON.parse(toBackup(state));
+    file.schemaVersion = 5;
+    file.data.sources.s.mergeDuplicates = {
+      enabled: true,
+      preferSourceId: "s",
+    };
+    const restored = fromBackup(JSON.stringify(file));
+    expect(restored.sources["s"]).not.toHaveProperty("mergeDuplicates");
     expect(restored).toEqual(state);
   });
 
