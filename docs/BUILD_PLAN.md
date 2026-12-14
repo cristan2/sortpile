@@ -20,12 +20,12 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [T: Server and Steam](milestones/server-and-steam.md) | done |
 | [F: Films](milestones/films.md) | blocked |
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready |
-| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | done |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | unrefined |
+| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
 | [D: Deploy and share](milestones/deploy-and-share.md) | unrefined |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
 
-A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, and **unrefined** when it is an outline with no steps yet. `npm run step -- done` keeps these up to date.
+A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. `npm run step -- done` keeps these up to date.
 
 ## How to work a step
 
