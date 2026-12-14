@@ -1,3 +1,4 @@
+import { createIgdbClient } from "./providers/igdb/client.ts";
 import type { Preview, PreviewsResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, MAX_PREVIEWS_BODY_BYTES } from "./app.ts";
@@ -54,6 +55,7 @@ function app() {
       fetch: () => Promise.reject(new Error("offline")),
     }),
     matchCache,
+    igdb: createIgdbClient({ env: {} }),
     tmdb: createTmdbClient({
       env: {},
       fetch: () => Promise.reject(new Error("offline")),

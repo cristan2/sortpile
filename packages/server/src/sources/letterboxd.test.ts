@@ -1,3 +1,4 @@
+import { createIgdbClient } from "../providers/igdb/client.ts";
 import { readFileSync } from "node:fs";
 import type { ApiErrorResponse, LetterboxdDiaryResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
@@ -308,6 +309,7 @@ describe("GET /api/letterboxd/diary", () => {
       steam: createSteamSources({ fetch: fetchFn, env: {} }),
       letterboxd: createLetterboxdSources({ fetch: fetchFn }),
       matchCache,
+      igdb: createIgdbClient({ env: {} }),
       tmdb: createTmdbClient({
         env: {},
         fetch: () => Promise.reject(new Error("offline")),

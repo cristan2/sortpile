@@ -1,9 +1,12 @@
 // Types and Catalogs (SPEC §5.5): the Type a URL implies, the Catalog a Type implies, and the query that
 // looks an Item's catalog entry up.
 import type { CatalogQuery } from "../api/catalog.ts";
-import { IMDB_ID } from "../api/catalog.ts";
+import { IMDB_ID, STEAM_APP_ID } from "../api/catalog.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 import { normalizeUrl } from "../urls/normalize.ts";
+
+/** Starts the key of a Steam app page (§5.2): `steam:app:<appid>`. */
+const STEAM_APP_KEY_PREFIX = "steam:app:";
 import type { Catalog, Item, ItemType } from "./types.ts";
 
 /** The Catalog of each Type that has one (§5.5.2). Open Library for books comes after the prototype. */
@@ -26,9 +29,6 @@ const TYPE_OF_KEY: readonly (readonly [string, ItemType])[] = [
   ["tmdb:", "film"],
 ];
 
-/** The host of IGDB's pages: a game's is `igdb.com/games/<slug>`. Normalization has no key for it (§5.2). */
-const IGDB_HOST = "igdb.com";
-
 /**
  * The Type a Target URL implies, for the Items of a `mixed` Source (§5.5.1): Steam, GOG and IGDB pages
  * are games; Letterboxd, TMDB and IMDb pages are films. Any other URL implies none.
@@ -38,15 +38,7 @@ export function typeOfUrl(targetUrl: string): ItemType | undefined {
   if (key === undefined) return undefined;
   for (const [prefix, type] of TYPE_OF_KEY)
     if (key.startsWith(prefix)) return type;
-  if (imdbIdOfUrl(targetUrl) !== undefined) return "film";
-  const parsed = parse(targetUrl);
-  if (
-    parsed !== undefined &&
-    siteOfHost(parsed.hostname) === IGDB_HOST &&
-    parsed.pathname.startsWith("/games/")
-  )
-    return "game";
-  return undefined;
+  return imdbIdOfUrl(targetUrl) !== undefined ? "film" : undefined;
 }
 
 /** IMDb's hosts, without `www.`: the site and its mobile site. */
@@ -77,16 +69,31 @@ function parse(url: string): URL | undefined {
 
 /**
  * The query that looks an Item's catalog entry up (§5.5.4), or undefined when it needs none: it has an
- * entry already, or its Type's Catalog can't be asked, or it has nothing to ask with. Only TMDB (films)
- * answers today: an Item asks with its Source row's `catalogQuery`, or else with the id of its IMDb
- * Target URL. IGDB's matches come in milestone G.
+ * entry already, or its Type's Catalog can't be asked, or it has nothing to ask with. A film (TMDB)
+ * asks with its Source row's `catalogQuery`, or else with the id of its IMDb Target URL. A game (IGDB)
+ * asks with the appid of its Steam Target URL, whether it came from a Source or was added by hand.
  */
 export function neededCatalogQuery(item: Item): CatalogQuery | undefined {
   if (item.catalogEntry !== undefined) return undefined;
-  if (catalogOfType(item.type) !== "tmdb") return undefined;
+  const catalog = catalogOfType(item.type);
+  if (catalog === "igdb") {
+    const appId = steamAppIdOfUrl(item.targetUrl);
+    return appId === undefined ? undefined : { steamAppId: appId };
+  }
+  if (catalog !== "tmdb") return undefined;
   if (item.catalogQuery !== undefined)
     return { title: item.catalogQuery.title, year: item.catalogQuery.year };
   const imdbId =
     item.targetUrl === undefined ? undefined : imdbIdOfUrl(item.targetUrl);
   return imdbId === undefined ? undefined : { imdbId };
+}
+
+/** The appid of a Steam app page (`store.steampowered.com/app/620/…`), or undefined for any other URL. */
+export function steamAppIdOfUrl(
+  targetUrl: string | undefined,
+): string | undefined {
+  const key = targetUrl === undefined ? undefined : normalizeUrl(targetUrl);
+  if (key?.startsWith(STEAM_APP_KEY_PREFIX) !== true) return undefined;
+  const appId = key.slice(STEAM_APP_KEY_PREFIX.length);
+  return STEAM_APP_ID.test(appId) ? appId : undefined;
 }

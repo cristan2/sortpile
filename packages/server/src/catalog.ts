@@ -1,35 +1,53 @@
-// `POST /api/catalog/match` (SPEC §5.5.4, §12.2): the exact TMDB catalog entry for a film's title and
-// year, or for an IMDb id, from the metadata cache or from TMDB.
+// `POST /api/catalog/match` (SPEC §5.5.4, §12.2): the exact catalog entry, from the metadata cache or
+// from the Catalog: TMDB's for a film's title and year or for an IMDb id, IGDB's for a Steam appid.
 import {
   comparableTitle,
+  igdbGameUrl,
   IMDB_ID,
   isImdbQuery,
+  isSteamAppQuery,
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  STEAM_APP_ID,
   tmdbMovieUrl,
   type CatalogEntry,
   type CatalogMatch,
   type CatalogMatchError,
   type CatalogMatchRequest,
   type CatalogQuery,
+  type ImdbQuery,
+  type TitleYearQuery,
 } from "@sortpile/core";
 import { UncachedError, type CacheEntry, type MetadataCache } from "./cache.ts";
-import { PROVIDER_BUSY } from "./previews.ts";
+import { chunks, PROVIDER_BUSY } from "./previews.ts";
+import {
+  apicalypseString,
+  IGDB_MAX_ROWS,
+  type IgdbClient,
+} from "./providers/igdb/client.ts";
 import { NOT_FOUND, type TmdbClient } from "./providers/tmdb/client.ts";
 import { QueueFullError, type ProviderQueues } from "./queue.ts";
 
 /**
- * Most queries one request may send to TMDB. The rest of its misses answer `retryLater`, so one
- * request can't hold a response open for long. At TMDB's 20 requests a second (§12.4), 100 misses
- * take about 5 s.
+ * Most misses one request may look up. The rest answer `retryLater`, so one request can't hold a
+ * response open for long. At TMDB's 20 requests a second (§12.4), 100 films take about 5 s; IGDB looks
+ * up to `IGDB_MAX_ROWS` games up in one query.
  */
 export const MAX_MATCH_MISSES_PER_REQUEST = 100;
 
 /** The answer for a miss over `MAX_MATCH_MISSES_PER_REQUEST`. */
 export const TOO_MANY_MATCH_MISSES =
-  "Not looked up: too many new films in one request. Ask again later";
+  "Not looked up: too many new queries in one request. Ask again later";
+
+/**
+ * IGDB's `external_game_source` of each store whose ids give an exact match (§5.5.4, G1 §5): `category`,
+ * which these numbers used to be, now matches nothing. G5 adds GOG's, 5.
+ */
+export const EXTERNAL_GAME_SOURCES = { steam: 1 } as const;
+
+type ExternalGameSource = keyof typeof EXTERNAL_GAME_SOURCES;
 
 /** What the cache holds for a match key: the catalog entry, or `null` for no match. */
 export type CachedMatch = CatalogEntry | null;
@@ -39,6 +57,7 @@ export interface CatalogServices {
   readonly matchCache: MetadataCache<CachedMatch>;
   readonly queues: ProviderQueues;
   readonly tmdb: TmdbClient;
+  readonly igdb: IgdbClient;
 }
 
 /** The request body, or why it is refused. */
@@ -51,7 +70,8 @@ export function parseCatalogMatchRequest(
       : undefined;
   if (!Array.isArray(queries)) {
     return {
-      error: "The body must be { queries: ({ title, year } | { imdbId })[] }",
+      error:
+        "The body must be { queries: ({ title, year } | { imdbId } | { steamAppId })[] }",
     };
   }
   if (queries.length > MAX_CATALOG_QUERIES) {
@@ -62,7 +82,7 @@ export function parseCatalogMatchRequest(
     const one = parseQuery(query);
     if (one === undefined) {
       return {
-        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, or { imdbId } with an IMDb id such as tt0816692`,
+        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, or { steamAppId } with a Steam appid such as "620"`,
       };
     }
     parsed.push(one);
@@ -73,7 +93,16 @@ export function parseCatalogMatchRequest(
 /** One query, or undefined when it is malformed. A title is trimmed: Source rows may pad it. */
 function parseQuery(query: unknown): CatalogQuery | undefined {
   if (typeof query !== "object" || query === null) return undefined;
-  const { title, year, imdbId } = query as Record<string, unknown>;
+  const { title, year, imdbId, steamAppId } = query as Record<string, unknown>;
+  if (steamAppId !== undefined) {
+    return title === undefined &&
+      year === undefined &&
+      imdbId === undefined &&
+      typeof steamAppId === "string" &&
+      STEAM_APP_ID.test(steamAppId)
+      ? { steamAppId }
+      : undefined;
+  }
   if (imdbId !== undefined) {
     return title === undefined &&
       year === undefined &&
@@ -99,20 +128,28 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
 
 /**
  * The metadata cache key of a query. `match:` is no §5.2 prefix, so these keys never equal a
- * preview's. They hold only a public film title or id, never whose list it came from (ADR 0002).
+ * preview's. They hold only a public title or id, never whose list it came from (ADR 0002).
  */
 export function matchKey(query: CatalogQuery): string {
+  if (isSteamAppQuery(query)) return `match:igdb:steam:${query.steamAppId}`;
   return isImdbQuery(query)
     ? `match:tmdb:imdb:${query.imdbId.toLowerCase()}`
     : `match:tmdb:title:${comparableTitle(query.title)}:${query.year}`;
+}
+
+/** A store id to look up on IGDB, waiting for its batch. */
+interface Waiting {
+  readonly resolve: (match: CachedMatch) => void;
+  readonly reject: (error: Error) => void;
 }
 
 /**
  * The match for every query, in request order.
  *
  * Each distinct key is answered from the cache or looked up once, even when several queries or several
- * concurrent requests share it. Each lookup is one task on the `tmdb` queue. Answers are cached, "no
- * match" included. As in previews (F2), a miss over `MAX_MATCH_MISSES_PER_REQUEST`, a miss refused by a
+ * concurrent requests share it. Each TMDB lookup is one task on the `tmdb` queue; IGDB's misses are
+ * looked up together, up to `IGDB_MAX_ROWS` store ids in one task on the `igdb` queue. Answers are
+ * cached, "no match" included. As in previews (F2), a miss over `MAX_MATCH_MISSES_PER_REQUEST`, a miss refused by a
  * full queue, a failure about this server (no token, a refused token) and a passing failure of TMDB are
  * not cached, and answer `retryLater`.
  */
@@ -121,6 +158,7 @@ export async function matchCatalog(
   services: CatalogServices,
 ): Promise<CatalogMatch[]> {
   const byKey = new Map<string, Promise<CatalogMatch>>();
+  const igdbWaiting = new Map<ExternalGameSource, Map<string, Waiting>>();
   let misses = 0;
   for (const query of queries) {
     const key = matchKey(query);
@@ -136,10 +174,25 @@ export async function matchCatalog(
       }
       misses++;
     }
-    const entry = services.matchCache.getOrFetch(key, () =>
-      lookUp(query, services),
-    );
+    // `getOrFetch` calls `load` at once, and only for a key neither cached nor in flight, so
+    // `igdbWaiting` ends up holding exactly the store ids this request must look up.
+    const entry = services.matchCache.getOrFetch(key, () => {
+      if (!isSteamAppQuery(query)) return lookUp(query, services);
+      const { promise, resolve, reject } = Promise.withResolvers<CachedMatch>();
+      let forSource = igdbWaiting.get("steam");
+      if (forSource === undefined) {
+        forSource = new Map();
+        igdbWaiting.set("steam", forSource);
+      }
+      forSource.set(query.steamAppId, { resolve, reject });
+      return promise;
+    });
     byKey.set(key, entry.then(toMatch));
+  }
+  for (const [source, waiting] of igdbWaiting) {
+    for (const batch of chunks([...waiting], IGDB_MAX_ROWS)) {
+      void lookUpExternalGames(source, new Map(batch), services);
+    }
   }
   return Promise.all(
     queries.map((query) => byKey.get(matchKey(query)) as Promise<CatalogMatch>),
@@ -153,9 +206,72 @@ function toMatch(entry: CacheEntry<CachedMatch>): CatalogMatch {
     : { error: entry.error };
 }
 
-/** One lookup, as a task on the `tmdb` queue. */
+/**
+ * One `external_games` query for a batch of one store's ids, as a task on the `igdb` queue, settling
+ * each id's wait. An id is matched only when its rows name exactly one game; an id with none is `null`.
+ * Never rejects.
+ */
+async function lookUpExternalGames(
+  source: ExternalGameSource,
+  batch: ReadonlyMap<string, Waiting>,
+  services: CatalogServices,
+): Promise<void> {
+  let rows: readonly unknown[];
+  try {
+    rows = await services.queues
+      .for("igdb")
+      .run(() =>
+        services.igdb.query(
+          "external_games",
+          `fields game.slug,uid; where external_game_source = ${EXTERNAL_GAME_SOURCES[source]} & uid = (${[...batch.keys()].map(apicalypseString).join(",")}); limit ${IGDB_MAX_ROWS};`,
+        ),
+      );
+  } catch (error) {
+    const failure =
+      error instanceof QueueFullError
+        ? new UncachedError(PROVIDER_BUSY)
+        : error instanceof Error
+          ? error
+          : new Error(String(error));
+    for (const w of batch.values()) w.reject(failure);
+    return;
+  }
+  const games = new Map<string, Map<string, CatalogEntry>>(); // uid → game id → entry
+  for (const row of rows) {
+    const { uid, game } = (
+      typeof row === "object" && row !== null ? row : {}
+    ) as { uid?: unknown; game?: { id?: unknown; slug?: unknown } | null };
+    if (typeof uid !== "string" || !batch.has(uid)) continue;
+    const id = game?.id;
+    const slug = game?.slug;
+    if (
+      typeof id !== "number" ||
+      !Number.isInteger(id) ||
+      id <= 0 ||
+      typeof slug !== "string" ||
+      slug === ""
+    )
+      continue;
+    let forUid = games.get(uid);
+    if (forUid === undefined) {
+      forUid = new Map();
+      games.set(uid, forUid);
+    }
+    forUid.set(String(id), {
+      catalog: "igdb",
+      id: String(id),
+      url: igdbGameUrl(slug),
+    });
+  }
+  for (const [uid, w] of batch) {
+    const found = [...(games.get(uid)?.values() ?? [])];
+    w.resolve(found.length === 1 ? (found[0] as CatalogEntry) : null);
+  }
+}
+
+/** One TMDB lookup, as a task on the `tmdb` queue. */
 async function lookUp(
-  query: CatalogQuery,
+  query: TitleYearQuery | ImdbQuery,
   services: CatalogServices,
 ): Promise<CachedMatch> {
   try {

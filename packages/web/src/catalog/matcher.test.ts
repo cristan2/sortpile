@@ -102,10 +102,32 @@ describe("CatalogMatcher", () => {
     expect(requests).toEqual([[film(1).catalogQuery]]);
   });
 
-  it("asks nothing for Items that aren't films", async () => {
-    const { matcher, fetch } = setup(stateWith([film(1)], "game"));
+  it("asks nothing for Items without a Catalog, or that a game's Catalog can't be asked with", async () => {
+    for (const state of [
+      stateWith([film(1)], "product"),
+      stateWith([film(1)], "game"),
+      stateWith([{ targetUrl: "https://www.gog.com/en/game/limbo" }], "game"),
+    ]) {
+      const { matcher, fetch } = setup(state);
+      await matcher.load();
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  });
+
+  it("asks for games by the appid of their Steam Target URL", async () => {
+    const state = stateWith(
+      [
+        { targetUrl: "https://store.steampowered.com/app/620/Portal_2/" },
+        { targetUrl: "https://store.steampowered.com/app/413150" },
+      ],
+      "game",
+    );
+    const { matcher, requests, stored } = setup(state);
     await matcher.load();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(requests).toEqual([
+      [{ steamAppId: "620" }, { steamAppId: "413150" }],
+    ]);
+    expect([...stored.keys()]).toEqual(["steam:620", "steam:413150"]);
   });
 
   it("asks each query at most once a session, and gives a found entry again without asking", async () => {

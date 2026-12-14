@@ -18,17 +18,20 @@ const GOG_LANGUAGE = /^[a-z]{2}(-[a-z]{2})?$/;
 const DIGITS = /^\d+$/;
 /** A TMDB path segment: the id, optionally followed by `-` and a slug (`603-the-matrix`). */
 const TMDB_SEGMENT = /^(\d+)(-|$)/;
+/** An IGDB game slug: lower-case letters, digits and hyphens (`portal-2`, `hades--1`). */
+const IGDB_SLUG = /^[a-z0-9-]+$/;
 
 /**
  * The key of an `http` or `https` URL, or undefined for anything else.
  *
  * Known services get their own key: `steam:app:<id>`, `gog:slug:<slug>`, `letterboxd:<code-or-slug>`,
- * `tmdb:movie:<id>`. Any other URL becomes `url:` followed by its host without `www.`, its port when
+ * `tmdb:movie:<id>`, `igdb:game:<slug>`. Any other URL becomes `url:` followed by its host without `www.`, its port when
  * not the default, its path without trailing slashes, and its query without tracking parameters. The
  * fragment and any user name or password are dropped.
  *
  * GOG URLs carry only a slug, so `gog:product:<id>` keys come from GOG's own data, not from here.
- * IGDB URLs carry only a slug too, so `igdb:game:<id>` keys come from catalog entries (§5.5).
+ * IGDB's pages carry only a slug, so an IGDB game's key is `igdb:game:<slug>`: its catalog entry's URL
+ * (§5.5) is that page, and the IGDB provider looks games up by slug.
  */
 export function normalizeUrl(url: string): string | undefined {
   let parsed: URL;
@@ -62,6 +65,9 @@ export function urlOfGenericKey(
     ? `${protocol}//${key.slice(GENERIC_KEY_PREFIX.length)}`
     : undefined;
 }
+
+/** Starts the key of an IGDB game page, `igdb:game:<slug>` (§5.2). */
+export const IGDB_GAME_KEY_PREFIX = "igdb:game:";
 
 /** Starts every key of a GOG game known only by its slug (§5.2). */
 const GOG_SLUG_KEY_PREFIX = "gog:slug:";
@@ -123,6 +129,15 @@ function serviceKey(
           ? TMDB_SEGMENT.exec(second)?.[1]
           : undefined;
       return id === undefined ? undefined : `tmdb:movie:${id}`;
+    }
+    case "igdb.com": {
+      const slug = second?.toLowerCase();
+      return first === "games" &&
+        slug !== undefined &&
+        third === undefined &&
+        IGDB_SLUG.test(slug)
+        ? `${IGDB_GAME_KEY_PREFIX}${slug}`
+        : undefined;
     }
     default:
       return undefined;

@@ -1,6 +1,7 @@
 import {
   comparableTitle,
   isImdbQuery,
+  isSteamAppQuery,
   metadataUrl,
   neededCatalogQuery,
   type CatalogEntry,
@@ -21,6 +22,7 @@ import {
  * server compares them (`comparableTitle`, §5.5.4), so "Arrival" and "arrival" are one query.
  */
 export function catalogQueryKey(query: CatalogQuery): string {
+  if (isSteamAppQuery(query)) return `steam:${query.steamAppId}`;
   return isImdbQuery(query)
     ? `imdb:${query.imdbId.toLowerCase()}`
     : `title:${query.year}:${comparableTitle(query.title)}`;

@@ -34,6 +34,7 @@ export { fromBackup, toBackup } from "./backup/backup.ts";
 export { exportMarkdown, exportText } from "./export/export.ts";
 export {
   GENERIC_KEY_PREFIX,
+  IGDB_GAME_KEY_PREFIX,
   isGenericKey,
   normalizeUrl,
   urlOfGenericKey,

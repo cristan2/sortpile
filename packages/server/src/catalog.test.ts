@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import {
   CATALOG_MATCH_PATH,
   MAX_CATALOG_QUERIES,
+  igdbGameUrl,
   MAX_IMDB_ID_DIGITS,
+  MAX_STEAM_APP_ID_DIGITS,
   normalizeUrl,
   tmdbMovieUrl,
   type CatalogMatchResponse,
@@ -25,7 +27,10 @@ import {
   NO_TOKEN,
   TOKEN_REFUSED,
 } from "./providers/tmdb/client.ts";
+import { PROVIDER_BUSY } from "./previews.ts";
 import { PROVIDER_LIMITS, ProviderQueues } from "./queue.ts";
+import { createIgdbClient, NO_CREDENTIALS } from "./providers/igdb/client.ts";
+import { fakeIgdb, IGDB_TEST_ENV, type FakeIgdb } from "../test/fake-igdb.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
@@ -119,14 +124,40 @@ function services(
   tmdb: FakeTmdb,
   env: Record<string, string> = { TMDB_TOKEN: TOKEN },
   queues = new ProviderQueues(),
+  igdb: FakeIgdb = fakeIgdb(),
 ): CatalogServices {
   const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
   caches.push(matchCache);
+  igdbFakes.push(igdb);
   return {
     matchCache,
     queues,
     tmdb: createTmdbClient({ env, fetch: tmdb.fetch }),
+    igdb: createIgdbClient({ env, fetch: igdb.fetch }),
   };
+}
+
+const igdbFakes: FakeIgdb[] = [];
+afterEach(() => {
+  for (const fake of igdbFakes.splice(0))
+    expect(fake.unanswered, "IGDB requests without a fixture").toEqual([]);
+});
+
+/** Services whose environment holds the Twitch keys as well as TMDB's token. */
+function igdbServices(
+  igdb: FakeIgdb = fakeIgdb(),
+  queues = new ProviderQueues(),
+) {
+  return services(
+    fakeTmdb(),
+    { TMDB_TOKEN: TOKEN, ...IGDB_TEST_ENV },
+    queues,
+    igdb,
+  );
+}
+
+function igdbEntry(id: number, slug: string) {
+  return { catalog: "igdb", id: String(id), url: igdbGameUrl(slug) };
 }
 
 function app(s: CatalogServices) {
@@ -165,8 +196,13 @@ function tmdbEntry(id: number) {
 }
 
 describe("parseCatalogMatchRequest", () => {
-  it("accepts titles with years and IMDb ids", () => {
-    const queries = [{ title: "Arrival", year: 2016 }, { imdbId: "tt0816692" }];
+  it("accepts titles with years, IMDb ids and Steam appids", () => {
+    const queries = [
+      { title: "Arrival", year: 2016 },
+      { imdbId: "tt0816692" },
+      { steamAppId: "620" },
+      { steamAppId: "9".repeat(MAX_STEAM_APP_ID_DIGITS) },
+    ];
     expect(parseCatalogMatchRequest({ queries })).toEqual({ queries });
   });
 
@@ -185,6 +221,12 @@ describe("parseCatalogMatchRequest", () => {
     [{ queries: [{ imdbId: "0816692" }] }],
     [{ queries: [{ imdbId: `tt${"1".repeat(MAX_IMDB_ID_DIGITS + 1)}` }] }],
     [{ queries: [{ imdbId: "tt0816692", title: "Interstellar", year: 2014 }] }],
+    [{ queries: [{ steamAppId: 620 }] }],
+    [{ queries: [{ steamAppId: "0620" }] }],
+    [{ queries: [{ steamAppId: "620a" }] }],
+    [{ queries: [{ steamAppId: "" }] }],
+    [{ queries: [{ steamAppId: "1".repeat(MAX_STEAM_APP_ID_DIGITS + 1) }] }],
+    [{ queries: [{ steamAppId: "620", imdbId: "tt0816692" }] }],
   ])("refuses %j", (body) => {
     expect(parseCatalogMatchRequest(body)).toHaveProperty("error");
   });
@@ -228,6 +270,7 @@ describe("matchKey", () => {
       "match:tmdb:title:léon:1994",
     );
     expect(matchKey({ imdbId: "TT0816692" })).toBe("match:tmdb:imdb:tt0816692");
+    expect(matchKey({ steamAppId: "620" })).toBe("match:igdb:steam:620");
   });
 
   it("never equals a §5.2 key", () => {
@@ -236,6 +279,7 @@ describe("matchKey", () => {
     for (const key of [
       matchKey({ title: "The Matrix", year: 1999 }),
       matchKey({ imdbId: "tt0133093" }),
+      matchKey({ steamAppId: "620" }),
     ]) {
       expect(key).toMatch(/^match:/);
       expect(key).not.toMatch(/^(url|steam|gog|letterboxd|tmdb|igdb):/);
@@ -473,5 +517,100 @@ describe(`POST ${CATALOG_MATCH_PATH}`, () => {
       `{"queries":[],"pad":"${"x".repeat(MAX_CATALOG_BODY_BYTES)}"}`,
     );
     expect(res.status).toBe(413);
+  });
+});
+
+describe(`POST ${CATALOG_MATCH_PATH} with Steam appids`, () => {
+  it("matches each appid to its IGDB game through external_games, in one query", async () => {
+    const igdb = fakeIgdb();
+    expect(
+      await match(igdbServices(igdb), [
+        { steamAppId: "620" },
+        { steamAppId: "1145360" },
+        { steamAppId: "99999999" },
+        { steamAppId: "620" },
+      ]),
+    ).toEqual([
+      igdbEntry(72, "portal-2"),
+      igdbEntry(113112, "hades--1"),
+      null,
+      igdbEntry(72, "portal-2"),
+    ]);
+    expect(igdb.queries).toEqual([
+      'external_games: fields game.slug,uid; where external_game_source = 1 & uid = ("620","1145360","99999999"); limit 500;',
+    ]);
+  });
+
+  it("answers from the cache, a no-match included, without asking IGDB again", async () => {
+    const igdb = fakeIgdb();
+    const s = igdbServices(igdb);
+    const queries = [{ steamAppId: "413150" }, { steamAppId: "99999999" }];
+    const first = await match(s, queries);
+    expect(first).toEqual([igdbEntry(17000, "stardew-valley"), null]);
+    expect(await match(s, queries)).toEqual(first);
+    expect(igdb.queries).toHaveLength(1);
+    expect(s.matchCache.get("match:igdb:steam:99999999")).toEqual({
+      ok: true,
+      preview: null,
+    });
+  });
+
+  it("answers films and games of one request together", async () => {
+    const igdb = fakeIgdb();
+    expect(
+      await match(igdbServices(igdb), [
+        { steamAppId: "1145350" },
+        { imdbId: "tt0816692" },
+      ]),
+    ).toEqual([igdbEntry(228525, "hades-ii"), tmdbEntry(157336)]);
+  });
+
+  it("answers null when IGDB names two games for one appid", async () => {
+    const igdb = fakeIgdb();
+    igdb.override = () =>
+      Response.json([
+        { id: 1, game: { id: 72, slug: "portal-2" }, uid: "620" },
+        { id: 2, game: { id: 73, slug: "portal-2-other" }, uid: "620" },
+      ]);
+    expect(await match(igdbServices(igdb), [{ steamAppId: "620" }])).toEqual([
+      null,
+    ]);
+  });
+
+  it("answers retryLater without the Twitch keys, asks nothing and caches nothing", async () => {
+    const igdb = fakeIgdb();
+    const s = services(fakeTmdb(), { TMDB_TOKEN: TOKEN }, undefined, igdb);
+    expect(await match(s, [{ steamAppId: "620" }])).toEqual([
+      { error: NO_CREDENTIALS, retryLater: true },
+    ]);
+    expect(igdb.sent).toEqual([]);
+    expect(s.matchCache.get("match:igdb:steam:620")).toBeUndefined();
+  });
+
+  it("answers retryLater, uncached, when IGDB fails", async () => {
+    const igdb = fakeIgdb();
+    igdb.override = () => new Response("[]", { status: 503 });
+    const s = igdbServices(igdb);
+    const [answer] = await match(s, [{ steamAppId: "620" }]);
+    expect(answer).toEqual({
+      error: "IGDB answered HTTP 503. Ask again later",
+      retryLater: true,
+    });
+    expect(s.matchCache.get("match:igdb:steam:620")).toBeUndefined();
+  });
+
+  it("looks the misses up on the igdb queue, answering retryLater when it is full", async () => {
+    // A queue that takes no task at all.
+    const queues = new ProviderQueues({
+      ...PROVIDER_LIMITS,
+      igdb: { concurrency: 1, minIntervalMs: 0, maxWaiting: 0 },
+    });
+    const igdb = fakeIgdb();
+    const [answer] = await matchCatalog(
+      [{ steamAppId: "620" }],
+      igdbServices(igdb, queues),
+    );
+    expect(answer).toEqual({ error: PROVIDER_BUSY, retryLater: true });
+    expect(igdb.queries).toEqual([]);
   });
 });

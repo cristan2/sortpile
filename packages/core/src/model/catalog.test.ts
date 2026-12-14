@@ -123,6 +123,41 @@ describe("neededCatalogQuery", () => {
     ).toBeUndefined();
   });
 
+  it("asks a game with the appid of its Steam Target URL, from a Source or added by hand", () => {
+    const game = { type: "game", metadataMode: "target" };
+    expect(
+      neededCatalogQuery(
+        item({
+          ...game,
+          targetUrl: "https://store.steampowered.com/app/620/Portal_2/",
+        }),
+      ),
+    ).toEqual({ steamAppId: "620" });
+    expect(
+      neededCatalogQuery(
+        item({ ...game, targetUrl: "https://www.gog.com/en/game/limbo" }),
+      ),
+    ).toBeUndefined();
+    expect(
+      neededCatalogQuery(
+        item({
+          ...game,
+          targetUrl: "https://store.steampowered.com/app/620",
+          catalogEntry: { catalog: "igdb", id: "72", url: "https://x" },
+        }),
+      ),
+    ).toBeUndefined();
+    // A Steam page whose Type isn't game, or that has none, asks nothing.
+    expect(
+      neededCatalogQuery(
+        item({
+          type: "product",
+          targetUrl: "https://store.steampowered.com/app/620",
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it("asks in target mode too: the entry is the Item's, whichever preview it shows", () => {
     expect(
       neededCatalogQuery(

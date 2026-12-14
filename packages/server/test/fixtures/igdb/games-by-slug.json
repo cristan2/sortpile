@@ -1,0 +1,53 @@
+[
+  {
+    "id": 94975,
+    "name": "Wubble Bubbles",
+    "slug": "wubble-bubbles"
+  },
+  {
+    "id": 80529,
+    "cover": {
+      "id": 222627,
+      "image_id": "co4rs3"
+    },
+    "first_release_date": 799286400,
+    "genres": [
+      {
+        "id": 5,
+        "name": "Shooter"
+      }
+    ],
+    "name": "Hades",
+    "slug": "hades",
+    "summary": "A South Korean-made first person shooter (potentially the first ever from that country).",
+    "total_rating": 85,
+    "total_rating_count": 0
+  },
+  {
+    "id": 72,
+    "cover": {
+      "id": 82660,
+      "image_id": "co1rs4"
+    },
+    "first_release_date": 1303084800,
+    "genres": [
+      {
+        "id": 8,
+        "name": "Platform"
+      },
+      {
+        "id": 9,
+        "name": "Puzzle"
+      },
+      {
+        "id": 31,
+        "name": "Adventure"
+      }
+    ],
+    "name": "Portal 2",
+    "slug": "portal-2",
+    "summary": "Sequel to the acclaimed Portal (2007), Portal 2 pits the protagonist of the original game, Chell, and her new robot friend, Wheatley, against more puzzles conceived by GLaDOS, an A.I. with the sole purpose of testing the Portal Gun's mechanics and taking revenge on Chell for the events of Portal. As a result of several interactions and revelations, Chell once again pushes to escape Aperture Science Labs.",
+    "total_rating": 91.88694191458319,
+    "total_rating_count": 4578
+  }
+]

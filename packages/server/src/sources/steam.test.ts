@@ -1,3 +1,4 @@
+import { createIgdbClient } from "../providers/igdb/client.ts";
 import { readFileSync } from "node:fs";
 import type {
   ApiErrorResponse,
@@ -331,6 +332,7 @@ describe("the Steam endpoints", () => {
       steam: createSteamSources({ fetch: fetchFn, env }),
       letterboxd: createLetterboxdSources({ fetch: fetchFn }),
       matchCache,
+      igdb: createIgdbClient({ env: {} }),
       tmdb: createTmdbClient({
         env: {},
         fetch: () => Promise.reject(new Error("offline")),

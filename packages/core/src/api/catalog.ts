@@ -28,12 +28,28 @@ export const MAX_IMDB_ID_DIGITS = 10;
 /** An IMDb title id, such as `tt0816692`. Compared lower-case. */
 export const IMDB_ID = new RegExp(`^tt\\d{1,${MAX_IMDB_ID_DIGITS}}$`, "i");
 
-/** An IMDb title id. */
+/**
+ * Most digits in a Steam appid. Steam's have up to 7 today; this leaves room, and bounds the IGDB query
+ * and the cache key.
+ */
+export const MAX_STEAM_APP_ID_DIGITS = 10;
+
+/** A Steam appid, such as `620`: digits, no leading zero. */
+export const STEAM_APP_ID = new RegExp(
+  `^[1-9]\\d{0,${MAX_STEAM_APP_ID_DIGITS - 1}}$`,
+);
+
+/** An IMDb title id: TMDB's `/find` (§5.5.4). */
 export interface ImdbQuery {
   readonly imdbId: string;
 }
 
-export type CatalogQuery = TitleYearQuery | ImdbQuery;
+/** A Steam appid: IGDB's `external_games` with source 1, Steam (§5.5.4). */
+export interface SteamAppQuery {
+  readonly steamAppId: string;
+}
+
+export type CatalogQuery = TitleYearQuery | ImdbQuery | SteamAppQuery;
 
 export interface CatalogMatchRequest {
   readonly queries: readonly CatalogQuery[];
@@ -61,9 +77,19 @@ export function isCatalogMatchError<T extends object | null>(
   return value !== null && "error" in value;
 }
 
-/** Tells an IMDb query from a title and year. */
+/** Tells an IMDb query from the others. */
 export function isImdbQuery(query: CatalogQuery): query is ImdbQuery {
   return "imdbId" in query;
+}
+
+/** Tells a Steam appid query from the others. */
+export function isSteamAppQuery(query: CatalogQuery): query is SteamAppQuery {
+  return "steamAppId" in query;
+}
+
+/** The page of an IGDB game: a catalog entry's `url`, whose key is `igdb:game:<slug>` (§5.2). */
+export function igdbGameUrl(slug: string): string {
+  return `https://www.igdb.com/games/${slug}`;
 }
 
 /** The page of a TMDB film: a catalog entry's `url`. */
