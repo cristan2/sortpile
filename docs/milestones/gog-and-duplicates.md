@@ -8,7 +8,7 @@ GOG library and wishlist Sources, IGDB catalog entries for games, and Duplicates
 
 Planned on 2026-12-14 after the I7 trial. The owner chose to never merge Duplicates: every Pile keeps exactly what its Source delivers, and Duplicates share only their placement, so placing one copy of a game takes every copy out of the Piles (ADR 0006). The import merge option, Merge with… and Unmerge are gone. GOG Items use `gog:slug:` keys, so a game from a GOG Source and the same game added by hand share a Target URL. GOG previews stay with the generic provider; IGDB entries are fetched for every Steam and GOG game, mainly to find Duplicates across stores.
 
-G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 for G1 and G2. G6 is built only if G1 finds that GOG's catalog JSON takes the Store country; otherwise it is Parked. The owner puts a public GOG profile in `.env` as `GOG_TEST_PROFILE` before G1.
+G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 for G1 and G2. G6 is built only if G1 finds a public GOG JSON endpoint that takes the Store country; otherwise it is Parked (G1 found `api.gog.com/products/prices`). The owner puts a public GOG profile in `.env` as `GOG_TEST_PROFILE` before G1.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
