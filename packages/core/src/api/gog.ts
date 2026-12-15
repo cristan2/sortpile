@@ -30,7 +30,7 @@ export interface GogWishlistResponse {
   readonly items: readonly GogGame[];
   /**
    * How many games GOG says the wishlist holds, set only when fewer were delivered: the later pages
-   * failed, so only the first came (§6).
+   * failed, so only the first came, or there were more than the server reads (§6).
    */
   readonly total?: number;
 }

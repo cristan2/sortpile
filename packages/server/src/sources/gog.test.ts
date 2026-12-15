@@ -12,7 +12,12 @@ import { createIgdbClient } from "../providers/igdb/client.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
 import { STATUS, SourceError } from "./errors.ts";
-import { createGogSources, gogDataOf, requireUser } from "./gog.ts";
+import {
+  createGogSources,
+  gogDataOf,
+  MAX_GOG_PAGES,
+  requireUser,
+} from "./gog.ts";
 import { createLetterboxdSources } from "./letterboxd.ts";
 import { createSteamSources } from "./steam.ts";
 
@@ -252,6 +257,33 @@ describe("the GOG wishlist", () => {
     }).wishlist(USER);
     expect(result.items).toHaveLength(3);
     expect(result.total).toBe(156);
+  });
+
+  it("delivers what it read with GOG's total when the wishlist has more pages than it reads", async () => {
+    const gog = fakeGog({
+      [WISHLIST]: () =>
+        html(
+          fixture("wishlist-page.html").replace(
+            '"totalPages":2',
+            `"totalPages":${MAX_GOG_PAGES + 1}`,
+          ),
+        ),
+      [SEARCH]: () => json(fixture("wishlist-search-page-2.json")),
+    });
+    const result = await createGogSources({ fetch: gog.fetch }).wishlist(USER);
+    expect(gog.urls).toHaveLength(MAX_GOG_PAGES);
+    expect(result.total).toBe(156);
+  });
+
+  it("keeps a game whose slug has a hyphen", async () => {
+    const page2 = JSON.parse(fixture("wishlist-search-page-2.json")) as {
+      products: { slug: string }[];
+    };
+    page2.products[0]!.slug = "some-game_2";
+    const result = await createGogSources({
+      fetch: wishlist(() => json(JSON.stringify(page2))).fetch,
+    }).wishlist(USER);
+    expect(result.items.map((game) => game.slug)).toContain("some-game_2");
   });
 
   it("delivers page 1 with GOG's total when a later page isn't the measured shape", async () => {

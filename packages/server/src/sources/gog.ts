@@ -32,10 +32,10 @@ const GOG_ORIGIN = "https://www.gog.com";
 const REFUSED: ReadonlySet<number> = new Set([401, 403]);
 
 /** A store path, `/en/game/<slug>` with any language segment (G1 §1: always `/en/` so far). */
-const STORE_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/([a-z0-9_]+)\/?$/i;
+const STORE_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/([a-z0-9_-]+)\/?$/i;
 
-/** A slug as the wishlist gives it. */
-const SLUG = /^[a-z0-9_]+$/i;
+/** A slug as the wishlist gives it: G1 saw only `[a-z0-9_]`, and a `-` is let through rather than drop the game. */
+const SLUG = /^[a-z0-9_-]+$/i;
 
 /**
  * Where `gogData` starts in the wishlist page: the one JSON assignment read from it (the owner's ADR 0004
@@ -183,7 +183,10 @@ export function createGogSources(options: GogSourcesOptions = {}): GogSources {
             "To share it, make the wishlist public in GOG's privacy settings.",
           STATUS.notFound,
         );
-      return { items: distinct(items) };
+      // A wishlist longer than `MAX_GOG_PAGES` pages: what came is partial, said as when a page fails (§6).
+      return first.totalPages > pages
+        ? { items: distinct(items), total: first.totalProducts }
+        : { items: distinct(items) };
     },
   };
 }
