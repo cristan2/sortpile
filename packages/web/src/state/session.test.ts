@@ -7,6 +7,7 @@ import {
   type Storage,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
+import { PartialFetchError } from "../sources/adapter.ts";
 import { Session, type FileRefresh } from "./session.ts";
 
 const ctx = (): Context => ({ newId: sequentialIds(), now: () => 1 });
@@ -291,6 +292,21 @@ describe("Session refresh", () => {
     expect(session.state.sources[sourceId]!.lastError).toBeUndefined();
   });
 
+  it("tops the Pile up with a partial fetch's rows and shows its message", async () => {
+    const { session, sourceId, reload } = await withSource();
+    await session.refresh(sourceId, () =>
+      Promise.reject(
+        new PartialFetchError("GOG returned only 1 of 3.", [{ text: "c" }]),
+      ),
+    );
+    // Nothing the missing part holds is removed.
+    expect(texts(session, sourceId)).toEqual(["a", "b", "c"]);
+    expect(session.state.sources[sourceId]!.lastError).toBe(
+      "GOG returned only 1 of 3.",
+    );
+    expect(await reload()).toEqual(session.state);
+  });
+
   it("applies an uploaded file's refreshes as one undoable step, and the errors of the Sources it lacks", async () => {
     const { session, sourceId, reload } = await withSource();
     const otherId = session.do({
@@ -540,6 +556,43 @@ describe("Session catalog entries", () => {
       reload,
     };
   }
+
+  it("asks for a GOG link's catalog entry once its page gives the product id (§5.5.4)", async () => {
+    const wantCatalogEntries = vi.fn();
+    const storage = new MemoryStorage();
+    const session = new Session(
+      await storage.load(),
+      storage,
+      ctx(),
+      () => {},
+      () => {},
+      wantCatalogEntries,
+    );
+    const url = "https://www.gog.com/en/game/cyberpunk_2077";
+    const [, itemId] = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "Games", config: {}, type: "game" },
+      rows: [{ targetUrl: url }],
+    })!.createdIds as [Id, Id];
+    wantCatalogEntries.mockClear();
+    session.setPreviews(
+      new Map([
+        [
+          url,
+          {
+            title: "Cyberpunk 2077",
+            site: "GOG.com",
+            fetchedAt: 1,
+            gogProductId: "2093619782",
+          },
+        ],
+      ]),
+    );
+    expect(session.state.items[itemId]!.catalogQuery).toEqual({
+      gogProductId: "2093619782",
+    });
+    expect(wantCatalogEntries).toHaveBeenCalledWith([itemId]);
+  });
 
   it("names the Items an operation touched, for their catalog entries", async () => {
     const { itemId, wantCatalogEntries } = await withFilm();

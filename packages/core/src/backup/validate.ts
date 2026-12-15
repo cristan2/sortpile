@@ -24,8 +24,10 @@ import {
   type Sort,
   type Source,
   type StoreFacts,
+  type GogProductQuery,
   type TitleYearQuery,
 } from "../model/types.ts";
+import { GOG_PRODUCT_ID } from "../api/catalog.ts";
 import { isCountryCode } from "../model/countries.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
@@ -128,6 +130,17 @@ const records =
   };
 
 const entity = { id: string, createdAt: number, updatedAt: number };
+
+const titleYearQuery = object<TitleYearQuery>({ title: string, year: number });
+const gogProductQuery = object<GogProductQuery>({
+  gogProductId: is((v) => typeof v === "string" && GOG_PRODUCT_ID.test(v)),
+});
+
+/** A film's title and year, or a GOG product id: told apart by `gogProductId`. */
+const catalogQuery: Check = (value, path) => {
+  if (isObject(value) && "gogProductId" in value) gogProductQuery(value, path);
+  else titleYearQuery(value, path);
+};
 const ids = array(string);
 const catalog = oneOf(...catalogs);
 
@@ -214,9 +227,7 @@ const itemFields = object<Item>({
   catalogEntry: optional(
     object<CatalogEntry>({ catalog, id: string, url: string }),
   ),
-  catalogQuery: optional(
-    object<TitleYearQuery>({ title: string, year: number }),
-  ),
+  catalogQuery: optional(catalogQuery),
   pageType: optional(string),
   providerTags: array(string),
   userTags: array(string),

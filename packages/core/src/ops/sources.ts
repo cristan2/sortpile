@@ -21,6 +21,12 @@ import { omit, removeItems } from "./helpers.ts";
 import { importedOptions, withImportedOptions } from "./itemOptions.ts";
 import type { Transaction } from "./transaction.ts";
 
+/**
+ * The `fetchedAt` of a row's fallback preview: older than any age, so the preview loader fetches the
+ * page's own preview, which replaces it.
+ */
+export const NEVER_FETCHED = 0;
+
 /** The Items that have a Card on some Board. One pass over the Cards. */
 function itemsWithCards(tx: Transaction): Set<Id> {
   const ids = new Set<Id>();
@@ -42,19 +48,24 @@ function contentOf(row: SourceRow): ItemContent {
 
 /**
  * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery`, its catalog
- * entry when the Item has none yet (an exact match, §5.5.4), and the row's preview, fetched at `now`. The
- * row's preview belongs to the Target URL, so an Item whose Metadata URL is another (a catalog entry's,
- * a custom one) keeps the preview it has.
+ * entry when the Item has none yet (an exact match, §5.5.4), and the row's preview, fetched at `now`, or
+ * its fallback preview when the Item has none, as never fetched. The row's preview belongs to the Target
+ * URL, so an Item whose Metadata URL is another (a catalog entry's, a custom one) keeps the preview it has.
  */
 function withRowData(base: Item, row: SourceRow, now: Timestamp): Item {
   const item: Item =
     base.catalogEntry === undefined && row.catalogEntry !== undefined
       ? { ...base, catalogEntry: { ...row.catalogEntry } }
       : base;
+  const ownPreview = metadataUrl(item) === item.targetUrl;
   const preview =
-    row.preview !== undefined && metadataUrl(item) === item.targetUrl
+    row.preview !== undefined && ownPreview
       ? { preview: { ...row.preview, fetchedAt: now } }
-      : {};
+      : row.fallbackPreview !== undefined &&
+          ownPreview &&
+          item.preview === undefined
+        ? { preview: { ...row.fallbackPreview, fetchedAt: NEVER_FETCHED } }
+        : {};
   const catalogQuery =
     row.catalogQuery === undefined
       ? {}

@@ -1,4 +1,7 @@
 import {
+  GOG_PRODUCT_ID,
+  GOG_PRODUCT_KEY_PREFIX,
+  isGogSlugKey,
   metadataUrl,
   normalizeUrl,
   PRICE_MAX_AGE_MS,
@@ -37,7 +40,8 @@ export interface PriceCheck {
  * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
  * `maxAge`, or, when `prices` says its Prices are included, a Price older than the price age or fetched
  * for another Store country, or a preview answered for one (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
- * (§6), and fetching the page would be scraping (ADR 0004). An Item in catalog mode with a TMDB entry has
+ * (§6), and fetching the page would be scraping (ADR 0004). Never for a GOG game sold in a pack
+ * (`gog:product:`), whose preview is its row's. An Item in catalog mode with a TMDB entry has
  * a TMDB Metadata URL.
  */
 export function needsPreview(
@@ -52,6 +56,12 @@ export function needsPreview(
   if (
     url.toLowerCase().includes("boxd") &&
     normalizeUrl(url)?.startsWith(LETTERBOXD_KEY_PREFIX) === true
+  )
+    return false;
+  // A GOG game sold in a pack: no provider handles `gog:product:`, its preview is its row's (§6).
+  if (
+    url.includes("#product=") &&
+    normalizeUrl(url)?.startsWith(GOG_PRODUCT_KEY_PREFIX) === true
   )
     return false;
   if (item.preview === undefined || now - item.preview.fetchedAt > maxAge)
@@ -108,12 +118,12 @@ export function withFetchedPreview(
     providerTags = [],
     pageType,
     priceFailed,
-    gogProductId: _gogProductId,
+    gogProductId,
     ...fetchedPreview
   } = fetched;
-  void _gogProductId;
-  const { pageType: _old, ...rest } = item;
+  const { pageType: _old, ...withoutPageType } = item;
   void _old;
+  const rest = withGogProductId(withoutPageType as Item, gogProductId);
   // A Price the store couldn't update stays, with its own date and country, so it shows as one it
   // couldn't update (§5.7.6).
   const oldPrice = item.preview?.price;
@@ -132,6 +142,22 @@ export function withFetchedPreview(
     return stored;
   const type = typeOfPage(pageType, mappings);
   return type === undefined ? { ...stored, pageType } : { ...stored, type };
+}
+
+/**
+ * The Item with a GOG page's product id as its `catalogQuery` (§5.5.4), when its Target URL is that GOG
+ * game page and it has no `catalogQuery` yet: a GOG link added by hand. A GOG Source's row gave its own.
+ */
+function withGogProductId(item: Item, gogProductId: string | undefined): Item {
+  if (
+    gogProductId === undefined ||
+    !GOG_PRODUCT_ID.test(gogProductId) ||
+    item.catalogQuery !== undefined ||
+    item.targetUrl === undefined ||
+    !isGogSlugKey(normalizeUrl(item.targetUrl) ?? "")
+  )
+    return item;
+  return { ...item, catalogQuery: { gogProductId } };
 }
 
 /**

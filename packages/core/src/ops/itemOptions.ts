@@ -170,9 +170,9 @@ export function offersIncludePrices(kind: SourceKind): boolean {
   return kind !== "letterboxd-zip" && kind !== "letterboxd-diary";
 }
 
-/** "Include prices" for a new Source of this kind (§5.7.5): on for the Steam wishlist only. */
+/** "Include prices" for a new Source of this kind (§5.7.5): on for the Steam and GOG wishlists only. */
 export function defaultIncludePrices(kind: SourceKind): boolean {
-  return kind === "steam-wishlist";
+  return kind === "steam-wishlist" || kind === "gog-wishlist";
 }
 
 /** The Item without an optional field. `omit` loses which of text and Target URL an Item has; neither key is either. */

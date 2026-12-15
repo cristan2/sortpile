@@ -24,6 +24,7 @@ import { createIgdbProvider } from "./providers/igdb/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
+import { createGogSources } from "./sources/gog.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
@@ -69,6 +70,7 @@ const app = createApp({
   ],
   steam: createSteamSources(),
   letterboxd: createLetterboxdSources(),
+  gog: createGogSources(),
   // Another connection to the same cache file, typed for catalog matches under their `match:` keys.
   matchCache: new MetadataCache<CachedMatch>(),
   // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).

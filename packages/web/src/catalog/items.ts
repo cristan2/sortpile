@@ -1,5 +1,6 @@
 import {
   comparableTitle,
+  isGogProductQuery,
   isImdbQuery,
   isSteamAppQuery,
   metadataUrl,
@@ -8,6 +9,7 @@ import {
   type CatalogQuery,
   type Id,
   type Item,
+  type ItemCatalogQuery,
   type Preview,
   type State,
 } from "@sortpile/core";
@@ -23,6 +25,7 @@ import {
  */
 export function catalogQueryKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `steam:${query.steamAppId}`;
+  if (isGogProductQuery(query)) return `gog:${query.gogProductId}`;
   return isImdbQuery(query)
     ? `imdb:${query.imdbId.toLowerCase()}`
     : `title:${query.year}:${comparableTitle(query.title)}`;
@@ -80,11 +83,19 @@ export function carriedEntries(
       continue;
     if (
       old.targetUrl !== current.targetUrl ||
-      old.catalogQuery?.title !== current.catalogQuery?.title ||
-      old.catalogQuery?.year !== current.catalogQuery?.year
+      !sameQuery(old.catalogQuery, current.catalogQuery)
     )
       continue;
     carried[id] = { ...current, catalogEntry: old.catalogEntry };
   }
   return carried;
+}
+
+/** Whether two Items' `catalogQuery` ask the same thing. */
+function sameQuery(
+  a: ItemCatalogQuery | undefined,
+  b: ItemCatalogQuery | undefined,
+): boolean {
+  if (a === undefined || b === undefined) return a === b;
+  return catalogQueryKey(a) === catalogQueryKey(b);
 }

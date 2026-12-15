@@ -6,6 +6,8 @@ import {
   IMDB_ID,
   isImdbQuery,
   isSteamAppQuery,
+  isGogProductQuery,
+  GOG_PRODUCT_ID,
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
   MAX_CATALOG_YEAR,
@@ -43,9 +45,9 @@ export const TOO_MANY_MATCH_MISSES =
 
 /**
  * IGDB's `external_game_source` of each store whose ids give an exact match (§5.5.4, G1 §5): `category`,
- * which these numbers used to be, now matches nothing. G5 adds GOG's, 5.
+ * which these numbers used to be, now matches nothing. A GOG `uid` is the product id, not the slug.
  */
-export const EXTERNAL_GAME_SOURCES = { steam: 1 } as const;
+export const EXTERNAL_GAME_SOURCES = { steam: 1, gog: 5 } as const;
 
 type ExternalGameSource = keyof typeof EXTERNAL_GAME_SOURCES;
 
@@ -71,7 +73,7 @@ export function parseCatalogMatchRequest(
   if (!Array.isArray(queries)) {
     return {
       error:
-        "The body must be { queries: ({ title, year } | { imdbId } | { steamAppId })[] }",
+        "The body must be { queries: ({ title, year } | { imdbId } | { steamAppId } | { gogProductId })[] }",
     };
   }
   if (queries.length > MAX_CATALOG_QUERIES) {
@@ -82,7 +84,7 @@ export function parseCatalogMatchRequest(
     const one = parseQuery(query);
     if (one === undefined) {
       return {
-        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, or { steamAppId } with a Steam appid such as "620"`,
+        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, { steamAppId } with a Steam appid such as "620", or { gogProductId } with a GOG product id such as "1207658924"`,
       };
     }
     parsed.push(one);
@@ -93,7 +95,20 @@ export function parseCatalogMatchRequest(
 /** One query, or undefined when it is malformed. A title is trimmed: Source rows may pad it. */
 function parseQuery(query: unknown): CatalogQuery | undefined {
   if (typeof query !== "object" || query === null) return undefined;
-  const { title, year, imdbId, steamAppId } = query as Record<string, unknown>;
+  const { title, year, imdbId, steamAppId, gogProductId } = query as Record<
+    string,
+    unknown
+  >;
+  if (gogProductId !== undefined) {
+    return title === undefined &&
+      year === undefined &&
+      imdbId === undefined &&
+      steamAppId === undefined &&
+      typeof gogProductId === "string" &&
+      GOG_PRODUCT_ID.test(gogProductId)
+      ? { gogProductId }
+      : undefined;
+  }
   if (steamAppId !== undefined) {
     return title === undefined &&
       year === undefined &&
@@ -132,6 +147,7 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
  */
 export function matchKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `match:igdb:steam:${query.steamAppId}`;
+  if (isGogProductQuery(query)) return `match:igdb:gog:${query.gogProductId}`;
   return isImdbQuery(query)
     ? `match:tmdb:imdb:${query.imdbId.toLowerCase()}`
     : `match:tmdb:title:${comparableTitle(query.title)}:${query.year}`;
@@ -177,14 +193,16 @@ export async function matchCatalog(
     // `getOrFetch` calls `load` at once, and only for a key neither cached nor in flight, so
     // `igdbWaiting` ends up holding exactly the store ids this request must look up.
     const entry = services.matchCache.getOrFetch(key, () => {
-      if (!isSteamAppQuery(query)) return lookUp(query, services);
+      const store = storeIdOf(query);
+      if (store === undefined)
+        return lookUp(query as TitleYearQuery | ImdbQuery, services);
       const { promise, resolve, reject } = Promise.withResolvers<CachedMatch>();
-      let forSource = igdbWaiting.get("steam");
+      let forSource = igdbWaiting.get(store.source);
       if (forSource === undefined) {
         forSource = new Map();
-        igdbWaiting.set("steam", forSource);
+        igdbWaiting.set(store.source, forSource);
       }
-      forSource.set(query.steamAppId, { resolve, reject });
+      forSource.set(store.uid, { resolve, reject });
       return promise;
     });
     byKey.set(key, entry.then(toMatch));
@@ -197,6 +215,16 @@ export async function matchCatalog(
   return Promise.all(
     queries.map((query) => byKey.get(matchKey(query)) as Promise<CatalogMatch>),
   );
+}
+
+/** The store and its id that IGDB's `external_games` looks a query up by, or undefined for a TMDB query. */
+function storeIdOf(
+  query: CatalogQuery,
+): { source: ExternalGameSource; uid: string } | undefined {
+  if (isSteamAppQuery(query)) return { source: "steam", uid: query.steamAppId };
+  if (isGogProductQuery(query))
+    return { source: "gog", uid: query.gogProductId };
+  return undefined;
 }
 
 function toMatch(entry: CacheEntry<CachedMatch>): CatalogMatch {

@@ -123,6 +123,30 @@ describe("neededCatalogQuery", () => {
     ).toBeUndefined();
   });
 
+  it("asks a game with the GOG product id its catalogQuery holds, and a film never with one", () => {
+    const gog = {
+      type: "game",
+      targetUrl: "https://www.gog.com/en/game/limbo",
+      catalogQuery: { gogProductId: "1724299977" },
+    };
+    expect(neededCatalogQuery(item(gog))).toEqual({
+      gogProductId: "1724299977",
+    });
+    expect(
+      neededCatalogQuery(item({ ...gog, catalogQuery: { gogProductId: "0" } })),
+    ).toBeUndefined();
+    expect(neededCatalogQuery(item({ ...gog, type: "film" }))).toBeUndefined();
+    // A Steam Target URL wins: its appid is the Item's own.
+    expect(
+      neededCatalogQuery(
+        item({
+          ...gog,
+          targetUrl: "https://store.steampowered.com/app/620/Portal_2/",
+        }),
+      ),
+    ).toEqual({ steamAppId: "620" });
+  });
+
   it("asks a game with the appid of its Steam Target URL, from a Source or added by hand", () => {
     const game = { type: "game", metadataMode: "target" };
     expect(

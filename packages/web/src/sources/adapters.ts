@@ -1,6 +1,7 @@
 import type { Source, SourceKind, SourceRow } from "@sortpile/core";
 import type { FetchOperation, SourceAdapter } from "./adapter.ts";
 import { fakeAdapter } from "./fake.ts";
+import { gogLibraryAdapter, gogWishlistAdapter } from "./gog.ts";
 import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
 import { steamWishlistAdapter } from "./steamWishlist.ts";
@@ -10,10 +11,18 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
   ? [
       steamWishlistAdapter,
       steamLibraryAdapter,
+      gogWishlistAdapter,
+      gogLibraryAdapter,
       letterboxdZipAdapter,
       fakeAdapter,
     ]
-  : [steamWishlistAdapter, steamLibraryAdapter, letterboxdZipAdapter];
+  : [
+      steamWishlistAdapter,
+      steamLibraryAdapter,
+      gogWishlistAdapter,
+      gogLibraryAdapter,
+      letterboxdZipAdapter,
+    ];
 
 /** Every kind this build can refresh: those offered, and the diary, which the Letterboxd choice adds. */
 const allAdapters: readonly SourceAdapter[] = [

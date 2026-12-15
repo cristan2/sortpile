@@ -11,5 +11,6 @@ declare class URL {
   readonly port: string;
   readonly pathname: string;
   readonly search: string;
+  readonly hash: string;
   readonly href: string;
 }

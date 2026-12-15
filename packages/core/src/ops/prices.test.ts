@@ -137,7 +137,8 @@ describe("includePrices", () => {
     ["steam-library", false],
     ["letterboxd-zip", false],
     ["letterboxd-diary", false],
-    ["gog-wishlist", false],
+    ["gog-wishlist", true],
+    ["gog-library", false],
     ["fake", false],
   ])("a new %s Source has includePrices %s", (kind, expected) => {
     const { state, sourceId } = withSource(kind);

@@ -170,6 +170,22 @@ describe("Backup", () => {
     expect(restored.settings).not.toHaveProperty("storeCountry");
   });
 
+  it("round-trips a GOG product id as catalogQuery, and refuses one that isn't digits", () => {
+    const state = fullState();
+    const id = Object.keys(state.items)[0]!;
+    const withGog = {
+      ...state,
+      items: {
+        ...state.items,
+        [id]: { ...state.items[id]!, catalogQuery: { gogProductId: "1" } },
+      },
+    };
+    expect(fromBackup(toBackup(withGog))).toEqual(withGog);
+    const file = JSON.parse(toBackup(withGog));
+    file.data.items[id].catalogQuery = { gogProductId: "limbo" };
+    expect(() => fromBackup(JSON.stringify(file))).toThrow(/catalogQuery/);
+  });
+
   it("restores a Backup whose previews have no store facts, or only some", () => {
     const state = fullState();
     const file = JSON.parse(toBackup(state));

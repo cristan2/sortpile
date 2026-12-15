@@ -32,6 +32,7 @@ import { PROVIDER_LIMITS, ProviderQueues } from "./queue.ts";
 import { createIgdbClient, NO_CREDENTIALS } from "./providers/igdb/client.ts";
 import { fakeIgdb, IGDB_TEST_ENV, type FakeIgdb } from "../test/fake-igdb.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
+import { createGogSources } from "./sources/gog.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const TOKEN = "test-token-not-real";
@@ -174,6 +175,9 @@ function app(s: CatalogServices) {
     letterboxd: createLetterboxdSources({
       fetch: () => Promise.reject(new Error("offline")),
     }),
+    gog: createGogSources({
+      fetch: () => Promise.reject(new Error("offline")),
+    }),
   });
 }
 
@@ -202,6 +206,8 @@ describe("parseCatalogMatchRequest", () => {
       { imdbId: "tt0816692" },
       { steamAppId: "620" },
       { steamAppId: "9".repeat(MAX_STEAM_APP_ID_DIGITS) },
+      { gogProductId: "1" },
+      { gogProductId: "2093619782" },
     ];
     expect(parseCatalogMatchRequest({ queries })).toEqual({ queries });
   });
@@ -227,6 +233,10 @@ describe("parseCatalogMatchRequest", () => {
     [{ queries: [{ steamAppId: "" }] }],
     [{ queries: [{ steamAppId: "1".repeat(MAX_STEAM_APP_ID_DIGITS + 1) }] }],
     [{ queries: [{ steamAppId: "620", imdbId: "tt0816692" }] }],
+    [{ queries: [{ gogProductId: 1207658924 }] }],
+    [{ queries: [{ gogProductId: "limbo" }] }],
+    [{ queries: [{ gogProductId: "01" }] }],
+    [{ queries: [{ gogProductId: "1", steamAppId: "620" }] }],
   ])("refuses %j", (body) => {
     expect(parseCatalogMatchRequest(body)).toHaveProperty("error");
   });
@@ -517,6 +527,44 @@ describe(`POST ${CATALOG_MATCH_PATH}`, () => {
       `{"queries":[],"pad":"${"x".repeat(MAX_CATALOG_BODY_BYTES)}"}`,
     );
     expect(res.status).toBe(413);
+  });
+});
+
+describe(`POST ${CATALOG_MATCH_PATH} with GOG product ids`, () => {
+  it("matches each product id through external_games with source 5, beside Steam's own query", async () => {
+    const igdb = fakeIgdb();
+    // No GOG answer is recorded: these rows have the shape G1 §5 measured, `uid` the product id.
+    igdb.override = () =>
+      Response.json([
+        {
+          id: 1,
+          game: { id: 1877, slug: "cyberpunk-2077" },
+          uid: "2093619782",
+        },
+        { id: 2, game: { id: 72, slug: "portal-2" }, uid: "620" },
+      ]);
+    expect(
+      await match(igdbServices(igdb), [
+        { gogProductId: "2093619782" },
+        { steamAppId: "620" },
+        { gogProductId: "1988363275" },
+      ]),
+    ).toEqual([
+      igdbEntry(1877, "cyberpunk-2077"),
+      igdbEntry(72, "portal-2"),
+      null,
+    ]);
+    expect(igdb.queries.sort()).toEqual([
+      'external_games: fields game.slug,uid; where external_game_source = 1 & uid = ("620"); limit 500;',
+      'external_games: fields game.slug,uid; where external_game_source = 5 & uid = ("2093619782","1988363275"); limit 500;',
+    ]);
+  });
+
+  it("keys a product id apart from an appid with the same digits", () => {
+    expect(matchKey({ gogProductId: "620" })).toBe("match:igdb:gog:620");
+    expect(matchKey({ gogProductId: "620" })).not.toBe(
+      matchKey({ steamAppId: "620" }),
+    );
   });
 });
 

@@ -50,7 +50,8 @@ export interface FetchedPreview extends Preview {
   readonly priceFailed?: true;
   /**
    * A GOG game page's product id, from its JSON-LD `sku` (`"2093619782"`), set only for `gog:slug:` keys.
-   * What GOG's Prices (§5.7.2) and catalog entry (§5.5.4) are asked by. Not stored in the preview.
+   * What GOG's Prices (§5.7.2) and catalog entry (§5.5.4) are asked by: the web app keeps it as the Item's
+   * `catalogQuery`. Not stored in the preview.
    */
   readonly gogProductId?: string;
 }

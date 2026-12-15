@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { isHttpProtocol, siteOfHost } from "./http.ts";
 import {
   isGenericKey,
+  gogPackGameUrl,
+  isGogProductKey,
   isGogSlugKey,
   normalizeUrl,
   urlOfGenericKey,
@@ -189,6 +191,24 @@ describe("urlOfGogSlugKey", () => {
         "https://www.gog.com/en/game/cyberpunk_2077",
       );
     }
+  });
+
+  it("keys a pack's game by the product id in its fragment, and the pack's page by its slug", () => {
+    const url = gogPackGameUrl("quest_for_glory", "1207661323");
+    expect(url).toBe(
+      "https://www.gog.com/en/game/quest_for_glory#product=1207661323",
+    );
+    expect(normalizeUrl(url)).toBe("gog:product:1207661323");
+    expect(isGogProductKey("gog:product:1207661323")).toBe(true);
+    expect(isGogProductKey("gog:product:")).toBe(false);
+    expect(isGogProductKey("gog:slug:quest_for_glory")).toBe(false);
+    expect(normalizeUrl("https://www.gog.com/en/game/quest_for_glory")).toBe(
+      "gog:slug:quest_for_glory",
+    );
+    // Any other fragment is dropped, as for every URL.
+    expect(
+      normalizeUrl("https://www.gog.com/en/game/quest_for_glory#reviews"),
+    ).toBe("gog:slug:quest_for_glory");
   });
 
   it("gives nothing for a product key or any other key", () => {

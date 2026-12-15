@@ -8,6 +8,7 @@ import type { Provider } from "./providers/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
+import { createGogSources } from "./sources/gog.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const caches: MetadataCache<unknown>[] = [];
@@ -52,6 +53,9 @@ function app() {
       env: {},
     }),
     letterboxd: createLetterboxdSources({
+      fetch: () => Promise.reject(new Error("offline")),
+    }),
+    gog: createGogSources({
       fetch: () => Promise.reject(new Error("offline")),
     }),
     matchCache,

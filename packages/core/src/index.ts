@@ -40,6 +40,10 @@ export {
   urlOfGenericKey,
   urlOfGogSlugKey,
   isGogSlugKey,
+  isGogProductKey,
+  gogPackGameUrl,
+  gogGameUrl,
+  GOG_PRODUCT_KEY_PREFIX,
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";
@@ -47,4 +51,5 @@ export * from "./api/catalog.ts";
 export * from "./api/letterboxd.ts";
 export * from "./api/previews.ts";
 export * from "./api/steam.ts";
+export * from "./api/gog.ts";
 export * from "./sources/rows.ts";

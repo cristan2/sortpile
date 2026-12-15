@@ -192,6 +192,11 @@ export class AppStore {
     return this.#session.refresh(sourceId, fetchRows, fetchOperation);
   }
 
+  /** Shows a message on a Source's Pile header, as a failed fetch's (§4.7): a new Source's partial first fetch. */
+  setSourceError(sourceId: Id, message: string): void {
+    this.#session.setSourceError(sourceId, message);
+  }
+
   /** "Refresh all" (§4.4): every Source at once, except those that need a file. */
   refreshAll(): Promise<void> {
     return this.#refreshEach(Object.keys(this.state.sources));

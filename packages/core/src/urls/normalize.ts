@@ -29,7 +29,8 @@ const IGDB_SLUG = /^[a-z0-9-]+$/;
  * not the default, its path without trailing slashes, and its query without tracking parameters. The
  * fragment and any user name or password are dropped.
  *
- * GOG URLs carry only a slug, so `gog:product:<id>` keys come from GOG's own data, not from here.
+ * A GOG URL carries only a slug, so it gives `gog:slug:<slug>`, unless its fragment names a product
+ * (`#product=<id>`, which only a GOG Source writes, `gogPackGameUrl`): then `gog:product:<id>`.
  * IGDB's pages carry only a slug, so an IGDB game's key is `igdb:game:<slug>`: its catalog entry's URL
  * (§5.5) is that page, and the IGDB provider looks games up by slug.
  */
@@ -44,7 +45,7 @@ export function normalizeUrl(url: string): string | undefined {
   // The URL parser has already removed a default port.
   const host = siteOfHost(parsed.hostname);
   const segments = parsed.pathname.split("/").filter((s) => s !== "");
-  return serviceKey(host, segments) ?? genericKey(parsed, host);
+  return serviceKey(host, segments, parsed.hash) ?? genericKey(parsed, host);
 }
 
 /** Whether a key is a generic one, for a URL no known service claims. */
@@ -77,6 +78,33 @@ const GOG_SLUG_KEY_PREFIX = "gog:slug:";
 /** Where a GOG game page lives; the language is fixed, as the key keeps none. */
 const GOG_GAME_PAGE = "https://www.gog.com/en/game/";
 
+/** The store page of a GOG game's slug, `https://www.gog.com/en/game/<slug>`: its key is `gog:slug:<slug>`. */
+export function gogGameUrl(slug: string): string {
+  return `${GOG_GAME_PAGE}${encodeURIComponent(slug)}`;
+}
+
+/** Starts the key of a GOG game that has no store page of its own (§5.2): `gog:product:<id>`. */
+export const GOG_PRODUCT_KEY_PREFIX = "gog:product:";
+/** The fragment `gogPackGameUrl` writes: `#product=<id>`. */
+const GOG_PRODUCT_FRAGMENT = /^#product=([1-9]\d*)$/;
+
+/**
+ * The Target URL of a GOG game sold inside a pack (§6): the pack's page, `https://www.gog.com/en/game/<slug>`,
+ * with the game's product id in its fragment, so its key is `gog:product:<id>` and the pack's other games
+ * stay apart. The fragment never reaches GOG.
+ */
+export function gogPackGameUrl(slug: string, productId: string): string {
+  return `${gogGameUrl(slug)}#product=${productId}`;
+}
+
+/** Whether a key is a `gog:product:<id>` one, which no provider handles: its preview is its row's. */
+export function isGogProductKey(key: string): boolean {
+  return (
+    key.startsWith(GOG_PRODUCT_KEY_PREFIX) &&
+    key.length > GOG_PRODUCT_KEY_PREFIX.length
+  );
+}
+
 /** Whether a key is a `gog:slug:<slug>` one. */
 export function isGogSlugKey(key: string): boolean {
   return (
@@ -92,13 +120,14 @@ export function isGogSlugKey(key: string): boolean {
  */
 export function urlOfGogSlugKey(key: string): string | undefined {
   return isGogSlugKey(key)
-    ? `${GOG_GAME_PAGE}${encodeURIComponent(key.slice(GOG_SLUG_KEY_PREFIX.length))}`
+    ? gogGameUrl(key.slice(GOG_SLUG_KEY_PREFIX.length))
     : undefined;
 }
 
 function serviceKey(
   host: string,
   segments: readonly string[],
+  hash: string,
 ): string | undefined {
   const [first, second, third] = segments;
   switch (host) {
@@ -114,9 +143,11 @@ function serviceKey(
           : first !== undefined && GOG_LANGUAGE.test(first) && second === "game"
             ? third
             : undefined;
-      return slug === undefined
-        ? undefined
-        : `${GOG_SLUG_KEY_PREFIX}${slug.toLowerCase()}`;
+      if (slug === undefined) return undefined;
+      const product = GOG_PRODUCT_FRAGMENT.exec(hash)?.[1];
+      return product === undefined
+        ? `${GOG_SLUG_KEY_PREFIX}${slug.toLowerCase()}`
+        : `${GOG_PRODUCT_KEY_PREFIX}${product}`;
     }
     case "boxd.it":
       return segments.length === 1 && first !== undefined

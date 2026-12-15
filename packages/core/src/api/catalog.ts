@@ -1,6 +1,11 @@
 // The shapes of `POST /api/catalog/match` (SPEC §12.2), shared by the web app and the server, and the
 // title comparison of §5.5.4's exact-match rule.
-import type { CatalogEntry, TitleYearQuery } from "../model/types.ts";
+import type {
+  CatalogEntry,
+  GogProductQuery,
+  ItemCatalogQuery,
+  TitleYearQuery,
+} from "../model/types.ts";
 
 export const CATALOG_MATCH_PATH = "/api/catalog/match";
 
@@ -39,6 +44,17 @@ export const STEAM_APP_ID = new RegExp(
   `^[1-9]\\d{0,${MAX_STEAM_APP_ID_DIGITS - 1}}$`,
 );
 
+/**
+ * Most digits in a GOG product id. GOG's have up to 10 today (`2093619782`); this bounds the IGDB query
+ * and the cache key.
+ */
+export const MAX_GOG_PRODUCT_ID_DIGITS = 12;
+
+/** A GOG product id, such as `1207658924` (Fallout Classic's is `1`): digits, no leading zero. */
+export const GOG_PRODUCT_ID = new RegExp(
+  `^[1-9]\\d{0,${MAX_GOG_PRODUCT_ID_DIGITS - 1}}$`,
+);
+
 /** An IMDb title id: TMDB's `/find` (§5.5.4). */
 export interface ImdbQuery {
   readonly imdbId: string;
@@ -49,7 +65,9 @@ export interface SteamAppQuery {
   readonly steamAppId: string;
 }
 
-export type CatalogQuery = TitleYearQuery | ImdbQuery | SteamAppQuery;
+/** Every query the catalog match takes. A GOG product id asks IGDB's `external_games` with source 5, GOG. */
+export type CatalogQuery =
+  TitleYearQuery | ImdbQuery | SteamAppQuery | GogProductQuery;
 
 export interface CatalogMatchRequest {
   readonly queries: readonly CatalogQuery[];
@@ -85,6 +103,13 @@ export function isImdbQuery(query: CatalogQuery): query is ImdbQuery {
 /** Tells a Steam appid query from the others. */
 export function isSteamAppQuery(query: CatalogQuery): query is SteamAppQuery {
   return "steamAppId" in query;
+}
+
+/** Tells a GOG product id query from the others, an Item's `catalogQuery` included. */
+export function isGogProductQuery(
+  query: CatalogQuery | ItemCatalogQuery,
+): query is GogProductQuery {
+  return "gogProductId" in query;
 }
 
 /** The page of an IGDB game: a catalog entry's `url`, whose key is `igdb:game:<slug>` (§5.2). */

@@ -29,7 +29,7 @@ import {
 import type { Drop } from "../drag/types.ts";
 import { carriedEntries, itemsWithEntries } from "../catalog/items.ts";
 import { reasonOf } from "../errors.ts";
-import type { FetchOperation } from "../sources/adapter.ts";
+import { PartialFetchError, type FetchOperation } from "../sources/adapter.ts";
 import {
   carriedPreviews,
   itemsWithNewMetadataUrl,
@@ -145,20 +145,29 @@ export class Session {
       return;
     this.#setRefreshing(sourceId, true);
     let rows: SourceRow[];
+    let kind = operation(source);
+    let partial: string | undefined;
     try {
       rows = await fetch(source);
     } catch (error) {
       this.#setRefreshing(sourceId, false);
-      const message =
-        error instanceof Error && error.message !== ""
-          ? error.message
-          : "The Source could not be fetched. Try again later.";
-      this.#setSourceError(sourceId, message);
-      return;
+      if (!(error instanceof PartialFetchError)) {
+        const message =
+          error instanceof Error && error.message !== ""
+            ? error.message
+            : "The Source could not be fetched. Try again later.";
+        this.#setSourceError(sourceId, message);
+        return;
+      }
+      // Part of the Source came: it tops the Pile up, so what the missing part holds stays.
+      rows = error.rows;
+      kind = "topUpSource";
+      partial = error.message;
     }
     this.#setRefreshing(sourceId, false);
     if (this.state.sources[sourceId] === undefined) return;
-    this.do({ kind: operation(source), sourceId, rows });
+    this.do({ kind, sourceId, rows });
+    if (partial !== undefined) this.#setSourceError(sourceId, partial);
     // Previews older than the cache age are fetched again too (§4.3).
     const refreshed = this.state.sources[sourceId];
     if (refreshed !== undefined) {
@@ -217,15 +226,23 @@ export class Session {
 
   /**
    * Stores fetched previews, keyed by Metadata URL, on the Items they belong to. Fetched data is not an
-   * operation (§9.2), so this isn't undone.
+   * operation (§9.2), so this isn't undone. An Item the preview gave a `catalogQuery` (a GOG page's
+   * product id) may then need its catalog entry looked up.
    */
   setPreviews(previews: ReadonlyMap<string, FetchedPreview>): void {
     if (this.#restoring) return;
-    const items = itemsWithPreviews(this.#history.state, previews);
+    const before = this.#history.state;
+    const items = itemsWithPreviews(before, previews);
     if (Object.keys(items).length === 0) return;
     this.#replaceItems(items);
     this.#write({ items });
     this.#onChange();
+    const queried = Object.values(items)
+      .filter(
+        (item) => before.items[item.id]?.catalogQuery !== item.catalogQuery,
+      )
+      .map((item) => item.id);
+    if (queried.length > 0) this.#wantCatalogEntries(queried);
   }
 
   /**
@@ -401,6 +418,14 @@ export class Session {
     else next.delete(sourceId);
     this.#refreshing = next;
     this.#onChange();
+  }
+
+  /**
+   * Stores the message of a fetch that gave only part of a new Source (`PartialFetchError`) on it, as a
+   * refresh's would be.
+   */
+  setSourceError(sourceId: Id, message: string): void {
+    this.#setSourceError(sourceId, message);
   }
 
   /** Stores a failed fetch's message on its Source, outside the history, as a fetch isn't an operation (§9.2). */

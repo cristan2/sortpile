@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState, type State } from "../model/state.ts";
 import { allUserTags } from "../model/tags.ts";
-import type { Id, Item } from "../model/types.ts";
+import type { Id, Item, TitleYearQuery } from "../model/types.ts";
 import {
   cardsOnlyFromSource,
   contentKey,
@@ -11,6 +11,7 @@ import {
   type SourceRow,
 } from "../sources/rows.ts";
 import { apply } from "./apply.ts";
+import { NEVER_FETCHED } from "./sources.ts";
 import { OperationError } from "./errors.ts";
 import { History } from "./history.ts";
 import type { Operation } from "./operation.ts";
@@ -483,6 +484,37 @@ describe("refreshSource", () => {
     });
   });
 
+  it("stores a row's fallback preview as never fetched, only on an Item with no preview", () => {
+    const row: SourceRow = {
+      targetUrl: "https://www.gog.com/en/game/limbo",
+      fallbackPreview: {
+        title: "LIMBO",
+        site: "GOG",
+        imageUrl: "https://i/x.png",
+      },
+      catalogQuery: { gogProductId: "1724299977" },
+    };
+    const { state, sourceId } = fixture([row]);
+    const id = state().sources[sourceId]!.itemIds[0]!;
+    const added = state().items[id]!;
+    expect(added.preview).toEqual({
+      title: "LIMBO",
+      site: "GOG",
+      imageUrl: "https://i/x.png",
+      fetchedAt: NEVER_FETCHED,
+    });
+    expect(added.catalogQuery).toEqual({ gogProductId: "1724299977" });
+
+    // The page's own preview, once fetched, stays through a refresh.
+    const page = { title: "LIMBO on GOG.com", site: "GOG.com", fetchedAt: 5 };
+    const base: State = {
+      ...state(),
+      items: { ...state().items, [id]: { ...added, preview: page } },
+    };
+    const result = run(base, { kind: "refreshSource", sourceId, rows: [row] });
+    expect(result.state.items[id]!.preview).toEqual(page);
+  });
+
   it("keeps the preview of an Item whose Metadata URL isn't its Target URL", () => {
     const row: SourceRow = {
       targetUrl: "https://boxd.it/1Rk2",
@@ -802,7 +834,8 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
   }
   const titles = (state: State, sourceId: Id) =>
     state.sources[sourceId]!.itemIds.map(
-      (id) => state.items[id]!.catalogQuery?.title,
+      (id) =>
+        (state.items[id]!.catalogQuery as TitleYearQuery | undefined)?.title,
     );
 
   it("adds a new film among the Items by rank, with its catalog entry", () => {

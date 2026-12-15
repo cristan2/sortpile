@@ -4,6 +4,7 @@ import type { State } from "../model/state.ts";
 import type {
   CatalogEntry,
   Id,
+  ItemCatalogQuery,
   Item,
   ItemContent,
   Preview,
@@ -36,7 +37,13 @@ export type SourceRow = ItemContent & {
   /** The User tags the Source gives the Item (a Letterboxd diary entry's Tags), kept on its origin. */
   readonly userTags?: readonly string[];
   readonly preview?: RowPreview;
-  readonly catalogQuery?: TitleYearQuery;
+  /**
+   * A preview shown only until the Target URL's own is fetched, for a page a provider fetches but that
+   * may be gone (a delisted GOG game's redirects to the store's catalog, §6): stored only on an Item
+   * with no preview, as never fetched, so the preview loader still asks for the page's.
+   */
+  readonly fallbackPreview?: RowPreview;
+  readonly catalogQuery?: ItemCatalogQuery;
   readonly catalogEntry?: CatalogEntry;
 };
 
@@ -110,7 +117,7 @@ export function identifiesByFilm(kind: SourceKind): boolean {
 
 /** What a row or an Item is told apart by: its content, and the title and year its Source row gave. */
 export type Identifiable = ItemContent & {
-  readonly catalogQuery?: TitleYearQuery | undefined;
+  readonly catalogQuery?: ItemCatalogQuery | undefined;
 };
 
 /**
@@ -119,8 +126,9 @@ export type Identifiable = ItemContent & {
  * year when it has both (§6); otherwise `contentKey`.
  */
 export function identityKey(kind: SourceKind, thing: Identifiable): string {
-  if (identifiesByFilm(kind) && thing.catalogQuery !== undefined)
-    return filmKey(thing.catalogQuery);
+  const query = thing.catalogQuery;
+  if (identifiesByFilm(kind) && query !== undefined && "title" in query)
+    return filmKey(query);
   return contentKey(thing);
 }
 
