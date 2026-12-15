@@ -43,6 +43,8 @@ describe("normalizeUrl", () => {
     ],
     ["https://www.themoviedb.org/movie/603-the-matrix", "tmdb:movie:603"],
     ["https://www.themoviedb.org/movie/603?language=en", "tmdb:movie:603"],
+    ["https://www.igdb.com/games/portal-2", "igdb:game:portal-2"],
+    ["https://igdb.com/games/Hades--1/?x=1#media", "igdb:game:hades--1"],
   ])("gives %s the key %s", (url, key) => {
     expect(normalizeUrl(url)).toBe(key);
   });
@@ -63,7 +65,12 @@ describe("normalizeUrl", () => {
       "https://www.themoviedb.org/movie/the-matrix",
       "url:themoviedb.org/movie/the-matrix",
     ],
-    ["https://www.igdb.com/games/portal-2", "url:igdb.com/games/portal-2"],
+    ["https://www.igdb.com/games", "url:igdb.com/games"],
+    [
+      "https://www.igdb.com/games/portal-2/reviews",
+      "url:igdb.com/games/portal-2/reviews",
+    ],
+    ["https://www.igdb.com/games/port%20al", "url:igdb.com/games/port%20al"],
   ])("gives %s the generic key %s", (url, key) => {
     expect(normalizeUrl(url)).toBe(key);
   });

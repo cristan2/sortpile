@@ -15,6 +15,8 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "./providers/steam/provider.ts";
+import { createIgdbClient } from "./providers/igdb/client.ts";
+import { createIgdbProvider } from "./providers/igdb/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
@@ -26,6 +28,8 @@ const port = portFrom(process.env);
 const cache = new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs });
 const queues = new ProviderQueues();
 const generic = createGenericProvider();
+// One IGDB client for previews and matches, so both share one Twitch token.
+const igdb = createIgdbClient();
 const app = createApp({
   cache,
   queues,
@@ -36,6 +40,8 @@ const app = createApp({
     createSteamProvider({ tagCache: new MetadataCache<SteamTagNames>() }),
     // Without TMDB_TOKEN it answers TMDB keys with an error, and the other providers still work (§12.6).
     createTmdbProvider(),
+    // Without the Twitch keys it answers IGDB keys with an error, and the other providers still work (§12.6).
+    createIgdbProvider({ client: igdb }),
     // Only with ITAD_API_KEY: without it these pages stay with the generic provider, with no Price (§12.6).
     ...(hasKey("ITAD_API_KEY")
       ? [
@@ -56,6 +62,8 @@ const app = createApp({
   matchCache: new MetadataCache<CachedMatch>(),
   // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).
   tmdb: createTmdbClient(),
+  // Without TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET every Steam appid answers with an error (§12.6).
+  igdb,
 });
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);

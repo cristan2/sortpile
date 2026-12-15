@@ -427,7 +427,7 @@
     </label>
     <label class="check">
       <input type="checkbox" bind:checked={useSharedMetadata} disabled={busy} />
-      Use shared metadata (TMDB for films)
+      Use shared metadata (TMDB for films, IGDB for games)
     </label>
     {#if pricesOffered}
       <label class="check">
