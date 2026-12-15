@@ -106,7 +106,8 @@ class GogError extends Error {
 /**
  * The GOG provider. Each entry is the page's preview, from `pageCache` or the page provider, with GOG's
  * Price in the Store country. A page without a product id, or a product GOG doesn't sell in that country,
- * gives the preview without a Price; a failed Prices call gives it marked `priceFailed`, and is logged,
+ * gives the preview without a Price; a failed Prices call gives the pages it asked about marked
+ * `priceFailed`, and is logged,
  * so it is never silent. The page's own Price is always dropped: it is the server's country's (§5.7.2).
  */
 export function createGogProvider(options: GogProviderOptions): Provider {
@@ -193,6 +194,8 @@ export function createGogProvider(options: GogProviderOptions): Provider {
           !(error instanceof GogError && error.reason === UNSUPPORTED_CURRENCY)
         )
           throw error;
+        // Forget the refused list now, so an answer that names no currency doesn't leave it cached.
+        currencyCache.put(gogCurrenciesKey(country), { ok: true, preview: [] });
         currency = undefined;
         items = await askPrices(batch, country, currency);
       }
@@ -277,10 +280,12 @@ export function createGogProvider(options: GogProviderOptions): Provider {
           preview.gogProductId === undefined
             ? undefined
             : prices.get(preview.gogProductId);
+        // A page without a product id was never asked about, so GOG's failure isn't its own.
+        const failed = priceFailed && preview.gogProductId !== undefined;
         results.set(key, {
           ...rest,
           ...(price === undefined ? {} : { price }),
-          ...(priceFailed ? { priceFailed: true as const } : {}),
+          ...(failed ? { priceFailed: true as const } : {}),
           country,
           fetchedAt,
         });

@@ -312,6 +312,32 @@ describe("the GOG provider", () => {
     ]);
   });
 
+  it("marks only the pages it asked about priceFailed when GOG fails", async () => {
+    const { services } = setup({ override: () => answer({}, 503) });
+    const result = await lookUpPreviews([CYBERPUNK, NO_ID], services, "RO");
+    expect(result[CYBERPUNK]).toMatchObject({ priceFailed: true });
+    expect(result[NO_ID]).not.toHaveProperty("priceFailed");
+    // So the page without a product id is cached like any other answer.
+    expect(
+      services.cache.get(countryKey("gog:slug:no_id", "RO")),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("forgets a refused currency list even when the answer again names none", async () => {
+    const { services, currencyCache } = setup({
+      override: (url) =>
+        url.searchParams.get("currency") === null
+          ? answer({ _embedded: { items: [] } })
+          : answer(fixture("prices-ro-jpy-unsupported.json"), 400),
+    });
+    currencyCache.put(gogCurrenciesKey("RO"), { ok: true, preview: ["JPY"] });
+    await lookUpPreviews([CYBERPUNK], services, "RO");
+    expect(currencyCache.get(gogCurrenciesKey("RO"))).toEqual({
+      ok: true,
+      preview: [],
+    });
+  });
+
   it("learns the currencies again when GOG no longer sells the country in the cached one", async () => {
     const { services, gog, currencyCache } = setup();
     currencyCache.put(gogCurrenciesKey("RO"), {

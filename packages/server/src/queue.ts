@@ -36,7 +36,8 @@ export const PROVIDER_LIMITS = {
       (ITAD_RATE_LIMIT.windowMs / ITAD_RATE_LIMIT.requests) *
       ITAD_REQUESTS_PER_BATCH,
   },
-  // GOG's Prices name no rate limit (measurements/G1.md §4.1): one batch of 100 products at a time.
+  // GOG's Prices name no rate limit (measurements/G1.md §4.1): one batch (`GOG_PRICES_BATCH_SIZE`) at a
+  // time. The batch's page fetches run inside it, on the generic queue.
   gog: { concurrency: 1, minIntervalMs: 0 },
   igdb: { concurrency: 4, minIntervalMs: 250 },
   tmdb: { concurrency: 20, minIntervalMs: 50 },
