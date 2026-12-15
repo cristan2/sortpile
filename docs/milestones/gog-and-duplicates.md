@@ -15,7 +15,7 @@ G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 fo
 | G1 | [Spike: GOG library and wishlist, product ids, and GOG Prices by country](../build-log/G1.md) | Server | Agent, Human review | I9 | Done |
 | G2 | [IGDB client and catalog entries for Steam games](../build-log/G2.md) | Shared | Agent | F4 | Done |
 | G3 | [Duplicates in core: Placed covers Duplicates](../build-log/G3.md) | Core | Agent | F4 | Done |
-| G4 | [Placed Items on screen: no drag, find the Card, the duplicate marker, and the add box's question](../build-log/G4.md) | Web | Agent | G3 | In progress (step/G4-placed-items-on-screen) |
+| G4 | [Placed Items on screen: no drag, find the Card, the duplicate marker, and the add box's question](../build-log/G4.md) | Web | Agent | G3 | Done |
 | G5 | [GOG library and wishlist Sources](../build-log/G5.md) | Shared | Agent | G1, G2 | Done |
-| G6 | [GOG Prices in the Store country](../build-log/G6.md) | Server | Agent | G1 | In progress (step/G6-gog-prices-in-the) |
+| G6 | [GOG Prices in the Store country](../build-log/G6.md) | Server | Agent | G1 | Done |
 | G7 | [Owner trial with GOG and Duplicates](../build-log/G7.md) | Human | Human | G4, G5 | Blocked |

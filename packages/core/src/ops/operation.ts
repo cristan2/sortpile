@@ -10,6 +10,13 @@ import type {
 import type { SourceRow } from "../sources/rows.ts";
 import type { NewManualPrice } from "./itemOptions.ts";
 
+/** One Card's move in a `moveCards` operation. */
+export interface CardMove {
+  readonly cardId: Id;
+  readonly toListId: Id;
+  readonly toIndex: number;
+}
+
 /**
  * Every change to Boards, Lists, Cards, Items or Sources, as a plain serializable object (§9.1).
  * Indexes are positions in the resulting order, clamped to the valid range.
@@ -51,7 +58,11 @@ export type Operation =
       readonly kind: "addItemsFromLines";
       /** The add box's text: one Item per line (§7.4). */
       readonly text: string;
-      /** When set, each new Item also gets a Card on this List, from `index` on (default: the end). */
+      /**
+       * When set, each new Item also gets a Card on this List, from `index` on (default: the end), unless
+       * it is Placed on the List's Board already, through a Duplicate's Card or an earlier line's (§3.4,
+       * §7.4): that line gets no second Card.
+       */
       readonly listId?: Id;
       readonly index?: number;
     }
@@ -66,6 +77,15 @@ export type Operation =
       readonly cardId: Id;
       readonly toListId: Id;
       readonly toIndex: number;
+    }
+  | {
+      /**
+       * Moves several Cards as one operation (§7.4's "Move it here"), each within its own Board. All are
+       * taken off their Lists first, then put in by ascending `toIndex`, each a position in its List's
+       * resulting order.
+       */
+      readonly kind: "moveCards";
+      readonly moves: readonly CardMove[];
     }
   | { readonly kind: "deleteCard"; readonly cardId: Id }
   | {

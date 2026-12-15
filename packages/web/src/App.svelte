@@ -31,9 +31,19 @@
     document.documentElement.dataset["theme"] = settings.theme;
   });
 
+  /** The next click elsewhere than the found Card ends its highlight (§7.2). */
+  function onpointerdown(event: PointerEvent): void {
+    const found = store.foundCardId;
+    if (found === null) return;
+    const card = (event.target as Element).closest("[data-card-id]");
+    if (card?.getAttribute("data-card-id") !== found) store.clearFoundCard();
+  }
+
   let topBar: TopBar | undefined = $state();
 
   function onkeydown(event: KeyboardEvent): void {
+    // Esc ends a found Card's highlight (§7.2), and still does whatever else it does there.
+    if (event.key === "Escape") store.clearFoundCard();
     if (board !== undefined && isSearchShortcut(event)) {
       event.preventDefault();
       topBar?.focusSearch();
@@ -47,7 +57,7 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onpointerdown} />
 
 <div class="app">
   <TopBar bind:this={topBar} {board} />

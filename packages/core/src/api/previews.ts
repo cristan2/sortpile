@@ -43,14 +43,15 @@ export interface FetchedPreview extends Preview {
   /** A page's JSON-LD `@type`, as given, for the web app to map to an Item type (§5.5.1). Not stored. */
   readonly pageType?: string;
   /**
-   * Set when the store's Price couldn't be fetched this time (an IsThereAnyDeal failure), so the
+   * Set when the store's Price couldn't be fetched this time (an IsThereAnyDeal or GOG failure), so the
    * preview has none: the web app keeps the Price it had, shown as one it couldn't update (§5.7.6),
    * rather than dropping it. Not stored.
    */
   readonly priceFailed?: true;
   /**
-   * A GOG game page's product id (its JSON-LD `sku`, G1 §3), for a `gog:slug:` key: the web app keeps it
-   * as the Item's `catalogQuery` (§5.5.4). Not stored in the preview.
+   * A GOG game page's product id, from its JSON-LD `sku` (`"2093619782"`), set only for `gog:slug:` keys.
+   * What GOG's Prices (§5.7.2) and catalog entry (§5.5.4) are asked by: the web app keeps it as the Item's
+   * `catalogQuery`. Not stored in the preview.
    */
   readonly gogProductId?: string;
 }

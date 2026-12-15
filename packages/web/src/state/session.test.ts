@@ -557,6 +557,43 @@ describe("Session catalog entries", () => {
     };
   }
 
+  it("asks for a GOG link's catalog entry once its page gives the product id (§5.5.4)", async () => {
+    const wantCatalogEntries = vi.fn();
+    const storage = new MemoryStorage();
+    const session = new Session(
+      await storage.load(),
+      storage,
+      ctx(),
+      () => {},
+      () => {},
+      wantCatalogEntries,
+    );
+    const url = "https://www.gog.com/en/game/cyberpunk_2077";
+    const [, itemId] = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "Games", config: {}, type: "game" },
+      rows: [{ targetUrl: url }],
+    })!.createdIds as [Id, Id];
+    wantCatalogEntries.mockClear();
+    session.setPreviews(
+      new Map([
+        [
+          url,
+          {
+            title: "Cyberpunk 2077",
+            site: "GOG.com",
+            fetchedAt: 1,
+            gogProductId: "2093619782",
+          },
+        ],
+      ]),
+    );
+    expect(session.state.items[itemId]!.catalogQuery).toEqual({
+      gogProductId: "2093619782",
+    });
+    expect(wantCatalogEntries).toHaveBeenCalledWith([itemId]);
+  });
+
   it("names the Items an operation touched, for their catalog entries", async () => {
     const { itemId, wantCatalogEntries } = await withFilm();
     expect(wantCatalogEntries).toHaveBeenCalledWith([itemId]);

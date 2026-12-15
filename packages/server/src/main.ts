@@ -8,6 +8,10 @@ import { portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
+  createGogProvider,
+  type GogCurrencies,
+} from "./providers/gog/provider.ts";
+import {
   createItadProvider,
   type ItadGameId,
 } from "./providers/itad/provider.ts";
@@ -34,8 +38,8 @@ const igdb = createIgdbClient();
 const app = createApp({
   cache,
   queues,
-  // Asked in order. The generic provider handles every generic key, so it comes last; the ITAD
-  // provider, before it, takes Humble's and Fanatical's game pages.
+  // Asked in order. The generic provider handles every generic key, so it comes last; the GOG and ITAD
+  // providers, before it, take GOG's, Humble's and Fanatical's game pages.
   providers: [
     // A second connection to the same cache file, typed for the tag names it keeps under their own key.
     createSteamProvider({ tagCache: new MetadataCache<SteamTagNames>() }),
@@ -43,6 +47,13 @@ const app = createApp({
     createTmdbProvider(),
     // Without the Twitch keys it answers IGDB keys with an error, and the other providers still work (§12.6).
     createIgdbProvider({ client: igdb }),
+    createGogProvider({
+      page: generic,
+      pageCache: cache,
+      queues,
+      // Another connection to the same cache file, for each country's currencies under `gog:currencies:`.
+      currencyCache: new MetadataCache<GogCurrencies>(),
+    }),
     // Only with ITAD_API_KEY: without it these pages stay with the generic provider, with no Price (§12.6).
     ...(hasKey("ITAD_API_KEY")
       ? [

@@ -436,6 +436,52 @@ describe("addItemsFromLines", () => {
     ).toEqual(["a", "x"]);
   });
 
+  it("gives no Card to a line whose Item is Placed on the Board through a Duplicate (§7.4)", () => {
+    const f = fixture();
+    const url = "https://store.steampowered.com/app/10/";
+    f.step({ kind: "addItemsFromLines", text: url, listId: f.l2 });
+    f.step({ kind: "addItemsFromLines", text: url, listId: f.l3 });
+    const { state, createdIds } = run(f.get(), {
+      kind: "addItemsFromLines",
+      text: `a\n${url}\nb`,
+      listId: f.l1,
+    });
+    // Three Items, all in My pile, and Cards for the two lines that weren't Placed.
+    expect(createdIds).toHaveLength(5);
+    expect(
+      createdIds.slice(0, 3).every((id) => state.items[id]!.inMyPile),
+    ).toBe(true);
+    expect(cardItems(state, f.l1)).toEqual(["a", "b"]);
+    expect(cardItems(state, f.l2)).toEqual([url]);
+  });
+
+  it("gives one Card to lines of one paste that are Duplicates of each other", () => {
+    const f = fixture();
+    const url = "https://store.steampowered.com/app/10/";
+    const { state } = run(f.state, {
+      kind: "addItemsFromLines",
+      text: `${url}\n${url.replace("https", "http")}\nx\nx`,
+      listId: f.l1,
+    });
+    expect(Object.keys(state.items)).toHaveLength(4);
+    // Plain-text Items have no Duplicates (§5.6.1).
+    expect(cardItems(state, f.l1)).toEqual([url, "x", "x"]);
+  });
+
+  it("changes no List when every line is Placed already", () => {
+    const f = fixture();
+    const url = "https://store.steampowered.com/app/10/";
+    f.step({ kind: "addItemsFromLines", text: url, listId: f.l2 });
+    const before = f.get();
+    const { state, createdIds } = run(before, {
+      kind: "addItemsFromLines",
+      text: url,
+      listId: f.l1,
+    });
+    expect(createdIds).toHaveLength(1);
+    expect(state.lists).toBe(before.lists);
+  });
+
   it("changes nothing for blank text", () => {
     const f = fixture();
     const { state, createdIds } = run(f.state, {
@@ -580,6 +626,64 @@ describe("Cards", () => {
     });
     expect(cleared.state.cards[card]!.note).toBe("buy on sale");
     expect("titleOverride" in cleared.state.cards[card]!).toBe(false);
+  });
+});
+
+describe("moveCards", () => {
+  it("moves several Cards as one operation, each to its index in the resulting order", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "a\nb\nc", listId: f.l1 });
+    f.step({ kind: "addItemsFromLines", text: "x\ny", listId: f.l2 });
+    const cardOf = (text: string) =>
+      Object.values(f.get().cards).find(
+        (card) => f.get().items[card.itemId]!.text === text,
+      )!.id;
+    const { state } = run(f.get(), {
+      kind: "moveCards",
+      moves: [
+        { cardId: cardOf("y"), toListId: f.l1, toIndex: 3 },
+        { cardId: cardOf("a"), toListId: f.l1, toIndex: 1 },
+        { cardId: cardOf("x"), toListId: f.l1, toIndex: 0 },
+      ],
+    });
+    expect(cardItems(state, f.l1)).toEqual(["x", "a", "b", "y", "c"]);
+    expect(cardItems(state, f.l2)).toEqual([]);
+  });
+
+  it("refuses a move to another Board and a Card moved twice", () => {
+    const f = fixture();
+    const [, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          {
+            kind: "moveCards",
+            moves: [{ cardId: card, toListId: f.l3, toIndex: 0 }],
+          },
+          ctx,
+        ),
+      "other-board",
+    );
+    expectError(
+      () =>
+        apply(
+          f.get(),
+          {
+            kind: "moveCards",
+            moves: [
+              { cardId: card, toListId: f.l2, toIndex: 0 },
+              { cardId: card, toListId: f.l1, toIndex: 0 },
+            ],
+          },
+          ctx,
+        ),
+      "invalid",
+    );
   });
 });
 

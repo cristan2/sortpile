@@ -8,6 +8,7 @@
   } from "../previews/face.svelte.ts";
   import { itemPriceFace } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import { tick } from "svelte";
   import { cardCount } from "../state/piles.ts";
   import PriceView from "./PriceView.svelte";
   import LetterboxdChip from "./LetterboxdChip.svelte";
@@ -15,7 +16,8 @@
 
   /**
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
-   * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6).
+   * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6). A Placed
+   * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
    */
   let {
     item,
@@ -23,7 +25,7 @@
     ondelete,
   }: {
     item: Item;
-    /** Whether it has a Card on the current Board, which dims it. */
+    /** Whether it is Placed on the current Board (§3.4), which dims it and stops its drag. */
     placed: boolean;
     ondelete: () => void;
   } = $props();
@@ -50,6 +52,27 @@
 
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));
+
+  /**
+   * Scrolls the Board to the Card that places the Item, its own or a Duplicate's, and focuses it; the
+   * store highlights it (§7.2). No smooth scrolling (§1): it jumps.
+   */
+  async function findCard(): Promise<void> {
+    const cardId = store.findCard(item.id);
+    if (cardId === undefined) return;
+    await tick();
+    const card = document.querySelector<HTMLElement>(
+      `[data-card-id="${CSS.escape(cardId)}"]`,
+    );
+    card?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    card?.focus({ preventScroll: true });
+  }
+
+  /** A click anywhere on a Placed row but its buttons, which act for themselves. */
+  function onclick(event: MouseEvent): void {
+    if (placed && (event.target as Element).closest("button") === null)
+      void findCard();
+  }
 
   /** Set while the ✕ asks for confirmation: how many Cards the deletion removes too. */
   let confirming: number | null = $state(null);
@@ -88,10 +111,16 @@
 
 <svelte:window onkeydown={dismissOnEscape} onpointerdown={dismissOnOutside} />
 
+<!-- The title's button is the keyboard's way to find the Card; the row's click is a larger target. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <li
   class="item"
   class:placed
-  use:drag.draggable={{ source: { kind: "item", itemId: item.id } }}
+  use:drag.draggable={{
+    source: { kind: "item", itemId: item.id },
+    disabled: placed,
+  }}
+  {onclick}
 >
   <span class="image">
     {#if imageUrl !== undefined}
@@ -104,7 +133,18 @@
       />
     {/if}
   </span>
-  <span class="title" title={tooltip}>{title}</span>
+  {#if placed}
+    <button
+      class="plain title"
+      title={tooltip}
+      aria-label="{title} (placed): find its card"
+      onclick={findCard}
+    >
+      {title}
+    </button>
+  {:else}
+    <span class="title" title={tooltip}>{title}</span>
+  {/if}
   {#if noPreview !== undefined}
     <span
       class="nopreview"
@@ -119,9 +159,6 @@
   <TypeChip {item} />
   {#if price !== undefined}
     <PriceView {price} row />
-  {/if}
-  {#if placed}
-    <span class="visually-hidden">(placed)</span>
   {/if}
   <span class="delete-box" bind:this={deleteBox}>
     <button
@@ -184,8 +221,15 @@
     color: var(--color-text-muted);
   }
 
+  .placed {
+    cursor: pointer;
+  }
+
   .placed .title {
+    padding: 0;
     color: var(--color-text-muted);
+    font: inherit;
+    text-align: start;
   }
 
   .placed img {

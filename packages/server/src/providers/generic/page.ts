@@ -241,6 +241,18 @@ export function priceOf(entity: Json, fetchedAt: number): Price | undefined {
   };
 }
 
+/**
+ * The main entity's `sku` when it is a product id of digits only, as a GOG game page's is (`"2093619782"`,
+ * measurements/G1.md §3). Undefined for any other page, or when the page has none.
+ */
+export function skuOf(facts: PageFacts): string | undefined {
+  const sku = mainEntity(facts.jsonLd)?.["sku"];
+  const id = typeof sku === "number" ? String(sku) : sku;
+  return typeof id === "string" && /^\d+$/.test(id.trim())
+    ? id.trim()
+    : undefined;
+}
+
 /** `ratingValue` out of `bestRating` (5 unless given) as 0 to 100. */
 function ratingOf(entity: Json): number | undefined {
   const aggregate = listOf(entity["aggregateRating"]).find(isJson);

@@ -1,5 +1,6 @@
 import type { Context } from "../model/ids.ts";
 import { typeOfUrl } from "../model/catalog.ts";
+import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
@@ -24,6 +25,7 @@ import {
   without,
 } from "./helpers.ts";
 import type {
+  CardMove,
   Operation,
   RestoreOperation,
   RestorePatch,
@@ -192,6 +194,9 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:
       // My pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
       const itemIds = contents.map(() => tx.newId("items")).sort();
+      // Before the new Items go in, so that the Duplicates index of the State's own Items is reused.
+      const placed =
+        list === undefined ? undefined : placedKeys(tx, list.boardId);
       contents.forEach((content, index) => {
         const type =
           content.targetUrl === undefined
@@ -203,8 +208,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         });
       });
       created.push(...itemIds);
-      if (list === undefined || itemIds.length === 0) return;
-      const cardIds = itemIds.map((itemId) => {
+      if (list === undefined || placed === undefined) return;
+      const cardIds = itemIds.flatMap((itemId) => {
+        const keys = duplicateKeys(tx.require("items", itemId));
+        if (keys.some((key) => placed.has(key))) return [];
+        for (const key of keys) placed.add(key);
         const id = tx.newId("cards");
         tx.put("cards", {
           id,
@@ -213,8 +221,9 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
           listId: list.id,
           itemId,
         });
-        return id;
+        return [id];
       });
+      if (cardIds.length === 0) return;
       tx.update("lists", {
         ...list,
         cardIds: insertAt(list.cardIds, op.index, ...cardIds),
@@ -255,6 +264,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         );
       }
       moveCard(tx, card, toList, op.toIndex);
+      return;
+    }
+    case "moveCards": {
+      moveCards(tx, op.moves);
       return;
     }
     case "deleteCard": {
@@ -402,6 +415,67 @@ function newItem(id: Id, now: number, content: ItemContent): Item {
 function deleteList(tx: Transaction, list: List): void {
   for (const cardId of list.cardIds) tx.remove("cards", cardId);
   tx.remove("lists", list.id);
+}
+
+/**
+ * The duplicate keys (`duplicateKeys`) of every Item Placed on a Board (§3.4): those of the Items with
+ * a Card there and of all their Duplicates. A new Item holding one of them is Placed there too.
+ */
+function placedKeys(tx: Transaction, boardId: Id): Set<string> {
+  const items = tx.records("items");
+  const index = duplicatesIndex(items);
+  const keys = new Set<string>();
+  const done = new Set<Id>();
+  for (const listId of tx.require("boards", boardId).listIds) {
+    for (const cardId of tx.require("lists", listId).cardIds) {
+      const itemId = tx.require("cards", cardId).itemId;
+      if (done.has(itemId)) continue;
+      for (const id of index.withDuplicates(itemId)) {
+        done.add(id);
+        const item = items[id];
+        if (item !== undefined)
+          for (const key of duplicateKeys(item)) keys.add(key);
+      }
+    }
+  }
+  return keys;
+}
+
+/** The `moveCards` operation: every Card off its List first, then each in at its `toIndex`, ascending. */
+function moveCards(tx: Transaction, moves: readonly CardMove[]): void {
+  const seen = new Set<Id>();
+  for (const move of moves) {
+    const card = tx.require("cards", move.cardId);
+    const toList = tx.require("lists", move.toListId);
+    if (seen.has(card.id)) {
+      throw new OperationError(
+        "invalid",
+        "A Card can move only once in one operation.",
+      );
+    }
+    seen.add(card.id);
+    if (toList.boardId !== tx.require("lists", card.listId).boardId) {
+      throw new OperationError(
+        "other-board",
+        "A Card can only move to a List of its own Board.",
+      );
+    }
+  }
+  for (const move of moves) {
+    const card = tx.require("cards", move.cardId);
+    const from = tx.require("lists", card.listId);
+    tx.update("lists", { ...from, cardIds: without(from.cardIds, card.id) });
+  }
+  const ascending = [...moves].sort((a, b) => a.toIndex - b.toIndex);
+  for (const move of ascending) {
+    const card = tx.require("cards", move.cardId);
+    const toList = tx.require("lists", move.toListId);
+    tx.update("lists", {
+      ...toList,
+      cardIds: insertAt(toList.cardIds, move.toIndex, card.id),
+    });
+    tx.update("cards", { ...card, listId: toList.id });
+  }
 }
 
 /** Moves a Card to `toIndex` of a List of the same Board. */

@@ -460,7 +460,6 @@
         {/if}
       </p>
     {/if}
-    <!-- The duplicate option (§5.6) comes here in milestone G. -->
     {#if adapter?.upload !== true}
       <label class="check">
         <input type="checkbox" bind:checked={autoRefresh} disabled={busy} />

@@ -19,6 +19,7 @@ import {
   BLOCKING_STATUSES,
   previewOf,
   readPage,
+  skuOf,
 } from "./page.ts";
 
 /** The media types read as HTML. */
@@ -123,11 +124,13 @@ export function createGenericProvider(
       if (isGogSlugKey(key) && !isGogGamePage(page.url))
         throw new Error(NO_GOG_PAGE_MESSAGE);
       try {
-        return previewOf(
-          readPage(decode(page.body, page.contentType)),
-          page.url,
-          now(),
-        );
+        const facts = readPage(decode(page.body, page.contentType));
+        const preview = previewOf(facts, page.url, now());
+        // A GOG game page's product id, which the GOG provider asks its Prices by (§5.7.2).
+        const gogProductId = isGogSlugKey(key) ? skuOf(facts) : undefined;
+        return gogProductId === undefined
+          ? preview
+          : { ...preview, gogProductId };
       } catch (error) {
         throw canonicalError ?? error;
       }
@@ -139,7 +142,8 @@ export function createGenericProvider(
     name: "generic",
     // One page per queue task, so the queue's concurrency is the number of pages fetched at once.
     maxBatch: 1,
-    // GOG game links too, until GOG has its own provider (milestone G); `gog:product:` keys stay out.
+    // GOG game links too: the GOG provider, asked first, takes their pages from here and adds the Store
+    // country's Price (§5.3). `gog:product:` keys stay out.
     handles: (key) => isGenericKey(key) || isGogSlugKey(key),
     async fetchMany(keys) {
       const results = new Map<string, FetchedPreview | Error>();

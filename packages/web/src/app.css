@@ -24,6 +24,8 @@
   --color-danger: light-dark(#b3261e, #f2b8b5);
   --color-success: light-dark(#1b6e2e, #8fd19e);
   --color-error-bg: light-dark(#fce8e6, #4a1c1a);
+  /* The Card a Placed Pile row found (SPEC §7.2): its tinted background. */
+  --color-found-bg: light-dark(#e3ecfb, #263449);
   --color-backdrop: light-dark(#00000066, #000000a6);
   --color-focus: light-dark(#0b57d0, #8ab4f8);
 
@@ -53,6 +55,8 @@
   --pile-image-width: 50px;
   /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
   --placed-image-opacity: 0.4;
+  /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */
+  --found-outline-width: 3px;
   --search-width: 260px;
   --dialog-width: 28rem;
   --card-image-width: 64px;
