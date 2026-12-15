@@ -72,7 +72,7 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
         placingCard(state, state.boards[list.boardId], source.itemId) !==
           undefined
       ) {
-        // Placed through a Duplicate's Card: the Board holds the game already (§3.4). Its row can't
+        // Placed through a Duplicate's Card: the Board holds the Item already (§3.4). Its row can't
         // be dragged (§8.4); this only covers a drag that began before the Duplicate was placed.
         return null;
       }

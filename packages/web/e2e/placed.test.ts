@@ -94,9 +94,9 @@ test.beforeEach(async ({ page }) => {
 test("a Placed row doesn't drag, and a click finds its Card until a click elsewhere or Esc", async ({
   page,
 }) => {
-  const copy = rows(page).nth(2);
-  await expect(copy).toHaveClass(/placed/);
-  await dragTo(page, copy, addBox(page, "Next"));
+  const duplicate = rows(page).nth(2);
+  await expect(duplicate).toHaveClass(/placed/);
+  await dragTo(page, duplicate, addBox(page, "Next"));
   await expect(cards(page, "Next")).toHaveCount(0);
   await expect(cardTitles(page, "Wishlist")).toHaveText([
     HADES_TITLE,
@@ -104,7 +104,7 @@ test("a Placed row doesn't drag, and a click finds its Card until a click elsewh
   ]);
 
   // The second Hades has no Card: it finds its Duplicate's.
-  await copy.click();
+  await duplicate.click();
   await expect(card(page, HADES_TITLE)).toHaveClass(/found/);
   await expect(card(page, HADES_TITLE)).toBeFocused();
   await page.keyboard.press("Escape");
@@ -118,7 +118,7 @@ test("a Placed row doesn't drag, and a click finds its Card until a click elsewh
   await expect(card(page, TUNIC_TITLE)).not.toHaveClass(/found/);
 
   // The title is the keyboard's way to it.
-  await copy.getByRole("button", { name: /find its card/ }).press("Enter");
+  await duplicate.getByRole("button", { name: /find its card/ }).press("Enter");
   await expect(card(page, HADES_TITLE)).toHaveClass(/found/);
 });
 
@@ -155,6 +155,20 @@ test("adding a game already on the Board asks; Keep it there leaves its Card", a
   await undo(page);
   await expect(cards(page, "Next")).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
+});
+
+test("undoing the add while it asks takes the question back too", async ({
+  page,
+}) => {
+  await addLines(page, "Next", [HADES]);
+  await expect(question(page)).toHaveCount(1);
+  await undo(page);
+  await expect(rows(page)).toHaveCount(3);
+  await expect(question(page)).toHaveCount(0);
+  await expect(cardTitles(page, "Wishlist")).toHaveText([
+    HADES_TITLE,
+    TUNIC_TITLE,
+  ]);
 });
 
 test("Move it here moves the Card to where its line was, and undoes in two steps", async ({

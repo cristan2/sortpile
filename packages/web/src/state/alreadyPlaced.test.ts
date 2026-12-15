@@ -12,6 +12,7 @@ import {
   alreadyPlaced,
   alreadyPlacedText,
   moveHereOperation,
+  stillAsked,
 } from "./alreadyPlaced.ts";
 import { pileNames } from "./piles.ts";
 
@@ -117,6 +118,21 @@ describe("alreadyPlaced", () => {
     const question = alreadyPlaced(added.state, f.next, added.createdIds)!;
     f.run({ kind: "deleteCard", cardId: question.placedCardIds[0]! });
     expect(moveHereOperation(f.get(), question)).toBeNull();
+  });
+
+  it("ends with the add: once an undo takes its Items back, Move it here makes nothing", () => {
+    const f = setup();
+    const before = f.get();
+    const added = f.run({
+      kind: "addItemsFromLines",
+      text: HADES,
+      listId: f.next,
+    });
+    const question = alreadyPlaced(added.state, f.next, added.createdIds)!;
+    expect(stillAsked(added.state, question)).toBe(true);
+    // The state the undo of the add returns to.
+    expect(stillAsked(before, question)).toBe(false);
+    expect(moveHereOperation(before, question)).toBeNull();
   });
 });
 

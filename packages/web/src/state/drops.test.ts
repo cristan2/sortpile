@@ -145,11 +145,11 @@ describe("dropOperation", () => {
     ).state;
     const added = apply(state, { kind: "addItemsFromLines", text: url }, ctx);
     state = added.state;
-    const copy = added.createdIds[0]!;
+    const duplicate = added.createdIds[0]!;
     expect(state.boards[board]).toBeDefined();
     expect(
       dropOperation(state, {
-        source: { kind: "item", itemId: copy },
+        source: { kind: "item", itemId: duplicate },
         target: { kind: "list", listId: one },
         gap: 0,
         shownIds: state.lists[one]!.cardIds,

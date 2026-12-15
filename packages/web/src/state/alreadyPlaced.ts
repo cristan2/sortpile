@@ -15,6 +15,8 @@ import { displayName } from "../names.ts";
 export interface AlreadyPlaced {
   /** The List whose add box it was. */
   readonly listId: Id;
+  /** The add's new Items: once none is left (an undo took the add back), the question is gone too. */
+  readonly itemIds: readonly Id[];
   /** One Card per line that has one, in line order: the line's new Card, or the Card that placed it. */
   readonly lineCardIds: readonly Id[];
   /** The Cards that placed some lines already, each once, in line order: what "Move it here" moves. */
@@ -40,10 +42,12 @@ export function alreadyPlaced(
     const card = state.cards[id];
     if (card !== undefined) ownCard.set(card.itemId, card.id);
   }
+  const itemIds: Id[] = [];
   const lineCardIds: Id[] = [];
   const placedCardIds: Id[] = [];
   for (const id of createdIds) {
     if (state.items[id] === undefined) continue;
+    itemIds.push(id);
     const own = ownCard.get(id);
     if (own !== undefined) {
       lineCardIds.push(own);
@@ -57,7 +61,12 @@ export function alreadyPlaced(
   }
   return placedCardIds.length === 0
     ? undefined
-    : { listId, lineCardIds, placedCardIds };
+    : { listId, itemIds, lineCardIds, placedCardIds };
+}
+
+/** Whether the add the question is about is still there: an undo that takes it back ends the question. */
+export function stillAsked(state: State, question: AlreadyPlaced): boolean {
+  return question.itemIds.some((id) => state.items[id] !== undefined);
 }
 
 /**
@@ -81,14 +90,14 @@ export function alreadyPlacedText(
 /**
  * "Move it here" (§7.4) as one operation, read from the state as it is now: each Card that placed a
  * line goes to where the line would have gone, among the add's own Cards in line order. A Card deleted
- * since is left out. Null when no such Card is left, or the List is gone.
+ * since is left out. Null when no such Card is left, the List is gone, or the add was undone.
  */
 export function moveHereOperation(
   state: State,
   question: AlreadyPlaced,
 ): Operation | null {
   const list = state.lists[question.listId];
-  if (list === undefined) return null;
+  if (list === undefined || !stillAsked(state, question)) return null;
   const moved = new Set(
     question.placedCardIds.filter((id) => state.cards[id] !== undefined),
   );

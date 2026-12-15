@@ -417,7 +417,6 @@ function deleteList(tx: Transaction, list: List): void {
   tx.remove("lists", list.id);
 }
 
-/** Moves a Card to `toIndex` of a List of the same Board. */
 /**
  * The duplicate keys (`duplicateKeys`) of every Item Placed on a Board (§3.4): those of the Items with
  * a Card there and of all their Duplicates. A new Item holding one of them is Placed there too.
@@ -479,6 +478,7 @@ function moveCards(tx: Transaction, moves: readonly CardMove[]): void {
   }
 }
 
+/** Moves a Card to `toIndex` of a List of the same Board. */
 function moveCard(
   tx: Transaction,
   card: Card,

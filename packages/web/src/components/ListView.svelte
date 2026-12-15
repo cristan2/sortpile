@@ -9,6 +9,7 @@
     alreadyPlaced,
     alreadyPlacedText,
     moveHereOperation,
+    stillAsked,
     type AlreadyPlaced,
   } from "../state/alreadyPlaced.ts";
   import { getStore } from "../state/store.svelte.ts";
@@ -65,6 +66,12 @@
    * box, until Keep it there, Move it here, Esc or the next add.
    */
   let question: AlreadyPlaced | null = $state(null);
+  // An undo that takes the add back takes its question with it: Move it here would move a Card for
+  // lines that are gone.
+  $effect(() => {
+    if (question !== null && !stillAsked(store.state, question))
+      question = null;
+  });
   const questionText = $derived(
     question === null ? "" : alreadyPlacedText(store.state, question),
   );
