@@ -16,6 +16,6 @@ G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 fo
 | G2 | [IGDB client and catalog entries for Steam games](../build-log/G2.md) | Shared | Agent | F4 | Done |
 | G3 | [Duplicates in core: Placed covers Duplicates](../build-log/G3.md) | Core | Agent | F4 | Done |
 | G4 | [Placed Items on screen: no drag, find the Card, the duplicate marker, and the add box's question](../build-log/G4.md) | Web | Agent | G3 | In progress (step/G4-placed-items-on-screen) |
-| G5 | [GOG library and wishlist Sources](../build-log/G5.md) | Shared | Agent | G1, G2 | In progress (step/G5-gog-library-and-wishlist) |
+| G5 | [GOG library and wishlist Sources](../build-log/G5.md) | Shared | Agent | G1, G2 | Done |
 | G6 | [GOG Prices in the Store country](../build-log/G6.md) | Server | Agent | G1 | In progress (step/G6-gog-prices-in-the) |
 | G7 | [Owner trial with GOG and Duplicates](../build-log/G7.md) | Human | Human | G4, G5 | Blocked |

@@ -48,6 +48,11 @@ export interface FetchedPreview extends Preview {
    * rather than dropping it. Not stored.
    */
   readonly priceFailed?: true;
+  /**
+   * A GOG game page's product id (its JSON-LD `sku`, G1 §3), for a `gog:slug:` key: the web app keeps it
+   * as the Item's `catalogQuery` (§5.5.4). Not stored in the preview.
+   */
+  readonly gogProductId?: string;
 }
 
 export type PreviewResult = FetchedPreview | PreviewError;

@@ -18,7 +18,11 @@ import {
 import { lookUpPreviews } from "../../previews.ts";
 import { ProviderQueues } from "../../queue.ts";
 import { BLOCKED_MESSAGE } from "./page.ts";
-import { createGenericProvider, urlsToTry } from "./provider.ts";
+import {
+  createGenericProvider,
+  NO_GOG_PAGE_MESSAGE,
+  urlsToTry,
+} from "./provider.ts";
 
 const NOW = 1_700_000_000_000;
 let routes: Record<string, (response: ServerResponse) => void>;
@@ -347,5 +351,23 @@ describe("GOG game links", () => {
         fetchedAt: NOW,
       },
     });
+  });
+
+  it("fails a delisted game whose page redirects to the store's catalog, rather than taking its preview", async () => {
+    const fetchPage = async (): Promise<FetchedPage> => ({
+      // G1 §1: `fallout_classic` answers 302 to the catalog.
+      url: new URL("https://www.gog.com/games"),
+      contentType: "text/html; charset=utf-8",
+      body: Buffer.from(
+        "<html><head><title>Browse games | GOG.com</title></head></html>",
+      ),
+      truncated: false,
+    });
+    const generic = createGenericProvider({ fetchPage, now: () => NOW });
+    const result = (await generic.fetchMany(["gog:slug:fallout_classic"])).get(
+      "gog:slug:fallout_classic",
+    );
+    expect(result).toBeInstanceOf(Error);
+    expect((result as Error).message).toBe(NO_GOG_PAGE_MESSAGE);
   });
 });

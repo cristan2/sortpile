@@ -112,3 +112,45 @@ describe("withFetchedPreview when the store's Price couldn't be fetched (§5.7.6
     ).toBe(true);
   });
 });
+
+describe("GOG games (§6)", () => {
+  const gog = (fields: Partial<Item> = {}): Item =>
+    item({
+      targetUrl: "https://www.gog.com/en/game/cyberpunk_2077",
+      ...fields,
+    } as Partial<Item>);
+  const page: FetchedPreview = {
+    title: "Cyberpunk 2077",
+    site: "GOG.com",
+    fetchedAt: 1,
+    gogProductId: "2093619782",
+  };
+
+  it("keeps a GOG page's product id as a hand-added link's catalogQuery, not in its preview", () => {
+    const stored = withFetchedPreview(gog(), page);
+    expect(stored.catalogQuery).toEqual({ gogProductId: "2093619782" });
+    expect(stored.preview).not.toHaveProperty("gogProductId");
+  });
+
+  it("leaves a catalogQuery already there, and any page that isn't a GOG game's, alone", () => {
+    const fromRow = gog({ catalogQuery: { gogProductId: "1" } });
+    expect(withFetchedPreview(fromRow, page).catalogQuery).toEqual({
+      gogProductId: "1",
+    });
+    expect(withFetchedPreview(item(), page).catalogQuery).toBeUndefined();
+    expect(
+      withFetchedPreview(gog(), { ...page, gogProductId: "x" }).catalogQuery,
+    ).toBeUndefined();
+  });
+
+  it("fetches a GOG row's fallback preview, never a pack game's row preview", () => {
+    const fallback = { title: "LIMBO", site: "GOG.com", fetchedAt: 0 };
+    expect(needsPreview(gog({ preview: fallback }), 5000, 1000)).toBe(true);
+    const packGame = gog({
+      targetUrl:
+        "https://www.gog.com/en/game/quest_for_glory#product=1207661323",
+      preview: fallback,
+    });
+    expect(needsPreview(packGame, 5000, 1000)).toBe(false);
+  });
+});

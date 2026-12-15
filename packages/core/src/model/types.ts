@@ -161,6 +161,17 @@ export interface TitleYearQuery {
   readonly year: number;
 }
 
+/**
+ * A GOG game's product id, as its Source row or its page gave it: what looks up its IGDB catalog entry
+ * (§5.5.4). A string of digits.
+ */
+export interface GogProductQuery {
+  readonly gogProductId: string;
+}
+
+/** What an Item keeps to look its catalog entry up with: a film's title and year, or a GOG product id. */
+export type ItemCatalogQuery = TitleYearQuery | GogProductQuery;
+
 export interface CatalogEntry {
   readonly catalog: Catalog;
   readonly id: string;
@@ -204,8 +215,11 @@ interface ItemFields extends Entity {
   /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
   readonly manualPrice?: Price;
   readonly catalogEntry?: CatalogEntry;
-  /** The title and year its Source row gave, to look up its catalog entry with (§5.5.4). */
-  readonly catalogQuery?: TitleYearQuery;
+  /**
+   * What its Source row gave, or a GOG page, to look up its catalog entry with (§5.5.4): a film's title
+   * and year, or a GOG game's product id.
+   */
+  readonly catalogQuery?: ItemCatalogQuery;
   readonly providerTags: readonly string[];
   /** The User tags the user gave the Item in sortpile; its Sources' are on its `origins` (§4.3). */
   readonly userTags: readonly string[];

@@ -26,6 +26,20 @@ const HTML_TYPES: ReadonlySet<string> = new Set([
   "text/html",
   "application/xhtml+xml",
 ]);
+/** The error for a GOG game whose page redirects elsewhere than a game page: it has none any more. */
+export const NO_GOG_PAGE_MESSAGE =
+  "GOG has no store page for this game any more.";
+
+/** A GOG game page's path, `/game/<slug>` with any language segment. */
+const GOG_GAME_PATH = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?game\/[^/]+\/?$/i;
+
+/** Whether a page that answered is a GOG game page, after any redirect. */
+function isGogGamePage(url: URL): boolean {
+  return (
+    /(^|\.)gog\.com$/i.test(url.hostname) && GOG_GAME_PATH.test(url.pathname)
+  );
+}
+
 /** Used when the page names no charset, or one the runtime doesn't know. */
 const DEFAULT_CHARSET = "utf-8";
 
@@ -104,6 +118,10 @@ export function createGenericProvider(
         else if (error.failure !== "connection") break;
         continue;
       }
+      // A delisted GOG game's page redirects to the store's catalog (G1 §1): no preview of its own, so the
+      // Item keeps its Source row's fallback (§6) rather than taking the catalog's.
+      if (isGogSlugKey(key) && !isGogGamePage(page.url))
+        throw new Error(NO_GOG_PAGE_MESSAGE);
       try {
         return previewOf(
           readPage(decode(page.body, page.contentType)),

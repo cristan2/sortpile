@@ -16,6 +16,7 @@ import {
   MAX_FEED_BYTES,
   pubDay,
 } from "./letterboxd.ts";
+import { createGogSources } from "./gog.ts";
 import { createSteamSources } from "./steam.ts";
 
 const FEED = readFileSync(
@@ -308,6 +309,7 @@ describe("GET /api/letterboxd/diary", () => {
       providers: [],
       steam: createSteamSources({ fetch: fetchFn, env: {} }),
       letterboxd: createLetterboxdSources({ fetch: fetchFn }),
+      gog: createGogSources({ fetch: fetchFn }),
       matchCache,
       igdb: createIgdbClient({ env: {} }),
       tmdb: createTmdbClient({

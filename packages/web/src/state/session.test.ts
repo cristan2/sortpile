@@ -7,6 +7,7 @@ import {
   type Storage,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
+import { PartialFetchError } from "../sources/adapter.ts";
 import { Session, type FileRefresh } from "./session.ts";
 
 const ctx = (): Context => ({ newId: sequentialIds(), now: () => 1 });
@@ -289,6 +290,21 @@ describe("Session refresh", () => {
     session.redo();
     await session.refresh(sourceId, () => Promise.resolve([{ text: "a" }]));
     expect(session.state.sources[sourceId]!.lastError).toBeUndefined();
+  });
+
+  it("tops the Pile up with a partial fetch's rows and shows its message", async () => {
+    const { session, sourceId, reload } = await withSource();
+    await session.refresh(sourceId, () =>
+      Promise.reject(
+        new PartialFetchError("GOG returned only 1 of 3.", [{ text: "c" }]),
+      ),
+    );
+    // Nothing the missing part holds is removed.
+    expect(texts(session, sourceId)).toEqual(["a", "b", "c"]);
+    expect(session.state.sources[sourceId]!.lastError).toBe(
+      "GOG returned only 1 of 3.",
+    );
+    expect(await reload()).toEqual(session.state);
   });
 
   it("applies an uploaded file's refreshes as one undoable step, and the errors of the Sources it lacks", async () => {

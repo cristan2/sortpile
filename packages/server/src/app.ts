@@ -9,6 +9,8 @@ import {
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
   LETTERBOXD_DIARY_PATH,
+  GOG_LIBRARY_PATH,
+  GOG_WISHLIST_PATH,
   STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
@@ -29,6 +31,7 @@ import {
   type PreviewServices,
 } from "./previews.ts";
 import { SourceError } from "./sources/errors.ts";
+import type { GogSources } from "./sources/gog.ts";
 import type { LetterboxdSources } from "./sources/letterboxd.ts";
 import type { SteamSources } from "./sources/steam.ts";
 
@@ -63,6 +66,7 @@ export const MAX_CATALOG_BODY_BYTES =
 export interface AppServices extends PreviewServices, CatalogServices {
   readonly steam: SteamSources;
   readonly letterboxd: LetterboxdSources;
+  readonly gog: GogSources;
 }
 
 /** Answers a Source endpoint: its result, or its failure's message with the failure's status. */
@@ -140,6 +144,15 @@ export function createApp(services: AppServices): Hono {
     return answer(c, () =>
       services.letterboxd.diary(c.req.query("user") ?? ""),
     );
+  });
+  app.get(GOG_LIBRARY_PATH, (c) => {
+    // User data: no cache keeps it (ADR 0002).
+    c.header("cache-control", "no-store");
+    return answer(c, () => services.gog.library(c.req.query("user") ?? ""));
+  });
+  app.get(GOG_WISHLIST_PATH, (c) => {
+    c.header("cache-control", "no-store");
+    return answer(c, () => services.gog.wishlist(c.req.query("user") ?? ""));
   });
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

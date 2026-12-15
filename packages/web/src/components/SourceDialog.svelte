@@ -10,10 +10,11 @@
     type Operation,
     type Source,
     type SourceKind,
+    type SourceRow,
   } from "@sortpile/core";
   import { reasonOf } from "../errors.ts";
   import { typeLabels } from "../names.ts";
-  import type { SourceAdapter } from "../sources/adapter.ts";
+  import { PartialFetchError, type SourceAdapter } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
   import {
     LETTERBOXD_CONFIG,
@@ -283,7 +284,16 @@
         return;
       }
       const next = await resolved(current, trimmed);
-      const rows = await current.fetch({ ...next.config });
+      // A partial first fetch (the GOG wishlist's first page alone) still adds the Source, with its message.
+      let rows: SourceRow[];
+      let partial: string | undefined;
+      try {
+        rows = await current.fetch({ ...next.config });
+      } catch (error) {
+        if (!(error instanceof PartialFetchError)) throw error;
+        rows = error.rows;
+        partial = error.message;
+      }
       const done = store.do({
         kind: "addSource",
         source: {
@@ -299,6 +309,7 @@
       });
       const sourceId = done?.createdIds[0];
       if (sourceId !== undefined) {
+        if (partial !== undefined) store.setSourceError(sourceId, partial);
         store.openPile(sourceId);
         dialog.close();
       }

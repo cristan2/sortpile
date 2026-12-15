@@ -56,3 +56,18 @@ export interface ResolvedConfig {
   readonly config: Source["config"];
   readonly name: string;
 }
+
+/**
+ * What `SourceAdapter.fetch` rejects with when the Source gave only part of what it holds (the GOG
+ * wishlist's first page, when its later pages failed, §6): the rows it did give, and the message the Pile
+ * header shows. They top the Pile up (§4.3) rather than refresh it, so the Items the missing part holds
+ * stay.
+ */
+export class PartialFetchError extends Error {
+  readonly rows: SourceRow[];
+  constructor(message: string, rows: SourceRow[]) {
+    super(message);
+    this.name = "PartialFetchError";
+    this.rows = rows;
+  }
+}

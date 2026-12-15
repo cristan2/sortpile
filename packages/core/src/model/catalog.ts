@@ -1,7 +1,12 @@
 // Types and Catalogs (SPEC §5.5): the Type a URL implies, the Catalog a Type implies, and the query that
 // looks an Item's catalog entry up.
 import type { CatalogQuery } from "../api/catalog.ts";
-import { IMDB_ID, STEAM_APP_ID } from "../api/catalog.ts";
+import {
+  GOG_PRODUCT_ID,
+  IMDB_ID,
+  isGogProductQuery,
+  STEAM_APP_ID,
+} from "../api/catalog.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 import { normalizeUrl, STEAM_APP_KEY_PREFIX } from "../urls/normalize.ts";
 import type { Catalog, Item, ItemType } from "./types.ts";
@@ -68,17 +73,24 @@ function parse(url: string): URL | undefined {
  * The query that looks an Item's catalog entry up (§5.5.4), or undefined when it needs none: it has an
  * entry already, or its Type's Catalog can't be asked, or it has nothing to ask with. A film (TMDB)
  * asks with its Source row's `catalogQuery`, or else with the id of its IMDb Target URL. A game (IGDB)
- * asks with the appid of its Steam Target URL, whether it came from a Source or was added by hand.
+ * asks with the appid of its Steam Target URL, whether it came from a Source or was added by hand, or
+ * with the GOG product id its `catalogQuery` holds: its GOG Source row's, or its GOG page's.
  */
 export function neededCatalogQuery(item: Item): CatalogQuery | undefined {
   if (item.catalogEntry !== undefined) return undefined;
   const catalog = catalogOfType(item.type);
   if (catalog === "igdb") {
     const appId = steamAppIdOfUrl(item.targetUrl);
-    return appId === undefined ? undefined : { steamAppId: appId };
+    if (appId !== undefined) return { steamAppId: appId };
+    const query = item.catalogQuery;
+    return query !== undefined &&
+      isGogProductQuery(query) &&
+      GOG_PRODUCT_ID.test(query.gogProductId)
+      ? { gogProductId: query.gogProductId }
+      : undefined;
   }
   if (catalog !== "tmdb") return undefined;
-  if (item.catalogQuery !== undefined)
+  if (item.catalogQuery !== undefined && !isGogProductQuery(item.catalogQuery))
     return { title: item.catalogQuery.title, year: item.catalogQuery.year };
   const imdbId =
     item.targetUrl === undefined ? undefined : imdbIdOfUrl(item.targetUrl);
