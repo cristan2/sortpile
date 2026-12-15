@@ -340,6 +340,7 @@ describe("GOG game links", () => {
       title: "Cyberpunk 2077",
       imageUrl: expect.stringContaining("images.gog-statics.com"),
       pageType: "Product",
+      gogProductId: "2093619782",
       price: {
         amount: 7155,
         currency: "RON",

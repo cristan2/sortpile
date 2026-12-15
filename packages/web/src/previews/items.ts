@@ -108,8 +108,10 @@ export function withFetchedPreview(
     providerTags = [],
     pageType,
     priceFailed,
+    gogProductId: _gogProductId,
     ...fetchedPreview
   } = fetched;
+  void _gogProductId;
   const { pageType: _old, ...rest } = item;
   void _old;
   // A Price the store couldn't update stays, with its own date and country, so it shows as one it

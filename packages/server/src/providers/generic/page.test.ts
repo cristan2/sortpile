@@ -6,6 +6,7 @@ import {
   MAX_TITLE_LENGTH,
   previewOf,
   readPage,
+  skuOf,
 } from "./page.ts";
 
 function fixture(name: string): string {
@@ -117,6 +118,17 @@ describe("readPage and previewOf", () => {
       });
       expect(result.pageType).toBe("Product");
       expect(result.title).not.toBe("");
+    });
+
+    it("reads a GOG page's product id from its sku, and only a sku of digits", () => {
+      expect(skuOf(readPage(fixture("gog-product.html")))).toBe("2093619782");
+      expect(
+        skuOf(readPage(ld({ "@type": "Product", name: "P", sku: 42 }))),
+      ).toBe("42");
+      expect(
+        skuOf(readPage(ld({ "@type": "Product", name: "P", sku: "AB-1" }))),
+      ).toBeUndefined();
+      expect(skuOf(readPage("<title>T</title>"))).toBeUndefined();
     });
 
     it("reads an eMAG page whose JSON-LD has a raw control character, with no original", () => {
