@@ -110,6 +110,13 @@ export class Transaction {
     return id;
   }
 
+  /** The collection as it stands, as one record: the State's own object until the first write to it. */
+  records<C extends Collection>(
+    collection: C,
+  ): Readonly<Record<Id, RecordOf<C>>> {
+    return this.#read(collection);
+  }
+
   all<C extends Collection>(collection: C): RecordOf<C>[] {
     return Object.values(this.#read(collection));
   }

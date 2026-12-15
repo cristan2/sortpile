@@ -1,4 +1,9 @@
-import type { Id, Operation, State } from "@sortpile/core";
+import {
+  placingCard,
+  type Id,
+  type Operation,
+  type State,
+} from "@sortpile/core";
 import type { Drop } from "../drag/types.ts";
 
 /**
@@ -62,6 +67,14 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
       if (source.kind === "card") {
         const from = card && state.lists[card.listId];
         if (from === undefined || from.boardId !== list.boardId) return null;
+      } else if (
+        card === undefined &&
+        placingCard(state, state.boards[list.boardId], source.itemId) !==
+          undefined
+      ) {
+        // Placed through a Duplicate's Card: the Board holds the game already (§3.4). Its row can't
+        // be dragged (§8.4); this only covers a drag that began before the Duplicate was placed.
+        return null;
       }
       const inList = card?.listId === list.id ? card.id : undefined;
       const toIndex = gapToIndex(list.cardIds, shownIds, gap, inList);

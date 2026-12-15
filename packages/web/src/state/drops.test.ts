@@ -134,6 +134,29 @@ describe("dropOperation", () => {
     ).toEqual({ kind: "placeItem", itemId: itemOf(d), listId: one, index: 1 });
   });
 
+  it("makes nothing for an Item Placed through a Duplicate's Card (§3.4)", () => {
+    const ctx: Context = { newId: sequentialIds("dup"), now: () => 2 };
+    const url = "https://store.steampowered.com/app/10/";
+    const { state: base, board, one } = setup();
+    let state = apply(
+      base,
+      { kind: "addItemsFromLines", text: url, listId: one },
+      ctx,
+    ).state;
+    const added = apply(state, { kind: "addItemsFromLines", text: url }, ctx);
+    state = added.state;
+    const copy = added.createdIds[0]!;
+    expect(state.boards[board]).toBeDefined();
+    expect(
+      dropOperation(state, {
+        source: { kind: "item", itemId: copy },
+        target: { kind: "list", listId: one },
+        gap: 0,
+        shownIds: state.lists[one]!.cardIds,
+      }),
+    ).toBeNull();
+  });
+
   it("reorders Lists and Boards", () => {
     const { state, board, other, one, two } = setup();
     expect(
