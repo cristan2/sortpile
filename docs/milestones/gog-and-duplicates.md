@@ -19,4 +19,4 @@ G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 fo
 | G5 | [GOG library and wishlist Sources](../build-log/G5.md) | Shared | Agent | G1, G2 | Done |
 | G6 | [GOG Prices in the Store country](../build-log/G6.md) | Server | Agent | G1 | Done |
 | G7 | [Owner trial with GOG and Duplicates](../build-log/G7.md) | Human | Human | G4, G5 | Blocked |
-| G8 | [Fix - A GOG wishlist loads when GOG gives the user id as a string](../build-log/G8.md) | Server | Agent | G5 | Ready |
+| G8 | [Fix - A GOG wishlist loads when GOG gives the user id as a string](../build-log/G8.md) | Server | Agent | G5 | In progress (step/G8-a-gog-wishlist-loads) |
