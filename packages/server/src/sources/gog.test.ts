@@ -266,6 +266,23 @@ describe("the GOG wishlist", () => {
     expect(gog.urls[1]).toContain(SEARCH);
   });
 
+  it("keeps a string user id's digits past the safe integer range", async () => {
+    const longId = "90071992547409931";
+    expect(Number.isSafeInteger(Number(longId))).toBe(false);
+    const page = fixture("wishlist-page.html").replace(
+      `"userInfo":{"id":${USER_ID}`,
+      `"userInfo":{"id":"${longId}"`,
+    );
+    const gog = fakeGog({
+      [WISHLIST]: () => html(page),
+      [`/public_wishlist/${longId}/search`]: () =>
+        json(fixture("wishlist-search-page-2.json")),
+    });
+    const result = await createGogSources({ fetch: gog.fetch }).wishlist(USER);
+    expect(result.items).toHaveLength(6);
+    expect(gog.urls[1]).toContain(`/public_wishlist/${longId}/search`);
+  });
+
   it("delivers page 1 with GOG's total when a later page fails", async () => {
     const result = await createGogSources({
       fetch: wishlist(() => json("{}", 500)).fetch,
