@@ -358,10 +358,19 @@ export function wishlistPage(
   return { totalPages, totalProducts, games };
 }
 
-/** `gogData.userInfo.id`, the numeric id `public_wishlist/` needs, as digits; or undefined. Never kept. */
+/** A user id as a string: G1 recorded a number, and GOG served a string of digits by 2026-12. */
+const USER_ID = /^[1-9][0-9]*$/;
+
+/**
+ * `gogData.userInfo.id`, the numeric id `public_wishlist/` needs, as digits; or undefined. Never kept.
+ * GOG gives it as a number or as a string of digits; a string is taken as is, so an id past
+ * `Number.MAX_SAFE_INTEGER` keeps its digits.
+ */
 function wishlistUserId(data: unknown): string | undefined {
   const info = isObject(data) ? data["userInfo"] : undefined;
-  const id = wholeOf(isObject(info) ? info["id"] : undefined, 1);
+  const raw = isObject(info) ? info["id"] : undefined;
+  if (typeof raw === "string") return USER_ID.test(raw) ? raw : undefined;
+  const id = wholeOf(raw, 1);
   return id === undefined ? undefined : String(id);
 }
 

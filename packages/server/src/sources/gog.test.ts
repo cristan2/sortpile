@@ -251,6 +251,21 @@ describe("the GOG wishlist", () => {
     expect(JSON.stringify(result)).not.toContain(GALAXY_ID);
   });
 
+  it("reads a user id GOG gives as a string of digits", async () => {
+    const page = fixture("wishlist-page.html").replace(
+      `"userInfo":{"id":${USER_ID}`,
+      `"userInfo":{"id":"${USER_ID}"`,
+    );
+    expect(page).toContain(`"id":"${USER_ID}"`);
+    const gog = fakeGog({
+      [WISHLIST]: () => html(page),
+      [SEARCH]: () => json(fixture("wishlist-search-page-2.json")),
+    });
+    const result = await createGogSources({ fetch: gog.fetch }).wishlist(USER);
+    expect(result.items).toHaveLength(6);
+    expect(gog.urls[1]).toContain(SEARCH);
+  });
+
   it("delivers page 1 with GOG's total when a later page fails", async () => {
     const result = await createGogSources({
       fetch: wishlist(() => json("{}", 500)).fetch,
@@ -325,6 +340,10 @@ describe("the GOG wishlist", () => {
     [
       "gogData without userInfo.id",
       `<script>var gogData = ${JSON.stringify({ totalPages: 1, totalProducts: 0, products: [] })};</script>`,
+    ],
+    [
+      "a userInfo.id that isn't digits",
+      `<script>var gogData = ${JSON.stringify({ totalPages: 1, totalProducts: 0, products: [], userInfo: { id: "12a" } })};</script>`,
     ],
     [
       "gogData without products",
