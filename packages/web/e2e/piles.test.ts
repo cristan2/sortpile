@@ -176,7 +176,7 @@ test("placing one copy of an Item hides its Duplicates in every Pile, and deleti
   ]);
 });
 
-test("shows placed Items dimmed on demand, and dropping one moves its Card", async ({
+test("shows placed Items dimmed on demand, and a placed one doesn't drag", async ({
   page,
 }) => {
   await dropOnto(page, "Alpha", "One");
@@ -187,9 +187,10 @@ test("shows placed Items dimmed on demand, and dropping one moves its Card", asy
   await expect(row(page, "Alpha")).toHaveClass(/placed/);
   await expect(row(page, "Bravo")).not.toHaveClass(/placed/);
 
+  // A placed row starts no drag (§8.4): its Card stays where it is.
   await dropOnto(page, "Alpha", "Two");
-  await expect(cardTitles(page, "One")).toHaveText([]);
-  await expect(cardTitles(page, "Two")).toHaveText(["Alpha"]);
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+  await expect(cardTitles(page, "Two")).toHaveText([]);
 
   await showPlaced(page).uncheck();
   await expect(rowTitles(page)).toHaveText(["Bravo"]);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     cardTitle,
+    duplicatesIndex,
     isUrl,
     itemPreview,
     type Card,
@@ -15,6 +16,7 @@
     PreviewImage,
   } from "../previews/face.svelte.ts";
   import { itemPriceFace } from "../previews/price.ts";
+  import { pileNames } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
   import LetterboxdChip from "./LetterboxdChip.svelte";
@@ -66,6 +68,18 @@
   const describedBy = $derived(
     `${id}-rank ${id}-details${price === undefined ? "" : ` ${id}-price`}`,
   );
+  /**
+   * The Piles that hold the Item's Duplicates, for the duplicate marker (§5.6.4); empty when it has none.
+   * The index is built once per `State.items` and shared by every Card.
+   */
+  const duplicatePiles = $derived.by(() => {
+    const index = duplicatesIndex(store.state.items);
+    return index.hasDuplicates(item.id)
+      ? pileNames(store.state, index.duplicatesOf(item.id))
+      : [];
+  });
+  /** The Card a Placed Pile row found, highlighted until a click elsewhere or Esc (§7.2). */
+  const found = $derived(store.foundCardId === card.id);
   /** Why the Item has no preview, when it has none (§5.4). */
   const noPreview = $derived(noPreviewReason(item, store.previewErrors));
   // Checked again here so that no other scheme can ever become a link.
@@ -108,10 +122,22 @@
   aria-labelledby="{id}-title"
   aria-describedby={describedBy}
   class:priced={price !== undefined}
+  class:found
   {ondblclick}
   {onkeydown}
 >
   <span class="rank" id="{id}-rank" title="Rank on list">#{rank}</span>
+  {#if duplicatePiles.length > 0}
+    <!-- Beside the badge, on the line it has anyway, so that the Card is no taller (§5.6.4). -->
+    <span
+      class="duplicate"
+      role="img"
+      aria-label="Duplicates also in: {duplicatePiles.join(', ')}"
+      title="also in: {duplicatePiles.join(', ')}"
+    >
+      ⧉
+    </span>
+  {/if}
   {#if imageUrl !== undefined}
     <div class="image" style:background-image={cssUrl(imageUrl)}></div>
   {/if}
@@ -173,10 +199,25 @@
     contain-intrinsic-size: auto var(--card-estimated-height);
   }
 
-  .rank {
+  /* No transition (§1): the highlight comes and goes at once. */
+  .card.found {
+    outline: var(--found-outline-width) solid var(--color-accent);
+    /* Inside the Card, so that the List's scrolling box doesn't cut it. */
+    outline-offset: calc(-1 * var(--found-outline-width));
+    background: var(--color-found-bg);
+  }
+
+  .rank,
+  .duplicate {
     flex: none;
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  /* Next to the badge, closer than the Card's gap. */
+  .duplicate {
+    margin-inline-start: calc(var(--space-1) - var(--space-3));
+    cursor: default;
   }
 
   .image {

@@ -9,7 +9,7 @@ import type {
   Sort,
   Theme,
 } from "@sortpile/core";
-import { storeCountryCode } from "@sortpile/core";
+import { placingCard, storeCountryCode, textMatcher } from "@sortpile/core";
 import { createContext } from "svelte";
 import { fetchCatalogMatches } from "../catalog/client.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
@@ -48,6 +48,11 @@ export class AppStore {
   refreshing: ReadonlySet<Id>;
   /** The text search of the open Board (§7.5). Never stored, and cleared when another Board opens. */
   #search = $state("");
+  /**
+   * The Card a Placed Pile row found (§7.2), highlighted until the next click elsewhere or Esc. Never
+   * stored, and cleared when another Board opens.
+   */
+  #foundCardId: Id | null = $state(null);
 
   readonly #session: Session;
   /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
@@ -126,6 +131,31 @@ export class AppStore {
 
   clearSearch(): void {
     this.#search = "";
+  }
+
+  get foundCardId(): Id | null {
+    return this.#foundCardId;
+  }
+
+  /**
+   * Finds the Card that places an Item on the open Board (§7.2): its own, or a Duplicate's. The search
+   * is cleared when it hides that Card, so that the Card shows. Returns its id, or undefined when the
+   * Item isn't Placed there.
+   */
+  findCard(itemId: Id): Id | undefined {
+    const { activeBoardId } = this.state.settings;
+    const board =
+      activeBoardId === null ? undefined : this.state.boards[activeBoardId];
+    const card = placingCard(this.state, board, itemId);
+    const item = card && this.state.items[card.itemId];
+    if (card === undefined || item === undefined) return undefined;
+    if (!textMatcher(this.#search)(card, item)) this.clearSearch();
+    this.#foundCardId = card.id;
+    return card.id;
+  }
+
+  clearFoundCard(): void {
+    this.#foundCardId = null;
   }
 
   do(op: Operation): ApplyResult | undefined {
@@ -292,7 +322,10 @@ export class AppStore {
 
   #sync(): void {
     const { activeBoardId } = this.#session.state.settings;
-    if (activeBoardId !== this.state.settings.activeBoardId) this.clearSearch();
+    if (activeBoardId !== this.state.settings.activeBoardId) {
+      this.clearSearch();
+      this.clearFoundCard();
+    }
     this.state = this.#session.state;
     this.canUndo = this.#session.canUndo;
     this.canRedo = this.#session.canRedo;

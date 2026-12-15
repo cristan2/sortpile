@@ -5,6 +5,13 @@
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
   import { displayName } from "../names.ts";
+  import {
+    alreadyPlaced,
+    alreadyPlacedText,
+    moveHereOperation,
+    stillAsked,
+    type AlreadyPlaced,
+  } from "../state/alreadyPlaced.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import CardEditor from "./CardEditor.svelte";
@@ -54,6 +61,21 @@
     return card && item ? { card, item } : undefined;
   });
 
+  /**
+   * Set after an add whose lines were Placed on the Board already (§7.4): the question under the add
+   * box, until Keep it there, Move it here, Esc or the next add.
+   */
+  let question: AlreadyPlaced | null = $state(null);
+  // An undo that takes the add back takes its question with it: Move it here would move a Card for
+  // lines that are gone.
+  $effect(() => {
+    if (question !== null && !stillAsked(store.state, question))
+      question = null;
+  });
+  const questionText = $derived(
+    question === null ? "" : alreadyPlacedText(store.state, question),
+  );
+
   async function add(text: string): Promise<boolean> {
     const added = store.do({
       kind: "addItemsFromLines",
@@ -61,9 +83,22 @@
       listId: list.id,
     });
     if (added === undefined) return false;
+    question = alreadyPlaced(added.state, list.id, added.createdIds) ?? null;
     await tick();
     cardList?.scrollTo({ top: cardList.scrollHeight });
     return true;
+  }
+
+  /** Moves the Cards that placed the lines to where the lines would have gone, as one operation. */
+  function moveHere(): void {
+    if (question === null) return;
+    const op = moveHereOperation(store.state, question);
+    question = null;
+    if (op !== null) store.do(op);
+  }
+
+  function dismissOnEscape(event: KeyboardEvent): void {
+    if (question !== null && event.key === "Escape") question = null;
   }
 
   let section: HTMLElement | undefined = $state();
@@ -105,6 +140,8 @@
       ?.focus();
   }
 </script>
+
+<svelte:window onkeydown={dismissOnEscape} />
 
 <section
   bind:this={section}
@@ -165,6 +202,14 @@
     {/each}
   </ul>
   <AddBox label="Add card to {title}" onadd={add} />
+  {#if question !== null}
+    <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
+    <div class="question" data-no-drag>
+      <p role="status">{questionText}</p>
+      <button onclick={() => (question = null)}>Keep it there</button>
+      <button onclick={moveHere}>Move it here</button>
+    </div>
+  {/if}
   {#if editing !== undefined}
     <CardEditor
       card={editing.card}
@@ -198,6 +243,14 @@
   h2 {
     flex: 1;
     min-width: 0;
+  }
+
+  .question {
+    margin-top: var(--space-2);
+  }
+
+  .question p {
+    margin: 0 0 var(--space-2);
   }
 
   .cards {

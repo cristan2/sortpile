@@ -34,6 +34,8 @@ export interface DraggableOptions {
   handle?: string;
   /** A selector for the part of the element the ghost copies; default all of it. */
   ghost?: string;
+  /** Starts no drag while set, so that a click on it is only a click (a Placed Pile row, §7.2). */
+  disabled?: boolean;
 }
 
 export interface DropzoneOptions {
@@ -223,7 +225,8 @@ export class DragController {
   #down(event: PointerEvent, node: HTMLElement, options: DraggableOptions) {
     // An inner draggable (nearer the target) has claimed it already.
     if (this.#active !== null || this.#pending?.event === event) return;
-    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || !event.isPrimary || options.disabled === true)
+      return;
     const target = event.target as Element;
     const blocker = target.closest(NO_DRAG_SELECTOR);
     if (blocker !== null && node.contains(blocker)) return;

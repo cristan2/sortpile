@@ -206,7 +206,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - A URL line takes the Type its domain implies (§5.5.1): a Letterboxd link is a film, a Steam link a game. A Letterboxd link gets no title or image, as its page can't be read (§7.3).
 - Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
 - A line whose URL is already an Item's Target URL still creates a new Item: a Duplicate (§5.6) in My pile.
-- In a List's box, a line whose new Item is Placed on this Board already, through a Duplicate's Card, gets no second Card. An inline question under the box (not a dialog) reads "Tiny Bookshop is already on this Board, in Wishlist." with **Keep it there** and **Move it here**; for several such lines, one question covers them all ("3 of these are already on this Board"). Esc keeps them where they are. The other lines get their Cards at once.
+- In a List's box, a line whose new Item is Placed on this Board already, through a Duplicate's Card, gets no second Card. An inline question under the box (not a dialog) reads "Tiny Bookshop is already on this Board, in Wishlist." with **Keep it there** and **Move it here**; for several such lines, one question covers them all ("3 of these are already on this Board"). Esc keeps them where they are. The other lines get their Cards at once. The add is one operation and **Move it here** a second (§9), so the first undo puts the moved Cards back and the next takes the add back.
 
 ### §7.5 Keyboard
 
