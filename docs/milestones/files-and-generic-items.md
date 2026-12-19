@@ -31,4 +31,4 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I14 | [Improvement - Preferred currencies shorten the Manual price's currency picker, and it offers every currency](../build-log/I14.md) | Shared | Agent | I3b | Done |
 | I15 | [Fix - Films take a Price like any Item](../build-log/I15.md) | Shared | Agent | I13, I14 | Done |
 | I16 | [Fix - The Item editor fits its dialog, with no horizontal scroll bar](../build-log/I16.md) | Web | Agent | I14 | Done |
-| I17 | [Fix - The Card's chips cost nothing when they don't show, winning back the B8 render margin](../build-log/I17.md) | Web | Agent | I13 | Ready |
+| I17 | [Fix - The Card's chips cost nothing when they don't show, winning back the B8 render margin](../build-log/I17.md) | Web | Agent | I13 | In progress (step/I17-the-card-s-chips) |
