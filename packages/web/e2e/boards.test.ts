@@ -211,3 +211,40 @@ test("a rename in the boards menu is kept when a click outside closes the menu",
   ).toBeHidden();
   await expect(boardName(page)).toHaveText("Video games");
 });
+
+test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await addLists(page, "Wishlist");
+  const help = page.getByRole("dialog", { name: "Help" });
+  const ctrlEnter = help.getByRole("row", { name: /^Ctrl\+Enter / });
+
+  await boardsMenu(page).click();
+  await page.getByRole("button", { name: "Help" }).click();
+  await expect(help).toBeVisible();
+  await expect(ctrlEnter).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+
+  const addBox = page.getByRole("textbox", { name: "Add card to Wishlist" });
+  await addBox.focus();
+  await page.keyboard.press("?");
+  await expect(addBox).toHaveValue("?");
+  await expect(help).toBeHidden();
+
+  // Over an open menu, Esc closes Help alone, and the focus goes back into the menu.
+  await boardsMenu(page).click();
+  const firstInMenu = page.getByRole("button", { name: "Games" }).first();
+  await expect(firstInMenu).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(firstInMenu).toBeFocused();
+});

@@ -6,7 +6,8 @@
   import InlineEdit from "./InlineEdit.svelte";
 
   /** The top bar of §7.1: the boards menu, the Board name, the text search, and the compact and Show prices toggles. */
-  let { board }: { board: Board | undefined } = $props();
+  let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
+    $props();
 
   const store = getStore();
   const inspector = getInspector();
@@ -26,7 +27,7 @@
 </script>
 
 <header class="top-bar">
-  <BoardsMenu />
+  <BoardsMenu {onhelp} />
   {#if board !== undefined}
     <h1 class="board-name">
       <InlineEdit

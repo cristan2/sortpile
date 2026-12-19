@@ -3,6 +3,7 @@ import {
   deleteScope,
   moveToPileTooltip,
   historyShortcut,
+  isHelpShortcut,
   isSearchShortcut,
   reorderShortcut,
 } from "./keyboard.ts";
@@ -132,5 +133,43 @@ describe("moveToPileTooltip", () => {
   it("names Ctrl, and Cmd on a Mac", () => {
     expect(moveToPileTooltip("Win32")).toContain("(Ctrl+click:");
     expect(moveToPileTooltip("MacIntel")).toContain("(⌘+click:");
+  });
+});
+
+describe("isHelpShortcut", () => {
+  const press = (
+    target: EventTarget | null,
+    extra: Partial<Parameters<typeof isHelpShortcut>[0]> = {},
+  ) =>
+    isHelpShortcut({
+      key: "?",
+      ctrlKey: false,
+      metaKey: false,
+      shiftKey: true,
+      altKey: false,
+      target,
+      ...extra,
+    });
+
+  it("takes ? outside a text field, with or without Shift", () => {
+    expect(press(null)).toBe(true);
+    expect(press(element("BUTTON"), { shiftKey: false })).toBe(true);
+    expect(press(input("checkbox"))).toBe(true);
+  });
+
+  it("leaves ? to a text field and to a dialog", () => {
+    expect(press(input("text"))).toBe(false);
+    expect(press(input("search"))).toBe(false);
+    expect(press(element("TEXTAREA"))).toBe(false);
+    expect(press(element("DIV", true))).toBe(false);
+    const inside = { closest: () => ({}) } as unknown as EventTarget;
+    expect(press(inside)).toBe(false);
+  });
+
+  it("ignores other keys and ? with Ctrl, Cmd or Alt", () => {
+    expect(press(null, { key: "/" })).toBe(false);
+    expect(press(null, { ctrlKey: true })).toBe(false);
+    expect(press(null, { metaKey: true })).toBe(false);
+    expect(press(null, { altKey: true })).toBe(false);
   });
 });
