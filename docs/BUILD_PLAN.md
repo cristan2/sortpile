@@ -25,7 +25,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
 | [U: Usability](milestones/usability.md) | ready |
 | [X: Debug tools](milestones/debug-tools.md) | done |
-| [D: Deploy and share](milestones/deploy-and-share.md) | unrefined |
+| [D: Deploy and share](milestones/deploy-and-share.md) | ready |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
 
 A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. `npm run step -- done` keeps these up to date.

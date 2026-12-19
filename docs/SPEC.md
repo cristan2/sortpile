@@ -362,6 +362,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - only the first 1 MB *(default)* of HTML is read;
    - a `User-Agent` naming sortpile, with no user data.
 6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`, `ITAD_API_KEY`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned, the Inspector's request URLs included (§16.2). A feature whose key is missing answers with a clear error, and the rest still works. Without `ITAD_API_KEY`, Humble and Fanatical pages simply have no Price (§5.3).
+7. **Private deploy**: while `SORTPILE_PASSWORD` is set, the browser asks for it (HTTP Basic authentication, any username) before anything is served, the web app and every endpoint alike. Only `GET /api/health` answers without it. One password is shared by everyone who may use the app: there are no accounts (ADR 0002). It is a secret like those above. In production mode (`NODE_ENV=production`) the server refuses to start without it; elsewhere, unset means no prompt.
 
 ## §13 Share links (milestone D)
 
