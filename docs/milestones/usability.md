@@ -12,5 +12,5 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 |---|---|---|---|---|---|
 | U1 | [Improvement - Ctrl+Enter adds a Card and opens its editor](../build-log/U1.md) | Web | Agent | B4b | Done |
 | U2 | [Card colours: muted presets and a custom colour](../build-log/U2.md) | Shared | Agent | I16 | Done |
-| U3 | [Checked Cards: struck through, muted, and out of the List total](../build-log/U3.md) | Shared | Agent | U2, V4 | Ready |
+| U3 | [Checked Cards: struck through, muted, and out of the List total](../build-log/U3.md) | Shared | Agent | U2, V4 | In progress (step/U3-checked-cards-struck-through) |
 | U4 | [Help: every shortcut and gesture, from the boards menu or `?`](../build-log/U4.md) | Web | Agent | U1, U3 | Blocked |
