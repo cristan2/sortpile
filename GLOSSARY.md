@@ -125,12 +125,20 @@ A titled column on a Board that holds Cards in an order the user arranges.
 _Avoid_: Column, lane, group
 
 **List total**:
-The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. It covers only the Cards the List shows while a search or filter hides some.
+The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. A Checked Card is counted but its Price is left out. It covers only the Cards the List shows while a search or filter hides some.
 _Avoid_: Price calculation, sum, subtotal
 
 **Card**:
-An Item placed on a List of one Board. It can carry a title override and a note that apply to that Board only.
+An Item placed on a List of one Board. It can carry a title override, a note and a Card colour, and be Checked, all of which apply to that Board only.
 _Avoid_: Note, item (when the placement is meant), ticket
+
+**Card colour**:
+The background colour the user gives a Card: one of a few muted presets, or any custom colour. Like the note, it belongs to the Card, so it applies to that Board only.
+_Avoid_: Label, highlight, tag colour (User tags have no colour)
+
+**Checked**:
+Said of a Card the user ticked, such as a gift bought or a film watched. Its text is struck through and muted, and its Price leaves the List total. It belongs to the Card, so the same Item can be Checked on one Board and not on another.
+_Avoid_: Done, completed, archived
 
 **Placed**:
 Said of an Item that has a Card on the current Board, or whose Duplicate has one. Unplaced Items are what a Pile offers by default.

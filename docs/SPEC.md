@@ -255,7 +255,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 - A Card can be **Checked**, for an Item bought, watched or played. It belongs to the Card, like its colour.
 - Hovering over a Card, or focusing it, replaces its `#N` badge with a box, ticked when the Card is Checked; clicking it checks or unchecks the Card, and so does Space on a focused Card. Otherwise every Card shows its badge, Checked or not. The badge itself is the checkbox (`role="checkbox"`, its `aria-checked` set), restyled on hover, so that the Board gets no extra element per Card (§14.1).
-- All the text of a Checked Card is struck through and muted (`--color-text-muted`), in the normal and the compact face. On a custom Card colour (§7.7) it keeps that colour's black or white and is only struck through.
+- All the text of a Checked Card is struck through and muted (`--color-text-muted`), in the normal and the compact face. On a custom Card colour (§7.7) it takes the Card's own colour moved halfway *(default)* towards that colour's black or white text: a little darker on a light colour, a little lighter on a dark one. A Checked Card should recede more than read well, so this text is exempt from the AA contrast of §14.4.
 - A Checked Card's Price leaves the List total (§7.6). Each check or uncheck is one operation (§9).
 
 ### §7.9 Help
