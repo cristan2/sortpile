@@ -27,10 +27,11 @@
   import TypeChip from "./TypeChip.svelte";
 
   /**
-   * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site and rating line, and the Price on
-   * the right. The compact face is the same markup, restyled under the Board's `.compact` class: the
-   * badge, the title on one line, and the final Price. Double-click or Enter opens the editor, Delete deletes (with
-   * Ctrl, the Item), Space checks or unchecks, and Esc clears the search. It drags within and between the Board's Lists (§8).
+   * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site
+   * and rating line, and the Price on the right. The compact face is the same markup, restyled under the
+   * Board's `.compact` class: the badge, the title on one line, and the final Price. Double-click or
+   * Enter opens the editor, Delete deletes (with Ctrl, the Item), Space checks or unchecks, and Esc
+   * clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,
@@ -370,11 +371,11 @@
 
   /*
    * A Checked Card (§7.8): all its text struck through and muted. The colour tokens are redefined on the
-   * Card, as for a custom colour below. The line is set on each run of text, so that the ✕ keeps none.
+   * Card, as for a custom colour above, except the accent, which the found highlight's outline keeps (§7.2).
+   * The line is set on each run of text, so that the ✕ keeps none.
    */
   .card.checked {
     --color-text: var(--color-text-muted);
-    --color-accent: var(--color-text-muted);
     --color-danger: var(--color-text-muted);
     --color-success: var(--color-text-muted);
     color: var(--color-text-muted);
@@ -386,6 +387,7 @@
   }
 
   .card.checked a {
+    color: var(--color-text-muted);
     text-decoration-line: underline line-through;
   }
 

@@ -91,6 +91,7 @@ test("the badge turns into a box on hover, and checking strikes the Card through
   ).toContain("line-through");
   await page.getByRole("checkbox", { name: "Compact" }).uncheck();
 
+  // The two Compact toggles, then the check.
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
@@ -103,10 +104,20 @@ test("Space checks and unchecks the focused Card, and a press on the box starts 
   page,
 }) => {
   await card(page, "Celeste").focus();
+  expect(
+    await box(page, "Celeste").evaluate(
+      (e) => getComputedStyle(e, "::after").content,
+    ),
+  ).toBe('""');
   await page.keyboard.press("Space");
   await expect(box(page, "Celeste")).toBeChecked();
   await page.keyboard.press("Space");
   await expect(box(page, "Celeste")).not.toBeChecked();
+
+  // Two quick clicks check and uncheck, and don't open the editor.
+  await box(page, "Celeste").dblclick();
+  await expect(box(page, "Celeste")).not.toBeChecked();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await card(page, "Celeste").hover();
   const from = await box(page, "Celeste").boundingBox();
@@ -147,7 +158,7 @@ test("a Backup round trip keeps Checked, and the Markdown Export strikes it thro
   await expect(box(page, "Hades")).toBeChecked();
 });
 
-test("on a custom colour, a Checked Card's text sits between the colour and its text colour", async ({
+test("on a custom colour, a Checked Card's text sits halfway between the colour and its text colour", async ({
   page,
 }) => {
   await card(page, "Hades").dblclick();
@@ -162,9 +173,30 @@ test("on a custom colour, a Checked Card's text sits between the colour and its 
   // `color-mix()` computes to `color(srgb r g b)`, its parts from 0 to 1.
   const mixed = colour.match(/[\d.]+/g)!.map(Number);
   expect(colour).toContain("color(srgb");
-  // Black text on this light colour.
-  [240, 230, 140].forEach((part, i) => {
-    expect(mixed[i]).toBeGreaterThan(0);
-    expect(mixed[i]).toBeLessThan(part / 255);
+  // Halfway to black, this light colour's text.
+  [240, 230, 140].forEach((part, i) =>
+    expect(mixed[i]).toBeCloseTo(part / 255 / 2, 2),
+  );
+});
+
+test("a Checked Card that a Placed row finds keeps the accent outline", async ({
+  page,
+}) => {
+  await card(page, "Hades").focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+  await page.locator(".items > .item").filter({ hasText: "Hades" }).click();
+  await expect(card(page, "Hades")).toHaveClass(/found/);
+  const [outline, accent] = await card(page, "Hades").evaluate((element) => {
+    const probe = document.createElement("i");
+    probe.style.color = "var(--color-accent)";
+    document.body.append(probe);
+    const colours = [
+      getComputedStyle(element).outlineColor,
+      getComputedStyle(probe).color,
+    ];
+    probe.remove();
+    return colours;
   });
+  expect(outline).toBe(accent);
 });

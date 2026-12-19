@@ -62,7 +62,7 @@
       : `Total of the ${shown.length} of ${list.cardIds.length} Cards the search shows`,
   );
   /** The List total of the Cards shown, "" for none or while the Board hides prices (§7.6). */
-  const sum = $derived(
+  const shownTotal = $derived(
     store.showPrices
       ? listTotal(
           shown,
@@ -72,11 +72,13 @@
         )
       : undefined,
   );
-  const total = $derived(sum === undefined ? "" : formatListTotal(sum.totals));
+  const total = $derived(
+    shownTotal === undefined ? "" : formatListTotal(shownTotal.totals),
+  );
   const totalTitle = $derived(
-    sum === undefined || sum.leftOut === 0
+    shownTotal === undefined || shownTotal.leftOut === 0
       ? undefined
-      : `${sum.leftOut} Checked ${sum.leftOut === 1 ? "Card" : "Cards"} not counted`,
+      : `${shownTotal.leftOut} Checked ${shownTotal.leftOut === 1 ? "Card" : "Cards"} not counted`,
   );
 
   // Development only, for the test that a drag re-renders no List (§8.8): counts each new `shown`,

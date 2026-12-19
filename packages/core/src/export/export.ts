@@ -53,7 +53,7 @@ const markdown: Format = {
   checked: (entry) =>
     entry
       .split("\n")
-      .map((line) => line.replace(/^(\s*)(.*?\S)\s*$/, "$1~~$2~~"))
+      .map((line) => line.replace(/^(\s*)(.*?\S)\s*$/s, "$1~~$2~~"))
       .join("\n"),
 };
 
