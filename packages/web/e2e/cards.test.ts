@@ -173,7 +173,7 @@ test("refuses a Target URL that isn't one", async ({ page }) => {
   await expect(titles(page)).toHaveText(["example.com/b"]);
 });
 
-test("deletes with the Delete key and with the ✕", async ({ page }) => {
+test("deletes with the Delete key and with the < control", async ({ page }) => {
   await add(page, "One\nTwo\nThree");
   await cards(page).nth(1).focus();
   await page.keyboard.press("Delete");
@@ -184,7 +184,7 @@ test("deletes with the Delete key and with the ✕", async ({ page }) => {
   await expect(titles(page)).toHaveText(["One"]);
 
   await cards(page).hover();
-  await cards(page).getByRole("button", { name: "Delete card" }).click();
+  await cards(page).getByRole("button", { name: "Move to Pile" }).click();
   await expect(cards(page)).toHaveCount(0);
   await page.keyboard.press("Control+z");
   await expect(titles(page)).toHaveText(["One"]);

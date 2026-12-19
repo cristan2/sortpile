@@ -65,6 +65,12 @@ export function deleteScope(
   return event.ctrlKey || event.metaKey ? "item" : "card";
 }
 
+/** The tooltip of a Card's `<` control (§3.3), naming Cmd on a Mac (§7.5). `platform` is the browser's. */
+export function moveToPileTooltip(platform: string): string {
+  const key = platform.startsWith("Mac") ? "⌘" : "Ctrl";
+  return `Move to Pile (${key}+click: delete the Item from every Board and Pile)`;
+}
+
 /** The `type`s of an <input> that takes typed text, which has its own undo. */
 const textInputTypes = new Set([
   "text",
