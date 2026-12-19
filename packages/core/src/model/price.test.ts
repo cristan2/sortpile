@@ -60,8 +60,9 @@ describe("shownPrice", () => {
     expect(shownPrice(both, { sources }, now)?.price).toEqual(fetched);
   });
 
-  it("shows a film's Manual price like any Item's", () => {
+  it("shows a film's Price like any Item's, fetched or Manual", () => {
     const film = item({ ...inPile("wishlist"), type: "film" });
+    expect(shownPrice(film, { sources }, now)?.price).toEqual(fetched);
     expect(
       shownPrice({ ...film, manualPrice: manual }, { sources }, now)?.price,
     ).toEqual(manual);

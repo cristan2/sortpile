@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * User flows of I13: hand-added links take their Type from the domain, films take a Price, and a bare
+ * User flows of I13 and I15: hand-added links take their Type from the domain, films take a Price, and a bare
  * Letterboxd link says why (SPEC §5.5.1, §5.7.4, §7.3), with `/api/previews` mocked to know nothing.
  */
 
