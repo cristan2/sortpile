@@ -2,6 +2,7 @@ import { createIdGenerator, type Context } from "@sortpile/core";
 import { mount } from "svelte";
 import App from "./App.svelte";
 import "./app.css";
+import { isDebugMode, loadInspector } from "./debug.ts";
 import { DATA_LOADED_MARK, markBoardRendered } from "./perfMarks.ts";
 import StartupError from "./StartupError.svelte";
 import { AppStore } from "./state/store.svelte.ts";
@@ -33,7 +34,11 @@ async function start(target: HTMLElement): Promise<void> {
     if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
     store.fillStoreCountry(navigator.languages);
-    mount(App, { target, props: { store } });
+    // Debug mode only (§16.1): a normal load neither waits for nor fetches anything of the Inspector.
+    const inspector = isDebugMode()
+      ? await loadInspector(() => store.storeCountry)
+      : undefined;
+    mount(App, { target, props: { store, inspector } });
     void store.refreshDue();
     void store.loadCatalogEntries();
     void store.loadPreviews();

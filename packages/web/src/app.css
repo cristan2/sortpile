@@ -82,6 +82,8 @@
      Board's median, a preview Card's. After that the Card keeps its last height. */
   --card-estimated-height: 60px;
   --add-box-max-height: 8rem;
+  /* A raw block of the debug Inspector (SPEC §16.3.4) scrolls past this. */
+  --raw-block-max-height: 20rem;
   --menu-min-width: 160px;
   /* The longest comfortable line of running text. */
   --text-max-width: 40rem;

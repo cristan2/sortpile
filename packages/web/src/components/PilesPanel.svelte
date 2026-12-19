@@ -9,6 +9,7 @@
     placedItemIds,
   } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
+  import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { piles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
@@ -39,42 +40,19 @@
 
   /** The open panel's width (§7.1); a collapsed panel ignores it. */
   const width = $derived(settings.pilesPanelWidth ?? PILES_WIDTH_DEFAULT);
-  /** What an arrow key moves the edge by, and Shift multiplies it by (default). */
-  const KEY_STEP = 16;
-  const KEY_STEP_LARGE = 64;
   let aside: HTMLElement | undefined = $state();
 
-  /** Drags the panel's right edge: the width follows the pointer, which a pointer capture keeps. */
+  /** Drags the panel's right edge: the left one stays where it is. */
   function startResize(event: PointerEvent): void {
-    if (event.button !== 0 || aside === undefined) return;
-    event.preventDefault();
-    const handle = event.currentTarget as HTMLElement;
-    handle.setPointerCapture(event.pointerId);
+    if (aside === undefined) return;
     const left = aside.getBoundingClientRect().left;
-    const move = (e: PointerEvent) =>
-      store.setPilesPanelWidth(e.clientX - left);
-    const stop = () => {
-      handle.removeEventListener("pointermove", move);
-      handle.removeEventListener("pointerup", stop);
-      handle.removeEventListener("pointercancel", stop);
-    };
-    handle.addEventListener("pointermove", move);
-    handle.addEventListener("pointerup", stop);
-    handle.addEventListener("pointercancel", stop);
+    dragEdge(event, (x) => store.setPilesPanelWidth(x - left));
   }
 
   function resizeByKey(event: KeyboardEvent): void {
-    const step = event.shiftKey ? KEY_STEP_LARGE : KEY_STEP;
-    const to: Record<string, number | undefined> = {
-      ArrowLeft: width - step,
-      ArrowRight: width + step,
-      Home: PILES_WIDTH_MIN,
-      End: PILES_WIDTH_MAX,
-    };
-    const next = to[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    store.setPilesPanelWidth(next);
+    const limits = { min: PILES_WIDTH_MIN, max: PILES_WIDTH_MAX };
+    const next = keyedWidth(event, width, limits, "ArrowRight");
+    if (next !== undefined) store.setPilesPanelWidth(next);
   }
 
   const hasSources = $derived(all.length > 1);
