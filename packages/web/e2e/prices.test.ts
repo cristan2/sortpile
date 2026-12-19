@@ -292,6 +292,109 @@ test("the Store country can be chosen, and sets the Manual price's currency", as
   ).toHaveValue("GBP");
 });
 
+/** The settings' "Preferred currencies" row, in the open Boards menu. */
+async function openPreferred(page: Page) {
+  await page.getByRole("button", { name: "Boards" }).click();
+  return page.getByRole("combobox", { name: "Add a preferred currency" });
+}
+
+test("the Manual price's currency picker offers every currency, RON too, with a hint to set preferred ones", async ({
+  page,
+}) => {
+  await addCard(page, PLAIN);
+  await card(page, "No price").locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  const currency = dialog.getByRole("combobox", { name: "Currency" });
+  await expect(currency.locator("option[value=RON]")).toHaveCount(1);
+  await expect(currency.locator("option[value=JPY]")).toHaveCount(1);
+  await expect(
+    dialog.getByTitle(
+      "Set your preferred currencies in Settings to shorten this list.",
+    ),
+  ).toBeVisible();
+  await expect(currency.getByText("Show more currencies…")).toHaveCount(0);
+});
+
+test("Preferred currencies shorten the picker, and Show more currencies reveals the rest, preferred first", async ({
+  page,
+}) => {
+  const add = await openPreferred(page);
+  await add.selectOption("RON");
+  await add.selectOption("GBP");
+  await page.keyboard.press("Escape");
+
+  await addCard(page, PLAIN);
+  await card(page, "No price").locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  const currency = dialog.getByRole("combobox", { name: "Currency" });
+  // The Store country's currency isn't preferred, but is the price's own, so it stays.
+  await expect(currency.locator("option")).toHaveText([
+    "RON",
+    "GBP",
+    "USD",
+    "Show more currencies…",
+  ]);
+  await expect(dialog.getByTitle(/Set your preferred/)).toHaveCount(0);
+
+  await currency.selectOption({ label: "Show more currencies…" });
+  await expect(currency).toHaveValue("USD");
+  await expect(currency.locator("optgroup")).toHaveAttribute(
+    "label",
+    "★ Preferred",
+  );
+  await expect(currency.locator("optgroup option")).toHaveText(["RON", "GBP"]);
+  await expect(currency.locator("option[value=JPY]")).toHaveCount(1);
+  await expect(currency.getByText("Show more currencies…")).toHaveCount(0);
+});
+
+test("saving a Manual price makes its currency preferred, and undo keeps it", async ({
+  page,
+}) => {
+  await addCard(page, PLAIN);
+  await typePrice(page, "No price", "12", "RON");
+  await page.keyboard.press("Control+z");
+  await expect(card(page, "No price").locator(".price")).toHaveCount(0);
+
+  await card(page, "No price").locator(".details").dblclick();
+  const currency = page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Currency" });
+  await expect(currency.locator("option")).toHaveText([
+    "RON",
+    "USD",
+    "Show more currencies…",
+  ]);
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+
+  // It survives a reload.
+  await page.reload();
+  await page.getByRole("button", { name: "Boards" }).click();
+  await expect(page.getByRole("button", { name: "Remove RON" })).toBeVisible();
+});
+
+test("Preferred currencies can be removed in the settings, and Cancel adds none", async ({
+  page,
+}) => {
+  const add = await openPreferred(page);
+  await add.selectOption("RON");
+  await expect(add.locator("option[value=RON]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove RON" }).click();
+  await expect(page.getByRole("button", { name: "Remove RON" })).toHaveCount(0);
+  await expect(add.locator("option[value=RON]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+
+  await addCard(page, PLAIN);
+  await card(page, "No price").locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Price" }).fill("5");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Boards" }).click();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+});
+
 test("a Price kept after a failed fetch for a new Store country shows muted, with its country", async ({
   page,
 }) => {

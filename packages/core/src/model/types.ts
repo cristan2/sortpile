@@ -300,6 +300,11 @@ export interface Settings {
    * browser's locale, which core can't read.
    */
   readonly storeCountry?: string;
+  /**
+   * The Preferred currencies (�5.7.4): codes of `CURRENCIES`, without repeats, that shorten the Manual
+   * price's currency picker. Missing or empty: none.
+   */
+  readonly preferredCurrencies?: readonly string[];
   /** The owner's own JSON-LD type → Type pairs (§5.5.1), added to core's table. Empty by default. */
   readonly typeMappings: Readonly<Record<string, ItemType>>;
 }

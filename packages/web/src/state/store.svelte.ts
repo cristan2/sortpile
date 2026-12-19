@@ -285,6 +285,14 @@ export class AppStore {
     this.#session.setStoreCountry(code);
   }
 
+  setPreferredCurrencies(currencies: readonly string[]): void {
+    this.#session.setPreferredCurrencies(currencies);
+  }
+
+  addPreferredCurrency(currency: string): void {
+    this.#session.addPreferredCurrency(currency);
+  }
+
   /** Fills a missing Store country from the browser's locales (§5.7.3). */
   fillStoreCountry(locales: readonly string[]): void {
     this.#session.fillStoreCountry(locales);

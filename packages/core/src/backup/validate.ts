@@ -29,6 +29,7 @@ import {
 } from "../model/types.ts";
 import { GOG_PRODUCT_ID } from "../api/catalog.ts";
 import { isCountryCode } from "../model/countries.ts";
+import { isKnownCurrency } from "../model/currencies.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
 import { damaged } from "./errors.ts";
@@ -298,6 +299,13 @@ const state = object<State>({
         pileSort(sort, `${path}.${id}`);
     },
     storeCountry: optional(is(isCountryCode)),
+    preferredCurrencies: optional((value, path) => {
+      if (!Array.isArray(value) || new Set(value).size !== value.length)
+        fail(path);
+      value.forEach((code, index) =>
+        is(isKnownCurrency)(code, `${path}[${index}]`),
+      );
+    }),
     typeMappings: (value, path) => {
       if (!isObject(value)) fail(path);
       const itemType = oneOf(...itemTypes);

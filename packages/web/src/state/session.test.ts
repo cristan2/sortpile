@@ -231,6 +231,28 @@ describe("the Store country", () => {
   });
 });
 
+describe("the Preferred currencies", () => {
+  it("are stored, without repeats or unknown codes, and not undone", async () => {
+    const { session, reload } = await setup();
+    session.setPreferredCurrencies(["RON", "EUR", "RON", "XXX"]);
+    expect(session.canUndo).toBe(false);
+    expect((await reload()).settings.preferredCurrencies).toEqual([
+      "RON",
+      "EUR",
+    ]);
+  });
+
+  it("take an added currency once, and start the list when missing", async () => {
+    const { session } = await setup();
+    session.addPreferredCurrency("RON");
+    session.addPreferredCurrency("RON");
+    session.addPreferredCurrency("nope");
+    session.addPreferredCurrency("USD");
+    expect(session.state.settings.preferredCurrencies).toEqual(["RON", "USD"]);
+    expect(session.canUndo).toBe(false);
+  });
+});
+
 describe("Session refresh", () => {
   async function withSource() {
     const env = await setup();

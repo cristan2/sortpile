@@ -1,6 +1,7 @@
 import {
   changesOf,
   FALLBACK_STORE_COUNTRY_CODE,
+  isKnownCurrency,
   History,
   metadataUrl,
   NO_OPEN_PILE_ID,
@@ -361,6 +362,20 @@ export class Session {
   /** Sets the Store country (ยง5.7.3), a code of core's table. A setting, so not undone. */
   setStoreCountry(storeCountry: string): void {
     this.#setSettings({ storeCountry: storeCountryOf(storeCountry).code });
+  }
+
+  /** Replaces the Preferred currencies (ง5.7.4), without repeats. A setting, so not undone. */
+  setPreferredCurrencies(currencies: readonly string[]): void {
+    this.#setSettings({
+      preferredCurrencies: [...new Set(currencies)].filter(isKnownCurrency),
+    });
+  }
+
+  /** Adds a currency to the Preferred currencies if it isn't there (ง5.7.4). Not undone. */
+  addPreferredCurrency(currency: string): void {
+    const current = this.#history.state.settings.preferredCurrencies ?? [];
+    if (current.includes(currency) || !isKnownCurrency(currency)) return;
+    this.setPreferredCurrencies([...current, currency]);
   }
 
   /**

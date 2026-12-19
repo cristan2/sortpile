@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    CURRENCIES,
     STORE_COUNTRIES,
     storeCountryOf,
     type Board,
@@ -26,6 +27,7 @@
   const drag = getDrag();
 
   const settings = $derived(store.state.settings);
+  const preferredCurrencies = $derived(settings.preferredCurrencies ?? []);
   const boards = $derived(
     settings.boardOrder.flatMap((id) => store.state.boards[id] ?? []),
   );
@@ -186,6 +188,39 @@
         {/each}
       </select>
     </label>
+    <div class="row preferred">
+      <span id="preferred-currencies-label">Preferred currencies</span>
+      <ul aria-labelledby="preferred-currencies-label">
+        {#each preferredCurrencies as currency (currency)}
+          <li>
+            {currency}
+            <button
+              type="button"
+              aria-label="Remove {currency}"
+              onclick={() =>
+                store.setPreferredCurrencies(
+                  preferredCurrencies.filter((other) => other !== currency),
+                )}
+            >
+              ✕
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <select
+        aria-label="Add a preferred currency"
+        value=""
+        onchange={(event) => {
+          store.addPreferredCurrency(event.currentTarget.value);
+          event.currentTarget.value = "";
+        }}
+      >
+        <option value="">Add…</option>
+        {#each CURRENCIES.filter((c) => !preferredCurrencies.includes(c)) as currency (currency)}
+          <option value={currency}>{currency}</option>
+        {/each}
+      </select>
+    </div>
     <DataCommands
       close={() => {
         close();
@@ -234,6 +269,25 @@
     flex-basis: 100%;
     padding-inline: var(--space-3);
     overflow-wrap: anywhere;
+  }
+
+  .preferred {
+    gap: var(--space-3);
+    padding-inline: var(--space-3);
+  }
+
+  .preferred ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .preferred li {
+    flex: none;
+    min-height: 0;
   }
 
   label.row {
