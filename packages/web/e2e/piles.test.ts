@@ -415,3 +415,12 @@ test("the panel's edge resizes it by mouse and keyboard, within limits, and a re
   await handle.dblclick();
   expect(await width()).toBe(320);
 });
+
+test("Ctrl+Enter in My pile's add box adds the Item and opens no editor", async ({
+  page,
+}) => {
+  await addBox(page).fill("Charlie");
+  await addBox(page).press("Control+Enter");
+  await expect(row(page, "Charlie")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Edit card" })).toBeHidden();
+});

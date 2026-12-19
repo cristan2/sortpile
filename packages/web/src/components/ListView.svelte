@@ -108,7 +108,7 @@
     question === null ? "" : alreadyPlacedText(store.state, question),
   );
 
-  async function add(text: string): Promise<boolean> {
+  async function add(text: string, edit: boolean): Promise<boolean> {
     const added = store.do({
       kind: "addItemsFromLines",
       text,
@@ -116,6 +116,14 @@
     });
     if (added === undefined) return false;
     question = alreadyPlaced(added.state, list.id, added.createdIds) ?? null;
+    // `createdIds` hold the add's Items, then its Cards: only an add of one line that made one Card has
+    // a Card to edit (§7.4). A line already on the Board has no Card and gets the question instead.
+    if (edit && question === null) {
+      const cards = added.createdIds.filter((id) => added.state.cards[id]);
+      const items = added.createdIds.filter((id) => added.state.items[id]);
+      if (cards.length === 1 && items.length === 1)
+        editingId = cards[0] ?? null;
+    }
     await tick();
     cardList?.scrollTo({ top: cardList.scrollHeight });
     return true;
