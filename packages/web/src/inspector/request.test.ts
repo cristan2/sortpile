@@ -44,9 +44,9 @@ describe("requestInspection", () => {
     });
   });
 
-  it("shows a refusal's own message, such as a 501's", async () => {
-    expect(await ask(answering('{"error":"Not built yet"}', 501))).toEqual({
-      problem: "Not built yet",
+  it("shows a refusal's own message, such as a 400's", async () => {
+    expect(await ask(answering('{"error":"No such kind"}', 400))).toEqual({
+      problem: "No such kind",
     });
     expect(await ask(answering("<html>", 502))).toEqual({
       problem: "The server answered HTTP 502.",

@@ -9,6 +9,8 @@ import {
   type GogWishlistResponse,
 } from "@sortpile/core";
 import { USER_AGENT } from "../net/safe-fetch.ts";
+import { currentRecorder } from "../inspect/recorder.ts";
+import { recordingSourceFetch } from "../inspect/source-fetch.ts";
 import { SourceError, STATUS } from "./errors.ts";
 
 /** How long one GOG page may take to answer *(default)*. */
@@ -27,6 +29,9 @@ export const MAX_GOG_PAGE_BYTES = 2 * 1024 * 1024;
 export const MAX_GOG_PAGES = 100;
 
 const GOG_ORIGIN = "https://www.gog.com";
+
+/** The status of a page that was read. */
+const HTTP_OK = 200;
 
 /** The statuses a profile its owner keeps private might answer with (G1 could try none). */
 const REFUSED: ReadonlySet<number> = new Set([401, 403]);
@@ -70,7 +75,7 @@ export function requireUser(text: string): string {
 }
 
 export function createGogSources(options: GogSourcesOptions = {}): GogSources {
-  const fetchFn = options.fetch ?? fetch;
+  const fetchFn = recordingSourceFetch(options.fetch ?? fetch);
 
   /** A GET to GOG, its body read as text. A 404 is the profile's: `missing` says so. */
   async function get(url: string, missing: string): Promise<string> {
@@ -151,11 +156,12 @@ export function createGogSources(options: GogSourcesOptions = {}): GogSources {
     async wishlist(text) {
       const user = requireUser(text);
       const missing = `GOG has no public wishlist for "${user}". Check the name, and that the wishlist is public in GOG's privacy settings.`;
-      const html = await get(
-        `${GOG_ORIGIN}/u/${encodeURIComponent(user)}/wishlist`,
-        missing,
-      );
+      const pageUrl = `${GOG_ORIGIN}/u/${encodeURIComponent(user)}/wishlist`;
+      const html = await get(pageUrl, missing);
       const data = gogDataOf(html);
+      // For an inspection, the page's one JSON assignment is its raw answer (§16.2.3): the body isn't kept.
+      if (data !== undefined)
+        currentRecorder()?.json(pageUrl, HTTP_OK, JSON.stringify(data));
       const first = data === undefined ? undefined : wishlistPage(data);
       const userId = data === undefined ? undefined : wishlistUserId(data);
       if (first === undefined || userId === undefined) throw unexpected();

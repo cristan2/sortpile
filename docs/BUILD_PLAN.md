@@ -24,7 +24,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
 | [U: Usability](milestones/usability.md) | ready |
-| [X: Debug tools](milestones/debug-tools.md) | ready |
+| [X: Debug tools](milestones/debug-tools.md) | done |
 | [D: Deploy and share](milestones/deploy-and-share.md) | unrefined |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
 

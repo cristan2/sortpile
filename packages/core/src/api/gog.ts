@@ -53,3 +53,14 @@ export function gogUserOf(text: string): string | undefined {
   }
   return GOG_USERNAME.test(name) ? name : undefined;
 }
+
+/**
+ * The store paths more than one game of a delivery shares: a pack's page (measurements/G1.md §1), whose
+ * games each get their own Target URL, `gogPackGameUrl`.
+ */
+export function gogPackSlugs(games: readonly GogGame[]): ReadonlySet<string> {
+  const seen = new Set<string>();
+  const shared = new Set<string>();
+  for (const { slug } of games) (seen.has(slug) ? shared : seen).add(slug);
+  return shared;
+}

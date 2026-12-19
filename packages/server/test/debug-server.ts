@@ -1,6 +1,8 @@
 // Test-only: the sortpile server in debug mode, for the web app's e2e tests of the Inspector. It inspects
-// pages of a local fixture server, so nothing reaches the network. Run it with the token to accept in
+// pages of a local fixture server and Sources that replay recorded answers, so nothing reaches the
+// network. Run it with the token to accept in
 // `SORTPILE_DEBUG_TOKEN`; once both servers listen it prints `READY <app port> <page origin>`.
+import { readFileSync } from "node:fs";
 import { serve } from "@hono/node-server";
 import type { FetchedPreview } from "@sortpile/core";
 import { createApp } from "../src/app.ts";
@@ -34,6 +36,28 @@ const pages = await startTestServer((_request, response) => {
   response.end(PAGE);
 });
 
+/** The recorded answer of each Source request, by a part of its URL; the first that matches. */
+const SOURCE_ANSWERS: readonly [part: string, file: string, type: string][] = [
+  ["GetPlayerSummaries", "steam/get-player-summaries.json", "application/json"],
+  ["GetWishlist", "steam/get-wishlist.json", "application/json"],
+  ["GetOwnedGames", "steam/get-owned-games.json", "application/json"],
+  ["/games/stats", "gog/library-page-last.json", "application/json"],
+  ["public_wishlist", "gog/wishlist-search-page-2.json", "application/json"],
+  ["/wishlist", "gog/wishlist-page.html", "text/html"],
+  ["/rss/", "letterboxd/rss-filmfan_demo.xml", "application/rss+xml"],
+];
+
+/** A Source's `fetch`: a recorded answer, or 404. */
+const replaySource: typeof fetch = async (input) => {
+  const answer = SOURCE_ANSWERS.find(([part]) => String(input).includes(part));
+  if (answer === undefined) return new Response("", { status: 404 });
+  const [, file, type] = answer;
+  return new Response(
+    readFileSync(new URL(`./fixtures/${file}`, import.meta.url)),
+    { headers: { "content-type": type } },
+  );
+};
+
 const token = process.env[DEBUG_TOKEN_NAME];
 const cache = new MetadataCache<FetchedPreview>({
   path: ":memory:",
@@ -44,10 +68,13 @@ const app = createApp(
     cache,
     queues: new ProviderQueues(),
     providers: [createGenericProvider({ fetch: testFetchOptions(pages) })],
-    // Never asked: the fixture page is a generic product, with no Source and no Catalog.
-    steam: createSteamSources(),
-    letterboxd: createLetterboxdSources(),
-    gog: createGogSources(),
+    steam: createSteamSources({
+      fetch: replaySource,
+      env: { STEAM_API_KEY: "test-steam-api-key-value" },
+    }),
+    letterboxd: createLetterboxdSources({ fetch: replaySource }),
+    gog: createGogSources({ fetch: replaySource }),
+    // Never asked: the fixture page is a generic product, with no Catalog.
     matchCache: new MetadataCache<CachedMatch>({ path: ":memory:" }),
     tmdb: createTmdbClient(),
     igdb: createIgdbClient(),

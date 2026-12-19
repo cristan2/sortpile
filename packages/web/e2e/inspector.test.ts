@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 /**
- * User flows of X3: the debug-only Inspector (SPEC §16). Item links are inspected by a real server in
- * debug mode over a fixture page (`server/test/debug-server.ts`); Source answers are stubbed. The page
- * is opened with `?debug`, so the panel asks for the token as on a deployed server.
+ * User flows of X3: the debug-only Inspector (SPEC §16). Links are inspected by a real server in debug
+ * mode over a fixture page and recorded Source answers (`server/test/debug-server.ts`). The page is
+ * opened with `?debug`, so the panel asks for the token as on a deployed server.
  */
 
 const TOKEN = randomUUID();
@@ -63,6 +63,15 @@ const linkBox = (page: Page) =>
   panel(page).getByRole("textbox", { name: "Link" });
 const separator = (page: Page) =>
   page.getByRole("separator", { name: "Resize Inspector" });
+
+/** An inspection made up around its result, for what the debug server has no fixture for. */
+const stubbed = (result: unknown) => ({
+  summary: { challenge: { challenged: false, marks: [] }, timeMs: 1 },
+  result,
+  metadata: [],
+  routing: {},
+  requests: [],
+});
 
 /** The URLs the page asks for from the Inspector's folder: its chunk, in the dev server's form. */
 function inspectorRequests(page: Page): string[] {
@@ -215,13 +224,8 @@ test("a new inspection replaces a running one, whose late answer is dropped", as
   await page.route(INSPECT, async (route) => {
     const { url } = route.request().postDataJSON() as { url: string };
     if (url.endsWith("/slow")) await held;
-    const inspection = {
-      summary: { challenge: { challenged: false, marks: [] }, timeMs: 1 },
-      result: { target: "item", preview: { title: `Answer for ${url}` } },
-      metadata: [],
-      routing: { url },
-      requests: [],
-    };
+    const preview = { title: `Answer for ${url}` };
+    const inspection = stubbed({ target: "item", preview });
     // The page has dropped the slow request, so answering it may fail.
     await route.fulfill({ json: inspection }).catch(() => undefined);
     if (url.endsWith("/slow")) lateDone();
@@ -312,50 +316,26 @@ test("the Item editor opens the Inspector filled in, and keeps unsaved changes",
   await expect(panel(page)).toContainText("Fixture Lamp");
 });
 
-test("a Source Pile's Inspect Source inspects its profile, and a 501 reads as a message", async ({
+test("a Source Pile's Inspect Source inspects its profile, and a row its Item link", async ({
   page,
 }) => {
   const STEAM_ID = "76500000000000001";
-  const json = (route: Route, body: unknown, status = 200) =>
-    route.fulfill({ status, json: body });
+  const ITEM = "https://store.steampowered.com/app/620/";
+  const json = (route: Route, body: unknown) => route.fulfill({ json: body });
   await page.route("**/api/steam/resolve?*", (route) =>
     json(route, { steamId: STEAM_ID, personaName: "Example Player" }),
   );
   await page.route("**/api/steam/wishlist?*", (route) =>
     json(route, { items: [{ appid: 620, priority: 0 }] }),
   );
-  const bodies: unknown[] = [];
-  let ready = false;
+  const bodies: { url: string; kind?: string }[] = [];
   await page.route(INSPECT, (route) => {
-    bodies.push(route.request().postDataJSON());
-    if (!ready)
-      return json(
-        route,
-        { error: "Inspecting a Source link isn't built yet" },
-        501,
-      );
-    return json(route, {
-      summary: { challenge: { challenged: false, marks: [] }, timeMs: 1500 },
-      result: {
-        target: "source",
-        kinds: [
-          {
-            kind: "steam-wishlist",
-            delivered: 1,
-            rows: [
-              {
-                itemUrl: "https://store.steampowered.com/app/620/",
-                row: { appid: 620 },
-              },
-              { itemUrl: "javascript:alert(1)", row: { appid: 1 } },
-            ],
-          },
-        ],
-      },
-      metadata: [],
-      routing: { url: "https://steamcommunity.com/profiles/x" },
-      requests: [],
-    });
+    const body = route.request().postDataJSON() as (typeof bodies)[number];
+    bodies.push(body);
+    // The profile goes to the debug server; the store page is nobody's fixture.
+    return body.url === ITEM
+      ? json(route, stubbed({ target: "item", preview: { title: "A game" } }))
+      : route.fallback();
   });
 
   await openDebugApp(page);
@@ -367,41 +347,78 @@ test("a Source Pile's Inspect Source inspects its profile, and a 501 reads as a 
   await dialog.getByRole("button", { name: "Add source" }).click();
   await expect(dialog).toHaveCount(0);
 
-  const inspectSource = async () => {
-    await page
-      .getByRole("button", { name: /^Pile menu: Steam wishlist/ })
-      .click();
-    await page.getByRole("button", { name: "Inspect Source" }).click();
-  };
-  await inspectSource();
+  await page
+    .getByRole("button", { name: /^Pile menu: Steam wishlist/ })
+    .click();
+  await page.getByRole("button", { name: "Inspect Source" }).click();
   const profile = `https://steamcommunity.com/profiles/${STEAM_ID}`;
   await expect(linkBox(page)).toHaveValue(profile);
   await expect(
     panel(page).getByRole("combobox", { name: "Source kind" }),
   ).toHaveValue("steam-wishlist");
-  await expect(panel(page).getByRole("alert")).toHaveText(
-    "Inspecting a Source link isn't built yet",
-  );
+  await expect(panel(page)).toContainText("steam-wishlist · HTTP 200");
+  await expect(panel(page)).toContainText("5 delivered");
   expect(bodies[0]).toMatchObject({ url: profile, kind: "steam-wishlist" });
 
-  ready = true;
   await panel(page)
-    .getByRole("button", { name: "Inspect", exact: true })
+    .getByRole("button", { name: `Inspect ${ITEM}` })
     .click();
-  await expect(panel(page)).toContainText("steam-wishlist · no requests");
-  await expect(panel(page)).toContainText("1 delivered");
-  // A row's unsafe URL is neither a link nor inspectable as a row's Item link.
+  await expect(linkBox(page)).toHaveValue(ITEM);
+  await expect(panel(page)).toContainText("A game");
+  expect(bodies.at(-1)).not.toHaveProperty("kind");
+});
+
+test("a profile link shows every Source kind it supports, whatever its answers hold", async ({
+  page,
+}) => {
+  await openDebugApp(page);
+  await toggle(page).click();
+  await useToken(page, TOKEN);
+  const inspectLink = async (link: string) => {
+    await linkBox(page).fill(link);
+    await linkBox(page).press("Enter");
+  };
+
+  await inspectLink("gog.com/u/gog-test-user");
+  await expect(panel(page)).toContainText(
+    "gog-library, gog-wishlist · HTTP 200",
+  );
+  await expect(panel(page)).toContainText("2 delivered");
+  await expect(panel(page)).toContainText("6 delivered");
+
+  // The feed is XML in a block of JSON's kind: shown as it came.
+  await inspectLink("https://letterboxd.com/filmfan_demo/");
+  await expect(panel(page)).toContainText("letterboxd-diary · HTTP 200");
+  await expect(panel(page)).toContainText("8 delivered");
+  await expect(
+    panel(page).locator("pre").filter({ hasText: "<?xml" }),
+  ).toBeVisible();
+
+  await inspectLink("https://letterboxd.com/filmfan_demo/list/favourites/");
+  await expect(panel(page)).toContainText("letterboxd-zip · no requests");
+  await expect(panel(page)).toContainText("read from the member's export");
+});
+
+test("a row's unsafe URL is neither a link nor inspectable", async ({
+  page,
+}) => {
+  const row = { itemUrl: "javascript:alert(1)", row: { appid: 1 } };
+  await page.route(INSPECT, (route) =>
+    route.fulfill({
+      json: stubbed({
+        target: "source",
+        kinds: [{ kind: "steam-wishlist", delivered: 1, rows: [row] }],
+      }),
+    }),
+  );
+  await openDebugApp(page);
+  await toggle(page).click();
+  await useToken(page, TOKEN);
+  await linkBox(page).fill("https://steamcommunity.com/id/example");
+  await linkBox(page).press("Enter");
+  await expect(panel(page)).toContainText("javascript:alert(1)");
   await expect(panel(page).locator('a[href^="javascript:"]')).toHaveCount(0);
   await expect(
     panel(page).getByRole("button", { name: "Inspect javascript:alert(1)" }),
   ).toHaveCount(0);
-  await panel(page)
-    .getByRole("button", {
-      name: "Inspect https://store.steampowered.com/app/620/",
-    })
-    .click();
-  await expect(linkBox(page)).toHaveValue(
-    "https://store.steampowered.com/app/620/",
-  );
-  expect(bodies.at(-1)).not.toHaveProperty("kind");
 });

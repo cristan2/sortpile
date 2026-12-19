@@ -6,6 +6,7 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   neededCatalogQuery,
   normalizeUrl,
+  profileUrlOf,
   sourceKinds,
   sourceKindsOfLink,
   typeOfPage,
@@ -17,6 +18,7 @@ import {
   type CatalogQuery,
   type InspectRequest,
   type Inspection,
+  type InspectionRouting,
   type ItemType,
   type PreviewResult,
   type SourceKind,
@@ -31,17 +33,16 @@ import {
 } from "../previews.ts";
 import { challengeVerdict } from "./challenge.ts";
 import { Recorder, withRecorder } from "./recorder.ts";
+import { inspectSource, type SourceServices } from "./sources.ts";
 
-export type InspectServices = PreviewServices & CatalogServices;
-
-/** The answer for a Source link until X2 inspects them. */
-export const SOURCE_LINKS_LATER =
-  "Inspecting a Source link isn't built yet: only Item links are inspected";
+export type InspectServices = PreviewServices &
+  CatalogServices &
+  SourceServices;
 
 /** A request the endpoint refuses, with its status. */
 export interface InspectRefusal {
   readonly error: string;
-  readonly status: 400 | 501;
+  readonly status: 400;
 }
 
 /** The request body, or why it is refused. */
@@ -90,9 +91,8 @@ function secretsOf(env: Env): string[] {
 }
 
 /**
- * Inspects one link: the Item's preview through the providers, their queues and fetch safety, the cache
- * bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
- * A Source link is refused until X2.
+ * Inspects one link. A profile link runs its Source kinds (`inspectSource`); any other, the Item's
+ * preview through the providers, their queues and fetch safety, the cache bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
  */
 export async function inspect(
   request: InspectRequest,
@@ -100,11 +100,21 @@ export async function inspect(
   env: Env = process.env,
 ): Promise<Inspection | InspectRefusal> {
   const { url, country } = request;
-  if (request.kind !== undefined || sourceKindsOfLink(url).length > 0) {
-    return { error: SOURCE_LINKS_LATER, status: 501 };
+  const kinds = sourceKindsOfLink(url);
+  if (request.kind !== undefined && !kinds.includes(request.kind)) {
+    return { error: "The link has no Source of that kind", status: 400 };
+  }
+  const recorder = new Recorder(secretsOf(env));
+  if (kinds.length > 0) {
+    const key = normalizeUrl(profileUrlOf(url)?.href ?? url);
+    const routing: InspectionRouting = {
+      url,
+      ...keyRouting(key),
+      sourceKinds: kinds,
+    };
+    return inspectSource(routing, request.kind, services, recorder);
   }
   const started = performance.now();
-  const recorder = new Recorder(secretsOf(env));
   const key = normalizeUrl(url);
   const provider =
     key === undefined
@@ -157,10 +167,6 @@ export async function inspect(
 
   const { requests, metadata } = recorder;
   const itemCatalog = catalogOfType(type);
-  const normalizedUrl =
-    key === undefined
-      ? undefined
-      : (urlOfGenericKey(key) ?? urlOfGogSlugKey(key));
   const inspection: Inspection = {
     summary: {
       ...(provider !== undefined && { provider: provider.name }),
@@ -178,8 +184,7 @@ export async function inspect(
     metadata,
     routing: {
       url,
-      ...(normalizedUrl !== undefined && { normalizedUrl }),
-      ...(key !== undefined && { key }),
+      ...keyRouting(key),
       ...(cacheKey !== undefined && { cacheKey }),
       ...(provider !== undefined && { provider: provider.name }),
       ...(provider?.countryFor !== undefined && {
@@ -191,6 +196,15 @@ export async function inspect(
     requests,
   };
   return recorder.redacted(inspection);
+}
+
+/** A link's key and the page it stands for, as its routing shows them (§16.2.3). */
+function keyRouting(
+  key: string | undefined,
+): Pick<InspectionRouting, "key" | "normalizedUrl"> {
+  if (key === undefined) return {};
+  const normalizedUrl = urlOfGenericKey(key) ?? urlOfGogSlugKey(key);
+  return { ...(normalizedUrl !== undefined && { normalizedUrl }), key };
 }
 
 /**

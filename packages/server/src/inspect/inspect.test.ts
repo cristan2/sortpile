@@ -20,7 +20,7 @@ import {
   testFetchOptions,
   type TestServer,
 } from "../../test/test-server.ts";
-import { createApp } from "../app.ts";
+import { createApp, type AppServices } from "../app.ts";
 import { MetadataCache, previewFreshMs } from "../cache.ts";
 import type { CachedMatch } from "../catalog.ts";
 import { lookUpPreviews } from "../previews.ts";
@@ -51,7 +51,6 @@ import {
   inspect,
   isInspectRefusal,
   parseInspectRequest,
-  SOURCE_LINKS_LATER,
   type InspectServices,
 } from "./inspect.ts";
 
@@ -101,6 +100,8 @@ function memoryCache<P>(): MetadataCache<P> {
   closers.push(() => cache.close());
   return cache;
 }
+
+const offline: typeof fetch = () => Promise.reject(new Error("offline"));
 
 /** Steam's recorded GetItems and GetTagList answers. */
 const steamFetch: typeof fetch = async (input) => {
@@ -229,6 +230,9 @@ function setup(server?: TestServer, generic?: Provider): Setup {
     matchCache: memoryCache<CachedMatch>(),
     tmdb: createTmdbClient({ env: ENV, fetch: tmdbFetch }),
     igdb: igdbClient,
+    steam: createSteamSources({ fetch: offline, env: {} }),
+    letterboxd: createLetterboxdSources({ fetch: offline }),
+    gog: createGogSources({ fetch: offline }),
   };
   return { services, cache, igdb };
 }
@@ -606,24 +610,27 @@ describe("inspect: links it doesn't fetch", () => {
     expect(inspection.requests).toEqual([]);
     expect(inspection.routing).toEqual({ url: "not a link" });
   });
-
-  it.each([
-    "https://steamcommunity.com/id/someone",
-    "https://www.gog.com/u/someone",
-    "https://letterboxd.com/someone/",
-  ])("refuses a Source link until X2: %s", async (url) => {
-    const { services } = setup();
-    expect(await inspect({ url }, services, ENV)).toEqual({
-      error: SOURCE_LINKS_LATER,
-      status: 501,
-    });
-  });
 });
 
 describe("sourceKindsOfLink", () => {
   it.each([
     ["https://letterboxd.com/someone/", ["letterboxd-diary"]],
     ["https://letterboxd.com/someone/films/diary/", ["letterboxd-diary"]],
+    ["https://letterboxd.com/someone/watchlist/", ["letterboxd-zip"]],
+    ["https://letterboxd.com/someone/list/best/", ["letterboxd-zip"]],
+    [
+      "https://store.steampowered.com/wishlist/profiles/76500000000000001",
+      ["steam-wishlist", "steam-library"],
+    ],
+    ["gog.com/u/someone", ["gog-library", "gog-wishlist"]],
+    ["steamcommunity.com/id/someone", ["steam-wishlist", "steam-library"]],
+    [
+      "https://steamcommunity.com/ID/Someone",
+      ["steam-wishlist", "steam-library"],
+    ],
+    ["mailto:gog.com/u/someone", []],
+    ["not a link", []],
+    ["https://store.steampowered.com/app/620/", []],
     ["https://letterboxd.com/someone/film/the-matrix/", []],
     ["https://letterboxd.com/film/the-matrix/", []],
     ["https://letterboxd.com/director/someone/", []],
@@ -667,22 +674,10 @@ describe("POST /api/inspect", () => {
       fetchMany: async (keys) =>
         new Map(keys.map((k) => [k, { title: k, site: "s", fetchedAt: 1 }])),
     });
-    return createApp(
-      {
-        ...services,
-        steam: createSteamSources({
-          fetch: () => Promise.reject(new Error("offline")),
-          env: {},
-        }),
-        letterboxd: createLetterboxdSources({
-          fetch: () => Promise.reject(new Error("offline")),
-        }),
-        gog: createGogSources({
-          fetch: () => Promise.reject(new Error("offline")),
-        }),
-      },
-      { ...(debugToken !== undefined && { debugToken }), env: ENV },
-    );
+    return createApp(services as AppServices, {
+      ...(debugToken !== undefined && { debugToken }),
+      env: ENV,
+    });
   }
 
   function post(
@@ -736,7 +731,7 @@ describe("POST /api/inspect", () => {
     expect(inspection.routing.key).toBe("url:example.com/a");
   });
 
-  it("refuses a bad body with 400 and a Source link with 501", async () => {
+  it("refuses a bad body with 400, and answers a Source link with its kinds", async () => {
     const target = app(ENV.SORTPILE_DEBUG_TOKEN);
     expect((await post(target, {}, ENV.SORTPILE_DEBUG_TOKEN)).status).toBe(400);
     const res = await post(
@@ -744,7 +739,9 @@ describe("POST /api/inspect", () => {
       { url: "https://steamcommunity.com/id/someone" },
       ENV.SORTPILE_DEBUG_TOKEN,
     );
-    expect(res.status).toBe(501);
-    expect(await res.json()).toEqual({ error: SOURCE_LINKS_LATER });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      result: { target: "source", kinds: [{}, {}] },
+    });
   });
 });

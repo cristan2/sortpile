@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { hasKey, requireKey, type Env } from "../env.ts";
 import { STEAM_TIMEOUT_MS } from "../providers/steam/provider.ts";
+import { recordingSourceFetch } from "../inspect/source-fetch.ts";
 import { SourceError, STATUS } from "./errors.ts";
 
 /** Longest profile text accepted, in characters. A profile URL is far shorter. */
@@ -98,7 +99,7 @@ export function parseProfile(raw: string): ProfileText {
 export function createSteamSources(
   options: SteamSourcesOptions = {},
 ): SteamSources {
-  const fetchFn = options.fetch ?? fetch;
+  const fetchFn = recordingSourceFetch(options.fetch ?? fetch);
   const env = options.env ?? process.env;
 
   /** A GET to Steam. The URL may hold the key, so no message ever includes it or the fetch's error. */
