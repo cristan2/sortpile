@@ -13,6 +13,8 @@
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { cssUrl, watchImage } from "../previews/background.ts";
   import {
+    hasUnknownPageType,
+    isBareLetterboxd,
     noPreviewReason,
     previewFacts,
     PreviewImage,
@@ -50,6 +52,8 @@
   const id = $props.id();
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
+  const bareLetterboxd = $derived(isBareLetterboxd(item));
+  const unknownPageType = $derived(hasUnknownPageType(item));
   /**
    * An image that failed to load removes itself, and its slot with it. A background, not an `<img>`:
    * see `previews/background.ts`.
@@ -182,8 +186,8 @@
           no preview
         </button>
       {/if}
-      <LetterboxdChip {item} />
-      <TypeChip {item} />
+      {#if bareLetterboxd}<LetterboxdChip />{/if}
+      {#if unknownPageType}<TypeChip {item} />{/if}
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>
         <!-- Apart from the icon, so that the compact face still reads it out. -->
