@@ -251,3 +251,59 @@ test("Esc on a focused Card clears the search, and the Card describes itself", a
   await page.keyboard.press("Escape");
   await expect(search(page)).toHaveValue("");
 });
+
+test("Ctrl+Enter adds a Card and opens its editor, and the focus returns to the box", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await addBox(page).fill("Hades");
+  await addBox(page).press("Control+Enter");
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await expect(dialog.getByRole("textbox", { name: "Text" })).toHaveValue(
+    "Hades",
+  );
+  await expect(addBox(page)).toHaveValue("");
+
+  await dialog.getByRole("textbox", { name: "Note" }).fill("On sale");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(noteIcon(page)).toBeVisible();
+  await expect(addBox(page)).toBeFocused();
+
+  // The edit and the add are two operations, so two undos.
+  await addBox(page).blur();
+  await page.keyboard.press("Control+z");
+  await expect(noteIcon(page)).toBeHidden();
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await page.keyboard.press("Control+z");
+  await expect(cards(page)).toHaveCount(0);
+
+  // Cancel and Esc keep the Card and give the focus back.
+  await addBox(page).fill("Celeste");
+  await addBox(page).press("Meta+Enter");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(addBox(page)).toBeFocused();
+  await addBox(page).fill("Hollow Knight");
+  await addBox(page).press("Control+Enter");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(addBox(page)).toBeFocused();
+  await expect(titles(page)).toHaveText(["Celeste", "Hollow Knight"]);
+});
+
+test("Ctrl+Enter on several lines, or on a line already on the Board, acts as Enter", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await addBox(page).fill("One\nTwo");
+  await addBox(page).press("Control+Enter");
+  await expect(titles(page)).toHaveText(["One", "Two"]);
+  await expect(dialog).toBeHidden();
+
+  // A line already on the Board gets the question, not an editor.
+  await addBox(page).fill("https://example.org/celeste");
+  await addBox(page).press("Enter");
+  await addBox(page).fill("https://example.org/celeste/");
+  await addBox(page).press("Control+Enter");
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(dialog).toBeHidden();
+});
