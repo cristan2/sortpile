@@ -1,4 +1,4 @@
-import type { Catalog, ItemType } from "@sortpile/core";
+import type { CardColorPreset, Catalog, ItemType } from "@sortpile/core";
 
 /** What a Board name or List title shows as. A blank one (e.g. from an old Backup) still needs a label. */
 export function displayName(name: string): string {
@@ -19,4 +19,16 @@ export const typeLabels: Readonly<Record<ItemType | "mixed", string>> = {
 export const catalogLabels: Readonly<Record<Catalog, string>> = {
   igdb: "IGDB",
   tmdb: "TMDB",
+};
+
+/** The names of the Card colour presets (§7.7), each swatch's accessible name. */
+export const cardColorLabels: Readonly<Record<CardColorPreset, string>> = {
+  gray: "Gray",
+  red: "Red",
+  orange: "Orange",
+  yellow: "Yellow",
+  green: "Green",
+  teal: "Teal",
+  blue: "Blue",
+  purple: "Purple",
 };

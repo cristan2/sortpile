@@ -1,3 +1,4 @@
+import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
 import { typeOfUrl } from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
@@ -277,7 +278,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "editCard": {
       tx.update(
         "cards",
-        editCard(tx.require("cards", op.cardId), op.titleOverride, op.note),
+        editCard(
+          tx.require("cards", op.cardId),
+          op.titleOverride,
+          op.note,
+          op.color,
+        ),
       );
       return;
     }
@@ -512,15 +518,29 @@ function editCard(
   card: Card,
   titleOverride: string | null | undefined,
   note: string | null | undefined,
+  color: CardColor | null | undefined,
 ): Card {
-  const { titleOverride: oldTitle, note: oldNote, ...rest } = card;
+  if (color != null && !isCardColor(color)) {
+    throw new OperationError(
+      "invalid",
+      "A Card colour is a preset's name or #rrggbb.",
+    );
+  }
+  const {
+    titleOverride: oldTitle,
+    note: oldNote,
+    color: oldColor,
+    ...rest
+  } = card;
   const nextTitle =
     titleOverride === undefined ? oldTitle : (titleOverride ?? undefined);
   const nextNote = note === undefined ? oldNote : (note ?? undefined);
+  const nextColor = color === undefined ? oldColor : (color ?? undefined);
   return {
     ...rest,
     ...(nextTitle === undefined ? {} : { titleOverride: nextTitle }),
     ...(nextNote === undefined ? {} : { note: nextNote }),
+    ...(nextColor === undefined ? {} : { color: nextColor }),
   };
 }
 

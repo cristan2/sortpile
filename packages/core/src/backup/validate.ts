@@ -32,6 +32,7 @@ import { isCountryCode } from "../model/countries.ts";
 import { isKnownCurrency } from "../model/currencies.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
+import { isCardColor } from "../model/card-color.ts";
 import { damaged } from "./errors.ts";
 
 /**
@@ -197,6 +198,7 @@ const card = object<Card>({
   itemId: string,
   titleOverride: optional(string),
   note: optional(string),
+  color: optional(is(isCardColor)),
 });
 
 const itemFields = object<Item>({
