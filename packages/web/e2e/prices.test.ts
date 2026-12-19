@@ -177,10 +177,19 @@ test("Show prices hides every Price on the Board and in the Piles panel, and und
 test("a List header shows its count and its total per currency, narrowed by a search, hidden with the prices", async ({
   page,
 }) => {
+  const header = page.locator(".list header");
+  // With no total, the List menu still sits at the header's right edge, inside its padding.
+  await expect(header.locator(".count")).toHaveText("(0)");
+  const gap = await header.evaluate((h) => {
+    const menu = h.querySelector(".menu")?.getBoundingClientRect().right ?? 0;
+    const padding = parseFloat(getComputedStyle(h).paddingRight);
+    return h.getBoundingClientRect().right - padding - menu;
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+
   await addCard(page, SALE);
   await addCard(page, PLAIN);
   await addCard(page, "An unpriced idea");
-  const header = page.locator(".list header");
   // The count belongs with the title, not with the total (§7.6).
   await expect(header.locator(".heading:has(h2) > .count")).toHaveText("(3)");
   // Only the title may be cut, so its full text is in its tooltip.

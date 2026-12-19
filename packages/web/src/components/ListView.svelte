@@ -206,21 +206,23 @@
       </h2>
       <span class="count" title={countTitle}>{count}</span>
     </div>
-    {#if total !== ""}<span class="total">{total}</span>{/if}
-    <Menu label="List menu: {title}" align="end">
-      {#snippet trigger()}⋯{/snippet}
-      {#snippet children(close)}
-        <button
-          class="plain danger"
-          onclick={() => {
-            close();
-            store.do({ kind: "deleteList", listId: list.id });
-          }}
-        >
-          Delete list
-        </button>
-      {/snippet}
-    </Menu>
+    <div class="end">
+      {#if total !== ""}<span class="total">{total}</span>{/if}
+      <Menu label="List menu: {title}" align="end">
+        {#snippet trigger()}⋯{/snippet}
+        {#snippet children(close)}
+          <button
+            class="plain danger"
+            onclick={() => {
+              close();
+              store.do({ kind: "deleteList", listId: list.id });
+            }}
+          >
+            Delete list
+          </button>
+        {/snippet}
+      </Menu>
+    </div>
   </header>
   <ul
     class="cards"
@@ -285,8 +287,8 @@
   /*
    * §7.6: only the title gives way, cut with an ellipsis; the count stays right after it and the total is
    * never cut. The title grows up to its own width, so the count follows its visible end. Its basis is all
-   * it reserves on a line, so the header wraps (the total first, never the count) only when the count and
-   * the total don't fit beside that much of the title.
+   * it reserves on a line, so the header wraps (the total and the menu first, never the count) only when the
+   * count and the total don't fit beside that much of the title.
    */
   h2 {
     flex: 1 1 6ch;
@@ -298,10 +300,13 @@
     flex: none;
   }
 
-  .total {
+  /* The total and the List menu, at the header's right edge whether or not there is a total. */
+  .end {
+    display: flex;
     flex: none;
+    align-items: center;
+    gap: var(--space-1);
     margin-left: auto;
-    text-align: right;
   }
 
   .question {
