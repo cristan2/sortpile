@@ -202,7 +202,28 @@ describe("listTotal", () => {
   });
   const mine = (fields: Partial<Item>) => item({ inMyPile: true, ...fields });
   const total = (items: Item[], country?: string) =>
-    listTotal(items, { sources }, now, country);
+    listTotal(
+      items.map((item) => ({ card: {}, item })),
+      { sources },
+      now,
+      country,
+    ).totals;
+
+  it("leaves out Checked Cards, counting the priced ones", () => {
+    const priced = mine({ manualPrice: price(500, "EUR") });
+    const cards = [
+      { card: {}, item: priced },
+      { card: { checked: true as const }, item: priced },
+      {
+        card: { checked: true as const },
+        item: item({ preview: { title: "T", site: "S", fetchedAt: 1 } }),
+      },
+    ];
+    expect(listTotal(cards, { sources }, now)).toEqual({
+      totals: [{ currency: "EUR", amount: 500 }],
+      leftOut: 1,
+    });
+  });
 
   it("adds up per currency, the Store country's currency first, then by code", () => {
     const items = [

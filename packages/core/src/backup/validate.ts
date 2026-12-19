@@ -199,6 +199,7 @@ const card = object<Card>({
   titleOverride: optional(string),
   note: optional(string),
   color: optional(is(isCardColor)),
+  checked: optional(is((value): value is true => value === true)),
 });
 
 const itemFields = object<Item>({

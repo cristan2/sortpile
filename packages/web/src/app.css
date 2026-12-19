@@ -75,6 +75,8 @@
   --swatch-ring-width: 3px;
   /* SPEC §7.3: lines of a Card title before it is cut (default). */
   --card-title-lines: 2;
+  /* SPEC §7.8: how far a Checked Card's text moves from a custom colour towards black or white (default). */
+  --card-checked-mix: 50%;
   --card-image-ratio: 16 / 9;
   /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
      Board's median, a preview Card's. After that the Card keeps its last height. */

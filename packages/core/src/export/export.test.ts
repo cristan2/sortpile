@@ -127,4 +127,28 @@ describe("Export", () => {
       "
     `);
   });
+
+  it("strikes a Checked Card through in markdown and ticks it in text", () => {
+    const { state, boardId } = board();
+    const cardIds = state.lists[state.boards[boardId]!.listIds[0]!]!.cardIds;
+    let checked = state;
+    for (const cardId of [cardIds[1]!, cardIds[2]!]) {
+      checked = apply(
+        checked,
+        { kind: "editCard", cardId, checked: true },
+        ctx,
+      ).state;
+    }
+    const lines = exportMarkdown(checked, boardId).split("\n");
+    expect(lines).toContain(
+      "- ~~[https://example.com/hades](https://example.com/hades)~~",
+    );
+    expect(lines).toContain(
+      "- ~~[Doom \\[reboot\\]](https://example.com/wiki/Doom_%282016%29) — first line~~",
+    );
+    expect(lines).toContain("  ~~second line~~");
+    expect(exportText(checked, boardId)).toContain(
+      "- ✓ https://example.com/hades\n",
+    );
+  });
 });

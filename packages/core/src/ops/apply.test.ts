@@ -676,6 +676,37 @@ describe("Cards", () => {
   });
 });
 
+describe("editCard: Checked (§7.8)", () => {
+  it("checks and unchecks a Card, keeps it through another edit, and undoes", () => {
+    const f = fixture();
+    const [, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    const checked = run(f.get(), {
+      kind: "editCard",
+      cardId: card,
+      checked: true,
+    });
+    expect(checked.state.cards[card]!.checked).toBe(true);
+    const kept = run(checked.state, {
+      kind: "editCard",
+      cardId: card,
+      note: "n",
+    });
+    expect(kept.state.cards[card]!.checked).toBe(true);
+    const unchecked = run(kept.state, {
+      kind: "editCard",
+      cardId: card,
+      checked: false,
+    });
+    expect("checked" in unchecked.state.cards[card]!).toBe(false);
+    const undone = run(checked.state, checked.inverse);
+    expect("checked" in undone.state.cards[card]!).toBe(false);
+  });
+});
+
 describe("moveCards", () => {
   it("moves several Cards as one operation, each to its index in the resulting order", () => {
     const f = fixture();
