@@ -471,6 +471,7 @@
   }
 
   fieldset {
+    min-inline-size: 0;
     margin: 0;
     padding: var(--space-3);
     border: 1px solid var(--color-border);
@@ -509,8 +510,16 @@
     cursor: help;
   }
 
-  .price label:first-child {
+  .price label {
     flex: 1;
+    min-width: 0;
+  }
+
+  .price input,
+  .price select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   .buttons {
