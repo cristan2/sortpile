@@ -4,7 +4,7 @@ import type { FetchedPreview } from "@sortpile/core";
 import { createApp, type AppServices } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
-import { portFrom } from "./config.ts";
+import { passwordFrom, portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
 import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
@@ -30,6 +30,8 @@ import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
+// Read before anything opens: in production a missing password stops the start (§12.7).
+const password = passwordFrom(process.env);
 // A preview with a Price stays fresh only as long as its Price (§12.3).
 const cache = new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs });
 const queues = new ProviderQueues();
@@ -80,7 +82,10 @@ const services: AppServices = {
   igdb,
 };
 // Debug mode (§16.1): only while SORTPILE_DEBUG_TOKEN is set does `POST /api/inspect` exist.
-const app = createApp(services, { debugToken: process.env[DEBUG_TOKEN_NAME] });
+const app = createApp(services, {
+  password,
+  debugToken: process.env[DEBUG_TOKEN_NAME],
+});
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);
   if (process.env[DEBUG_TOKEN_NAME]?.trim())

@@ -25,6 +25,7 @@ import {
 } from "@sortpile/core";
 import type { CacheEntry } from "../cache.ts";
 import { matchCatalog, type CatalogServices } from "../catalog.ts";
+import { PASSWORD_NAME } from "../config.ts";
 import { SECRET_NAMES, type Env } from "../env.ts";
 import {
   cacheKeyOf,
@@ -83,9 +84,9 @@ export function parseInspectRequest(
 /** The environment variable that turns debug mode on and holds its token (§16.1). */
 export const DEBUG_TOKEN_NAME = "SORTPILE_DEBUG_TOKEN";
 
-/** The secrets of `env` (§12.6) and the debug token, each redacted from an inspection by value. */
+/** The secrets of `env` (§12.6), the debug token and the shared password, each redacted from an inspection by value. */
 function secretsOf(env: Env): string[] {
-  return [...SECRET_NAMES, DEBUG_TOKEN_NAME]
+  return [...SECRET_NAMES, DEBUG_TOKEN_NAME, PASSWORD_NAME]
     .map((name) => env[name])
     .filter((value): value is string => value !== undefined);
 }

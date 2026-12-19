@@ -1,0 +1,30 @@
+# The private deploy to fly.io (SPEC §12.7; README "Deploy"). No secret goes in this file.
+
+# The owner picks the name, which becomes https://<name>.fly.dev: replace CHANGE-ME with the name
+# given to `fly apps create`.
+app = "CHANGE-ME"
+primary_region = "fra"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+# The preview cache, in the server's data/ folder.
+[mounts]
+  source = "sortpile_data"
+  destination = "/app/data"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
