@@ -1,5 +1,5 @@
 /** The app-wide shortcuts of SPEC §7.5 that act on the history. */
-// The other app-wide shortcut, `/`, is `isSearchShortcut`.
+// The other app-wide shortcuts, `/` and `?`, are `isSearchShortcut` and `isHelpShortcut`.
 export type HistoryShortcut = "undo" | "redo";
 
 type KeyInfo = Pick<
@@ -15,7 +15,16 @@ function inDialog(target: EventTarget | null): boolean {
 
 /** `/` focuses the Board's text search, except while typing, where it is a character. */
 export function isSearchShortcut(event: KeyInfo): boolean {
-  if (event.key !== "/") return false;
+  return isCharacterShortcut(event, "/");
+}
+
+/** `?` opens Help (§7.9), except while typing. Shift, which most layouts need for it, is ignored. */
+export function isHelpShortcut(event: KeyInfo): boolean {
+  return isCharacterShortcut(event, "?");
+}
+
+function isCharacterShortcut(event: KeyInfo, character: string): boolean {
+  if (event.key !== character) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   return !isTyping(event.target) && !inDialog(event.target);
 }
@@ -67,8 +76,16 @@ export function deleteScope(
 
 /** The tooltip of a Card's `<` control (§3.3), naming Cmd on a Mac (§7.5). `platform` is the browser's. */
 export function moveToPileTooltip(platform: string): string {
-  const key = platform.startsWith("Mac") ? "⌘" : "Ctrl";
-  return `Move to Pile (${key}+click: delete the Item from every Board and Pile)`;
+  return `Move to Pile (${commandKeyName(platform)}+click: delete the Item from every Board and Pile)`;
+}
+
+export function isMac(platform: string): boolean {
+  return platform.startsWith("Mac");
+}
+
+/** What the app calls Ctrl: ⌘ on a Mac (§7.5). `platform` is the browser's. */
+export function commandKeyName(platform: string): string {
+  return isMac(platform) ? "⌘" : "Ctrl";
 }
 
 /** The `type`s of an <input> that takes typed text, which has its own undo. */

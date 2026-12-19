@@ -1,0 +1,85 @@
+/**
+ * Help's list (SPEC §7.9): every keyboard shortcut of §7.5 and the ways of adding and editing Cards.
+ * `HelpDialog` renders it. A new shortcut or gesture gets its row here.
+ */
+import { commandKeyName, isMac } from "./keyboard.ts";
+
+export type HelpRow = {
+  /** The keys, or the gesture. */
+  keys: string;
+  does: string;
+};
+
+export type HelpGroup = { title: string; rows: HelpRow[] };
+
+/** The groups Help shows on this `platform` (the browser's), naming ⌘ for Ctrl on a Mac. */
+export function helpGroups(platform: string): HelpGroup[] {
+  const ctrl = commandKeyName(platform);
+  // A Mac's key labelled Delete is Backspace to the browser: the Delete a Card answers to takes fn.
+  const del = isMac(platform) ? "fn+Delete" : "Delete";
+  return [
+    {
+      title: "Adding",
+      rows: [
+        { keys: "Enter", does: "In an add box, add one Item per line" },
+        { keys: "Shift+Enter", does: "In an add box, start a new line" },
+        {
+          keys: `${ctrl}+Enter`,
+          does: "In a List's add box, add, then open the editor if that made exactly one Card",
+        },
+        {
+          keys: "Paste several lines",
+          does: "In an add box, add them at once, one Item per line",
+        },
+      ],
+    },
+    {
+      title: "Cards",
+      rows: [
+        { keys: "Double-click", does: "Open the Card editor" },
+        { keys: "Enter", does: "On a focused Card, open the Card editor" },
+        {
+          keys: "Click the #N badge",
+          does: "Check or uncheck the Card: the badge turns into a box under the pointer",
+        },
+        { keys: "Space", does: "Check or uncheck the focused Card" },
+        { keys: "Click <", does: "Move to Pile" },
+        {
+          keys: `${ctrl}+click <`,
+          does: "Delete the Item from every Board and Pile",
+        },
+        { keys: del, does: "Move the focused Card back to its Pile" },
+        {
+          keys: `${ctrl}+${del}`,
+          does: "Delete the focused Card's Item from every Board and Pile",
+        },
+      ],
+    },
+    {
+      title: "Boards and Lists",
+      rows: [
+        {
+          keys: "Alt+↑ / Alt+↓",
+          does: "On a Board's name in the boards menu, move the Board up or down",
+        },
+        {
+          keys: "Alt+← / Alt+→",
+          does: "In a List's header, move the List left or right",
+        },
+      ],
+    },
+    {
+      title: "Everywhere",
+      rows: [
+        { keys: `${ctrl}+Z`, does: "Undo, outside a text field or dialog" },
+        {
+          keys: `${ctrl}+Y or ${ctrl}+Shift+Z`,
+          does: "Redo, outside a text field or dialog",
+        },
+        { keys: "/", does: "Search the Board, outside a text field or dialog" },
+        { keys: "?", does: "Open Help, outside a text field or dialog" },
+        { keys: "Esc", does: "Cancel editing, a drag or a dialog" },
+      ],
+    },
+  ];
+}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import BoardView from "./components/BoardView.svelte";
+  import HelpDialog from "./components/HelpDialog.svelte";
   import NoBoards from "./components/NoBoards.svelte";
   import PilesPanel from "./components/PilesPanel.svelte";
   import { setInspector } from "./debug.ts";
@@ -9,6 +10,7 @@
   import {
     deleteScope,
     historyShortcut,
+    isHelpShortcut,
     isSearchShortcut,
   } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
@@ -70,6 +72,7 @@
   }
 
   let topBar: TopBar | undefined = $state();
+  let helpDialog: HelpDialog;
 
   function onkeydown(event: KeyboardEvent): void {
     // Esc ends a found Card's highlight (§7.2), and still does whatever else it does there.
@@ -77,6 +80,11 @@
     if (board !== undefined && isSearchShortcut(event)) {
       event.preventDefault();
       topBar?.focusSearch();
+      return;
+    }
+    if (isHelpShortcut(event)) {
+      event.preventDefault();
+      helpDialog.show();
       return;
     }
     const shortcut = historyShortcut(event);
@@ -99,7 +107,7 @@
 <svelte:document {onpointerleave} />
 
 <div class="app">
-  <TopBar bind:this={topBar} {board} />
+  <TopBar bind:this={topBar} {board} onhelp={() => helpDialog.show()} />
   {#if store.error !== null}
     <div class="error" role="alert">
       <span>{store.error}</span>
@@ -120,6 +128,7 @@
     {/if}
   </div>
 </div>
+<HelpDialog bind:this={helpDialog} />
 
 <style>
   .app {
