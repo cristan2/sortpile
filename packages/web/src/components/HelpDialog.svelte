@@ -11,9 +11,17 @@
     // The focus goes to Close, at the end, which scrolls a short window past the start of the list.
     dialog.scrollTop = 0;
   }
+
+  /**
+   * Esc closes only Help: `?` can open it over an open menu, a question (§7.4) or a found Card's
+   * highlight (§7.2), which would all take the same key on the window.
+   */
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") event.stopPropagation();
+  }
 </script>
 
-<dialog bind:this={dialog} aria-labelledby="help-title">
+<dialog bind:this={dialog} aria-labelledby="help-title" {onkeydown}>
   <h2 id="help-title">Help</h2>
   <table>
     {#each groups as group (group.title)}
@@ -49,6 +57,11 @@
     font-weight: normal;
     text-align: start;
     vertical-align: top;
+  }
+
+  /* A dialog breaks words anywhere, which in a narrow window would split a key's name. */
+  th {
+    overflow-wrap: break-word;
   }
 
   .group {

@@ -37,16 +37,22 @@ export function helpGroups(platform: string): HelpGroup[] {
       title: "Cards",
       rows: [
         { keys: "Double-click", does: "Open the Card editor" },
-        { keys: "Enter", does: "On a focused Card, open the Card editor" },
+        {
+          keys: "Enter",
+          does: "On a focused Card (click it, or reach it with Tab), open the Card editor",
+        },
         {
           keys: "Click the #N badge",
           does: "Check or uncheck the Card: the badge turns into a box under the pointer",
         },
         { keys: "Space", does: "Check or uncheck the focused Card" },
-        { keys: "Click <", does: "Move to Pile" },
+        {
+          keys: "Click <",
+          does: "Move to Pile: the < shows on the Card under the pointer",
+        },
         {
           keys: `${ctrl}+click <`,
-          does: "Delete the Item from every Board and Pile",
+          does: "Delete the Item from every Board and Pile: the < turns into ✕",
         },
         { keys: del, does: "Move the focused Card back to its Pile" },
         {
@@ -64,7 +70,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Alt+← / Alt+→",
-          does: "In a List's header, move the List left or right",
+          does: "In a List's header, reached with Tab, move the List left or right",
         },
       ],
     },
@@ -78,7 +84,10 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         { keys: "/", does: "Search the Board, outside a text field or dialog" },
         { keys: "?", does: "Open Help, outside a text field or dialog" },
-        { keys: "Esc", does: "Cancel editing, a drag or a dialog" },
+        {
+          keys: "Esc",
+          does: "Cancel editing or a drag, or close a dialog or menu",
+        },
       ],
     },
   ];

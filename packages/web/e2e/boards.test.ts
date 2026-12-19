@@ -237,4 +237,14 @@ test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
   await page.keyboard.press("?");
   await expect(addBox).toHaveValue("?");
   await expect(help).toBeHidden();
+
+  // Over an open menu, Esc closes Help alone, and the focus goes back into the menu.
+  await boardsMenu(page).click();
+  const firstInMenu = page.getByRole("button", { name: "Games" }).first();
+  await expect(firstInMenu).toBeFocused();
+  await page.keyboard.press("?");
+  await expect(help).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(help).toBeHidden();
+  await expect(firstInMenu).toBeFocused();
 });
