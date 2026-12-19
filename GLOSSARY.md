@@ -137,7 +137,7 @@ The background colour the user gives a Card: one of a few muted presets, or any 
 _Avoid_: Label, highlight, tag colour (User tags have no colour)
 
 **Checked**:
-Said of a Card the user ticked, such as a gift bought or a film watched. Its text is struck through and muted, and its Price leaves the List total. It belongs to the Card, so the same Item can be Checked on one Board and not on another.
+Said of a Card the user ticked, such as a gift bought or a film watched. It turns grey with its text struck through, and its Price leaves the List total. It belongs to the Card, so the same Item can be Checked on one Board and not on another.
 _Avoid_: Done, completed, archived
 
 **Placed**:
