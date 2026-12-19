@@ -109,7 +109,7 @@ The server picks a provider by the normalized key:
 
 Every provider returns the same `Preview` shape plus `providerTags`, which the web app moves to the Item, and the generic provider the page's type.
 
-A page that refuses the fetch (401, 403, 429, or a bot check) gives an error that says so: "This site blocks automatic previews. Set a manual preview or a custom Metadata URL." Many large stores do; that is expected, and ADR 0004 rules out getting around it.
+A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an error that says so: "This site blocks automatic previews. Set a manual preview or a custom Metadata URL." Many large stores do; that is expected, and ADR 0004 rules out getting around it.
 
 ### §5.4 When a preview fails
 
@@ -423,7 +423,7 @@ A developer tool for the owner: paste a link and see everything the server got f
    - **routing**: the normalized URL, its key (§5.2), the provider, and the implied Type and Catalog (§5.5);
    - **requests**: each request's method, URL, status, final URL after redirects, content type, size, time, and response headers except `set-cookie`.
 4. Keys and tokens in request URLs and headers are redacted on the server before the answer leaves it.
-5. The **challenge verdict** comes from named rules: a status of 401, 403, 429 or 503; Cloudflare's `cf-mitigated: challenge` header or its "Just a moment..." page title; and DataDome's and Akamai's marks on a 4xx, since both may mark ordinary pages too.
+5. The **challenge verdict** comes from named rules: a status of 401, 403, 429, 503 or 511; Cloudflare's `cf-mitigated: challenge` header or its "Just a moment..." page title; and DataDome's and Akamai's marks on a 4xx, since both may mark ordinary pages too.
 
 ### §16.3 The Inspector panel
 
