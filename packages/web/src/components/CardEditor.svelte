@@ -386,58 +386,56 @@
       {#if isBareLetterboxd(item)}
         <p>{LETTERBOXD_ADVICE}</p>
       {/if}
-      {#if type !== "film"}
-        <fieldset class="choice">
-          <legend>Manual price</legend>
-          <div class="price">
-            <label>
-              Price
-              <input bind:value={priceAmount} inputmode="decimal" />
-            </label>
-            <label>
-              Currency
+      <fieldset class="choice">
+        <legend>Manual price</legend>
+        <div class="price">
+          <label>
+            Price
+            <input bind:value={priceAmount} inputmode="decimal" />
+          </label>
+          <label>
+            Currency
+            {#if preferred.length === 0}
+              <span
+                class="info"
+                role="img"
+                aria-label="Set your preferred currencies in Settings to shorten this list."
+                title="Set your preferred currencies in Settings to shorten this list."
+              >
+                ℹ
+              </span>
+            {/if}
+            <select value={priceCurrency} onchange={chooseCurrency}>
               {#if preferred.length === 0}
-                <span
-                  class="info"
-                  role="img"
-                  aria-label="Set your preferred currencies in Settings to shorten this list."
-                  title="Set your preferred currencies in Settings to shorten this list."
-                >
-                  ℹ
-                </span>
+                {#each allCurrencies as currency (currency)}
+                  <option value={currency}>{currency}</option>
+                {/each}
+              {:else if expanded}
+                <optgroup label="★ Preferred">
+                  {#each preferred as currency (currency)}
+                    <option value={currency}>{currency}</option>
+                  {/each}
+                </optgroup>
+                {#each otherCurrencies as currency (currency)}
+                  <option value={currency}>{currency}</option>
+                {/each}
+              {:else}
+                {#each shortCurrencies as currency (currency)}
+                  <option value={currency}>{currency}</option>
+                {/each}
+                <option value={MORE}>Show more currencies…</option>
               {/if}
-              <select value={priceCurrency} onchange={chooseCurrency}>
-                {#if preferred.length === 0}
-                  {#each allCurrencies as currency (currency)}
-                    <option value={currency}>{currency}</option>
-                  {/each}
-                {:else if expanded}
-                  <optgroup label="★ Preferred">
-                    {#each preferred as currency (currency)}
-                      <option value={currency}>{currency}</option>
-                    {/each}
-                  </optgroup>
-                  {#each otherCurrencies as currency (currency)}
-                    <option value={currency}>{currency}</option>
-                  {/each}
-                {:else}
-                  {#each shortCurrencies as currency (currency)}
-                    <option value={currency}>{currency}</option>
-                  {/each}
-                  <option value={MORE}>Show more currencies…</option>
-                {/if}
-              </select>
-            </label>
-          </div>
-          <button
-            type="button"
-            disabled={priceAmount.trim() === ""}
-            onclick={() => (priceAmount = "")}
-          >
-            Clear manual price
-          </button>
-        </fieldset>
-      {/if}
+            </select>
+          </label>
+        </div>
+        <button
+          type="button"
+          disabled={priceAmount.trim() === ""}
+          onclick={() => (priceAmount = "")}
+        >
+          Clear manual price
+        </button>
+      </fieldset>
       <UserTagsField
         bind:tags={userTags}
         bind:pending={pendingTag}

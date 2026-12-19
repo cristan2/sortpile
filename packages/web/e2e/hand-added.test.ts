@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * User flows of I13: hand-added links take their Type from the domain, films show no Price, and a bare
+ * User flows of I13: hand-added links take their Type from the domain, films take a Price, and a bare
  * Letterboxd link says why (SPEC §5.5.1, §5.7.4, §7.3), with `/api/previews` mocked to know nothing.
  */
 
@@ -45,7 +45,7 @@ test.beforeEach(async ({ page }) => {
   await title.press("Escape");
 });
 
-test("a hand-added Letterboxd link is a film with no Manual price and a warning chip", async ({
+test("a hand-added Letterboxd link is a film whose editor offers a Manual price, and a warning chip", async ({
   page,
 }) => {
   await addCard(page, LETTERBOXD);
@@ -62,9 +62,7 @@ test("a hand-added Letterboxd link is a film with no Manual price and a warning 
   await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
     "film",
   );
-  await expect(dialog.getByText("Manual price", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(dialog.getByText("Manual price", { exact: true })).toBeVisible();
   await expect(
     dialog.getByText(/Letterboxd pages can't be read/),
   ).toBeVisible();
@@ -80,7 +78,7 @@ test("a hand-added Steam link is a game", async ({ page }) => {
   await expect(dialog.getByText("Manual price", { exact: true })).toBeVisible();
 });
 
-test("a stored Manual price stays hidden while the Item is a film", async ({
+test("a stored Manual price stays and shows when the Item becomes a film", async ({
   page,
 }) => {
   await addCard(page, OTHER);
@@ -94,16 +92,12 @@ test("a stored Manual price stays hidden while the Item is a film", async ({
   await card(page, "store.example").locator(".details").dblclick();
   dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Type" }).selectOption("film");
-  await expect(dialog.getByText("Manual price", { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(dialog.getByText("Manual price", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(card(page, "store.example").locator(".price")).toHaveCount(0);
+  await expect(card(page, "store.example").locator(".price")).toHaveCount(1);
 
-  // The price is still stored: it shows again under another Type.
   await card(page, "store.example").locator(".details").dblclick();
   dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Type" }).selectOption("game");
   await expect(dialog.getByRole("textbox", { name: "Price" })).toHaveValue(
     "10.00",
   );
