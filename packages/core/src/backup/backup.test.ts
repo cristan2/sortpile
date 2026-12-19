@@ -90,7 +90,11 @@ function fullState(): State {
   };
   return {
     ...state,
-    settings: { ...state.settings, storeCountry: "RO" },
+    settings: {
+      ...state.settings,
+      storeCountry: "RO",
+      preferredCurrencies: ["RON", "EUR"],
+    },
     items: { ...state.items, [item.id]: item },
     sources: { s: source },
   };
@@ -219,6 +223,18 @@ describe("Backup", () => {
     [
       "a Store country that isn't a two-letter code",
       (f: any) => (f.data.settings.storeCountry = "Romania"),
+    ],
+    [
+      "a Preferred currency that isn't a currency",
+      (f: any) => (f.data.settings.preferredCurrencies = ["RON", "XXX"]),
+    ],
+    [
+      "a Preferred currency twice",
+      (f: any) => (f.data.settings.preferredCurrencies = ["RON", "RON"]),
+    ],
+    [
+      "Preferred currencies that aren't a list",
+      (f: any) => (f.data.settings.preferredCurrencies = "RON"),
     ],
     [
       "a Manual price with no currency",

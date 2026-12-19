@@ -7,6 +7,7 @@ export * from "./model/ids.ts";
 export * from "./model/item.ts";
 export * from "./model/catalog.ts";
 export * from "./model/countries.ts";
+export * from "./model/currencies.ts";
 export * from "./model/price.ts";
 export * from "./model/rating.ts";
 export * from "./model/tags.ts";

@@ -8,7 +8,8 @@
     mergeTags,
     sourceUserTags,
     splitTags,
-    STORE_COUNTRIES,
+    CURRENCIES,
+    isKnownCurrency,
     storeCountryOf,
     type Card,
     type Item,
@@ -18,7 +19,7 @@
     type NewManualPrice,
     type Operation,
   } from "@sortpile/core";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import { catalogLabels, typeLabels } from "../names.ts";
   import {
     isBareLetterboxd,
@@ -82,13 +83,49 @@
     ).sort((a, b) => a.localeCompare(b)),
   );
 
-  /** The currencies of the Store country table, and the Manual price's own if the table has it not. */
-  const currencies = [
-    ...new Set([
-      ...STORE_COUNTRIES.map((country) => country.currency),
-      ...untrack(() => [priceCurrency]),
-    ]),
-  ].sort();
+  /** The value of the picker's last option, which expands it and is never a currency. */
+  const MORE = "more";
+  /** The Preferred currencies (§5.7.4), read when the editor opens: the picker doesn't move under the user. */
+  const preferred = untrack(
+    () => store.state.settings.preferredCurrencies ?? [],
+  );
+  /** The Manual price's own currency, kept in the picker though it isn't preferred. */
+  const ownCurrency = untrack(() => priceCurrency);
+  /** Whether "Show more currencies…" was chosen: every currency, until the editor closes. */
+  let expanded = $state(false);
+  /**
+   * Every currency, with the price's own if the list has it not: a restored Backup may hold any
+   * three-letter code, and the picker must show the currency the price is in.
+   */
+  const allCurrencies = isKnownCurrency(ownCurrency)
+    ? CURRENCIES
+    : [...CURRENCIES, ownCurrency].sort();
+  /** The currencies that are not preferred, for the expanded picker. */
+  const otherCurrencies = allCurrencies.filter((c) => !preferred.includes(c));
+  /** The short picker's currencies: the preferred ones, then the price's own if it isn't one. */
+  const shortCurrencies = [
+    ...preferred,
+    ...(preferred.includes(ownCurrency) ? [] : [ownCurrency]),
+  ];
+
+  async function chooseCurrency(
+    event: Event & { currentTarget: HTMLSelectElement },
+  ): Promise<void> {
+    const select = event.currentTarget;
+    if (select.value !== MORE) {
+      priceCurrency = select.value;
+      return;
+    }
+    // The option isn't a currency: the previous one stays chosen, and the picker opens again, longer.
+    select.value = priceCurrency;
+    expanded = true;
+    await tick();
+    try {
+      select.showPicker?.();
+    } catch {
+      // Not allowed without a user gesture: the longer picker is one click away.
+    }
+  }
 
   /** The Catalog of the chosen Type (§5.5.2): `product` and `other` have none. */
   const typeCatalog = $derived(catalogOfType(type === "" ? undefined : type));
@@ -242,6 +279,8 @@
       store.dismissError();
       return;
     }
+    const price = typedPrice();
+    if (price) store.addPreferredCurrency(price.currency);
     close();
   }
 </script>
@@ -357,10 +396,36 @@
             </label>
             <label>
               Currency
-              <select bind:value={priceCurrency}>
-                {#each currencies as currency (currency)}
-                  <option value={currency}>{currency}</option>
-                {/each}
+              {#if preferred.length === 0}
+                <span
+                  class="info"
+                  role="img"
+                  aria-label="Set your preferred currencies in Settings to shorten this list."
+                  title="Set your preferred currencies in Settings to shorten this list."
+                >
+                  ℹ
+                </span>
+              {/if}
+              <select value={priceCurrency} onchange={chooseCurrency}>
+                {#if preferred.length === 0}
+                  {#each allCurrencies as currency (currency)}
+                    <option value={currency}>{currency}</option>
+                  {/each}
+                {:else if expanded}
+                  <optgroup label="★ Preferred">
+                    {#each preferred as currency (currency)}
+                      <option value={currency}>{currency}</option>
+                    {/each}
+                  </optgroup>
+                  {#each otherCurrencies as currency (currency)}
+                    <option value={currency}>{currency}</option>
+                  {/each}
+                {:else}
+                  {#each shortCurrencies as currency (currency)}
+                    <option value={currency}>{currency}</option>
+                  {/each}
+                  <option value={MORE}>Show more currencies…</option>
+                {/if}
               </select>
             </label>
           </div>
@@ -440,6 +505,10 @@
   .price {
     display: flex;
     gap: var(--space-3);
+  }
+
+  .info {
+    cursor: help;
   }
 
   .price label:first-child {
