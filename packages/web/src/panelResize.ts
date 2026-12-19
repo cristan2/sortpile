@@ -1,7 +1,7 @@
 // The resizing of a side panel by the separator on its inner edge (§7.1, §16.3.2), shared by the Piles
 // panel and the Inspector.
 
-/** What an arrow key moves the edge by, and Shift multiplies it by (default). */
+/** What an arrow key moves the edge by, and what it does with Shift, in pixels (default). */
 export const RESIZE_KEY_STEP = 16;
 export const RESIZE_KEY_STEP_LARGE = 64;
 

@@ -132,7 +132,8 @@
   {#if inspection.metadata.length === 0}<p>None.</p>{/if}
   {#each inspection.metadata as block, index (index)}
     <h3>
-      {block.kind === "page" ? "Page" : "JSON"}
+      <!-- Not "JSON": Letterboxd's feed is XML. -->
+      {block.kind === "page" ? "Page" : "Data"}
       · HTTP {block.status}{block.sourceKind === undefined
         ? ""
         : ` · ${block.sourceKind}`}

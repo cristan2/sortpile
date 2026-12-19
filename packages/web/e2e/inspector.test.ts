@@ -175,6 +175,76 @@ test("a wrong token gets the server's debug-off message, and can be typed again"
   await expect(panel(page)).toContainText("Fixture Lamp");
 });
 
+test("a token that no header can carry can be typed again", async ({
+  page,
+}) => {
+  await openDebugApp(page);
+  await toggle(page).click();
+  await useToken(page, "“quoted”");
+  await linkBox(page).fill(`${pageOrigin}/lamp`);
+  await linkBox(page).press("Enter");
+  await expect(panel(page).getByRole("alert")).toBeVisible();
+  await panel(page).getByRole("button", { name: "Change token" }).click();
+  await useToken(page, TOKEN);
+  await expect(panel(page)).toContainText("Fixture Lamp");
+});
+
+test("Copy as JSON copies the whole inspection", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openDebugApp(page);
+  await toggle(page).click();
+  await useToken(page, TOKEN);
+  const answered = page.waitForResponse(INSPECT);
+  await linkBox(page).fill(`${pageOrigin}/lamp`);
+  await linkBox(page).press("Enter");
+  const inspection: unknown = await (await answered).json();
+  await panel(page).getByRole("button", { name: "Copy as JSON" }).click();
+  await expect(panel(page)).toContainText("Copied");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(JSON.parse(copied)).toEqual(inspection);
+  expect(copied).not.toContain(TOKEN);
+});
+
+test("a new inspection replaces a running one, whose late answer is dropped", async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let lateDone = () => {};
+  const late = new Promise<void>((resolve) => (lateDone = resolve));
+  await page.route(INSPECT, async (route) => {
+    const { url } = route.request().postDataJSON() as { url: string };
+    if (url.endsWith("/slow")) await held;
+    const inspection = {
+      summary: { challenge: { challenged: false, marks: [] }, timeMs: 1 },
+      result: { target: "item", preview: { title: `Answer for ${url}` } },
+      metadata: [],
+      routing: { url },
+      requests: [],
+    };
+    // The page has dropped the slow request, so answering it may fail.
+    await route.fulfill({ json: inspection }).catch(() => undefined);
+    if (url.endsWith("/slow")) lateDone();
+  });
+  await openDebugApp(page);
+  await toggle(page).click();
+  await useToken(page, TOKEN);
+  await linkBox(page).fill("https://store.example/slow");
+  await linkBox(page).press("Enter");
+  await expect(panel(page)).toContainText("Inspecting…");
+  await linkBox(page).fill("https://store.example/quick");
+  await linkBox(page).press("Enter");
+  const quick = "Answer for https://store.example/quick";
+  await expect(panel(page)).toContainText(quick);
+  release();
+  await late;
+  await expect(panel(page)).toContainText(quick);
+  await expect(panel(page)).not.toContainText(
+    "Answer for https://store.example/slow",
+  );
+  await expect(panel(page)).not.toContainText("Inspecting…");
+});
+
 test("the panel resizes by its left edge, and its width survives a reload", async ({
   page,
 }) => {
@@ -229,6 +299,13 @@ test("the Item editor opens the Inspector filled in, and keeps unsaved changes",
     "Save or cancel your changes before inspecting.",
   );
   await dialog.getByRole("textbox", { name: "Note" }).fill("");
+  // An amount that isn't one can't be saved, but is still a draft to keep.
+  const price = dialog.getByRole("textbox", { name: "Price", exact: true });
+  await price.fill("abc");
+  await dialog.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(price).toHaveValue("abc");
+  await price.fill("");
   await dialog.getByRole("button", { name: "Inspect", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(linkBox(page)).toHaveValue(link);

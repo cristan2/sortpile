@@ -142,8 +142,11 @@
     {/if}
     {#if inspector.problem !== undefined}
       <p class="danger" role="alert">{inspector.problem.text}</p>
-      {#if inspector.problem.off && inspector.typedToken}
-        <p>A wrong token gets the same answer.</p>
+      <!-- After any problem: a token no header can carry fails before the server sees it. -->
+      {#if inspector.typedToken}
+        {#if inspector.problem.off}
+          <p>A wrong token gets the same answer.</p>
+        {/if}
         <button type="button" onclick={() => inspector.forgetToken()}>
           Change token
         </button>

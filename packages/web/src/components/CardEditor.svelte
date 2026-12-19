@@ -297,7 +297,8 @@
 
   /** The Inspector is behind the dialog, so it closes, but never dropping unsaved changes to do so. */
   function inspect(url: string): void {
-    if (changes(content.trim()).length > 0) {
+    // `changes` leaves out an amount that isn't one, which is unsaved all the same.
+    if (typedPrice() === undefined || changes(content.trim()).length > 0) {
       problem = "Save or cancel your changes before inspecting.";
       return;
     }
