@@ -4,7 +4,10 @@ import {
   currencyDigits,
   discountPercent,
   formatAmount,
+  formatListTotal,
   formatPrice,
+  formatTotalAmount,
+  listTotal,
   shownPrice,
   toMinorUnits,
 } from "./price.ts";
@@ -185,5 +188,119 @@ describe("discountPercent", () => {
     expect(
       discountPercent({ ...fetched, originalAmount: fetched.amount }),
     ).toBeUndefined();
+  });
+});
+
+describe("listTotal", () => {
+  const price = (
+    amount: number,
+    currency: string,
+    country?: string,
+  ): Price => ({
+    amount,
+    currency,
+    fetchedAt: now - 1,
+    ...(country === undefined ? {} : { country }),
+  });
+  const mine = (fields: Partial<Item>) => item({ inMyPile: true, ...fields });
+  const total = (items: Item[], country?: string) =>
+    listTotal(items, { sources }, now, country);
+
+  it("adds up per currency, the Store country's currency first, then by code", () => {
+    const items = [
+      mine({
+        preview: {
+          title: "a",
+          site: "S",
+          price: price(100, "USD"),
+          fetchedAt: now,
+        },
+      }),
+      mine({
+        preview: {
+          title: "b",
+          site: "S",
+          price: price(250, "RON"),
+          fetchedAt: now,
+        },
+      }),
+      mine({
+        preview: {
+          title: "c",
+          site: "S",
+          price: price(50, "EUR"),
+          fetchedAt: now,
+        },
+      }),
+      mine({
+        preview: {
+          title: "d",
+          site: "S",
+          price: price(25, "RON"),
+          fetchedAt: now,
+        },
+      }),
+    ];
+    expect(total(items, "RO")).toEqual([
+      { currency: "EUR", amount: 50 },
+      { currency: "RON", amount: 275 },
+      { currency: "USD", amount: 100 },
+    ]);
+    expect(total(items, "US").map((t) => t.currency)).toEqual([
+      "USD",
+      "EUR",
+      "RON",
+    ]);
+    expect(total(items).map((t) => t.currency)).toEqual(["EUR", "RON", "USD"]);
+  });
+
+  it("adds the Manual price over the fetched one", () => {
+    expect(total([mine({ manualPrice: manual })])).toEqual([
+      { currency: "RON", amount: 2000 },
+    ]);
+  });
+
+  it("counts stale and other-country Prices and a zero Price, and nothing for films and unpriced Items", () => {
+    const old = { ...fetched, fetchedAt: 0, amount: 100 };
+    const other = price(200, "EUR", "DE");
+    const items = [
+      mine({ preview: { title: "a", site: "S", price: old, fetchedAt: 0 } }),
+      mine({
+        preview: { title: "b", site: "S", price: other, fetchedAt: now },
+      }),
+      mine({ type: "film" }),
+      mine({ preview: { title: "c", site: "S", fetchedAt: now } }),
+      item({}),
+    ];
+    expect(total(items, "RO")).toEqual([{ currency: "EUR", amount: 300 }]);
+  });
+
+  it("gives a 0 total for free Cards, and none for no Prices", () => {
+    const free = mine({
+      preview: {
+        title: "f",
+        site: "S",
+        price: price(0, "RON"),
+        fetchedAt: now,
+      },
+    });
+    expect(total([free])).toEqual([{ currency: "RON", amount: 0 }]);
+    expect(total([])).toEqual([]);
+  });
+});
+
+describe("formatListTotal", () => {
+  it("joins the amounts with +, and shows a 0 total as an amount", () => {
+    expect(
+      formatListTotal(
+        [
+          { currency: "EUR", amount: 3599 },
+          { currency: "USD", amount: 0 },
+        ],
+        "en-US",
+      ),
+    ).toBe("€35.99 + $0.00");
+    expect(formatTotalAmount(0, "USD", "en-US")).toBe("$0.00");
+    expect(formatListTotal([])).toBe("");
   });
 });

@@ -59,11 +59,14 @@ async function typePrice(
   page: Page,
   text: string,
   amount: string,
+  currency = "EUR",
 ): Promise<void> {
   await card(page, text).locator(".details").dblclick();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Price" }).fill(amount);
-  await dialog.getByRole("combobox", { name: "Currency" }).selectOption("EUR");
+  await dialog
+    .getByRole("combobox", { name: "Currency" })
+    .selectOption(currency);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
 }
@@ -169,6 +172,53 @@ test("Show prices hides every Price on the Board and in the Piles panel, and und
   await expect(showPrices(page)).toBeChecked();
   await expect(page.locator(".card .price")).toHaveCount(2);
   await expect(panel(page).locator(".price")).toHaveCount(2);
+});
+
+test("a List header shows its count and its total per currency, narrowed by a search, hidden with the prices", async ({
+  page,
+}) => {
+  const header = page.locator(".list header");
+  // With no total, the List menu still sits at the header's right edge, inside its padding.
+  await expect(header.locator(".count")).toHaveText("(0)");
+  const gap = await header.evaluate((h) => {
+    const menu = h.querySelector(".menu")?.getBoundingClientRect().right ?? 0;
+    const padding = parseFloat(getComputedStyle(h).paddingRight);
+    return h.getBoundingClientRect().right - padding - menu;
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
+
+  await addCard(page, SALE);
+  await addCard(page, PLAIN);
+  await addCard(page, "An unpriced idea");
+  // The count belongs with the title, not with the total (§7.6).
+  await expect(header.locator(".heading:has(h2) > .count")).toHaveText("(3)");
+  // Only the title may be cut, so its full text is in its tooltip.
+  await expect(
+    header.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveAttribute("title", "Next\nClick to rename");
+  await expect(header.locator(".total")).toHaveText("€21.59");
+  await typePrice(page, "No price", "5", "USD");
+  // The Store country is the United States' here, so its currency comes first; the unpriced Card adds nothing.
+  await expect(header.locator(".total")).toHaveText("$5.00 + €21.59");
+  await expect(header.locator(".heading .total")).toHaveCount(0);
+  await expect(header.locator(".count")).toHaveText("(3)");
+
+  await page.getByRole("searchbox", { name: "Search cards" }).fill("on sale");
+  await expect(header.locator(".count")).toHaveText("(1/3)");
+  await expect(header.locator(".count")).toHaveAttribute(
+    "title",
+    "Total of the 1 of 3 Cards the search shows",
+  );
+  await expect(header.locator(".total")).toHaveText("€21.59");
+
+  await page.getByRole("searchbox", { name: "Search cards" }).fill("zzzz");
+  await expect(header.locator(".count")).toHaveText("(0/3)");
+  await expect(header.locator(".total")).toHaveCount(0);
+
+  await page.getByRole("searchbox", { name: "Search cards" }).fill("");
+  await showPrices(page).uncheck();
+  await expect(header.locator(".total")).toHaveCount(0);
+  await expect(header.locator(".count")).toHaveText("(3)");
 });
 
 test("a stale fetched Price shows muted, with a clock and why", async ({

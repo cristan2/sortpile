@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { textMatcher, type Card, type Id, type List } from "@sortpile/core";
+  import {
+    formatListTotal,
+    listTotal,
+    textMatcher,
+    type Card,
+    type Id,
+    type List,
+  } from "@sortpile/core";
   import { tick } from "svelte";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
@@ -41,6 +48,31 @@
         ? [{ card, item, rank: index + 1 }]
         : [];
     }),
+  );
+
+  /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
+  const count = $derived(
+    shown.length === list.cardIds.length
+      ? `(${shown.length})`
+      : `(${shown.length}/${list.cardIds.length})`,
+  );
+  const countTitle = $derived(
+    shown.length === list.cardIds.length
+      ? undefined
+      : `Total of the ${shown.length} of ${list.cardIds.length} Cards the search shows`,
+  );
+  /** The List total of the Cards shown, "" for none or while the Board hides prices (§7.6). */
+  const total = $derived(
+    store.showPrices
+      ? formatListTotal(
+          listTotal(
+            shown.map(({ item }) => item),
+            { sources: store.state.sources },
+            Date.now(),
+            store.storeCountry,
+          ),
+        )
+      : "",
   );
 
   // Development only, for the test that a drag re-renders no List (§8.8): counts each new `shown`,
@@ -162,29 +194,35 @@
   <!-- Keys come from the header's buttons; Alt+←/→ reorders. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onkeydown={onheaderkeydown}>
-    <h2>
-      <InlineEdit
-        value={list.title}
-        label="List title"
-        keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-        onsave={(title) =>
-          store.do({ kind: "renameList", listId: list.id, title })}
-      />
-    </h2>
-    <Menu label="List menu: {title}" align="end">
-      {#snippet trigger()}⋯{/snippet}
-      {#snippet children(close)}
-        <button
-          class="plain danger"
-          onclick={() => {
-            close();
-            store.do({ kind: "deleteList", listId: list.id });
-          }}
-        >
-          Delete list
-        </button>
-      {/snippet}
-    </Menu>
+    <div class="heading">
+      <h2>
+        <InlineEdit
+          value={list.title}
+          label="List title"
+          keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+          onsave={(title) =>
+            store.do({ kind: "renameList", listId: list.id, title })}
+        />
+      </h2>
+      <span class="count" title={countTitle}>{count}</span>
+    </div>
+    <div class="end">
+      {#if total !== ""}<span class="total">{total}</span>{/if}
+      <Menu label="List menu: {title}" align="end">
+        {#snippet trigger()}⋯{/snippet}
+        {#snippet children(close)}
+          <button
+            class="plain danger"
+            onclick={() => {
+              close();
+              store.do({ kind: "deleteList", listId: list.id });
+            }}
+          >
+            Delete list
+          </button>
+        {/snippet}
+      </Menu>
+    </div>
   </header>
   <ul
     class="cards"
@@ -236,13 +274,39 @@
   header {
     display: flex;
     cursor: grab;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
   }
 
+  /* The title and its count, together in the DOM; laid out as the header's own items. */
+  .heading {
+    display: contents;
+  }
+
+  /*
+   * §7.6: only the title gives way, cut with an ellipsis; the count stays right after it and the total is
+   * never cut. The title grows up to its own width, so the count follows its visible end. Its basis is all
+   * it reserves on a line, so the header wraps (the total and the menu first, never the count) only when the
+   * count and the total don't fit beside that much of the title.
+   */
   h2 {
-    flex: 1;
+    flex: 1 1 6ch;
     min-width: 0;
+    max-width: max-content;
+  }
+
+  .count {
+    flex: none;
+  }
+
+  /* The total and the List menu, at the header's right edge whether or not there is a total. */
+  .end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-1);
+    margin-left: auto;
   }
 
   .question {

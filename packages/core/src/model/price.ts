@@ -1,5 +1,6 @@
 // Prices (SPEC §5.7): which one an Item shows, and how it reads.
 import { PRICE_MAX_AGE_MS } from "../api/previews.ts";
+import { storeCountryOf } from "./countries.ts";
 import type { State } from "./state.ts";
 import type { Item, Price, Timestamp } from "./types.ts";
 
@@ -123,6 +124,15 @@ export function formatAmount(
   locale?: string,
 ): string {
   if (amount === 0) return FREE_PRICE_LABEL;
+  return formatTotalAmount(amount, currency, locale);
+}
+
+/** An amount as `formatAmount` shows it, but a 0 reads as an amount, not "Free": what a List total shows (§7.6). */
+export function formatTotalAmount(
+  amount: number,
+  currency: string,
+  locale?: string,
+): string {
   const digits = currencyDigits(currency);
   const major = amount / 10 ** digits;
   const format = currencyFormat(currency, locale);
@@ -172,4 +182,49 @@ export function discountPercent(price: Price): number | undefined {
   if (originalAmount === undefined || originalAmount <= amount)
     return undefined;
   return Math.round(((originalAmount - amount) / originalAmount) * 100);
+}
+
+/** One currency's part of a List total: whole minor units. */
+export interface CurrencyTotal {
+  readonly currency: string;
+  readonly amount: number;
+}
+
+/**
+ * The List total (§7.6) of the Items a List shows: the Price each shows (`shownPrice`, zero, stale and
+ * other-country ones included) added up per currency, with no conversion. Ordered with `country`'s currency
+ * first (when given), then the rest by code. Empty when no Item shows a Price.
+ */
+export function listTotal(
+  items: Iterable<Item>,
+  state: Pick<State, "sources">,
+  now: Timestamp,
+  country?: string,
+): CurrencyTotal[] {
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const shown = shownPrice(item, state, now, country);
+    if (shown === undefined) continue;
+    const { currency, amount } = shown.price;
+    totals.set(currency, (totals.get(currency) ?? 0) + amount);
+  }
+  const first =
+    country === undefined ? undefined : storeCountryOf(country).currency;
+  return [...totals]
+    .map(([currency, amount]) => ({ currency, amount }))
+    .sort(
+      (a, b) =>
+        Number(b.currency === first) - Number(a.currency === first) ||
+        (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
+    );
+}
+
+/** A List total as it reads in the header: `35,99 € + 120,00 lei`. */
+export function formatListTotal(
+  total: readonly CurrencyTotal[],
+  locale?: string,
+): string {
+  return total
+    .map(({ amount, currency }) => formatTotalAmount(amount, currency, locale))
+    .join(" + ");
 }
