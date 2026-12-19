@@ -4,6 +4,7 @@ import {
   DEBUG_TOKEN_HEADER,
   INSPECT_PATH,
   isPreviewError,
+  sourceKindsOfLink,
   type FetchedPreview,
   type Inspection,
   type ItemInspectionResult,
@@ -252,7 +253,7 @@ function itemResult(inspection: Inspection): ItemInspectionResult {
   return inspection.result;
 }
 
-/** A test server: `/game` is the recorded game page, `/challenge` Cloudflare's 403 wall, `/moved` a redirect. */
+/** A test server: `/game` is a made-up game page, `/challenge` Cloudflare's 403 wall, `/moved` a redirect. */
 async function storeServer(): Promise<TestServer> {
   const server = await startTestServer((request, response: ServerResponse) => {
     if (request.url === "/challenge") {
@@ -444,6 +445,29 @@ describe("inspect: a generic page", () => {
   });
 });
 
+describe("inspect: a delisted GOG game", () => {
+  it("records the catalog page it redirected to, though it gives no preview", async () => {
+    const generic = createGenericProvider({
+      fetchPage: async () => ({
+        url: new URL("https://www.gog.com/games"),
+        status: 200,
+        contentType: "text/html",
+        body: Buffer.from("<title>GOG catalog</title>"),
+        truncated: false,
+      }),
+    });
+    const { services } = setup();
+    const inspection = await inspected(
+      "https://www.gog.com/en/game/fallout_classic",
+      { ...services, providers: [generic] },
+    );
+    expect(itemResult(inspection).preview).toHaveProperty("error");
+    expect(inspection.metadata).toMatchObject([
+      { kind: "page", title: "GOG catalog" },
+    ]);
+  });
+});
+
 describe("inspect: the API providers", () => {
   it("a Steam link: GetItems' and GetTagList's raw JSON, and IGDB's catalog match, token redacted", async () => {
     const { services, igdb } = setup();
@@ -478,6 +502,21 @@ describe("inspect: the API providers", () => {
     // Twitch's token was recorded, and redacted.
     expect(igdb.tokenRequests).toBe(1);
     expect(JSON.stringify(inspection)).toContain("[redacted]");
+  });
+
+  it("summarizes the link's own status, not the catalog match's", async () => {
+    const { services } = setup();
+    const steam = createSteamProvider({
+      tagCache: memoryCache<SteamTagNames>(),
+      fetch: async () => answer({}, 500),
+      now: () => NOW,
+    });
+    const inspection = await inspected(
+      "https://store.steampowered.com/app/620/",
+      { ...services, providers: [steam] },
+    );
+    expect(inspection.requests.at(-1)?.status).toBe(200);
+    expect(inspection.summary.status).toBe(500);
   });
 
   it("a TMDB link", async () => {
@@ -578,6 +617,20 @@ describe("inspect: links it doesn't fetch", () => {
       error: SOURCE_LINKS_LATER,
       status: 501,
     });
+  });
+});
+
+describe("sourceKindsOfLink", () => {
+  it.each([
+    ["https://letterboxd.com/someone/", ["letterboxd-diary"]],
+    ["https://letterboxd.com/someone/films/diary/", ["letterboxd-diary"]],
+    ["https://letterboxd.com/someone/film/the-matrix/", []],
+    ["https://letterboxd.com/film/the-matrix/", []],
+    ["https://letterboxd.com/director/someone/", []],
+    ["https://www.gog.com/en/u/someone", ["gog-library", "gog-wishlist"]],
+    ["https://www.gog.com/en/game/u", []],
+  ])("%s", (url, kinds) => {
+    expect(sourceKindsOfLink(url)).toEqual(kinds);
   });
 });
 

@@ -36,9 +36,12 @@ export interface Inspection {
 }
 
 export interface InspectionSummary {
-  /** The provider that fetched an Item link (`generic`, `steam`, …), or the Source kind. Missing when none handles it. */
+  /**
+   * The provider that fetched an Item link (`generic`, `steam`, …). Missing when none handles it, and for a
+   * Source link, whose kinds `SourceInspectionResult.kinds` lists.
+   */
   readonly provider?: string;
-  /** The HTTP status of the last request that got an answer. Missing when none did. */
+  /** The HTTP status of the last of the link's own requests, the catalog match's left out, that got an answer. Missing when none did. */
   readonly status?: number;
   readonly challenge: ChallengeVerdict;
   /** The whole inspection's time, in milliseconds. */
@@ -86,8 +89,15 @@ export interface SourceKindInspection {
   readonly total?: number;
   /** The error a Pile would show. */
   readonly error?: string;
-  /** The first parsed rows, as the Source endpoint answered them. */
-  readonly rows: readonly Readonly<Record<string, unknown>>[];
+  /** The first parsed rows. */
+  readonly rows: readonly SourceRowInspection[];
+}
+
+export interface SourceRowInspection {
+  /** The row's Item link, which the panel can inspect in turn (§16.3.4). Missing when the row has none. */
+  readonly itemUrl?: string;
+  /** The row as the Source endpoint answers it. */
+  readonly row: Readonly<Record<string, unknown>>;
 }
 
 /** Raw text, cut at `MAX_INSPECTION_BLOCK_BYTES`. */
@@ -109,6 +119,8 @@ export interface PageMetadataBlock {
   readonly kind: "page";
   /** The page's URL, after redirects, redacted. */
   readonly url: string;
+  /** For a Source link, the kind the page was read for. */
+  readonly sourceKind?: SourceKind;
   /** The HTTP status that page came with. */
   readonly status: number;
   /** The text of the document's first `<title>`, outside any `<svg>`. */
@@ -127,6 +139,8 @@ export interface JsonMetadataBlock {
   readonly kind: "json";
   /** The request's URL, redacted. */
   readonly url: string;
+  /** For a Source link, the kind the answer was read for. */
+  readonly sourceKind?: SourceKind;
   readonly status: number;
   readonly body: RawBlock;
 }
@@ -156,6 +170,8 @@ export interface InspectionRouting {
 export interface RecordedRequest {
   readonly method: string;
   readonly url: string;
+  /** For a Source link, the kind the request was made for. Missing for one that several kinds share, such as Steam's resolve. */
+  readonly sourceKind?: SourceKind;
   /** The HTTP status of the last answer. Missing when nothing answered. */
   readonly status?: number;
   /** The URL that gave the last answer, after redirects. */
@@ -188,7 +204,7 @@ export const CHALLENGE_RULES = [
   "cloudflare-header",
   /** Cloudflare's "Just a moment..." page title. */
   "cloudflare-title",
-  /** DataDome's headers or server name. */
+  /** DataDome's headers or server name on a refusal. */
   "datadome",
   /** Akamai's server name or reference header on a refusal. */
   "akamai",
@@ -224,6 +240,23 @@ const LETTERBOXD_SITE_PATHS: ReadonlySet<string> = new Set([
   "activity",
 ]);
 
+/** The pages under a member's name. Others are Item links (`/ana/film/…`) or the site's (`/director/…`). */
+const LETTERBOXD_MEMBER_PAGES: ReadonlySet<string> = new Set([
+  "activity",
+  "diary",
+  "films",
+  "followers",
+  "following",
+  "likes",
+  "list",
+  "lists",
+  "reviews",
+  "rss",
+  "stats",
+  "tags",
+  "watchlist",
+]);
+
 /**
  * The Source kinds a profile link supports (§16.2.2): a Steam profile's wishlist and library, a GOG
  * profile's library and wishlist, a Letterboxd member's diary. Empty for any other link, a film or
@@ -255,7 +288,9 @@ export function sourceKindsOfLink(link: string): SourceKind[] {
   if (host === "letterboxd.com") {
     return first !== undefined &&
       !LETTERBOXD_SITE_PATHS.has(first.toLowerCase()) &&
-      LETTERBOXD_USERNAME.test(first)
+      LETTERBOXD_USERNAME.test(first) &&
+      (second === undefined ||
+        LETTERBOXD_MEMBER_PAGES.has(second.toLowerCase()))
       ? ["letterboxd-diary"]
       : [];
   }

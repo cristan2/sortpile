@@ -73,7 +73,10 @@ export function redactUrl(href: string): string {
   return changed ? url.href : href;
 }
 
-/** Response headers as a plain record, lower-case, without `set-cookie`, which may carry a session. */
+/**
+ * Response headers as a plain record, lower-case, without `set-cookie`, which may carry a session, and
+ * with `location` redacted as a URL.
+ */
 export function recordedHeaders(
   headers: Iterable<readonly [string, string | readonly string[] | undefined]>,
 ): Record<string, string> {
@@ -81,14 +84,15 @@ export function recordedHeaders(
   for (const [name, value] of headers) {
     const lower = name.toLowerCase();
     if (lower === "set-cookie" || value === undefined) continue;
-    record[lower] = typeof value === "string" ? value : value.join(", ");
+    const text = typeof value === "string" ? value : value.join(", ");
+    record[lower] = lower === "location" ? redactUrl(text) : text;
   }
   return record;
 }
 
 /** What one inspection recorded. Made per inspection, and dropped with its answer: nothing is kept. */
 export class Recorder {
-  readonly requests: RecordedRequest[] = [];
+  readonly #requests: { startedAt: number; request: RecordedRequest }[] = [];
   readonly metadata: MetadataBlock[] = [];
   readonly #secrets = new Set<string>();
 
@@ -97,14 +101,23 @@ export class Recorder {
     for (const secret of secrets) this.addSecret(secret);
   }
 
-  addSecret(secret: string): void {
-    if (secret.trim().length >= MIN_SECRET_LENGTH) this.#secrets.add(secret);
+  /** Every request recorded so far, in the order each was started, not the order they ended in. */
+  get requests(): RecordedRequest[] {
+    return this.#requests
+      .toSorted((a, b) => a.startedAt - b.startedAt)
+      .map(({ request }) => request);
   }
 
-  /** Records a finished request. Its URLs are redacted here. Returns its index. */
-  request(entry: RecordedRequest): number {
+  /** Adds a secret, without the white space around it, which a request header drops too. */
+  addSecret(secret: string): void {
+    const trimmed = secret.trim();
+    if (trimmed.length >= MIN_SECRET_LENGTH) this.#secrets.add(trimmed);
+  }
+
+  /** Records a finished request, started at `startedAt` (`performance.now()`). Its URLs are redacted here. */
+  request(entry: RecordedRequest, startedAt: number): void {
     const { url, finalUrl, redirects, ...rest } = entry;
-    this.requests.push({
+    const request: RecordedRequest = {
       ...rest,
       url: redactUrl(url),
       ...(finalUrl !== undefined && { finalUrl: redactUrl(finalUrl) }),
@@ -114,8 +127,8 @@ export class Recorder {
           url: redactUrl(hop.url),
         })),
       }),
-    });
-    return this.requests.length - 1;
+    };
+    this.#requests.push({ startedAt, request });
   }
 
   /** Records a page's metadata, never its body (§16.2.3), and gives its title. */
@@ -136,13 +149,15 @@ export class Recorder {
       kind: "page",
       url: redactUrl(url),
       status,
-      ...(facts.title !== undefined && { title: rawBlock(facts.title).text }),
+      ...(facts.title !== undefined && {
+        title: this.#block(facts.title).text,
+      }),
       ...(facts.canonical !== undefined && {
-        canonical: rawBlock(facts.canonical).text,
+        canonical: this.#block(facts.canonical).text,
       }),
       meta,
       ...(metaTruncated && { metaTruncated: true }),
-      jsonLd: facts.jsonLd.map(rawBlock),
+      jsonLd: facts.jsonLd.map((text) => this.#block(text)),
     });
     return facts.title;
   }
@@ -164,26 +179,52 @@ export class Recorder {
       kind: "json",
       url: redactUrl(url),
       status,
-      body: rawBlock(text),
+      body: this.#block(text),
     });
   }
 
   /**
-   * `value` with every secret replaced by `REDACTED`: as it is, as JSON escapes it, and as a URL encodes
-   * it. Run on the whole answer before it leaves the server (§16.2.4).
+   * `value` with every secret in its strings and property names replaced by `REDACTED`. Run on the whole
+   * answer before it leaves the server (§16.2.4). It walks the value rather than its JSON text, so a
+   * secret that reads as a number or as JSON can't break the answer.
    */
   redacted<T>(value: T): T {
-    let text = JSON.stringify(value);
-    for (const secret of this.#secrets) {
-      const forms = new Set([
+    return this.#redactedValue(value) as T;
+  }
+
+  #redactedValue(value: unknown): unknown {
+    if (typeof value === "string") return this.#redactedText(value);
+    if (Array.isArray(value)) return value.map((v) => this.#redactedValue(v));
+    if (typeof value === "object" && value !== null) {
+      return Object.fromEntries(
+        Object.entries(value).map(([name, v]) => [
+          this.#redactedText(name),
+          this.#redactedValue(v),
+        ]),
+      );
+    }
+    return value;
+  }
+
+  /** `text` without the secrets: each as it is, as JSON escapes it, and as a URL encodes it. */
+  #redactedText(text: string): string {
+    // The longest first, so a secret that holds another leaves nothing of itself behind.
+    const secrets = [...this.#secrets].sort((a, b) => b.length - a.length);
+    for (const secret of secrets) {
+      for (const form of [
         secret,
         JSON.stringify(secret).slice(1, -1),
         encodeURIComponent(secret),
-        JSON.stringify(encodeURIComponent(secret)).slice(1, -1),
-      ]);
-      for (const form of forms) text = text.split(form).join(REDACTED);
+      ]) {
+        text = text.replaceAll(form, REDACTED);
+      }
     }
-    return JSON.parse(text) as T;
+    return text;
+  }
+
+  /** `text` as a block, redacted before it is cut: a cut through a secret would leave its start. */
+  #block(text: string): RawBlock {
+    return rawBlock(this.#redactedText(text));
   }
 }
 
@@ -205,18 +246,28 @@ export function recordingFetch(fetchFn: typeof fetch): typeof fetch {
         : input instanceof URL
           ? input.href
           : input.url;
+    // A token got before the inspection, such as IGDB's kept one, is known only from the request it is sent in.
+    const bearer = /^Bearer\s+(.+)$/i.exec(
+      new Headers(
+        init?.headers ?? (input instanceof Request ? input.headers : undefined),
+      ).get("authorization") ?? "",
+    )?.[1];
+    if (bearer !== undefined) recorder.addSecret(bearer);
     const started = performance.now();
     let response: Response;
     try {
       response = await fetchFn(input, init);
     } catch (error) {
-      recorder.request({
-        method,
-        url,
-        timeMs: performance.now() - started,
-        headers: {},
-        error: error instanceof Error ? error.message : String(error),
-      });
+      recorder.request(
+        {
+          method,
+          url,
+          timeMs: performance.now() - started,
+          headers: {},
+          error: error instanceof Error ? error.message : String(error),
+        },
+        started,
+      );
       throw error;
     }
     let text: string | undefined;
@@ -227,16 +278,19 @@ export function recordingFetch(fetchFn: typeof fetch): typeof fetch {
     }
     const contentType = response.headers.get("content-type") ?? "";
     const finalUrl = response.url === "" ? url : response.url;
-    recorder.request({
-      method,
-      url,
-      status: response.status,
-      ...(finalUrl !== url && { finalUrl }),
-      ...(contentType !== "" && { contentType }),
-      ...(text !== undefined && { bytes: Buffer.byteLength(text) }),
-      timeMs: performance.now() - started,
-      headers: recordedHeaders(response.headers),
-    });
+    recorder.request(
+      {
+        method,
+        url,
+        status: response.status,
+        ...(finalUrl !== url && { finalUrl }),
+        ...(contentType !== "" && { contentType }),
+        ...(text !== undefined && { bytes: Buffer.byteLength(text) }),
+        timeMs: performance.now() - started,
+        headers: recordedHeaders(response.headers),
+      },
+      started,
+    );
     if (text !== undefined && /\bjson\b/i.test(contentType)) {
       recorder.json(finalUrl, response.status, text);
     }

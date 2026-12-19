@@ -195,21 +195,24 @@ async function recorded(
       .slice(0, -1)
       .map(({ url, status }) => ({ url, status }));
     const contentType = last?.headers["content-type"];
-    recorder.request({
-      method: "GET",
-      url,
-      ...(last !== undefined && { status: last.status, finalUrl: last.url }),
-      ...(redirects.length > 0 && { redirects }),
-      ...(contentType !== undefined && { contentType }),
-      ...(trace.bytes !== undefined && { bytes: trace.bytes }),
-      ...(trace.truncated === true && { truncated: true }),
-      timeMs: performance.now() - started,
-      headers: last?.headers ?? {},
-      ...(trace.title !== undefined && { title: trace.title }),
-      ...(error !== undefined && {
-        error: error instanceof Error ? error.message : String(error),
-      }),
-    });
+    recorder.request(
+      {
+        method: "GET",
+        url,
+        ...(last !== undefined && { status: last.status, finalUrl: last.url }),
+        ...(redirects.length > 0 && { redirects }),
+        ...(contentType !== undefined && { contentType }),
+        ...(trace.bytes !== undefined && { bytes: trace.bytes }),
+        ...(trace.truncated === true && { truncated: true }),
+        timeMs: performance.now() - started,
+        headers: last?.headers ?? {},
+        ...(trace.title !== undefined && { title: trace.title }),
+        ...(error !== undefined && {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      },
+      started,
+    );
   }
 }
 

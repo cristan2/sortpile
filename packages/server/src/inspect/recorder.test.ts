@@ -108,6 +108,55 @@ describe("recordingFetch", () => {
     expect(answer).toContain(REDACTED);
   });
 
+  it("redacts a bearer token sent in a request, and a token in a location", async () => {
+    const recorder = new Recorder();
+    const fetchFn = recordingFetch(async () =>
+      json(
+        { message: "bad token kept-token-value" },
+        { location: "https://api.example/y?token=other-token" },
+      ),
+    );
+    await withRecorder(recorder, () =>
+      fetchFn("https://api.example/x", {
+        headers: { authorization: "Bearer kept-token-value" },
+      }),
+    );
+    const answer = JSON.stringify(
+      recorder.redacted({ r: recorder.requests, m: recorder.metadata }),
+    );
+    expect(answer).not.toContain("kept-token-value");
+    expect(answer).not.toContain("other-token");
+  });
+
+  it("leaves no part of a secret at a block's cut", () => {
+    const recorder = new Recorder(["test-secret-key"]);
+    recorder.json(
+      "https://api.example/x",
+      200,
+      "a".repeat(MAX_INSPECTION_BLOCK_BYTES - 11) + "test-secret-key",
+    );
+    expect(JSON.stringify(recorder.metadata)).not.toContain("test-secret");
+  });
+
+  it("lists requests in the order they were started", async () => {
+    const recorder = new Recorder();
+    const fetchFn = recordingFetch(async (input) => {
+      if (input === "https://api.example/slow")
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      return json({});
+    });
+    await withRecorder(recorder, () =>
+      Promise.all([
+        fetchFn("https://api.example/slow"),
+        fetchFn("https://api.example/fast"),
+      ]),
+    );
+    expect(recorder.requests.map((r) => r.url)).toEqual([
+      "https://api.example/slow",
+      "https://api.example/fast",
+    ]);
+  });
+
   it("records a request that got no answer, and still throws", async () => {
     const recorder = new Recorder();
     const fetchFn = recordingFetch(() =>
@@ -135,6 +184,13 @@ describe("Recorder.redacted", () => {
     );
     expect(out).not.toContain('se\\"cret');
     expect(out).not.toContain(encodeURIComponent(secret));
+  });
+
+  it("keeps numbers, and leaves nothing of a secret that holds another", () => {
+    const recorder = new Recorder([" 123456 ", "longer-123456-secret"]);
+    expect(
+      recorder.redacted({ n: 1234567, a: "longer-123456-secret 123456" }),
+    ).toEqual({ n: 1234567, a: `${REDACTED} ${REDACTED}` });
   });
 
   it("ignores secrets too short to redact safely", () => {

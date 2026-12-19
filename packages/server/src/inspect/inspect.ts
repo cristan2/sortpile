@@ -126,30 +126,36 @@ export async function inspect(
           fresh: peeked.fresh,
         };
 
-  const { preview, type, catalog } = await withRecorder(recorder, async () => {
-    const previews = await lookUpPreviews([url], services, country);
-    const preview: PreviewResult = previews[url] ?? {
-      error: "The server gave no preview",
-    };
-    const type = typeOf(url, preview);
-    const query = neededCatalogQuery({
-      ...(type !== undefined && { type }),
-      targetUrl: url,
-      ...(!isPreviewError(preview) &&
-        preview.gogProductId !== undefined && {
-          catalogQuery: { gogProductId: preview.gogProductId },
-        }),
-    });
-    let catalog: { query: CatalogQuery; match: CatalogMatch } | undefined;
-    if (query !== undefined) {
-      const [match] = await matchCatalog([query], services);
-      catalog = { query, match: match ?? { error: "No match came back" } };
-    }
-    return { preview, type, catalog };
-  });
+  const { preview, status, type, catalog } = await withRecorder(
+    recorder,
+    async () => {
+      const previews = await lookUpPreviews([url], services, country);
+      const preview: PreviewResult = previews[url] ?? {
+        error: "The server gave no preview",
+      };
+      // Before the catalog match, whose own status would hide the link's.
+      const status = recorder.requests.findLast(
+        (r) => r.status !== undefined,
+      )?.status;
+      const type = typeOf(url, preview);
+      const query = neededCatalogQuery({
+        ...(type !== undefined && { type }),
+        targetUrl: url,
+        ...(!isPreviewError(preview) &&
+          preview.gogProductId !== undefined && {
+            catalogQuery: { gogProductId: preview.gogProductId },
+          }),
+      });
+      let catalog: { query: CatalogQuery; match: CatalogMatch } | undefined;
+      if (query !== undefined) {
+        const [match] = await matchCatalog([query], services);
+        catalog = { query, match: match ?? { error: "No match came back" } };
+      }
+      return { preview, status, type, catalog };
+    },
+  );
 
   const { requests, metadata } = recorder;
-  const status = requests.findLast((r) => r.status !== undefined)?.status;
   const itemCatalog = catalogOfType(type);
   const normalizedUrl =
     key === undefined

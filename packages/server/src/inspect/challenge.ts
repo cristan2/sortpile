@@ -17,6 +17,11 @@ export const CHALLENGE_STATUSES: ReadonlySet<number> = new Set([
 /** Cloudflare's interstitial page title, with any ellipsis. */
 const CLOUDFLARE_TITLE = /^\s*just a moment(\.\.\.|…)?\s*$/i;
 
+/** Whether a status is a 4xx. */
+function isRefusal(status: number | undefined): boolean {
+  return status !== undefined && status >= 400 && status <= 499;
+}
+
 /** One rule: what it finds in a request, or undefined. `title` is the request's page title, if any. */
 type Rule = (
   request: RecordedRequest,
@@ -37,8 +42,9 @@ export const RULES: Readonly<Record<ChallengeRule, Rule>> = {
     title !== undefined && CLOUDFLARE_TITLE.test(title)
       ? `title "${title.trim()}"`
       : undefined,
-  // DataDome answers its walls with its own headers, and names itself as the server.
-  datadome: ({ headers }) => {
+  // DataDome may mark the pages it lets through too, so only a refusal with its marks counts.
+  datadome: ({ status, headers }) => {
+    if (!isRefusal(status)) return undefined;
     if (headers["x-datadome"] !== undefined) return "x-datadome header";
     if (headers["x-datadome-cid"] !== undefined) return "x-datadome-cid header";
     if (headers["x-dd-b"] !== undefined) return "x-dd-b header";
@@ -48,7 +54,7 @@ export const RULES: Readonly<Record<ChallengeRule, Rule>> = {
   },
   // Akamai serves ordinary pages too, so only a refusal from it counts.
   akamai: ({ status, headers }) => {
-    if (status === undefined || status < 400 || status > 499) return undefined;
+    if (!isRefusal(status)) return undefined;
     if (/akamaighost/i.test(headers["server"] ?? ""))
       return `server: ${headers["server"]} with HTTP ${status}`;
     return headers["akamai-grn"] !== undefined

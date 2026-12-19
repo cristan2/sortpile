@@ -100,9 +100,11 @@ describe("challengeVerdict", () => {
     [{ "x-dd-b": "1" }, "x-dd-b header"],
     [{ server: "DataDome" }, "server: DataDome"],
   ])("datadome: %o", (headers, detail) => {
-    expect(challengeVerdict([request(200, headers)]).marks).toEqual([
+    expect(challengeVerdict([request(405, headers)]).marks).toEqual([
       { rule: "datadome", request: 0, detail },
     ]);
+    // A page it lets through isn't a wall.
+    expect(challengeVerdict([request(200, headers)]).challenged).toBe(false);
   });
 
   it("akamai: AkamaiGHost or akamai-grn on a refusal, not on a page that answered", () => {
