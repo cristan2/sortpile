@@ -19,7 +19,7 @@ V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of t
 | V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | Done |
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Done |
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Done |
-| V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | Ready |
+| V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | In progress (step/V4-list-total-in-the) |
 
 Intended steps, not yet planned:
 - Filter model and evaluation in core (fields of §10.1, three-state chips, OR within a field, AND across fields), with tests.
