@@ -124,11 +124,11 @@ export function formatAmount(
   locale?: string,
 ): string {
   if (amount === 0) return FREE_PRICE_LABEL;
-  return formatSum(amount, currency, locale);
+  return formatTotalAmount(amount, currency, locale);
 }
 
 /** An amount as `formatAmount` shows it, but a 0 reads as an amount, not "Free": what a List total shows (§7.6). */
-export function formatSum(
+export function formatTotalAmount(
   amount: number,
   currency: string,
   locale?: string,
@@ -192,7 +192,7 @@ export interface CurrencyTotal {
 
 /**
  * The List total (§7.6) of the Items a List shows: the Price each shows (`shownPrice`, zero, stale and
- * other-country ones included) summed per currency, with no conversion. Ordered with `country`'s currency
+ * other-country ones included) added up per currency, with no conversion. Ordered with `country`'s currency
  * first (when given), then the rest by code. Empty when no Item shows a Price.
  */
 export function listTotal(
@@ -201,16 +201,16 @@ export function listTotal(
   now: Timestamp,
   country?: string,
 ): CurrencyTotal[] {
-  const sums = new Map<string, number>();
+  const totals = new Map<string, number>();
   for (const item of items) {
     const shown = shownPrice(item, state, now, country);
     if (shown === undefined) continue;
     const { currency, amount } = shown.price;
-    sums.set(currency, (sums.get(currency) ?? 0) + amount);
+    totals.set(currency, (totals.get(currency) ?? 0) + amount);
   }
   const first =
     country === undefined ? undefined : storeCountryOf(country).currency;
-  return [...sums]
+  return [...totals]
     .map(([currency, amount]) => ({ currency, amount }))
     .sort(
       (a, b) =>
@@ -225,6 +225,6 @@ export function formatListTotal(
   locale?: string,
 ): string {
   return total
-    .map(({ amount, currency }) => formatSum(amount, currency, locale))
+    .map(({ amount, currency }) => formatTotalAmount(amount, currency, locale))
     .join(" + ");
 }

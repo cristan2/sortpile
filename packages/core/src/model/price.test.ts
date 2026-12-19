@@ -6,7 +6,7 @@ import {
   formatAmount,
   formatListTotal,
   formatPrice,
-  formatSum,
+  formatTotalAmount,
   listTotal,
   shownPrice,
   toMinorUnits,
@@ -206,7 +206,7 @@ describe("listTotal", () => {
   const total = (items: Item[], country?: string) =>
     listTotal(items, { sources }, now, country);
 
-  it("sums per currency, the Store country's currency first, then by code", () => {
+  it("adds up per currency, the Store country's currency first, then by code", () => {
     const items = [
       mine({
         preview: {
@@ -300,7 +300,7 @@ describe("formatListTotal", () => {
         "en-US",
       ),
     ).toBe("€35.99 + $0.00");
-    expect(formatSum(0, "USD", "en-US")).toBe("$0.00");
+    expect(formatTotalAmount(0, "USD", "en-US")).toBe("$0.00");
     expect(formatListTotal([])).toBe("");
   });
 });
