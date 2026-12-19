@@ -60,14 +60,12 @@ describe("shownPrice", () => {
     expect(shownPrice(both, { sources }, now)?.price).toEqual(fetched);
   });
 
-  it("shows no Price for a film, Manual or fetched", () => {
+  it("shows a film's Price like any Item's, fetched or Manual", () => {
     const film = item({ ...inPile("wishlist"), type: "film" });
-    expect(shownPrice(film, { sources }, now)).toBeUndefined();
+    expect(shownPrice(film, { sources }, now)?.price).toEqual(fetched);
     expect(
-      shownPrice({ ...film, manualPrice: manual }, { sources }, now),
-    ).toBeUndefined();
-    const game = { ...film, type: "game" as const, manualPrice: manual };
-    expect(shownPrice(game, { sources }, now)?.price).toEqual(manual);
+      shownPrice({ ...film, manualPrice: manual }, { sources }, now)?.price,
+    ).toEqual(manual);
   });
 
   it("marks a fetched Price from another Store country stale, with its country", () => {
@@ -260,7 +258,7 @@ describe("listTotal", () => {
     ]);
   });
 
-  it("counts stale and other-country Prices and a zero Price, and nothing for films and unpriced Items", () => {
+  it("counts stale and other-country Prices and a zero Price, and nothing for unpriced Items", () => {
     const old = { ...fetched, fetchedAt: 0, amount: 100 };
     const other = price(200, "EUR", "DE");
     const items = [
@@ -268,11 +266,16 @@ describe("listTotal", () => {
       mine({
         preview: { title: "b", site: "S", price: other, fetchedAt: now },
       }),
-      mine({ type: "film" }),
       mine({ preview: { title: "c", site: "S", fetchedAt: now } }),
       item({}),
     ];
     expect(total(items, "RO")).toEqual([{ currency: "EUR", amount: 300 }]);
+  });
+
+  it("counts a film's Manual price", () => {
+    expect(total([mine({ type: "film", manualPrice: manual })])).toEqual([
+      { currency: "RON", amount: 2000 },
+    ]);
   });
 
   it("gives a 0 total for free Cards, and none for no Prices", () => {
