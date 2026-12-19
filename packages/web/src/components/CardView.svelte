@@ -167,7 +167,7 @@
           no preview
         </button>
       {/if}
-      {#if bareLetterboxd}<LetterboxdChip {item} />{/if}
+      {#if bareLetterboxd}<LetterboxdChip />{/if}
       {#if unknownPageType}<TypeChip {item} />{/if}
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>

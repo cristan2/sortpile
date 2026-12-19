@@ -159,7 +159,7 @@
       ⚠
     </span>
   {/if}
-  {#if bareLetterboxd}<LetterboxdChip {item} />{/if}
+  {#if bareLetterboxd}<LetterboxdChip />{/if}
   {#if unknownPageType}<TypeChip {item} />{/if}
   {#if price !== undefined}
     <PriceView {price} row />
