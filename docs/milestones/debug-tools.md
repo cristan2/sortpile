@@ -12,6 +12,6 @@ X2 and X3 both wait for X1, which sets the inspection's answer shape, and can ru
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| X1 | [The recorder and `POST /api/inspect` for Item links](../build-log/X1.md) | Server | Agent | — | Ready |
+| X1 | [The recorder and `POST /api/inspect` for Item links](../build-log/X1.md) | Server | Agent | — | In progress (step/X1-the-recorder-and-post) |
 | X2 | [Source links in the Inspector](../build-log/X2.md) | Server | Agent | X1 | Blocked |
 | X3 | [The Inspector panel](../build-log/X3.md) | Web | Agent | X1 | Blocked |
