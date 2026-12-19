@@ -446,3 +446,55 @@ test("a Price kept after a failed fetch for a new Store country shows muted, wit
     /^Price for United States from .+\. Couldn't update it\.$/,
   );
 });
+
+test("the Item editor fits its dialog, with no horizontal overflow, in every mode of the currency picker", async ({
+  page,
+}) => {
+  /** The open dialog doesn't scroll sideways, and each of its fieldsets sits whole inside it. */
+  async function expectFits() {
+    const dialog = page.getByRole("dialog");
+    const { scroll, client } = await dialog.evaluate((el) => ({
+      scroll: el.scrollWidth,
+      client: el.clientWidth,
+    }));
+    expect(scroll).toBeLessThanOrEqual(client);
+    const box = await dialog.boundingBox();
+    for (const fieldset of await dialog.locator("fieldset").all()) {
+      const bounds = await fieldset.boundingBox();
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+        box!.x + box!.width,
+      );
+    }
+  }
+
+  // No Preferred currencies: the whole list.
+  await addCard(page, PLAIN);
+  await card(page, "No price").locator(".details").dblclick();
+  const currency = page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Currency" });
+  await expectFits();
+  await page.keyboard.press("Escape");
+
+  // A short list with "Show more currencies…", then the expanded one.
+  const add = await openPreferred(page);
+  await add.selectOption("RON");
+  await page.keyboard.press("Escape");
+  await card(page, "No price").locator(".details").dblclick();
+  await expect(currency.getByText("Show more currencies…")).toHaveCount(1);
+  await expectFits();
+  await currency.selectOption({ label: "Show more currencies…" });
+  await expect(currency.locator("optgroup")).toHaveCount(1);
+  await expectFits();
+
+  // A User tag with no break in it wraps inside its chip.
+  const newTag = page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "New tag" });
+  await newTag.fill("x".repeat(80));
+  await page.getByRole("dialog").getByRole("button", { name: "Add" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("list", { name: "Your tags" }),
+  ).toHaveCount(1);
+  await expectFits();
+});
