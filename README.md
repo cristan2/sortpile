@@ -16,6 +16,10 @@ npm run check   # typecheck, lint, tests
 npm run e2e     # browser tests (Microsoft Edge)
 ```
 
+The build plan is in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
+
+Non-commercial. This product uses the TMDB API but is not endorsed or certified by TMDB.
+
 ## Deploy
 
 A private deploy to [fly.io](https://fly.io), behind one shared password (any username). It takes a fly.io account with a payment method, and `flyctl`. Run these in PowerShell from the repository root, on an up-to-date `main`.
@@ -75,7 +79,3 @@ To change the password, which shuts everyone out until they have the new one, se
 ```powershell
 fly secrets set "SORTPILE_PASSWORD=$(Read-Host 'Password')"
 ```
-
-The build plan is in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
-
-Non-commercial. This product uses the TMDB API but is not endorsed or certified by TMDB.
