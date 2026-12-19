@@ -296,6 +296,23 @@ test("a Card's control shows ✕ only while Ctrl or Cmd is held", async ({
   await control.hover();
   expect(await symbol()).toBe('"✕"');
   await page.keyboard.up("Control");
+
+  // Without the focus there are no key events, so a move within the control says it, both ways.
+  const box = (await control.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  const CTRL = 2;
+  for (const [step, modifiers, shown] of [
+    [1, CTRL, '"✕"'],
+    [2, 0, '"<"'],
+  ] as const) {
+    await cdp.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: box.x + box.width / 2 + step,
+      y: box.y + box.height / 2,
+      modifiers,
+    });
+    expect(await symbol()).toBe(shown);
+  }
 });
 
 test("a plain click on a Card's < control keeps the Item", async ({ page }) => {
