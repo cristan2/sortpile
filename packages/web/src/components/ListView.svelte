@@ -194,16 +194,18 @@
   <!-- Keys come from the header's buttons; Alt+←/→ reorders. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onkeydown={onheaderkeydown}>
-    <h2>
-      <InlineEdit
-        value={list.title}
-        label="List title"
-        keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-        onsave={(title) =>
-          store.do({ kind: "renameList", listId: list.id, title })}
-      />
-    </h2>
-    <span class="count" title={countTitle}>{count}</span>
+    <div class="heading">
+      <h2>
+        <InlineEdit
+          value={list.title}
+          label="List title"
+          keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+          onsave={(title) =>
+            store.do({ kind: "renameList", listId: list.id, title })}
+        />
+      </h2>
+      <span class="count" title={countTitle}>{count}</span>
+    </div>
     {#if total !== ""}<span class="total">{total}</span>{/if}
     <Menu label="List menu: {title}" align="end">
       {#snippet trigger()}⋯{/snippet}
@@ -275,17 +277,29 @@
     gap: var(--space-1);
   }
 
+  /* The title and its count, together in the DOM; laid out as the header's own items. */
+  .heading {
+    display: contents;
+  }
+
+  /*
+   * §7.6: only the title gives way, cut with an ellipsis; the count stays right after it and the total is
+   * never cut. The title grows up to its own width, so the count follows its visible end. Its basis is all
+   * it reserves on a line, so the header wraps (the total first, never the count) only when the count and
+   * the total don't fit beside that much of the title.
+   */
   h2 {
-    flex: 1 1 auto;
+    flex: 1 1 6ch;
     min-width: 0;
+    max-width: max-content;
   }
 
   .count {
     flex: none;
   }
 
-  /* Right-aligned before the List menu; nothing is cut, the header wraps (§7.6). */
   .total {
+    flex: none;
     margin-left: auto;
     text-align: right;
   }

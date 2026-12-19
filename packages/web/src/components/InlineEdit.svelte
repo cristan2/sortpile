@@ -37,7 +37,7 @@
 {:else}
   <button
     class="plain name"
-    title="Click to rename"
+    title={`${displayName(value)}\nClick to rename`}
     aria-keyshortcuts={keyshortcuts}
     onclick={() => (editing = true)}
   >

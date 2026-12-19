@@ -226,13 +226,13 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.6 List header
 
-- Left to right: the List's title, its Card count in parentheses ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)  35,99 € + 120,00 lei").
+- Left to right: the List's title with its Card count in parentheses right beside it ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)        35,99 € + 120,00 lei").
 - The count counts every Card the List shows, priced or not. The total adds exactly the Price each of those Cards shows (§5.7: the Manual price when there is one, a stale or other-country Price too, a zero Price too), and nothing for a Card that shows none (a film, a Plain-text Item, a game whose Piles don't include prices).
 - Each amount is formatted as a Card's Price is (§5.7.1), except that a total of zero shows as an amount (`0,00 lei`), not "Free": the total answers "how much would these Cards cost".
 - The currencies come in a fixed order: the Store country's currency first, then the others by currency code.
 - When a search (or, from milestone V, a filter, §10.3) hides some of the List's Cards, the count and the total cover only the Cards shown, and the count reads "(3/10)", with the tooltip "Total of the 3 of 10 Cards the search shows". A search that hides them all shows "(0/10)" and no total. An empty List shows "(0)".
 - No Card with a shown Price, no total. Show/Hide prices (§5.7.7) hides the total and keeps the count. Compact (§7.3) doesn't change the header.
-- Nothing in the header is cut: when the title, count and total don't fit the List's width, the header wraps onto another line.
+- Only the title may be cut, with an ellipsis at its end and its full text in a tooltip; the count stays right after the visible title ("A long title that gets… (10)"), and the total is never cut. The title gives way first; when even the count and the total don't fit beside a cut title, the header wraps onto another line, the count staying with the title.
 
 ## §8 Drag
 

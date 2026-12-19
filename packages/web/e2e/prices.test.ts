@@ -181,11 +181,17 @@ test("a List header shows its count and its total per currency, narrowed by a se
   await addCard(page, PLAIN);
   await addCard(page, "An unpriced idea");
   const header = page.locator(".list header");
-  await expect(header.locator(".count")).toHaveText("(3)");
+  // The count belongs with the title, not with the total (§7.6).
+  await expect(header.locator(".heading:has(h2) > .count")).toHaveText("(3)");
+  // Only the title may be cut, so its full text is in its tooltip.
+  await expect(
+    header.getByRole("button", { name: "Next", exact: true }),
+  ).toHaveAttribute("title", "Next\nClick to rename");
   await expect(header.locator(".total")).toHaveText("€21.59");
   await typePrice(page, "No price", "5", "USD");
   // The Store country is the United States' here, so its currency comes first; the unpriced Card adds nothing.
   await expect(header.locator(".total")).toHaveText("$5.00 + €21.59");
+  await expect(header.locator(".heading .total")).toHaveCount(0);
   await expect(header.locator(".count")).toHaveText("(3)");
 
   await page.getByRole("searchbox", { name: "Search cards" }).fill("on sale");
