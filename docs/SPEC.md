@@ -361,6 +361,7 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - user accounts with Postgres or the user's cloud storage
 - short share links
 - revisiting "once per Board"
+- stacked Lists: two or three Lists sharing one column of the Board, moved above or below each other
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
 - a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
 - text file and CSV Sources (§6), and CSV Export (§11.5)
