@@ -20,6 +20,9 @@ export type CustomCardColor = `#${string}`;
 /** A Card colour: a preset's name or a custom `#rrggbb`. */
 export type CardColor = CardColorPreset | CustomCardColor;
 
+/** WCAG AA's least contrast ratio for normal text (§14.4). */
+export const WCAG_AA_CONTRAST = 4.5;
+
 const CUSTOM_COLOR = /^#[0-9a-f]{6}$/;
 
 export function isCardColorPreset(value: unknown): value is CardColorPreset {

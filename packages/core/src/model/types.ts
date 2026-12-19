@@ -1,9 +1,10 @@
-import type { CardColor } from "./card-color.ts";
 /**
  * The domain model of SPEC §2: plain, serializable data shared by `web` and `server`.
  * Fields that later milestones fill (`catalogEntry`, `providerTags`, `filter`, …) are already here,
  * so later steps add behaviour, not fields.
  */
+
+import type { CardColor } from "./card-color.ts";
 
 /** A record id: a nanoid-style string generated on the client. */
 export type Id = string;

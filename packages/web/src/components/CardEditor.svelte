@@ -25,7 +25,7 @@
     type Operation,
   } from "@sortpile/core";
   import { tick, untrack } from "svelte";
-  import { cardColorLabels, catalogLabels, typeLabels } from "../names.ts";
+  import { cardColorNames, catalogLabels, typeLabels } from "../names.ts";
   import {
     isBareLetterboxd,
     LETTERBOXD_ADVICE,
@@ -40,7 +40,8 @@
    * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
    * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
    * major units and a currency (§5.7.4), where a blank amount clears it, and its User tags (§4.3,
-   * `UserTagsField`). The Card's colour is None, a preset or a custom colour (§7.7). Save applies everything changed as one operation; Esc and Cancel discard.
+   * `UserTagsField`). The Card's colour is None, a preset or a custom colour (§7.7). Save applies
+   * everything changed as one operation; Esc and Cancel discard.
    */
   /** What the custom colour input starts at when the Card has no custom colour: a mid grey. */
   const DEFAULT_CUSTOM_COLOR = "#808080";
@@ -350,8 +351,8 @@
             type="radio"
             bind:group={colorChoice}
             value={preset}
-            aria-label={cardColorLabels[preset]}
-            title={cardColorLabels[preset]}
+            aria-label={cardColorNames[preset]}
+            title={cardColorNames[preset]}
             style="background: var(--color-card-{preset})"
           />
         {/each}

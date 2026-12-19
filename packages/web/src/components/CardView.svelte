@@ -251,7 +251,8 @@
   /*
    * A custom colour: every text and icon of the Card takes the black or white of `--card-fg`. The
    * colour tokens are redefined on the Card rather than each of its parts restyled, so that the Price
-   * and anything added later follow; the ✕ sits on the Card's own colour.
+   * and anything added later follow. A hovered button keeps the Card's colour, since the theme's hover
+   * grey can be the very colour of the text; a focus ring inside the Card takes the text's colour.
    */
   .card.custom:not(.found) {
     --color-text: var(--card-fg);
@@ -260,8 +261,13 @@
     --color-danger: var(--card-fg);
     --color-success: var(--card-fg);
     --color-surface: var(--card-bg);
+    --color-surface-hover: var(--card-bg);
     color: var(--card-fg);
     background: var(--card-bg);
+  }
+
+  .card.custom:not(.found) :global(:focus-visible) {
+    outline-color: var(--card-fg);
   }
 
   /* No transition (§1): the highlight comes and goes at once. */
@@ -338,7 +344,8 @@
     top: var(--space-1);
     right: var(--space-1);
     padding-block: 0;
-    background: var(--color-surface);
+    /* The Card's own background, whether a List's, a Card colour or the found highlight. */
+    background: inherit;
     /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
     opacity: 0;
   }
