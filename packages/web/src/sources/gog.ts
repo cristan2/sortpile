@@ -4,6 +4,7 @@ import {
   GOG_WISHLIST_PATH,
   gogGameUrl,
   gogPackGameUrl,
+  gogPackSlugs,
   gogUserOf,
   type GogGame,
   type GogLibraryResponse,
@@ -55,12 +56,10 @@ function rowPreview(game: GogGame): RowPreview {
  * its preview, never fetched. Every row asks its catalog entry with its product id.
  */
 export function gogRows(games: readonly GogGame[]): SourceRow[] {
-  const perSlug = new Map<string, number>();
-  for (const game of games)
-    perSlug.set(game.slug, (perSlug.get(game.slug) ?? 0) + 1);
+  const packs = gogPackSlugs(games);
   return games.map((game): SourceRow => {
     const catalogQuery = { gogProductId: game.productId };
-    return (perSlug.get(game.slug) ?? 0) > 1
+    return packs.has(game.slug)
       ? {
           targetUrl: gogPackGameUrl(game.slug, game.productId),
           preview: rowPreview(game),

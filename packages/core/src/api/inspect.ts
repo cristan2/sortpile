@@ -17,6 +17,9 @@ export const DEBUG_TOKEN_HEADER = "x-sortpile-debug-token";
  */
 export const MAX_INSPECTION_BLOCK_BYTES = 256 * 1024;
 
+/** The most parsed rows a Source kind's inspection answers *(default, §16.2.3)*. */
+export const MAX_INSPECTION_ROWS = 50;
+
 export interface InspectRequest {
   readonly url: string;
   /** The Store country (§5.7.3), as a two-letter code. */
@@ -75,7 +78,7 @@ export interface CachedInspectionEntry {
   readonly fresh: boolean;
 }
 
-/** A Source link's result: one entry per Source kind inspected (§16.2.2). X2 fills it. */
+/** A Source link's result: one entry per Source kind inspected (§16.2.2). */
 export interface SourceInspectionResult {
   readonly target: "source";
   readonly kinds: readonly SourceKindInspection[];
@@ -89,7 +92,7 @@ export interface SourceKindInspection {
   readonly total?: number;
   /** The error a Pile would show. */
   readonly error?: string;
-  /** The first parsed rows. */
+  /** The first `MAX_INSPECTION_ROWS` parsed rows, in the Source endpoint's order. */
   readonly rows: readonly SourceRowInspection[];
 }
 
@@ -135,6 +138,10 @@ export interface PageMetadataBlock {
   readonly jsonLd: readonly RawBlock[];
 }
 
+/**
+ * An API's or a Source's raw answer. `body` is JSON, but for a Source page that answers other text, such
+ * as Letterboxd's feed (XML).
+ */
 export interface JsonMetadataBlock {
   readonly kind: "json";
   /** The request's URL, redacted. */
@@ -257,24 +264,55 @@ const LETTERBOXD_MEMBER_PAGES: ReadonlySet<string> = new Set([
   "watchlist",
 ]);
 
+/** A Letterboxd member's lists and watchlist, which are only ever read from the export (ADR 0004). */
+const LETTERBOXD_EXPORT_PAGES: ReadonlySet<string> = new Set([
+  "list",
+  "lists",
+  "watchlist",
+]);
+
+/** A link that names its scheme, `https:` or any other. */
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * A link as a URL, `https` when it names no scheme: the Add Source dialogs take `gog.com/u/<name>` too.
+ * Undefined when it isn't an http or https URL.
+ */
+export function profileUrlOf(link: string): URL | undefined {
+  const text = link.trim();
+  try {
+    const url = new URL(HAS_SCHEME.test(text) ? text : `https://${text}`);
+    return isHttpProtocol(url.protocol) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The Source kinds a profile link supports (§16.2.2): a Steam profile's wishlist and library, a GOG
- * profile's library and wishlist, a Letterboxd member's diary. Empty for any other link, a film or
- * game page included.
+ * profile's library and wishlist, a Letterboxd member's diary. A member's list or watchlist link is
+ * `letterboxd-zip`, which nothing fetches. Empty for any other link, a film or game page included.
  */
 export function sourceKindsOfLink(link: string): SourceKind[] {
-  let url: URL;
-  try {
-    url = new URL(link.trim());
-  } catch {
-    return [];
-  }
-  if (!isHttpProtocol(url.protocol)) return [];
+  const url = profileUrlOf(link);
+  if (url === undefined) return [];
   const host = siteOfHost(url.hostname);
-  const segments = url.pathname.split("/").filter((s) => s !== "");
+  // Only the site's own words are compared, and in any case, as the dialogs do.
+  const segments = url.pathname
+    .toLowerCase()
+    .split("/")
+    .filter((s) => s !== "");
   const [first, second] = segments;
-  if (host === "steamcommunity.com") {
-    return (first === "id" || first === "profiles") && second !== undefined
+  // A profile's page, or its wishlist's on the store: `/wishlist/id/<name>`.
+  const steamProfile =
+    host === "steamcommunity.com"
+      ? segments
+      : host === "store.steampowered.com" && first === "wishlist"
+        ? segments.slice(1)
+        : undefined;
+  if (steamProfile !== undefined) {
+    const [form, profile] = steamProfile;
+    return (form === "id" || form === "profiles") && profile !== undefined
       ? ["steam-wishlist", "steam-library"]
       : [];
   }
@@ -286,13 +324,15 @@ export function sourceKindsOfLink(link: string): SourceKind[] {
       : [];
   }
   if (host === "letterboxd.com") {
-    return first !== undefined &&
-      !LETTERBOXD_SITE_PATHS.has(first.toLowerCase()) &&
+    const isMember =
+      first !== undefined &&
+      !LETTERBOXD_SITE_PATHS.has(first) &&
       LETTERBOXD_USERNAME.test(first) &&
-      (second === undefined ||
-        LETTERBOXD_MEMBER_PAGES.has(second.toLowerCase()))
-      ? ["letterboxd-diary"]
-      : [];
+      (second === undefined || LETTERBOXD_MEMBER_PAGES.has(second));
+    if (!isMember) return [];
+    return second !== undefined && LETTERBOXD_EXPORT_PAGES.has(second)
+      ? ["letterboxd-zip"]
+      : ["letterboxd-diary"];
   }
   return [];
 }

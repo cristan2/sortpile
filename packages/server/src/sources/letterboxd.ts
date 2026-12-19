@@ -12,6 +12,7 @@ import {
 } from "@sortpile/core";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { USER_AGENT } from "../net/safe-fetch.ts";
+import { recordingSourceFetch } from "../inspect/source-fetch.ts";
 import { SourceError, STATUS } from "./errors.ts";
 
 /** How long the feed may take to answer *(default)*. */
@@ -91,7 +92,7 @@ export function feedUrl(user: string): string {
 export function createLetterboxdSources(
   options: LetterboxdSourcesOptions = {},
 ): LetterboxdSources {
-  const fetchFn = options.fetch ?? fetch;
+  const fetchFn = recordingSourceFetch(options.fetch ?? fetch);
   return {
     async diary(user) {
       const url = feedUrl(user);

@@ -8,10 +8,12 @@ import {
   type MetadataBlock,
   type RawBlock,
   type RecordedRequest,
+  type SourceKind,
 } from "@sortpile/core";
 import { readPageMetadata } from "../providers/generic/page.ts";
 
 const storage = new AsyncLocalStorage<Recorder>();
+const kindStorage = new AsyncLocalStorage<SourceKind>();
 
 /** The recorder of the inspection this code runs for, or undefined outside one. */
 export function currentRecorder(): Recorder | undefined {
@@ -24,6 +26,20 @@ export function withRecorder<T>(
   work: () => Promise<T>,
 ): Promise<T> {
   return storage.run(recorder, work);
+}
+
+/** Runs `work` so that what it records is named as `kind`'s (§16.2.3). */
+export function withSourceKind<T>(
+  kind: SourceKind,
+  work: () => Promise<T>,
+): Promise<T> {
+  return kindStorage.run(kind, work);
+}
+
+/** The Source kind the code runs for, as the property of a request or a block. */
+function sourceKindHere(): { sourceKind?: SourceKind } {
+  const sourceKind = kindStorage.getStore();
+  return sourceKind === undefined ? {} : { sourceKind };
 }
 
 /**
@@ -119,6 +135,7 @@ export class Recorder {
     const { url, finalUrl, redirects, ...rest } = entry;
     const request: RecordedRequest = {
       ...rest,
+      ...sourceKindHere(),
       url: redactUrl(url),
       ...(finalUrl !== undefined && { finalUrl: redactUrl(finalUrl) }),
       ...(redirects !== undefined && {
@@ -148,6 +165,7 @@ export class Recorder {
     this.metadata.push({
       kind: "page",
       url: redactUrl(url),
+      ...sourceKindHere(),
       status,
       ...(facts.title !== undefined && {
         title: this.#block(facts.title).text,
@@ -162,7 +180,10 @@ export class Recorder {
     return facts.title;
   }
 
-  /** Records an API's raw JSON answer. A token it hands out becomes a secret of this inspection. */
+  /**
+   * Records an API's raw JSON answer, or a Source page's other raw text. A token it hands out becomes a
+   * secret of this inspection.
+   */
   json(url: string, status: number, text: string): void {
     try {
       const parsed: unknown = JSON.parse(text);
@@ -178,6 +199,7 @@ export class Recorder {
     this.metadata.push({
       kind: "json",
       url: redactUrl(url),
+      ...sourceKindHere(),
       status,
       body: this.#block(text),
     });
@@ -228,12 +250,42 @@ export class Recorder {
   }
 }
 
+/** What reading an answer's body adds to its request. */
+export type BodyFacts = Pick<
+  RecordedRequest,
+  "bytes" | "truncated" | "title" | "error"
+>;
+
+/** Records what a body says, from a clone of `response`, and gives what to note on its request. */
+export type BodyReader = (
+  recorder: Recorder,
+  response: Response,
+  url: string,
+) => Promise<BodyFacts>;
+
+/** An API's answer: its size, and its JSON as a block. */
+const readJsonBody: BodyReader = async (recorder, response, url) => {
+  let text: string;
+  try {
+    text = await response.clone().text();
+  } catch {
+    return {};
+  }
+  if (/\bjson\b/i.test(response.headers.get("content-type") ?? "")) {
+    recorder.json(url, response.status, text);
+  }
+  return { bytes: Buffer.byteLength(text) };
+};
+
 /**
  * `fetchFn` recording each request while an inspection runs: its method, URL, status, final URL,
  * headers, size and time, and a JSON answer's body. Outside an inspection it is `fetchFn` itself, called
- * as it would be. For the API providers, which fetch with `fetch` rather than `safeFetch`.
+ * as it would be. For the API providers and the Sources, which fetch with `fetch` rather than `safeFetch`.
  */
-export function recordingFetch(fetchFn: typeof fetch): typeof fetch {
+export function recordingFetch(
+  fetchFn: typeof fetch,
+  readBody: BodyReader = readJsonBody,
+): typeof fetch {
   return async (input, init) => {
     const recorder = currentRecorder();
     if (recorder === undefined) return fetchFn(input, init);
@@ -270,14 +322,10 @@ export function recordingFetch(fetchFn: typeof fetch): typeof fetch {
       );
       throw error;
     }
-    let text: string | undefined;
-    try {
-      text = await response.clone().text();
-    } catch {
-      text = undefined;
-    }
     const contentType = response.headers.get("content-type") ?? "";
     const finalUrl = response.url === "" ? url : response.url;
+    // Read first: the request's time includes its body.
+    const body = await readBody(recorder, response, finalUrl);
     recorder.request(
       {
         method,
@@ -285,15 +333,12 @@ export function recordingFetch(fetchFn: typeof fetch): typeof fetch {
         status: response.status,
         ...(finalUrl !== url && { finalUrl }),
         ...(contentType !== "" && { contentType }),
-        ...(text !== undefined && { bytes: Buffer.byteLength(text) }),
+        ...body,
         timeMs: performance.now() - started,
         headers: recordedHeaders(response.headers),
       },
       started,
     );
-    if (text !== undefined && /\bjson\b/i.test(contentType)) {
-      recorder.json(finalUrl, response.status, text);
-    }
     return response;
   };
 }
