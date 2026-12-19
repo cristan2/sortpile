@@ -1,0 +1,14 @@
+# Only what the Dockerfile needs. Everything else, such as .env, data/, .git/, .claude/ and
+# node_modules/, stays out of the image.
+**
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages/*/package.json
+!packages/*/tsconfig*.json
+!packages/core/src/**
+!packages/server/src/**
+!packages/web/src/**
+!packages/web/index.html
+!packages/web/vite.config.ts
+**/*.test.ts

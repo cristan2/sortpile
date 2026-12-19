@@ -21,6 +21,7 @@ import {
   type PreviewsResponse,
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
+import { basicAuth } from "hono/basic-auth";
 import { timingSafeEqual } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import {
@@ -76,7 +77,15 @@ export const MAX_CATALOG_BODY_BYTES =
 export const MAX_INSPECT_BODY_BYTES =
   MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_OVERHEAD_BYTES;
 
+/** What the browser's password prompt names. */
+const AUTH_REALM = "sortpile";
+
 export interface AppOptions {
+  /**
+   * `SORTPILE_PASSWORD` (§12.7): set, everything but `GET /api/health` answers only a request with it
+   * as its HTTP Basic password, under any username. Missing, nothing asks for one.
+   */
+  readonly password?: string | undefined;
   /**
    * `SORTPILE_DEBUG_TOKEN` (§16.1): set, it mounts `POST /api/inspect`, which answers only a request
    * carrying it. Missing or blank, the endpoint doesn't exist.
@@ -117,6 +126,17 @@ export function createApp(
 ): Hono {
   const app = new Hono();
   app.get("/api/health", (c) => c.json({ ok: true }));
+  const { password } = options;
+  if (password !== undefined) {
+    // Before every other route, the web app's files included. Only the health check, above, is open.
+    app.use(
+      "*",
+      basicAuth({
+        realm: AUTH_REALM,
+        verifyUser: (_username, given) => tokenMatches(given, password),
+      }),
+    );
+  }
   app.post(
     PREVIEWS_PATH,
     bodyLimit({

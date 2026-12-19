@@ -10,8 +10,8 @@ sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §12.5, §
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| D1 | [Private deploy: one shared password and the fly.io files](../build-log/D1.md) | Server | Agent | — | In progress (step/D1-private-deploy-one-shared) |
-| D2 | [First deploy and trial with a few people](../build-log/D2.md) | Shared | Human | D1 | Blocked |
+| D1 | [Private deploy: one shared password and the fly.io files](../build-log/D1.md) | Server | Agent | — | Done |
+| D2 | [First deploy and trial with a few people](../build-log/D2.md) | Shared | Human | D1 | Ready |
 
 Intended steps, not yet planned:
 - Production hardening: the SSRF checks of §12.5 reviewed, request limits, logs without user data.

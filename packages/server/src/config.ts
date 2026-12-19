@@ -18,3 +18,20 @@ export function portFrom(env: Env): number {
   }
   return port;
 }
+
+/** The environment variable holding a deployed server's one shared password (§12.7). */
+export const PASSWORD_NAME = "SORTPILE_PASSWORD";
+
+/**
+ * The shared password, or undefined when it is missing or blank and the server asks for none. In
+ * production a missing one throws, so a forgotten secret stops the server instead of leaving the app
+ * open. The message names the variable and never holds its value.
+ */
+export function passwordFrom(env: Env): string | undefined {
+  const value = env[PASSWORD_NAME];
+  if (value !== undefined && value.trim() !== "") return value;
+  if (env["NODE_ENV"] === "production") {
+    throw new Error(`${PASSWORD_NAME} must be set in production`);
+  }
+  return undefined;
+}

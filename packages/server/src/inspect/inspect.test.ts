@@ -78,6 +78,7 @@ const ENV = {
   TMDB_TOKEN: "test-tmdb-token-value",
   ITAD_API_KEY: "test-itad-api-key-value",
   SORTPILE_DEBUG_TOKEN: "test-debug-token-value",
+  SORTPILE_PASSWORD: "test-shared-password-value",
 };
 const SECRETS = [...Object.values(ENV), IGDB_TEST_TOKEN];
 
@@ -666,7 +667,7 @@ describe("parseInspectRequest", () => {
 });
 
 describe("POST /api/inspect", () => {
-  function app(debugToken?: string) {
+  function app(debugToken?: string, password?: string) {
     const { services } = setup(undefined, {
       name: "generic",
       maxBatch: 1,
@@ -676,6 +677,7 @@ describe("POST /api/inspect", () => {
     });
     return createApp(services as AppServices, {
       ...(debugToken !== undefined && { debugToken }),
+      password,
       env: ENV,
     });
   }
@@ -684,6 +686,7 @@ describe("POST /api/inspect", () => {
     target: ReturnType<typeof app>,
     body: unknown,
     token?: string,
+    headers: Record<string, string> = {},
   ): Promise<Response> {
     return Promise.resolve(
       target.request(INSPECT_PATH, {
@@ -691,6 +694,7 @@ describe("POST /api/inspect", () => {
         headers: {
           "content-type": "application/json",
           ...(token !== undefined && { [DEBUG_TOKEN_HEADER]: token }),
+          ...headers,
         },
         body: JSON.stringify(body),
       }),
@@ -729,6 +733,23 @@ describe("POST /api/inspect", () => {
       preview: { title: "url:example.com/a" },
     });
     expect(inspection.routing.key).toBe("url:example.com/a");
+  });
+
+  it("needs the shared password too when one is set, and never returns it", async () => {
+    const token = ENV.SORTPILE_DEBUG_TOKEN;
+    const password = ENV.SORTPILE_PASSWORD;
+    const target = app(token, password);
+    // The preview's title repeats the link, so the password would come back in it.
+    const body = { url: `https://example.com/${password}` };
+    expect((await post(target, body, token)).status).toBe(401);
+    const credentials = Buffer.from(`anyone:${password}`).toString("base64");
+    const res = await post(target, body, token, {
+      authorization: `Basic ${credentials}`,
+    });
+    expect(res.status).toBe(200);
+    const inspection: unknown = await res.json();
+    expectNoSecret(inspection);
+    expect(JSON.stringify(inspection)).toContain("[redacted]");
   });
 
   it("refuses a bad body with 400, and answers a Source link with its kinds", async () => {

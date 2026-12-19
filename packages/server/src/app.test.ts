@@ -1,7 +1,12 @@
 import { createIgdbClient } from "./providers/igdb/client.ts";
 import type { Preview, PreviewsResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
-import { createApp, MAX_PREVIEWS_BODY_BYTES } from "./app.ts";
+import {
+  createApp,
+  MAX_PREVIEWS_BODY_BYTES,
+  type AppServices,
+  type AppOptions,
+} from "./app.ts";
 import { MetadataCache } from "./cache.ts";
 import type { CachedMatch } from "./catalog.ts";
 import type { Provider } from "./providers/provider.ts";
@@ -40,11 +45,11 @@ const fakeCountryProvider: Provider = {
     ),
 };
 
-function app() {
+function app(options: AppOptions = {}) {
   const cache = new MetadataCache<Preview>({ path: ":memory:" });
   const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
   caches.push(cache, matchCache);
-  return createApp({
+  const services: AppServices = {
     cache,
     queues: new ProviderQueues(),
     providers: [fakeProvider, fakeCountryProvider],
@@ -64,7 +69,8 @@ function app() {
       env: {},
       fetch: () => Promise.reject(new Error("offline")),
     }),
-  });
+  };
+  return createApp(services, options);
 }
 
 function post(body: string) {
@@ -91,6 +97,56 @@ describe("app", () => {
     const res = await app().request(path, { method });
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "Not found" });
+  });
+});
+
+/** A request's headers with `credentials`, `user:password`, as HTTP Basic sends them. */
+const basic = (credentials: string) => ({
+  authorization: `Basic ${Buffer.from(credentials).toString("base64")}`,
+});
+
+describe("with a password", () => {
+  const password = "made-up-password";
+  const paths = ["/", "/assets/index.js", "/api/steam/wishlist", "/api/nope"];
+
+  it.each(paths)("answers %s with a 401 without it", async (path) => {
+    for (const headers of [
+      {},
+      basic("anyone:wrong"),
+      basic(`${password}:`),
+      { authorization: `Bearer ${password}` },
+    ]) {
+      const res = await app({ password }).request(path, { headers });
+      expect(res.status).toBe(401);
+      expect(res.headers.get("www-authenticate")).toBe(
+        'Basic realm="sortpile"',
+      );
+    }
+  });
+
+  it.each(paths)("answers %s as without one when it is right", async (path) => {
+    const open = await app().request(path);
+    for (const username of ["", "anyone"]) {
+      const res = await app({ password }).request(path, {
+        headers: basic(`${username}:${password}`),
+      });
+      expect(open.status).not.toBe(401);
+      expect(res.status).toBe(open.status);
+      expect(await res.text()).toBe(await open.clone().text());
+    }
+  });
+
+  it("asks for it before a preview", async () => {
+    const res = await app({ password }).request("/api/previews", {
+      method: "POST",
+      body: JSON.stringify({ urls: ["https://example.com/a"] }),
+    });
+    expect(res.status).toBe(401);
+  });
+
+  it("answers /api/health without it", async () => {
+    const res = await app({ password }).request("/api/health");
+    expect(res.status).toBe(200);
   });
 });
 
