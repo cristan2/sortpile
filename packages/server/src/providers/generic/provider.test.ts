@@ -271,7 +271,7 @@ describe("the generic provider's fallbacks", () => {
     },
   );
 
-  it.each([401, 403, 429])(
+  it.each([401, 403, 429, 511])(
     "answers an HTTP %i with the blocks-automatic-previews error, cached like any failure",
     async (status) => {
       const fetchPage = (): Promise<FetchedPage> => {

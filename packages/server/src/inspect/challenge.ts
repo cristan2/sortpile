@@ -11,7 +11,7 @@ import type {
 
 /** The statuses of a refusal, a rate limit or a wall (§16.2.5). */
 export const CHALLENGE_STATUSES: ReadonlySet<number> = new Set([
-  401, 403, 429, 503,
+  401, 403, 429, 503, 511,
 ]);
 
 /** Cloudflare's interstitial page title, with any ellipsis. */

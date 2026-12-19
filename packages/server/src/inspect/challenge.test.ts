@@ -28,7 +28,7 @@ describe("challengeVerdict", () => {
     ).toEqual({ challenged: false, marks: [] });
   });
 
-  it.each([401, 403, 429, 503])("blocking-status: HTTP %i", (status) => {
+  it.each([401, 403, 429, 503, 511])("blocking-status: HTTP %i", (status) => {
     expect(challengeVerdict([request(status)]).marks).toEqual([
       { rule: "blocking-status", request: 0, detail: `HTTP ${status}` },
     ]);

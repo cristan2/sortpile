@@ -205,7 +205,7 @@ export interface RecordedRequest {
 
 /** The named rules of the challenge verdict (§16.2.5). */
 export const CHALLENGE_RULES = [
-  /** A status of 401, 403, 429 or 503. */
+  /** A status of 401, 403, 429, 503 or 511. */
   "blocking-status",
   /** Cloudflare's `cf-mitigated: challenge` header. */
   "cloudflare-header",

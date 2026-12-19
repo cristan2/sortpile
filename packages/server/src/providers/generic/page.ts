@@ -32,8 +32,10 @@ export interface PageFacts {
 export const BLOCKED_MESSAGE =
   "This site blocks automatic previews. Set a manual preview or a custom Metadata URL.";
 
-/** The HTTP statuses of a site that refuses automatic fetches. */
-export const BLOCKING_STATUSES: ReadonlySet<number> = new Set([401, 403, 429]);
+/** The HTTP statuses of a site that refuses automatic fetches. 511 is eMAG's, with its captcha page. */
+export const BLOCKING_STATUSES: ReadonlySet<number> = new Set([
+  401, 403, 429, 511,
+]);
 
 /** Reads `html`, which may be cut off anywhere: `htmlparser2` closes what a cut leaves open. */
 export function readPage(html: string): PageFacts {
