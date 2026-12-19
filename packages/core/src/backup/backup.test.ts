@@ -25,7 +25,13 @@ function fullState(): State {
     text: "https://example.com/a\nbuy milk",
     listId: list,
   });
-  run({ kind: "editCard", cardId: card!, titleOverride: "A", note: "n" });
+  run({
+    kind: "editCard",
+    cardId: card!,
+    titleOverride: "A",
+    note: "n",
+    color: "#1a2b3c",
+  });
   const item: Item = {
     ...state.items[urlItem!]!,
     type: "game",
@@ -255,6 +261,10 @@ describe("Backup", () => {
         (Object.values<any>(f.data.items).find(
           (i) => i.manualPrice,
         ).manualPrice.currency = "lei"),
+    ],
+    [
+      "a Card colour that is neither a preset nor #rrggbb",
+      (f: any) => (first(f.data.cards).color = "wheat"),
     ],
     [
       "a Board without showPrices",

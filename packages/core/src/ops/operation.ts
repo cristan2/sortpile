@@ -1,3 +1,4 @@
+import type { CardColor } from "../model/card-color.ts";
 import type { Collection, RecordOf } from "../model/state.ts";
 import type {
   Id,
@@ -94,6 +95,8 @@ export type Operation =
       /** A string sets it, `null` clears it, absent leaves it. */
       readonly titleOverride?: string | null;
       readonly note?: string | null;
+      /** A preset's name or `#rrggbb` (§7.7). */
+      readonly color?: CardColor | null;
     }
   | {
       readonly kind: "editItem";

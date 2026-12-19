@@ -2,6 +2,8 @@
   import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import {
+    hasUnknownPageType,
+    isBareLetterboxd,
     noPreviewReason,
     previewFacts,
     PreviewImage,
@@ -34,6 +36,8 @@
   const drag = getDrag();
   const title = $derived(itemTitle(item));
   const preview = $derived(itemPreview(item));
+  const bareLetterboxd = $derived(isBareLetterboxd(item));
+  const unknownPageType = $derived(hasUnknownPageType(item));
   /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
@@ -155,8 +159,8 @@
       ⚠
     </span>
   {/if}
-  <LetterboxdChip {item} />
-  <TypeChip {item} />
+  {#if bareLetterboxd}<LetterboxdChip />{/if}
+  {#if unknownPageType}<TypeChip {item} />{/if}
   {#if price !== undefined}
     <PriceView {price} row />
   {/if}

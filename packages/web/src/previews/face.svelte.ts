@@ -84,11 +84,25 @@ export const LETTERBOXD_ADVICE =
  * hand-added ones.
  */
 export function isBareLetterboxd(item: Item): boolean {
+  // The cheap facts first: almost every Item has a preview or no Target URL, and normalizing a URL costs.
+  if (
+    item.targetUrl === undefined ||
+    item.preview !== undefined ||
+    item.manualPreview !== undefined ||
+    item.catalogEntry !== undefined
+  )
+    return false;
+  return normalizeUrl(item.targetUrl)?.startsWith("letterboxd:") === true;
+}
+
+/**
+ * Whether an Item gets the "Type?" chip (§5.5.1): a Target URL whose page gave a JSON-LD type, and no Type
+ * yet.
+ */
+export function hasUnknownPageType(item: Item): boolean {
   return (
     item.targetUrl !== undefined &&
-    normalizeUrl(item.targetUrl)?.startsWith("letterboxd:") === true &&
-    item.preview === undefined &&
-    item.manualPreview === undefined &&
-    item.catalogEntry === undefined
+    item.type === undefined &&
+    item.pageType !== undefined
   );
 }

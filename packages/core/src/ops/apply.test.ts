@@ -627,6 +627,53 @@ describe("Cards", () => {
     expect(cleared.state.cards[card]!.note).toBe("buy on sale");
     expect("titleOverride" in cleared.state.cards[card]!).toBe(false);
   });
+
+  it("editCard sets, keeps and clears the Card colour, and refuses an unknown one", () => {
+    const f = fixture();
+    const [, card] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id, Id];
+    const preset = run(f.get(), {
+      kind: "editCard",
+      cardId: card,
+      color: "teal",
+    });
+    expect(preset.state.cards[card]!.color).toBe("teal");
+    const custom = run(preset.state, {
+      kind: "editCard",
+      cardId: card,
+      color: "#1a2b3c",
+    });
+    expect(custom.state.cards[card]!.color).toBe("#1a2b3c");
+    const kept = run(custom.state, {
+      kind: "editCard",
+      cardId: card,
+      note: "n",
+    });
+    expect(kept.state.cards[card]!.color).toBe("#1a2b3c");
+    const cleared = run(kept.state, {
+      kind: "editCard",
+      cardId: card,
+      color: null,
+    });
+    expect("color" in cleared.state.cards[card]!).toBe(false);
+    for (const color of ["wheat", "#ABCDEF", "#abc"])
+      expectError(
+        () =>
+          apply(
+            f.get(),
+            {
+              kind: "editCard",
+              cardId: card,
+              color: color as "gray",
+            },
+            ctx,
+          ),
+        "invalid",
+      );
+  });
 });
 
 describe("moveCards", () => {
