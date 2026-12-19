@@ -49,6 +49,7 @@ npm install
 npm run check          # typecheck + lint + tests: must pass before asking for a merge
 npm run e2e            # Playwright tests of the web app (uses Edge; not part of check)
 npm run dev            # the web app on Vite (T1 adds the server)
+npm run dev:debug      # the same in debug mode (SPEC §16.1): a random SORTPILE_DEBUG_TOKEN mounts POST /api/inspect
 npm run format         # prettier --write
 npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done
 ```

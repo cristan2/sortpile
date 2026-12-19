@@ -175,6 +175,7 @@ describe("the generic provider's fallbacks", () => {
       }
       return {
         url: new URL(url),
+        status: 200,
         contentType: "text/html",
         body: Buffer.from(`<title>${url}</title>`),
         truncated: false,
@@ -292,6 +293,7 @@ describe("the generic provider's fallbacks", () => {
   it("answers a bot-check page with no title and no metadata the same way", async () => {
     const fetchPage = async (url: string): Promise<FetchedPage> => ({
       url: new URL(url),
+      status: 200,
       contentType: "text/html",
       body: Buffer.from("<html><body>Checking your browser</body></html>"),
       truncated: false,
@@ -304,6 +306,7 @@ describe("the generic provider's fallbacks", () => {
     const results = await createGenericProvider({
       fetchPage: async (url) => ({
         url: new URL(url),
+        status: 200,
         contentType: "text/html",
         body: Buffer.from(
           '<script type="application/ld+json">{"@type":"VideoGame","name":"G"}</script>',
@@ -330,6 +333,7 @@ describe("GOG game links", () => {
       asked.push(url);
       return {
         url: new URL(url),
+        status: 200,
         contentType: "text/html; charset=utf-8",
         body: page,
         truncated: false,
@@ -358,6 +362,7 @@ describe("GOG game links", () => {
     const fetchPage = async (): Promise<FetchedPage> => ({
       // G1 §1: `fallout_classic` answers 302 to the catalog.
       url: new URL("https://www.gog.com/games"),
+      status: 200,
       contentType: "text/html; charset=utf-8",
       body: Buffer.from(
         "<html><head><title>Browse games | GOG.com</title></head></html>",

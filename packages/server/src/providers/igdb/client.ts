@@ -4,6 +4,7 @@
 // credentials nor the token ever reach a message.
 import { UncachedError } from "../../cache.ts";
 import { hasKey, requireKey, type Env } from "../../env.ts";
+import { recordingFetch } from "../../inspect/recorder.ts";
 
 /** How long one call to Twitch or IGDB may take. */
 export const IGDB_TIMEOUT_MS = 10_000;
@@ -66,7 +67,8 @@ export function apicalypseString(value: string): string {
 
 export function createIgdbClient(options: IgdbClientOptions = {}): IgdbClient {
   const env = options.env ?? process.env;
-  const fetchFn = options.fetch ?? fetch;
+  // Recorded only while an inspection runs (§16.2).
+  const fetchFn = recordingFetch(options.fetch ?? fetch);
   const now = options.now ?? Date.now;
   let token: Token | undefined;
   /** The token request under way, shared by every query that needs a token meanwhile. */

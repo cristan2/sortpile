@@ -16,6 +16,7 @@ import { hasKey, requireKey, type Env } from "../../env.ts";
 import { chunks, PROVIDER_BUSY } from "../../previews.ts";
 import { QueueFullError, type ProviderQueues } from "../../queue.ts";
 import type { Provider } from "../provider.ts";
+import { currentRecorder, recordingFetch } from "../../inspect/recorder.ts";
 
 /** IsThereAnyDeal's API. */
 export const ITAD_API_URL = "https://api.isthereanydeal.com";
@@ -141,9 +142,15 @@ class ItadError extends Error {
  */
 export function createItadProvider(options: ItadProviderOptions): Provider {
   const env = options.env ?? process.env;
-  const fetchFn = options.fetch ?? fetch;
+  // Recorded only while an inspection runs (§16.2).
+  const fetchFn = recordingFetch(options.fetch ?? fetch);
   const now = options.now ?? Date.now;
-  const log = options.log ?? ((message) => console.error(message));
+  // Nothing of an inspection is logged (§12.2).
+  const log =
+    options.log ??
+    ((message) => {
+      if (currentRecorder() === undefined) console.error(message);
+    });
   const { page, pageCache, queues, idCache } = options;
   /** Until when IsThereAnyDeal asked to be left alone, after a 429. */
   let pausedUntil = Number.NEGATIVE_INFINITY;

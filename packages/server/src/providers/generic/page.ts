@@ -345,3 +345,74 @@ function absoluteUrl(
     return undefined;
   }
 }
+
+/** What the Inspector records of a page (§16.2.3): its `<head>`-like parts, never its body. */
+export interface PageMetadata {
+  /** Every `<meta>` tag's attributes, in document order. */
+  readonly meta: readonly Readonly<Record<string, string>>[];
+  /** The text of the document's first `<title>`, outside any `<svg>`. */
+  readonly title?: string;
+  /** The `href` of the first `<link rel="canonical">`. */
+  readonly canonical?: string;
+  /** The text of each `<script type="application/ld+json">`, in document order, unparsed. */
+  readonly jsonLd: readonly string[];
+}
+
+/**
+ * Reads `html` for the Inspector: unlike `readPage`, every `<meta>` tag with all its attributes, and the
+ * canonical link. Only an inspection calls it, so previews never pay for it.
+ */
+export function readPageMetadata(html: string): PageMetadata {
+  const meta: Record<string, string>[] = [];
+  const jsonLd: string[] = [];
+  let title: string | undefined;
+  let canonical: string | undefined;
+  let titleText: string | undefined;
+  let jsonLdText: string | undefined;
+  let svgDepth = 0;
+  const parser = new Parser(
+    {
+      onopentag(name, attributes) {
+        if (name === "svg") svgDepth++;
+        else if (name === "meta") meta.push({ ...attributes });
+        else if (name === "title" && svgDepth === 0 && title === undefined) {
+          titleText = "";
+        } else if (name === "link" && canonical === undefined) {
+          const rel = (attributes["rel"] ?? "").toLowerCase().split(/\s+/);
+          if (rel.includes("canonical")) canonical = attributes["href"];
+        } else if (
+          name === "script" &&
+          (attributes["type"] ?? "").trim().toLowerCase() ===
+            "application/ld+json"
+        ) {
+          jsonLdText = "";
+        }
+      },
+      ontext(text) {
+        if (titleText !== undefined) titleText += text;
+        if (jsonLdText !== undefined) jsonLdText += text;
+      },
+      onclosetag(name) {
+        if (name === "svg") svgDepth = Math.max(0, svgDepth - 1);
+        else if (name === "title" && titleText !== undefined) {
+          title = titleText;
+          titleText = undefined;
+        } else if (name === "script" && jsonLdText !== undefined) {
+          jsonLd.push(jsonLdText);
+          jsonLdText = undefined;
+        }
+      },
+    },
+    { decodeEntities: true },
+  );
+  parser.write(html);
+  parser.end();
+  if (jsonLdText !== undefined) jsonLd.push(jsonLdText);
+  if (title === undefined && titleText !== undefined) title = titleText;
+  return {
+    meta,
+    jsonLd,
+    ...(title !== undefined && { title: title.trim() }),
+    ...(canonical !== undefined && { canonical }),
+  };
+}

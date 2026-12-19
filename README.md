@@ -11,6 +11,7 @@ Needs Node 26 or later.
 ```
 npm install
 npm run dev     # the web app
+npm run dev:debug  # the same, in debug mode: the server's POST /api/inspect is on
 npm run check   # typecheck, lint, tests
 npm run e2e     # browser tests (Microsoft Edge)
 ```

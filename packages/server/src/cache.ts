@@ -7,6 +7,7 @@ import {
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
+import { currentRecorder } from "./inspect/recorder.ts";
 
 /** How long a successful preview stays fresh: as long as the web app keeps one before asking again (§12.3). */
 export const FRESH_MS = PREVIEW_MAX_AGE_MS;
@@ -69,12 +70,23 @@ export interface CacheOptions<P = unknown> {
   readonly freshMsOf?: (value: P) => number;
 }
 
+/** A cache row as it is, fresh or stale: what an inspection shows (§16.2.1). */
+export interface PeekedEntry<P> {
+  readonly entry: CacheEntry<P>;
+  readonly ageMs: number;
+  /** Whether `get` would answer it. */
+  readonly fresh: boolean;
+}
+
 /**
  * One row per key. `status` is `ok` or `error`, and `preview` holds the preview or the error message,
  * as JSON text either way.
  *
  * Error messages are stored and returned with their query strings removed. That is the only
  * redaction, so a provider must never put a secret anywhere else in a message it throws.
+ *
+ * While an inspection runs (§16.2.1) the cache is bypassed: `get` finds nothing, `put` writes nothing,
+ * and `getOrFetch` neither shares another request's `load` nor lets another share its own.
  */
 export class MetadataCache<P = unknown> {
   readonly #db: DatabaseSync;
@@ -112,8 +124,15 @@ export class MetadataCache<P = unknown> {
       ((value: unknown) => number) | undefined;
   }
 
-  /** The entry for `key`, or undefined when it is missing or stale. */
+  /** The entry for `key`, or undefined when it is missing or stale, or an inspection runs. */
   get(key: string): CacheEntry<P> | undefined {
+    if (currentRecorder() !== undefined) return undefined;
+    const peeked = this.peek(key);
+    return peeked?.fresh === true ? peeked.entry : undefined;
+  }
+
+  /** The row for `key`, stale or not, with its age. Undefined when there is none. */
+  peek(key: string): PeekedEntry<P> | undefined {
     const row = this.#select.get(key) as
       { preview: string; fetched_at: number; status: string } | undefined;
     if (row === undefined) return undefined;
@@ -124,11 +143,17 @@ export class MetadataCache<P = unknown> {
       : this.#freshMsOf === undefined
         ? this.#freshMs
         : this.#freshMsOf(value);
-    if (this.#now() - row.fetched_at >= freshMs) return undefined;
-    return ok ? { ok, preview: value as P } : { ok, error: value as string };
+    const ageMs = this.#now() - row.fetched_at;
+    return {
+      entry: ok ? { ok, preview: value as P } : { ok, error: value as string },
+      ageMs,
+      fresh: ageMs < freshMs,
+    };
   }
 
+  /** Writes `entry` for `key`, unless an inspection runs. */
   put(key: string, entry: CacheEntry<P>): void {
+    if (currentRecorder() !== undefined) return;
     const ok = entry.ok;
     this.#upsert.run(
       key,
@@ -149,30 +174,37 @@ export class MetadataCache<P = unknown> {
    * learn which keys it must fetch.
    */
   getOrFetch(key: string, load: () => Promise<P>): Promise<CacheEntry<P>> {
+    // An inspection loads afresh, alone, and writes nothing (`put` is off).
+    if (currentRecorder() !== undefined) return this.#settle(key, load);
     const cached = this.get(key);
     if (cached !== undefined) return Promise.resolve(cached);
     const pending = this.#inFlight.get(key);
     if (pending !== undefined) return pending;
-    const request = (async (): Promise<CacheEntry<P>> => {
-      let entry: CacheEntry<P>;
-      try {
-        entry = { ok: true, preview: await load() };
-      } catch (error) {
-        if (error instanceof UncachedError) {
-          return {
-            ok: false,
-            error: withoutQueryStrings(error.message),
-            uncached: true,
-          };
-        }
-        const message = error instanceof Error ? error.message : String(error);
-        entry = { ok: false, error: withoutQueryStrings(message) };
-      }
-      this.put(key, entry);
-      return entry;
-    })().finally(() => this.#inFlight.delete(key));
+    const request = this.#settle(key, load).finally(() =>
+      this.#inFlight.delete(key),
+    );
     this.#inFlight.set(key, request);
     return request;
+  }
+
+  /** Calls `load` at once, and caches what it gives, a failure included, unless it is an `UncachedError`. */
+  async #settle(key: string, load: () => Promise<P>): Promise<CacheEntry<P>> {
+    let entry: CacheEntry<P>;
+    try {
+      entry = { ok: true, preview: await load() };
+    } catch (error) {
+      if (error instanceof UncachedError) {
+        return {
+          ok: false,
+          error: withoutQueryStrings(error.message),
+          uncached: true,
+        };
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      entry = { ok: false, error: withoutQueryStrings(message) };
+    }
+    this.put(key, entry);
+    return entry;
   }
 
   close(): void {

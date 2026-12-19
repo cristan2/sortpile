@@ -2,6 +2,7 @@
 // catalog match endpoint (F3). It reads `TMDB_TOKEN` on every call and never puts it in a message.
 import { UncachedError } from "../../cache.ts";
 import { hasKey, requireKey, type Env } from "../../env.ts";
+import { recordingFetch } from "../../inspect/recorder.ts";
 
 /** How long one call to TMDB may take. */
 export const TMDB_TIMEOUT_MS = 10_000;
@@ -41,7 +42,8 @@ export interface TmdbClient {
 
 export function createTmdbClient(options: TmdbClientOptions = {}): TmdbClient {
   const env = options.env ?? process.env;
-  const fetchFn = options.fetch ?? fetch;
+  // Recorded only while an inspection runs (§16.2).
+  const fetchFn = recordingFetch(options.fetch ?? fetch);
   return {
     async get(path, params) {
       if (!hasKey(KEY_NAME, env)) throw new UncachedError(NO_TOKEN);

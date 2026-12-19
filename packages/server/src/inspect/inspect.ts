@@ -1,0 +1,211 @@
+// `POST /api/inspect` (SPEC §16.2, §12.2): the real preview code run for one link with a recorder on.
+import {
+  catalogOfType,
+  isCountryCode,
+  isPreviewError,
+  MAX_PREVIEW_URL_LENGTH,
+  neededCatalogQuery,
+  normalizeUrl,
+  sourceKinds,
+  sourceKindsOfLink,
+  typeOfPage,
+  typeOfUrl,
+  urlOfGenericKey,
+  urlOfGogSlugKey,
+  type CachedInspectionEntry,
+  type CatalogMatch,
+  type CatalogQuery,
+  type InspectRequest,
+  type Inspection,
+  type ItemType,
+  type PreviewResult,
+  type SourceKind,
+} from "@sortpile/core";
+import type { CacheEntry } from "../cache.ts";
+import { matchCatalog, type CatalogServices } from "../catalog.ts";
+import { SECRET_NAMES, type Env } from "../env.ts";
+import {
+  cacheKeyOf,
+  lookUpPreviews,
+  type PreviewServices,
+} from "../previews.ts";
+import { challengeVerdict } from "./challenge.ts";
+import { Recorder, withRecorder } from "./recorder.ts";
+
+export type InspectServices = PreviewServices & CatalogServices;
+
+/** The answer for a Source link until X2 inspects them. */
+export const SOURCE_LINKS_LATER =
+  "Inspecting a Source link isn't built yet: only Item links are inspected";
+
+/** A request the endpoint refuses, with its status. */
+export interface InspectRefusal {
+  readonly error: string;
+  readonly status: 400 | 501;
+}
+
+/** The request body, or why it is refused. */
+export function parseInspectRequest(
+  body: unknown,
+): InspectRequest | InspectRefusal {
+  const { url, country, kind } = (
+    typeof body === "object" && body !== null ? body : {}
+  ) as Record<string, unknown>;
+  if (typeof url !== "string" || url.trim() === "") {
+    return { error: "The body must be { url, country?, kind? }", status: 400 };
+  }
+  if (url.length > MAX_PREVIEW_URL_LENGTH) {
+    return {
+      error: `The URL may be at most ${MAX_PREVIEW_URL_LENGTH} characters`,
+      status: 400,
+    };
+  }
+  if (country !== undefined && !isCountryCode(country)) {
+    return {
+      error: "The country must be a two-letter code, such as RO",
+      status: 400,
+    };
+  }
+  if (
+    kind !== undefined &&
+    !(sourceKinds as readonly unknown[]).includes(kind)
+  ) {
+    return { error: "The kind must be a Source kind", status: 400 };
+  }
+  return {
+    url,
+    ...(country !== undefined && { country }),
+    ...(kind !== undefined && { kind: kind as SourceKind }),
+  };
+}
+
+/** The environment variable that turns debug mode on and holds its token (§16.1). */
+export const DEBUG_TOKEN_NAME = "SORTPILE_DEBUG_TOKEN";
+
+/** The secrets of `env` (§12.6) and the debug token, each redacted from an inspection by value. */
+function secretsOf(env: Env): string[] {
+  return [...SECRET_NAMES, DEBUG_TOKEN_NAME]
+    .map((name) => env[name])
+    .filter((value): value is string => value !== undefined);
+}
+
+/**
+ * Inspects one link: the Item's preview through the providers, their queues and fetch safety, the cache
+ * bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
+ * A Source link is refused until X2.
+ */
+export async function inspect(
+  request: InspectRequest,
+  services: InspectServices,
+  env: Env = process.env,
+): Promise<Inspection | InspectRefusal> {
+  const { url, country } = request;
+  if (request.kind !== undefined || sourceKindsOfLink(url).length > 0) {
+    return { error: SOURCE_LINKS_LATER, status: 501 };
+  }
+  const started = performance.now();
+  const recorder = new Recorder(secretsOf(env));
+  const key = normalizeUrl(url);
+  const provider =
+    key === undefined
+      ? undefined
+      : services.providers.find((p) => p.handles(key));
+  const cacheKey =
+    key === undefined || provider === undefined
+      ? undefined
+      : cacheKeyOf(key, provider, country);
+  const peeked =
+    cacheKey === undefined ? undefined : services.cache.peek(cacheKey);
+  const cached: CachedInspectionEntry | undefined =
+    cacheKey === undefined || peeked === undefined
+      ? undefined
+      : {
+          key: cacheKey,
+          entry: resultOf(peeked.entry),
+          ageMs: peeked.ageMs,
+          fresh: peeked.fresh,
+        };
+
+  const { preview, type, catalog } = await withRecorder(recorder, async () => {
+    const previews = await lookUpPreviews([url], services, country);
+    const preview: PreviewResult = previews[url] ?? {
+      error: "The server gave no preview",
+    };
+    const type = typeOf(url, preview);
+    const query = neededCatalogQuery({
+      ...(type !== undefined && { type }),
+      targetUrl: url,
+      ...(!isPreviewError(preview) &&
+        preview.gogProductId !== undefined && {
+          catalogQuery: { gogProductId: preview.gogProductId },
+        }),
+    });
+    let catalog: { query: CatalogQuery; match: CatalogMatch } | undefined;
+    if (query !== undefined) {
+      const [match] = await matchCatalog([query], services);
+      catalog = { query, match: match ?? { error: "No match came back" } };
+    }
+    return { preview, type, catalog };
+  });
+
+  const { requests, metadata } = recorder;
+  const status = requests.findLast((r) => r.status !== undefined)?.status;
+  const itemCatalog = catalogOfType(type);
+  const normalizedUrl =
+    key === undefined
+      ? undefined
+      : (urlOfGenericKey(key) ?? urlOfGogSlugKey(key));
+  const inspection: Inspection = {
+    summary: {
+      ...(provider !== undefined && { provider: provider.name }),
+      ...(status !== undefined && { status }),
+      challenge: challengeVerdict(requests, metadata),
+      timeMs: performance.now() - started,
+      ...(peeked !== undefined && { cachedAgeMs: peeked.ageMs }),
+    },
+    result: {
+      target: "item",
+      preview,
+      ...(cached !== undefined && { cached }),
+      ...(catalog !== undefined && { catalog }),
+    },
+    metadata,
+    routing: {
+      url,
+      ...(normalizedUrl !== undefined && { normalizedUrl }),
+      ...(key !== undefined && { key }),
+      ...(cacheKey !== undefined && { cacheKey }),
+      ...(provider !== undefined && { provider: provider.name }),
+      ...(provider?.countryFor !== undefined && {
+        country: provider.countryFor(country),
+      }),
+      ...(type !== undefined && { type }),
+      ...(itemCatalog !== undefined && { catalog: itemCatalog }),
+    },
+    requests,
+  };
+  return recorder.redacted(inspection);
+}
+
+/**
+ * The Type an Item of `url` would get (§5.5.1): its URL's, else its page's JSON-LD type through core's
+ * table. The owner's own mappings are Settings, which the server never sees (ADR 0002).
+ */
+function typeOf(url: string, preview: PreviewResult): ItemType | undefined {
+  const fromUrl = typeOfUrl(url);
+  if (fromUrl !== undefined) return fromUrl;
+  if (isPreviewError(preview) || preview.pageType === undefined)
+    return undefined;
+  return typeOfPage(preview.pageType, {});
+}
+
+function resultOf(entry: CacheEntry<PreviewResult>): PreviewResult {
+  return entry.ok ? entry.preview : { error: entry.error };
+}
+
+/** Tells a refusal from an inspection. */
+export function isInspectRefusal(
+  value: Inspection | InspectRequest | InspectRefusal,
+): value is InspectRefusal {
+  return "error" in value && "status" in value;
+}

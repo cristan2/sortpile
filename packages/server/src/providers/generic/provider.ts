@@ -13,6 +13,7 @@ import {
   type FetchedPage,
   type SafeFetchOptions,
 } from "../../net/safe-fetch.ts";
+import { currentRecorder } from "../../inspect/recorder.ts";
 import type { Provider } from "../provider.ts";
 import {
   BLOCKED_MESSAGE,
@@ -124,7 +125,10 @@ export function createGenericProvider(
       if (isGogSlugKey(key) && !isGogGamePage(page.url))
         throw new Error(NO_GOG_PAGE_MESSAGE);
       try {
-        const facts = readPage(decode(page.body, page.contentType));
+        const html = decode(page.body, page.contentType);
+        // While an inspection runs, the page's metadata is recorded as the page was read (§16.2.3).
+        currentRecorder()?.page(page.url.href, page.status, html);
+        const facts = readPage(html);
         const preview = previewOf(facts, page.url, now());
         // A GOG game page's product id, which the GOG provider asks its Prices by (§5.7.2).
         const gogProductId = isGogSlugKey(key) ? skuOf(facts) : undefined;
