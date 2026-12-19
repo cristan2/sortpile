@@ -1,3 +1,4 @@
+import type { CardColor } from "./card-color.ts";
 /**
  * The domain model of SPEC §2: plain, serializable data shared by `web` and `server`.
  * Fields that later milestones fill (`catalogEntry`, `providerTags`, `filter`, …) are already here,
@@ -55,6 +56,8 @@ export interface Card extends Entity {
   readonly titleOverride?: string;
   /** Applies to this Board only. */
   readonly note?: string;
+  /** The Card colour (§7.7), missing for none. Applies to this Board only. */
+  readonly color?: CardColor;
 }
 
 /** The Types of §5.5. */

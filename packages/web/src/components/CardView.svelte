@@ -2,8 +2,10 @@
   import {
     cardTitle,
     duplicatesIndex,
+    isCustomCardColor,
     isUrl,
     itemPreview,
+    textColorOn,
     type Card,
     type Item,
   } from "@sortpile/core";
@@ -78,6 +80,22 @@
       ? pileNames(store.state, index.duplicatesOf(item.id))
       : [];
   });
+  /**
+   * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background and
+   * text colours as custom properties. A Card with no colour gets neither, so it costs nothing (§14.1).
+   */
+  const colorClass = $derived(
+    card.color === undefined
+      ? "card"
+      : isCustomCardColor(card.color)
+        ? "card custom"
+        : `card color-${card.color}`,
+  );
+  const colorStyle = $derived(
+    isCustomCardColor(card.color)
+      ? `--card-bg:${card.color};--card-fg:${textColorOn(card.color)}`
+      : undefined,
+  );
   /** The Card a Placed Pile row found, highlighted until a click elsewhere or Esc (§7.2). */
   const found = $derived(store.foundCardId === card.id);
   /** Why the Item has no preview, when it has none (§5.4). */
@@ -114,7 +132,8 @@
 <!-- Cards are focusable (§3.3), for the Delete key. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <li
-  class="card"
+  class={colorClass}
+  style={colorStyle}
   tabindex="0"
   data-card-id={card.id}
   use:drag.draggable={{ source: { kind: "card", cardId: card.id } }}
@@ -197,6 +216,48 @@
     /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
     content-visibility: auto;
     contain-intrinsic-size: auto var(--card-estimated-height);
+  }
+
+  /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */
+  .card.color-gray {
+    background: var(--color-card-gray);
+  }
+  .card.color-red {
+    background: var(--color-card-red);
+  }
+  .card.color-orange {
+    background: var(--color-card-orange);
+  }
+  .card.color-yellow {
+    background: var(--color-card-yellow);
+  }
+  .card.color-green {
+    background: var(--color-card-green);
+  }
+  .card.color-teal {
+    background: var(--color-card-teal);
+  }
+  .card.color-blue {
+    background: var(--color-card-blue);
+  }
+  .card.color-purple {
+    background: var(--color-card-purple);
+  }
+
+  /*
+   * A custom colour: every text and icon of the Card takes the black or white of `--card-fg`. The
+   * colour tokens are redefined on the Card rather than each of its parts restyled, so that the Price
+   * and anything added later follow; the ✕ sits on the Card's own colour.
+   */
+  .card.custom:not(.found) {
+    --color-text: var(--card-fg);
+    --color-text-muted: var(--card-fg);
+    --color-accent: var(--card-fg);
+    --color-danger: var(--card-fg);
+    --color-success: var(--card-fg);
+    --color-surface: var(--card-bg);
+    color: var(--card-fg);
+    background: var(--card-bg);
   }
 
   /* No transition (§1): the highlight comes and goes at once. */

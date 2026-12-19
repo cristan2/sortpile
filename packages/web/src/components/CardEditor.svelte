@@ -1,6 +1,9 @@
 <script lang="ts">
   import {
     allUserTags,
+    CARD_COLOR_PRESETS,
+    isCardColorPreset,
+    isCustomCardColor,
     catalogOfType,
     isUrl,
     itemTitle,
@@ -12,6 +15,8 @@
     isKnownCurrency,
     storeCountryOf,
     type Card,
+    type CardColor,
+    type CardColorPreset,
     type Item,
     type ItemType,
     type ManualPreview,
@@ -20,7 +25,7 @@
     type Operation,
   } from "@sortpile/core";
   import { tick, untrack } from "svelte";
-  import { catalogLabels, typeLabels } from "../names.ts";
+  import { cardColorLabels, catalogLabels, typeLabels } from "../names.ts";
   import {
     isBareLetterboxd,
     LETTERBOXD_ADVICE,
@@ -35,8 +40,11 @@
    * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
    * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
    * major units and a currency (§5.7.4), where a blank amount clears it, and its User tags (§4.3,
-   * `UserTagsField`). Save applies everything changed as one operation; Esc and Cancel discard.
+   * `UserTagsField`). The Card's colour is None, a preset or a custom colour (§7.7). Save applies everything changed as one operation; Esc and Cancel discard.
    */
+  /** What the custom colour input starts at when the Card has no custom colour: a mid grey. */
+  const DEFAULT_CUSTOM_COLOR = "#808080";
+
   let { card, item, onclose }: { card: Card; item: Item; onclose: () => void } =
     $props();
 
@@ -47,6 +55,21 @@
 
   let titleOverride = $state(untrack(() => card.titleOverride ?? ""));
   let note = $state(untrack(() => card.note ?? ""));
+  /** The Card colour picker's choice, and the custom colour input's value. */
+  let colorChoice: "none" | CardColorPreset | "custom" = $state(
+    untrack(() =>
+      card.color === undefined
+        ? "none"
+        : isCardColorPreset(card.color)
+          ? card.color
+          : "custom",
+    ),
+  );
+  let customColor = $state(
+    untrack(() =>
+      isCustomCardColor(card.color) ? card.color : DEFAULT_CUSTOM_COLOR,
+    ),
+  );
   let content = $state(before);
   /** The Type select's value: `""` for none. */
   let type: ItemType | "" = $state(untrack(() => item.type ?? ""));
@@ -176,20 +199,32 @@
       : { amount, currency: priceCurrency };
   }
 
+  /** The Card colour as chosen: `null` for none. */
+  function chosenColor(): CardColor | null {
+    if (colorChoice === "none") return null;
+    if (colorChoice !== "custom") return colorChoice;
+    // The input gives lowercase `#rrggbb`; anything else keeps the Card's colour as it was.
+    const value = customColor.toLowerCase();
+    return isCustomCardColor(value) ? value : (card.color ?? null);
+  }
+
   /** The operations for what changed. A blank title override or note clears it. */
   function changes(next: string): Operation[] {
     const operations: Operation[] = [];
     const nextTitle = titleOverride.trim() || null;
     const nextNote = note.trim() === "" ? null : note;
+    const nextColor = chosenColor();
     if (
       nextTitle !== (card.titleOverride ?? null) ||
-      nextNote !== (card.note ?? null)
+      nextNote !== (card.note ?? null) ||
+      nextColor !== (card.color ?? null)
     ) {
       operations.push({
         kind: "editCard",
         cardId: card.id,
         titleOverride: nextTitle,
         note: nextNote,
+        color: nextColor,
       });
     }
     const contentChanged = next !== before;
@@ -302,6 +337,36 @@
       Note
       <textarea bind:value={note} rows="4"></textarea>
     </label>
+    <fieldset class="choice">
+      <legend>Colour</legend>
+      <div class="colors">
+        <label class="check">
+          <input type="radio" bind:group={colorChoice} value="none" />
+          None
+        </label>
+        {#each CARD_COLOR_PRESETS as preset (preset)}
+          <input
+            class="swatch"
+            type="radio"
+            bind:group={colorChoice}
+            value={preset}
+            aria-label={cardColorLabels[preset]}
+            title={cardColorLabels[preset]}
+            style="background: var(--color-card-{preset})"
+          />
+        {/each}
+        <label class="check">
+          <input type="radio" bind:group={colorChoice} value="custom" />
+          Custom
+        </label>
+        <input
+          type="color"
+          aria-label="Custom colour"
+          bind:value={customColor}
+          oninput={() => (colorChoice = "custom")}
+        />
+      </div>
+    </fieldset>
     <fieldset aria-describedby="{id}-shared">
       <legend>Item</legend>
       <p id="{id}-shared">Changes to the Item show on every Board.</p>
@@ -499,6 +564,37 @@
   label.check {
     flex-direction: row;
     align-items: center;
+  }
+
+  .colors {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  /* A radio button drawn as its colour. The checked one gets an inner ring in the text colour, which
+     reads on every preset, and leaves the outside to the focus outline. */
+  .swatch {
+    appearance: none;
+    width: var(--swatch-size);
+    height: var(--swatch-size);
+    margin: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+
+  .swatch:checked {
+    box-shadow: inset 0 0 0 var(--swatch-ring-width) var(--color-text);
+  }
+
+  input[type="color"] {
+    width: calc(2 * var(--swatch-size));
+    height: var(--swatch-size);
+    padding: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
   }
 
   .price {
