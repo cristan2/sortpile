@@ -19,7 +19,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
 
 - **Board**: `name`, `listIds` (ordered = the Initial order of Lists), `compact` (boolean), `showPrices` (boolean, default on), `filter` (§10), `sort` (§10). It holds any Item at most once.
 - **List**: `boardId`, `title`, `cardIds` (ordered = Rank on list), `filter`, `sort`.
-- **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`.
+- **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`, optional `color` (a Card colour: a preset's name or `#rrggbb`, missing for none, §7.7), optional `checked` (`true` when the Card is Checked, missing otherwise, §7.8).
 - **Item**:
   - `text` (Plain-text Item) **or** `targetUrl`.
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
@@ -55,7 +55,8 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
    - **Moved** by dragging, within a List or to another List of the same Board.
    - **Deleted** with a hover control or the Delete key on a focused Card. The Item stays in its Pile.
    - **Item deleted** with Ctrl+click on the same control or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), whatever Pile it is in, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
-   - **Editable**: double-click opens the Card editor (title override, note). Editing the Item's own fields (§5.4) is in the same editor, in a separate section. It includes the Item's User tags: its own as chips with a ✕, a text input that adds one on Enter (or several, comma-separated) and suggests the tags other Items have, read from the state, and below them, apart and without a ✕, the tags its Sources delivered (§4.3). Save applies the tags with the rest, as one operation.
+   - **Checked** with the box that replaces its Rank-on-list badge on hover, or the Space key on a focused Card (§7.8).
+   - **Editable**: double-click opens the Card editor (title override, note, Card colour, §7.7). Editing the Item's own fields (§5.4) is in the same editor, in a separate section. It includes the Item's User tags: its own as chips with a ✕, a text input that adds one on Enter (or several, comma-separated) and suggests the tags other Items have, read from the state, and below them, apart and without a ✕, the tags its Sources delivered (§4.3). Save applies the tags with the rest, as one operation.
 4. **Once per Board.** An Item is **Placed** on a Board when it, or one of its Duplicates (§5.6), has a Card there, so a Board never holds the same game or film twice. A Placed Item can't be dragged from its Pile (§7.2), and adding one by hand asks first (§7.4). The Piles panel hides Placed Items, and shows them dimmed when "show placed" is on.
 5. Board names and List titles are plain text, at most 200 characters *(default)*.
 
@@ -180,7 +181,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.1 Layout
 
-- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
+- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, Help, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
 - List width 338 px *(default)*.
 - The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
@@ -206,6 +207,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - An "add card" box at the bottom of every List, and one at the top of My pile.
 - Enter adds. Shift+Enter adds a new line.
+- Ctrl+Enter (Cmd+Enter on macOS) in a List's box adds the same way, then opens the Card editor on the new Card, so that its details can be filled in at once. It opens the editor only when the add made exactly one new Card; for several lines, or a line that is already on this Board (below), it does what Enter does. In My pile's box it does what Enter does, as a Pile row has no editor. The Card stays whether the editor is saved or cancelled, the focus goes back to the box when it closes, and the add and the edit are two operations (§9).
 - Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
 - A URL line takes the Type its domain implies (§5.5.1): a Letterboxd link is a film, a Steam link a game. A Letterboxd link gets no title or image, as its page can't be read (§7.3).
 - Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
@@ -219,21 +221,47 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) | Undo / redo |
 | `/` | Focus the Board's text search |
 | Enter | Submit an add box; on a focused Card, open the Card editor |
+| Ctrl+Enter | In a List's add box, add and open the new Card's editor (§7.4) |
+| Space | Check or uncheck the focused Card (§7.8) |
+| `?` | Open Help (§7.9), outside a text field |
 | Esc | Cancel editing, a drag, or a dialog |
 | Delete | Delete the focused Card |
 | Ctrl+Delete | Delete the focused Card's Item everywhere (§3.3) |
 | Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
 | Alt+← / Alt+→ | In a List's header, move the List left / right |
 
+On macOS, Cmd does what Ctrl does in every shortcut above.
+
 ### §7.6 List header
 
 - Left to right: the List's title with its Card count in parentheses right beside it ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)        35,99 € + 120,00 lei").
-- The count counts every Card the List shows, priced or not. The total adds exactly the Price each of those Cards shows (§5.7: the Manual price when there is one, a stale or other-country Price too, a zero Price too), and nothing for a Card that shows none (a Plain-text Item, or an Item with no Manual price whose Piles don't include prices).
+- The count counts every Card the List shows, priced or not, Checked or not. The total adds exactly the Price each of those Cards shows (§5.7: the Manual price when there is one, a stale or other-country Price too, a zero Price too), and nothing for a Card that shows none (a Plain-text Item, or an Item with no Manual price whose Piles don't include prices) or for a Checked Card (§7.8). When a Checked Card's Price is left out, the total's tooltip says how many ("2 Checked Cards not counted").
 - Each amount is formatted as a Card's Price is (§5.7.1), except that a total of zero shows as an amount (`0,00 lei`), not "Free": the total answers "how much would these Cards cost".
 - The currencies come in a fixed order: the Store country's currency first, then the others by currency code.
 - When a search (or, from milestone V, a filter, §10.3) hides some of the List's Cards, the count and the total cover only the Cards shown, and the count reads "(3/10)", with the tooltip "Total of the 3 of 10 Cards the search shows". A search that hides them all shows "(0/10)" and no total. An empty List shows "(0)".
 - No Card with a shown Price, no total. Show/Hide prices (§5.7.7) hides the total and keeps the count. Compact (§7.3) doesn't change the header.
 - Only the title may be cut, with an ellipsis at its end and its full text in a tooltip; the count stays right after the visible title ("A long title that gets… (10)"), and the total is never cut. The title gives way first; when even the count and the total don't fit beside a cut title, the header wraps onto another line, the count staying with the title.
+
+### §7.7 Card colour
+
+- A Card may have a background colour, the **Card colour**. It belongs to the Card, like its note, so the same Item can have another colour, or none, on another Board. Pile rows never show it.
+- The Card editor's Card section, above the Item's, has a picker: **None**, then eight muted presets as swatches (gray, red, orange, yellow, green, teal, blue, purple), then **Custom**, the browser's own colour input (`<input type="color">`, no UI kit). Each swatch is a radio button with the colour's name as its accessible name. Save applies the colour with the rest, as one operation.
+- The presets are named constants in `core` and stored by name. Each has a light and a dark value (a `light-dark()` token pair, §7.1), muted so that a coloured Card doesn't stand out much, and both the text colour and the muted text colour meet WCAG AA on each (§14.4), checked by a test. A custom colour is stored as `#rrggbb` and looks the same in both themes.
+- On a custom colour, every text and icon of the Card (the title, the site label, the rating, the badge, the Price, the discount) is black or white, whichever has the higher contrast with it, because no grey can be guaranteed to read on any colour.
+- The colour fills the whole Card, in the normal and the compact face (§7.3). The drag ghost copies it. The thick outline and tinted background of a Card a Placed row found (§7.2) replace it while they last.
+- A Card with no colour renders as before; a coloured one adds only a class (a preset) or a custom property (a custom colour), so that the performance budget (§14.1) holds.
+
+### §7.8 Checked
+
+- A Card can be **Checked**, for an Item bought, watched or played. It belongs to the Card, like its colour.
+- Hovering over a Card, or focusing it, replaces its `#N` badge with a box, ticked when the Card is Checked; clicking it checks or unchecks the Card, and so does Space on a focused Card. Otherwise every Card shows its badge, Checked or not. The badge itself is the checkbox (`role="checkbox"`, its `aria-checked` set), restyled on hover, so that the Board gets no extra element per Card (§14.1).
+- All the text of a Checked Card is struck through and muted (`--color-text-muted`), in the normal and the compact face. On a custom Card colour (§7.7) it keeps that colour's black or white and is only struck through.
+- A Checked Card's Price leaves the List total (§7.6). Each check or uncheck is one operation (§9).
+
+### §7.9 Help
+
+- **Help**, in the boards menu just above About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, Ctrl+click on a Card's ✕ (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ## §8 Drag
 
@@ -305,8 +333,8 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 3. A `schemaVersion` is stored, and migrations run on load.
 4. **Backup**: download all data as one JSON file (`sortpile-backup-YYYY-MM-DD.json`) with `schemaVersion`. **Restore** replaces all data after a confirmation. It runs migrations when the backup is older and refuses a newer `schemaVersion`.
 5. **Export** of the active Board:
-   - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link);
-   - **Text**: the same without markdown syntax;
+   - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link), struck through for a Checked Card (`- ~~[Title](target URL) — note~~`);
+   - **Text**: the same without markdown syntax, with `✓ ` before a Checked Card's title;
    - **CSV**: after the prototype.
 
    Exports cannot be restored.
@@ -322,6 +350,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `POST /api/previews` `{ urls: string[], country? }` (at most 500 *(default)* URLs; `country` is the Store country, §5.7) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.
    - `GET /api/letterboxd/diary?user=` → `{ items: [{ title, year, url, watchedAt, tmdbId? }] }`, the diary entries of the user's RSS feed. Not cached: it's user data.
    - `POST /api/catalog/match` `{ queries: ({ title, year } | { imdbId } | { steamAppId } | { gogProductId })[] }` → `{ matches }` in request order: a catalog entry, `null` for no match, or `{ error, retryLater? }` (exact-match lookups, §5.5.4). Cached in the metadata cache under `match:` keys (`match:tmdb:…`, `match:igdb:steam:<appid>`, `match:igdb:gog:<id>`). IGDB's token is a Twitch app access token from `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`, kept in memory only and renewed a day *(default)* before it expires or when IGDB refuses it.
+   - `POST /api/inspect` `{ url, country?, kind? }` → an inspection (§16.2), only in debug mode: mounted only while `SORTPILE_DEBUG_TOKEN` is set, and every request must carry that token in the `x-sortpile-debug-token` header, or it answers 404. `kind` picks a Source kind when the link is a profile. Never cached and never logged
    - `GET /api/gog/library?user=` and `GET /api/gog/wishlist?user=` → `{ items: [{ productId, slug, title, imageUrl? }], total? }`, in delivery order. `user` is a GOG profile name or its `gog.com/u/` URL. `productId` is a string of digits. `total`, the wishlist's `totalProducts`, is set only when fewer games came because its later pages failed or were more than the server reads (§6); the web app then tops the Pile up with what came, so nothing is removed, and shows "GOG returned only N of M games" on the Pile header. An unknown or private profile answers 404, and so does one with no games, which GOG can't tell from a private one: the message shows in the Add Source dialog or on the Pile header, and the Pile is left as it was. An answer that isn't the measured shape answers 502. Not cached: they're user data, and the profile's user ids are never kept or logged.
 3. **Metadata cache**: SQLite through Node's built-in `node:sqlite` (ADR 0002). Table `metadata(key TEXT PRIMARY KEY, preview JSON, fetched_at, status)`, keyed by normalized key (§5.2). Entries are fresh for 7 days *(default)*, and a Price, or a preview answered for a Store country without one, for 1 day *(default)*. A provider whose Prices depend on the country (Steam, ITAD, GOG) caches them per country, under `country:<code>|<key>`. ITAD's game ids are cached by title (`itad:title:<title>`), GOG's currencies of a country by country (`gog:currencies:<code>`), and the page ITAD's or GOG's preview comes from under the page's own key, as the generic provider would. Failures are cached for 1 day *(default)*, so a broken URL isn't fetched on every request. Requests for the same key are coalesced. The cache file is `data/cache.db`, git-ignored.
 4. **Rate limits**: one queue per provider, with a concurrency and minimum interval per provider *(defaults)*: Steam GetItems batches of 200 appids, IGDB 4 req/s, TMDB 20 req/s, generic 4 concurrent fetches, IsThereAnyDeal one batch at a time, spaced to stay under its 1,000 requests per 5 minutes, and nothing sent to it during a 429's `Retry-After`, and GOG's Prices one batch of 100 product ids at a time.
@@ -331,11 +360,11 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - 5 s timeout *(default)*;
    - only the first 1 MB *(default)* of HTML is read;
    - a `User-Agent` naming sortpile, with no user data.
-6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`, `ITAD_API_KEY`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned. A feature whose key is missing answers with a clear error, and the rest still works. Without `ITAD_API_KEY`, Humble and Fanatical pages simply have no Price (§5.3).
+6. **Secrets** (`STEAM_API_KEY`, `TWITCH_CLIENT_ID`/`TWITCH_CLIENT_SECRET`, `TMDB_TOKEN`, `ITAD_API_KEY`) come only from the environment (`.env` locally, git-ignored, and fly secrets in production). They are never logged or returned, the Inspector's request URLs included (§16.2). A feature whose key is missing answers with a clear error, and the rest still works. Without `ITAD_API_KEY`, Humble and Fanatical pages simply have no Price (§5.3).
 
 ## §13 Share links (milestone D)
 
-1. The link carries the Board's name, Lists and Cards as compact references: Target URL (or text), title as a fallback, title override, and note. Item metadata and Piles are not included.
+1. The link carries the Board's name, Lists and Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
 2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
 3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to My pile, previews are fetched, and nothing stays linked to the sender.
 4. Links over 8,000 characters *(default)* get a warning that some apps cut long links.
@@ -368,3 +397,36 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - user-made Types
 - IsThereAnyDeal or store-specific providers for Prices, if the I6 spike leaves them out
 - a practical way to add a Letterboxd film by hand, which today needs a new export upload or a diary entry to show properly
+
+## §16 Debug mode and the Inspector (milestone X)
+
+A developer tool for the owner: paste a link and see everything the server got for it, to tell a store's problem from the app's, and to find fields worth filtering on (§10.1). It is not part of the product, so GLOSSARY has no entry for it.
+
+### §16.1 Debug mode
+
+1. The server is in debug mode while `SORTPILE_DEBUG_TOKEN` is set in its environment; otherwise `POST /api/inspect` doesn't exist (§12.2). The token is a secret like those of §12.6.
+2. `npm run dev:debug` generates a random token and starts both halves with it, so nothing is typed. Plain `npm run dev`, and the e2e and B8 tests that use it, are unchanged.
+3. On a deployed server, the owner sets the token as a fly secret while debugging and removes it afterwards. Opening the app with `?debug` turns the web app's debug mode on; the Inspector asks for the token once and keeps it in `sessionStorage`, never in Settings or a Backup.
+4. Everything of the Inspector in the web app is a separate chunk, loaded only in debug mode: a normal load fetches none of it, so §14.1's budget is untouched.
+5. The Inspector only reports bot walls and refusals. It never tries to get past them (ADR 0004).
+
+### §16.2 An inspection
+
+1. **Item links** run the real preview code (§5.3) with a recorder on: the same providers, rate-limit queues (§12.4) and fetch safety (§12.5). The cache is bypassed and never written, but its entry for the key is shown with its age. The catalog match (§5.5) runs too, afresh. The Store country is the current one unless the panel's picker sets another.
+2. **Source links** run the server's Source code (§6) for every kind the link supports: a Steam profile its resolve, then wishlist and library; a GOG profile its library and wishlist, every page; a Letterboxd profile its diary feed. A Letterboxd list or watchlist link is reported as read from the export and nothing is fetched (ADR 0004). What a Source inspection reads, user ids included, is shown and never kept or logged.
+3. Item and Source inspections answer one shape:
+   - **summary**: the provider or Source kind, the final status, the challenge verdict, the time taken, and the cached entry's age;
+   - **result**: the Preview with its `providerTags`, or the error a Card would show; for a Source, the Items delivered, GOG's `total` when set, the error a Pile would show, and the first 50 *(default)* parsed rows;
+   - **metadata**: for a page, every `<meta>` tag, the `<title>`, the canonical link and each JSON-LD block, never the body; for an API or a Source page, its raw JSON (the catalog match's too). Each block is cut at 256 KB *(default)*, with a mark that says so;
+   - **routing**: the normalized URL, its key (§5.2), the provider, and the implied Type and Catalog (§5.5);
+   - **requests**: each request's method, URL, status, final URL after redirects, content type, size, time, and response headers except `set-cookie`.
+4. Keys and tokens in request URLs and headers are redacted on the server before the answer leaves it.
+5. The **challenge verdict** comes from named rules: a status of 401, 403, 429 or 503; Cloudflare's `cf-mitigated: challenge` header or its "Just a moment..." page title; and DataDome's and Akamai's marks.
+
+### §16.3 The Inspector panel
+
+1. On the right of the Lists, taking its width from them as the Piles panel does (§7.1), and collapsed on every load. A top-bar button, present only in debug mode, opens and closes it.
+2. Resizable like the Piles panel, by a separator on its left edge: width 400 px *(default)*, between 280 px *(minimum)* and 800 px *(maximum)*, kept in its own `localStorage` key, never in Settings, and never undone.
+3. A link box, the Store country picker and, for a profile, the Source kind. One inspection at a time, and nothing of it is saved or undoable.
+4. Top to bottom: the summary on one line, **Result** and **Metadata** open, then **Routing** and **Requests** collapsed. Each raw block can be collapsed. A Source's parsed rows each have an "Inspect" button that inspects that row's Item link. "Copy as JSON" copies the whole inspection.
+5. In debug mode, the Item editor of an Item with a Metadata URL has an "Inspect" button, and an open Pile's menu has "Inspect Source" for a Source the server fetches; both open the Inspector filled in and run it.

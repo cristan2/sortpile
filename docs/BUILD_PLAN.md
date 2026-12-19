@@ -7,6 +7,7 @@ The steps that build sortpile, for agents and the human owner. The design lives 
 - Each milestone has its own file in [milestones/](milestones/), holding its intro and its table of steps. That table is the only place a step's status is written. The intro says which letter its steps' IDs start with.
 - Each step has its own file, [build-log/](build-log/)`<ID>.md`, holding its Goal, Model, Where to look, Do, Done when and Notes. Its table row links there.
 - A new step (including a split sub-step) gets its file and its row in its milestone's table when it is planned. A new milestone gets its file and a row in the table below. Never write a step's details in this file or in a milestone file.
+- A standalone UI or UX improvement or fix, one that no milestone waits on, gets a step in [U: Usability](milestones/usability.md), which stands outside the roadmap's order.
 - An **unrefined** milestone has an outline of intended steps instead of a table. It is turned into real steps in a planning session when the milestones before it are nearly done, so that it can absorb what the owner learned from testing.
 
 Read a step's file only for the step you are working on, a step it depends on, or code it wrote that you need to understand. Read a milestone file only for the milestone you are working in.
@@ -22,6 +23,8 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
+| [U: Usability](milestones/usability.md) | ready |
+| [X: Debug tools](milestones/debug-tools.md) | ready |
 | [D: Deploy and share](milestones/deploy-and-share.md) | unrefined |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
 

@@ -14,4 +14,5 @@ Intended steps:
   - A per-IP rate limit on `/api/previews` (T3 caps the work of one request, not the number of requests).
   - A size cap or eviction for `data/cache.db`, which T3 lets grow with every distinct URL anyone sends.
 - Share links: encode, decode, preview and "Import as a new Board".
+- Try the Inspector (milestone X) on the deployed app with a temporary `SORTPILE_DEBUG_TOKEN` fly secret, to see how stores answer a datacenter IP, then remove the secret.
 - Owner trial on the deployed app.
