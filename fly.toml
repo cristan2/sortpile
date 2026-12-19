@@ -2,7 +2,7 @@
 
 # The owner picks the name, which becomes https://<name>.fly.dev: replace CHANGE-ME with the name
 # given to `fly apps create`.
-app = "CHANGE-ME"
+app = "sortpile"
 primary_region = "fra"
 
 [http_service]
