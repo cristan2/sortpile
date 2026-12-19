@@ -8,6 +8,7 @@
     isUrl,
     itemTitle,
     itemTypes,
+    metadataUrl,
     mergeTags,
     sourceUserTags,
     splitTags,
@@ -25,6 +26,7 @@
     type Operation,
   } from "@sortpile/core";
   import { tick, untrack } from "svelte";
+  import { getInspector } from "../debug.ts";
   import { cardColorNames, catalogLabels, typeLabels } from "../names.ts";
   import {
     isBareLetterboxd,
@@ -50,6 +52,13 @@
     $props();
 
   const store = getStore();
+  const inspector = getInspector();
+  /** What "Inspect" inspects (§16.3.5): the saved Item's Metadata URL, in debug mode only. */
+  const inspectUrl = $derived.by(() => {
+    if (inspector === undefined) return undefined;
+    const url = metadataUrl(item);
+    return url !== undefined && isUrl(url) ? url : undefined;
+  });
   const id = $props.id();
   const isUrlItem = untrack(() => item.targetUrl !== undefined);
   const before = untrack(() => item.targetUrl ?? item.text ?? "");
@@ -286,6 +295,16 @@
     onclose();
   }
 
+  /** The Inspector is behind the dialog, so it closes, but never dropping unsaved changes to do so. */
+  function inspect(url: string): void {
+    if (changes(content.trim()).length > 0) {
+      problem = "Save or cancel your changes before inspecting.";
+      return;
+    }
+    close();
+    inspector?.inspect(url);
+  }
+
   function save(event: SubmitEvent): void {
     event.preventDefault();
     const next = content.trim();
@@ -375,6 +394,11 @@
         {isUrlItem ? "Target URL" : "Text"}
         <input bind:value={content} />
       </label>
+      {#if inspectUrl !== undefined}
+        <button type="button" onclick={() => inspect(inspectUrl)}>
+          Inspect
+        </button>
+      {/if}
       {#if isUrlItem}
         <label>
           Type

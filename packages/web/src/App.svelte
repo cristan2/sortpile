@@ -2,18 +2,26 @@
   import BoardView from "./components/BoardView.svelte";
   import NoBoards from "./components/NoBoards.svelte";
   import PilesPanel from "./components/PilesPanel.svelte";
+  import { setInspector } from "./debug.ts";
   import { setDrag } from "./drag/context.ts";
   import { DragController } from "./drag/controller.ts";
   import TopBar from "./components/TopBar.svelte";
   import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
+  import type { Inspector } from "./inspector/inspector.svelte.ts";
   import { onDestroy } from "svelte";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
-  let { store }: { store: AppStore } = $props();
+  let {
+    store,
+    inspector,
+  }: { store: AppStore; inspector: Inspector | undefined } = $props();
   // The store is made once in main.ts and never replaced.
   // svelte-ignore state_referenced_locally
   setStore(store);
+  // Like the store, made once in main.ts.
+  // svelte-ignore state_referenced_locally
+  setInspector(inspector);
 
   /** The one drag controller (§8): a drop becomes an operation in the store. */
   const drag = new DragController((drop) => store.drop(drop));
@@ -76,6 +84,9 @@
         <NoBoards />
       {/if}
     </main>
+    {#if inspector !== undefined}
+      <inspector.Panel {inspector} />
+    {/if}
   </div>
 </div>
 
@@ -97,8 +108,8 @@
   .main-area {
     display: grid;
     flex: 1;
-    grid-template-areas: "piles board";
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "piles board inspector";
+    grid-template-columns: auto minmax(0, 1fr) auto;
     min-height: 0;
   }
 

@@ -9,6 +9,7 @@
     type Sort,
   } from "@sortpile/core";
   import { tick } from "svelte";
+  import { getInspector } from "../debug.ts";
   import { fetchOperation, needsUpload } from "../sources/adapters.ts";
   import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
   import {
@@ -58,6 +59,7 @@
   } = $props();
 
   const store = getStore();
+  const inspector = getInspector();
   const unplacedItems = $derived(
     pile.items.filter((item) => !placed.has(item.id)),
   );
@@ -304,6 +306,17 @@
             >
               Settings…
             </button>
+            {#if inspector?.linkOf(source) !== undefined}
+              <button
+                class="plain command"
+                onclick={() => {
+                  close();
+                  inspector.inspectSource(source);
+                }}
+              >
+                Inspect Source
+              </button>
+            {/if}
             <button
               class="plain command danger"
               onclick={() => {

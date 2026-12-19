@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Board } from "@sortpile/core";
+  import { getInspector } from "../debug.ts";
   import { getStore } from "../state/store.svelte.ts";
   import BoardsMenu from "./BoardsMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
@@ -8,6 +9,7 @@
   let { board }: { board: Board | undefined } = $props();
 
   const store = getStore();
+  const inspector = getInspector();
   let searchInput: HTMLInputElement | undefined = $state();
 
   export function focusSearch(): void {
@@ -72,6 +74,16 @@
       Show prices
     </label>
   {/if}
+  {#if inspector !== undefined}
+    <button
+      class="inspector-toggle"
+      class:alone={board === undefined}
+      aria-expanded={inspector.open}
+      onclick={() => inspector.toggle()}
+    >
+      Inspector
+    </button>
+  {/if}
 </header>
 
 <style>
@@ -93,6 +105,11 @@
   .search {
     width: var(--search-width);
     min-width: 0;
+    margin-inline-start: auto;
+  }
+
+  /* Without a Board there is no search box to push it right. */
+  .inspector-toggle.alone {
     margin-inline-start: auto;
   }
 
