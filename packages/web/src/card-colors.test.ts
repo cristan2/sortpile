@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
-import { CARD_COLOR_PRESETS, contrastRatio } from "@sortpile/core";
+import {
+  CARD_COLOR_PRESETS,
+  contrastRatio,
+  WCAG_AA_CONTRAST as AA,
+} from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-
-/** WCAG AA for normal text (§14.4). */
-const AA = 4.5;
 
 const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");
 

@@ -22,7 +22,7 @@ export const catalogLabels: Readonly<Record<Catalog, string>> = {
 };
 
 /** The names of the Card colour presets (§7.7), each swatch's accessible name. */
-export const cardColorLabels: Readonly<Record<CardColorPreset, string>> = {
+export const cardColorNames: Readonly<Record<CardColorPreset, string>> = {
   gray: "Gray",
   red: "Red",
   orange: "Orange",

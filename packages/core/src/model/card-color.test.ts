@@ -4,6 +4,7 @@ import {
   contrastRatio,
   isCardColor,
   textColorOn,
+  WCAG_AA_CONTRAST,
 } from "./card-color.ts";
 
 describe("isCardColor", () => {
@@ -43,7 +44,7 @@ describe("textColorOn", () => {
     expect(textColorOn("#808080")).toBe("#000000");
   });
 
-  it("always reaches at least 4.5:1", () => {
+  it("always reaches AA", () => {
     for (let v = 0; v < 256; v += 5) {
       const h = v.toString(16).padStart(2, "0");
       for (const hex of [
@@ -53,7 +54,7 @@ describe("textColorOn", () => {
         `#0000${h}`,
       ] as const)
         expect(contrastRatio(hex, textColorOn(hex))).toBeGreaterThanOrEqual(
-          4.5,
+          WCAG_AA_CONTRAST,
         );
     }
   });

@@ -92,6 +92,22 @@ test("a custom dark colour gets white text, a light one black, the same in both 
   expect(await color(rank)).toBe("rgb(0, 0, 0)");
 });
 
+test("the ✕ sits on the Card's colour, and a hovered ✕ on a custom colour keeps it", async ({
+  page,
+}) => {
+  await pick(page, "Blue");
+  const remove = card(page).getByRole("button", { name: "Delete card" });
+  await card(page).focus();
+  expect(await background(remove)).toBe(BLUE.light);
+
+  await card(page).dblclick();
+  await dialog(page).getByLabel("Custom colour").fill("#1a2b3c");
+  await dialog(page).getByRole("button", { name: "Save" }).click();
+  await remove.hover();
+  expect(await background(remove)).toBe("rgb(26, 43, 60)");
+  expect(await color(remove)).toBe("rgb(255, 255, 255)");
+});
+
 test("the drag ghost copies the colour", async ({ page }) => {
   await pick(page, "Blue");
   await startDrag(page, card(page));
