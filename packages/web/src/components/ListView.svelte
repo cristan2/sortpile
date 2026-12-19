@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { textMatcher, type Card, type Id, type List } from "@sortpile/core";
+  import {
+    formatListTotal,
+    listTotal,
+    textMatcher,
+    type Card,
+    type Id,
+    type List,
+  } from "@sortpile/core";
   import { tick } from "svelte";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
@@ -41,6 +48,31 @@
         ? [{ card, item, rank: index + 1 }]
         : [];
     }),
+  );
+
+  /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
+  const count = $derived(
+    shown.length === list.cardIds.length
+      ? `(${shown.length})`
+      : `(${shown.length}/${list.cardIds.length})`,
+  );
+  const countTitle = $derived(
+    shown.length === list.cardIds.length
+      ? undefined
+      : `Total of the ${shown.length} of ${list.cardIds.length} Cards the search shows`,
+  );
+  /** The List total of the Cards shown, "" for none or while the Board hides prices (§7.6). */
+  const total = $derived(
+    store.showPrices
+      ? formatListTotal(
+          listTotal(
+            shown.map(({ item }) => item),
+            { sources: store.state.sources },
+            Date.now(),
+            store.storeCountry,
+          ),
+        )
+      : "",
   );
 
   // Development only, for the test that a drag re-renders no List (§8.8): counts each new `shown`,
@@ -171,6 +203,8 @@
           store.do({ kind: "renameList", listId: list.id, title })}
       />
     </h2>
+    <span class="count" title={countTitle}>{count}</span>
+    {#if total !== ""}<span class="total">{total}</span>{/if}
     <Menu label="List menu: {title}" align="end">
       {#snippet trigger()}⋯{/snippet}
       {#snippet children(close)}
@@ -236,13 +270,24 @@
   header {
     display: flex;
     cursor: grab;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
   }
 
   h2 {
-    flex: 1;
+    flex: 1 1 auto;
     min-width: 0;
+  }
+
+  .count {
+    flex: none;
+  }
+
+  /* Right-aligned before the List menu; nothing is cut, the header wraps (§7.6). */
+  .total {
+    margin-left: auto;
+    text-align: right;
   }
 
   .question {
