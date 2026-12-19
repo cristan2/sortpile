@@ -66,15 +66,29 @@ export function itadShopOf(key: string): number | undefined {
 const TRADEMARK_SIGNS = /[™®©]/g;
 /** Separates a page title from the store's own words: `Guns of Eschaton | Humble Bundle`. */
 const TITLE_SEPARATOR = " | ";
+/** The sentence some Humble pages wrap the game's title in: `Buy Hades II from the Humble Store`. */
+const HUMBLE_SENTENCE = /^Buy (.+) from the Humble Store$/i;
 
 /**
- * The title IsThereAnyDeal is asked for: the page's, before the store's own words, without trademark
- * signs. `HELLDIVERS™ 2 | PC Steam Game | Fanatical` is `HELLDIVERS 2`. The lookup takes only exact
- * titles, so a page whose title still differs from IsThereAnyDeal's gets no Price.
+ * The title IsThereAnyDeal is asked for: the page's, without the store's own words or trademark signs.
+ * `HELLDIVERS™ 2 | PC Steam Game | Fanatical` is `HELLDIVERS 2`. The lookup takes only exact titles, so
+ * a page whose title still differs from IsThereAnyDeal's, colons aside (`withoutColons`), gets no Price.
  */
 export function lookupTitleOf(pageTitle: string): string {
   const name = pageTitle.split(TITLE_SEPARATOR, 1)[0] ?? "";
-  return name.replace(TRADEMARK_SIGNS, "").replace(/\s+/g, " ").trim();
+  return name
+    .replace(TRADEMARK_SIGNS, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(HUMBLE_SENTENCE, "$1");
+}
+
+/**
+ * The second title to ask for when the first matched nothing: IsThereAnyDeal has some games without the
+ * colon their store shows, such as `Hollow Knight Silksong`.
+ */
+function withoutColons(title: string): string {
+  return title.replaceAll(":", " ").replace(/\s+/g, " ").trim();
 }
 
 /** The metadata cache key of a title's IsThereAnyDeal game id. No URL normalizes to it. */
@@ -297,6 +311,17 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
             if (title !== "") titles.set(key, title);
           }
           const ids = await gameIds(new Set(titles.values()));
+          const retries = new Map<string, string>(); // unmatched title → the same without colons
+          for (const [title, id] of ids) {
+            const retry = withoutColons(title);
+            if (id === null && retry !== title && retry !== "")
+              retries.set(title, retry);
+          }
+          if (retries.size > 0) {
+            const retried = await gameIds(new Set(retries.values()));
+            for (const [title, retry] of retries)
+              ids.set(title, retried.get(retry) ?? null);
+          }
           for (const shop of Object.values(ITAD_SHOPS)) {
             const keysOfShop = [...titles].flatMap(([key, title]) => {
               const id = ids.get(title);

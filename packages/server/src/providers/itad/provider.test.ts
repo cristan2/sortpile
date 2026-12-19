@@ -34,6 +34,8 @@ const DAWN_OF_WAR =
 const HELLDIVERS = "https://www.fanatical.com/en/game/helldivers-2";
 /** A Fanatical page for a game Fanatical doesn't sell (I6: no Fanatical id for it). */
 const GUNS_AT_FANATICAL = "https://www.fanatical.com/en/game/guns-of-eschaton";
+/** Its page wraps the title in a sentence, and IsThereAnyDeal has it without the colon (2026-12-19). */
+const SILKSONG = "https://www.humblebundle.com/store/hollow-knight-silksong";
 const NO_MATCH = "https://www.humblebundle.com/store/no-such-game";
 
 const PAGE_TITLES: Readonly<Record<string, string>> = {
@@ -45,6 +47,8 @@ const PAGE_TITLES: Readonly<Record<string, string>> = {
     "HELLDIVERS™ 2 | PC Steam Game | Fanatical",
   "url:fanatical.com/en/game/guns-of-eschaton":
     "Guns of Eschaton | PC Steam Game | Fanatical",
+  "url:humblebundle.com/store/hollow-knight-silksong":
+    "Buy Hollow Knight: Silksong from the Humble Store | Humble Bundle",
   "url:humblebundle.com/store/no-such-game":
     "No Such Game sortpile fixture | Humble Bundle",
 };
@@ -248,6 +252,11 @@ describe("lookupTitleOf", () => {
     ],
     ["HELLDIVERS™ 2 | PC Steam Game | Fanatical", "HELLDIVERS 2"],
     ["Brand® Game©", "Brand Game"],
+    [
+      "Buy Hollow Knight: Silksong from the Humble Store | Humble Bundle",
+      "Hollow Knight: Silksong",
+    ],
+    ["Buy Me a Game | Humble Bundle", "Buy Me a Game"],
   ])("reads %j as %j", (title, lookup) => {
     expect(lookupTitleOf(title)).toBe(lookup);
   });
@@ -303,6 +312,30 @@ describe("the ITAD provider", () => {
       expect(call.key).toBe(KEY);
       expect(call.params.toString()).not.toContain(KEY);
     }
+  });
+
+  it("asks again without the colon for a title that matched nothing, once", async () => {
+    const s = setup();
+    const previews = await previewsOf(s, [SILKSONG, DAWN_OF_WAR], "RO");
+    expect(previews[SILKSONG]?.price).toEqual({
+      amount: 1463,
+      currency: "EUR",
+      originalAmount: 1950,
+      fetchedAt: NOW,
+      country: "RO",
+    });
+    const lookups = () =>
+      s.itad.calls
+        .filter((c) => c.path === "/lookup/id/title/v1")
+        .map((c) => c.body);
+    const asked = [
+      ["Hollow Knight: Silksong", "Warhammer 40,000: Dawn of War IV"],
+      ["Hollow Knight Silksong"],
+    ];
+    expect(lookups()).toEqual(asked);
+    // Both answers are cached, so another Store country asks for neither title again.
+    await previewsOf(s, [SILKSONG], "DE");
+    expect(lookups()).toEqual(asked);
   });
 
   it("gives no Price, and keeps the preview, for a title with no match or a game the shop doesn't sell", async () => {
