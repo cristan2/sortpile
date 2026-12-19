@@ -78,6 +78,10 @@ _Avoid_: Custom price, override price
 The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam, or Humble and Fanatical through IsThereAnyDeal. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
 _Avoid_: Region, locale, currency setting
 
+**Preferred currency**:
+A currency the user keeps first in the Manual price's currency picker, which then hides the others behind "Show more currencies…". Saving a Manual price makes its currency preferred.
+_Avoid_: Favourite currency, default currency
+
 **Store facts**:
 What a store says about the game it sells, kept in its preview for filtering: its platforms, Steam Deck compatibility, whether it is VR-only, in Early Access or coming soon, and its kind of product. Only Steam gives them. A missing one is unknown, not false.
 _Avoid_: Store info, store metadata
