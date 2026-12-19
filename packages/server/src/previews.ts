@@ -113,10 +113,7 @@ export async function lookUpPreviews(
       );
       continue;
     }
-    const cacheKey =
-      provider.countryFor === undefined
-        ? key
-        : countryKey(key, provider.countryFor(country));
+    const cacheKey = cacheKeyOf(key, provider, country);
     // A miss here may already be in flight for another request; it still counts, which is simpler
     // and errs on the side of less work.
     if (services.cache.get(cacheKey) === undefined) {
@@ -172,6 +169,17 @@ function toResult(entry: CacheEntry<FetchedPreview>): PreviewResult {
   return entry.uncached === true
     ? { error: entry.error, retryLater: true }
     : { error: entry.error };
+}
+
+/** The key `provider`'s entry for `key` is cached under, for the request's Store country. */
+export function cacheKeyOf(
+  key: string,
+  provider: Provider,
+  country: string | undefined,
+): string {
+  return provider.countryFor === undefined
+    ? key
+    : countryKey(key, provider.countryFor(country));
 }
 
 /**

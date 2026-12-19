@@ -11,6 +11,7 @@
   "scripts": {
     "predev": "node scripts/install.ts",
     "dev": "concurrently -n server,web -k \"node --watch --env-file-if-exists=.env packages/server/src/main.ts\" \"npm run dev -w @sortpile/web\"",
+    "dev:debug": "node scripts/dev-debug.ts",
     "step": "node scripts/step.ts",
     "pretest": "node scripts/install.ts",
     "test": "vitest run",

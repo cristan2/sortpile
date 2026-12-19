@@ -15,6 +15,7 @@ import {
 } from "@sortpile/core";
 import { UncachedError, type MetadataCache } from "../../cache.ts";
 import type { Provider } from "../provider.ts";
+import { recordingFetch } from "../../inspect/recorder.ts";
 
 /** Most appids in one GetItems call (§12.4). Calls of up to 261 worked; GET's URL length is the limit. */
 export const STEAM_BATCH_SIZE = 200;
@@ -141,7 +142,8 @@ interface StoreItem {
 }
 
 export function createSteamProvider(options: SteamProviderOptions): Provider {
-  const fetchFn = options.fetch ?? fetch;
+  // Recorded only while an inspection runs (§16.2).
+  const fetchFn = recordingFetch(options.fetch ?? fetch);
   const now = options.now ?? Date.now;
   const tagCache = options.tagCache;
 

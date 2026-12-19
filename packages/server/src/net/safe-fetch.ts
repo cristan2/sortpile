@@ -6,6 +6,11 @@ import type { LookupFunction } from "node:net";
 import { pipeline, type Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { isHttpProtocol } from "@sortpile/core";
+import {
+  currentRecorder,
+  recordedHeaders,
+  type Recorder,
+} from "../inspect/recorder.ts";
 import { isPublicAddress } from "./addresses.ts";
 
 /** The whole fetch, redirects included, must finish within this many milliseconds. */
@@ -26,6 +31,11 @@ export const HOST_REFUSED = "The host is not a reachable public address";
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
   301, 302, 303, 307, 308,
 ]);
+/**
+ * Most bytes of a refusal's HTML body read while an inspection runs, for its title and `<meta>` tags: a
+ * bot wall's tells (§16.2.5). Outside an inspection a refusal's body is never read.
+ */
+export const MAX_REFUSAL_BYTES = 64 * 1024;
 
 export interface ResolvedAddress {
   readonly address: string;
@@ -53,6 +63,8 @@ export interface SafeFetchOptions {
 export interface FetchedPage {
   /** The URL that answered, after redirects. */
   readonly url: URL;
+  /** The HTTP status it answered with, from 200 to 299. */
+  readonly status: number;
   /** The `Content-Type` header, or "" when missing. */
   readonly contentType: string;
   /** At most `maxBytes`, decompressed. */
@@ -136,10 +148,71 @@ export async function safeFetch(
       ),
     timeoutMs,
   );
+  const recorder = currentRecorder();
   try {
-    return await fetchFollowing(url, settings, deadline.signal);
+    if (recorder === undefined) {
+      return await fetchFollowing(url, settings, deadline.signal);
+    }
+    return await recorded(recorder, url, (trace) =>
+      fetchFollowing(url, settings, deadline.signal, trace),
+    );
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** What an inspection learns of a fetch while it runs, one answer at a time. */
+interface Trace {
+  readonly recorder: Recorder;
+  /** Every answer so far, redirects included. */
+  readonly answers: {
+    readonly url: string;
+    readonly status: number;
+    readonly headers: Record<string, string>;
+  }[];
+  title?: string;
+  bytes?: number;
+  truncated?: boolean;
+}
+
+/** Runs `fetch` with a trace, and records it as one request, whether it succeeds or not. */
+async function recorded(
+  recorder: Recorder,
+  url: string,
+  fetch: (trace: Trace) => Promise<FetchedPage>,
+): Promise<FetchedPage> {
+  const trace: Trace = { recorder, answers: [] };
+  const started = performance.now();
+  let error: unknown;
+  try {
+    return await fetch(trace);
+  } catch (failure) {
+    error = failure;
+    throw failure;
+  } finally {
+    const last = trace.answers.at(-1);
+    const redirects = trace.answers
+      .slice(0, -1)
+      .map(({ url, status }) => ({ url, status }));
+    const contentType = last?.headers["content-type"];
+    recorder.request(
+      {
+        method: "GET",
+        url,
+        ...(last !== undefined && { status: last.status, finalUrl: last.url }),
+        ...(redirects.length > 0 && { redirects }),
+        ...(contentType !== undefined && { contentType }),
+        ...(trace.bytes !== undefined && { bytes: trace.bytes }),
+        ...(trace.truncated === true && { truncated: true }),
+        timeMs: performance.now() - started,
+        headers: last?.headers ?? {},
+        ...(trace.title !== undefined && { title: trace.title }),
+        ...(error !== undefined && {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      },
+      started,
+    );
   }
 }
 
@@ -147,6 +220,7 @@ async function fetchFollowing(
   start: string,
   settings: Settings,
   signal: AbortSignal,
+  trace?: Trace,
 ): Promise<FetchedPage> {
   let url = allowedUrl(start, settings);
   for (let redirects = 0; ; redirects++) {
@@ -154,6 +228,11 @@ async function fetchFollowing(
     const response = await get(url, target, signal);
     const status = response.statusCode ?? 0;
     const location = response.headers.location;
+    trace?.answers.push({
+      url: url.href,
+      status,
+      headers: recordedHeaders(Object.entries(response.headers)),
+    });
     if (REDIRECT_STATUSES.has(status) && location !== undefined) {
       response.destroy();
       if (redirects >= settings.maxRedirects) {
@@ -165,6 +244,7 @@ async function fetchFollowing(
       continue;
     }
     if (status < 200 || status > 299) {
+      if (trace !== undefined) await readRefusal(response, url, trace, signal);
       response.destroy();
       throw new FetchError(
         `The page answered HTTP ${status}`,
@@ -186,7 +266,47 @@ async function fetchFollowing(
       settings.maxBytes,
       signal,
     );
-    return { url, contentType, body, truncated };
+    if (trace !== undefined) {
+      trace.bytes = body.length;
+      trace.truncated = truncated;
+    }
+    return { url, status, contentType, body, truncated };
+  }
+}
+
+/**
+ * Reads the start of a refusal's HTML for an inspection: its title, for the challenge verdict, and its
+ * metadata. Nothing more is done with it (ADR 0004). A failure to read leaves the trace as it was.
+ */
+async function readRefusal(
+  response: IncomingMessage,
+  url: URL,
+  trace: Trace,
+  signal: AbortSignal,
+): Promise<void> {
+  const mediaType = (response.headers["content-type"] ?? "")
+    .split(";", 1)[0]
+    ?.trim()
+    .toLowerCase();
+  if (mediaType !== "text/html" && mediaType !== "application/xhtml+xml") {
+    return;
+  }
+  try {
+    const { body, truncated } = await readCapped(
+      decoded(response),
+      MAX_REFUSAL_BYTES,
+      signal,
+    );
+    trace.bytes = body.length;
+    trace.truncated = truncated;
+    const title = trace.recorder.page(
+      url.href,
+      response.statusCode ?? 0,
+      new TextDecoder().decode(body),
+    );
+    if (title !== undefined) trace.title = title;
+  } catch {
+    // The refusal is reported without its page.
   }
 }
 

@@ -17,6 +17,7 @@ import {
 import { chunks, PROVIDER_BUSY } from "../../previews.ts";
 import { QueueFullError, type ProviderQueues } from "../../queue.ts";
 import type { Provider } from "../provider.ts";
+import { currentRecorder, recordingFetch } from "../../inspect/recorder.ts";
 
 /** GOG's Prices of up to `GOG_PRICES_BATCH_SIZE` products in one country. */
 export const GOG_PRICES_URL = "https://api.gog.com/products/prices";
@@ -111,9 +112,15 @@ class GogError extends Error {
  * so it is never silent. The page's own Price is always dropped: it is the server's country's (§5.7.2).
  */
 export function createGogProvider(options: GogProviderOptions): Provider {
-  const fetchFn = options.fetch ?? fetch;
+  // Recorded only while an inspection runs (§16.2).
+  const fetchFn = recordingFetch(options.fetch ?? fetch);
   const now = options.now ?? Date.now;
-  const log = options.log ?? ((message) => console.error(message));
+  // Nothing of an inspection is logged (§12.2).
+  const log =
+    options.log ??
+    ((message) => {
+      if (currentRecorder() === undefined) console.error(message);
+    });
   const { page, pageCache, queues, currencyCache } = options;
 
   /** The page's preview, or why there is none, cached under the page's own key. */

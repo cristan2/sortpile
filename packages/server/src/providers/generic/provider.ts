@@ -13,6 +13,7 @@ import {
   type FetchedPage,
   type SafeFetchOptions,
 } from "../../net/safe-fetch.ts";
+import { currentRecorder } from "../../inspect/recorder.ts";
 import type { Provider } from "../provider.ts";
 import {
   BLOCKED_MESSAGE,
@@ -119,12 +120,19 @@ export function createGenericProvider(
         else if (error.failure !== "connection") break;
         continue;
       }
+      // While an inspection runs, the page's metadata is recorded, whatever becomes of the page (§16.2.3).
+      currentRecorder()?.page(
+        page.url.href,
+        page.status,
+        decode(page.body, page.contentType),
+      );
       // A delisted GOG game's page redirects to the store's catalog (G1 §1): no preview of its own, so the
       // Item keeps its Source row's fallback (§6) rather than taking the catalog's.
       if (isGogSlugKey(key) && !isGogGamePage(page.url))
         throw new Error(NO_GOG_PAGE_MESSAGE);
       try {
-        const facts = readPage(decode(page.body, page.contentType));
+        const html = decode(page.body, page.contentType);
+        const facts = readPage(html);
         const preview = previewOf(facts, page.url, now());
         // A GOG game page's product id, which the GOG provider asks its Prices by (§5.7.2).
         const gogProductId = isGogSlugKey(key) ? skuOf(facts) : undefined;

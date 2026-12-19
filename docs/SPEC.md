@@ -417,11 +417,11 @@ A developer tool for the owner: paste a link and see everything the server got f
 3. Item and Source inspections answer one shape:
    - **summary**: the provider or Source kind, the final status, the challenge verdict, the time taken, and the cached entry's age;
    - **result**: the Preview with its `providerTags`, or the error a Card would show; for a Source, the Items delivered, GOG's `total` when set, the error a Pile would show, and the first 50 *(default)* parsed rows;
-   - **metadata**: for a page, every `<meta>` tag, the `<title>`, the canonical link and each JSON-LD block, never the body; for an API or a Source page, its raw JSON (the catalog match's too). Each block is cut at 256 KB *(default)*, with a mark that says so;
+   - **metadata**: for a page, every `<meta>` tag, the `<title>`, the canonical link and each JSON-LD block, never the body (a refusal's HTML too, of which an inspection reads the first 64 KB *(default)*, for its title); for an API or a Source page, its raw JSON (the catalog match's too). Each block is cut at 256 KB *(default)*, with a mark that says so;
    - **routing**: the normalized URL, its key (§5.2), the provider, and the implied Type and Catalog (§5.5);
    - **requests**: each request's method, URL, status, final URL after redirects, content type, size, time, and response headers except `set-cookie`.
 4. Keys and tokens in request URLs and headers are redacted on the server before the answer leaves it.
-5. The **challenge verdict** comes from named rules: a status of 401, 403, 429 or 503; Cloudflare's `cf-mitigated: challenge` header or its "Just a moment..." page title; and DataDome's and Akamai's marks.
+5. The **challenge verdict** comes from named rules: a status of 401, 403, 429 or 503; Cloudflare's `cf-mitigated: challenge` header or its "Just a moment..." page title; and DataDome's and Akamai's marks on a 4xx, since both may mark ordinary pages too.
 
 ### §16.3 The Inspector panel
 

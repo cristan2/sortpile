@@ -1,11 +1,12 @@
 // The server that fetches Sources and previews (SPEC §12).
 import { serve } from "@hono/node-server";
 import type { FetchedPreview } from "@sortpile/core";
-import { createApp } from "./app.ts";
+import { createApp, type AppServices } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
+import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
   createGogProvider,
@@ -35,7 +36,7 @@ const queues = new ProviderQueues();
 const generic = createGenericProvider();
 // One IGDB client for previews and matches, so both share one Twitch token.
 const igdb = createIgdbClient();
-const app = createApp({
+const services: AppServices = {
   cache,
   queues,
   // Asked in order. The generic provider handles every generic key, so it comes last; the GOG and ITAD
@@ -77,7 +78,11 @@ const app = createApp({
   tmdb: createTmdbClient(),
   // Without TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET every Steam appid answers with an error (§12.6).
   igdb,
-});
+};
+// Debug mode (§16.1): only while SORTPILE_DEBUG_TOKEN is set does `POST /api/inspect` exist.
+const app = createApp(services, { debugToken: process.env[DEBUG_TOKEN_NAME] });
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);
+  if (process.env[DEBUG_TOKEN_NAME]?.trim())
+    console.log("Debug mode: POST /api/inspect is on");
 });

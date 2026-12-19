@@ -1,6 +1,8 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
   CATALOG_MATCH_PATH,
+  DEBUG_TOKEN_HEADER,
+  INSPECT_PATH,
   isCatalogMatchError,
   isPreviewError,
   MAX_CATALOG_QUERIES,
@@ -19,6 +21,7 @@ import {
   type PreviewsResponse,
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
+import { timingSafeEqual } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import {
   matchCatalog,
@@ -30,6 +33,12 @@ import {
   parsePreviewsRequest,
   type PreviewServices,
 } from "./previews.ts";
+import type { Env } from "./env.ts";
+import {
+  inspect,
+  isInspectRefusal,
+  parseInspectRequest,
+} from "./inspect/inspect.ts";
 import { SourceError } from "./sources/errors.ts";
 import type { GogSources } from "./sources/gog.ts";
 import type { LetterboxdSources } from "./sources/letterboxd.ts";
@@ -63,6 +72,28 @@ export const MAX_CATALOG_BODY_BYTES =
     (MAX_CATALOG_TITLE_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_QUERY_BYTES) +
   JSON_OVERHEAD_BYTES;
 
+/** Largest inspection request body, in bytes: one URL at its longest, every character escaped, and the rest. */
+export const MAX_INSPECT_BODY_BYTES =
+  MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_OVERHEAD_BYTES;
+
+export interface AppOptions {
+  /**
+   * `SORTPILE_DEBUG_TOKEN` (§16.1): set, it mounts `POST /api/inspect`, which answers only a request
+   * carrying it. Missing or blank, the endpoint doesn't exist.
+   */
+  readonly debugToken?: string | undefined;
+  /** Where the secrets an inspection redacts are read from (§12.6). Replaceable in tests. */
+  readonly env?: Env;
+}
+
+/** Whether `given` is `token`, compared in constant time. */
+function tokenMatches(given: string | undefined, token: string): boolean {
+  if (given === undefined) return false;
+  const a = Buffer.from(given);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export interface AppServices extends PreviewServices, CatalogServices {
   readonly steam: SteamSources;
   readonly letterboxd: LetterboxdSources;
@@ -80,7 +111,10 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
   }
 }
 
-export function createApp(services: AppServices): Hono {
+export function createApp(
+  services: AppServices,
+  options: AppOptions = {},
+): Hono {
   const app = new Hono();
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.post(
@@ -154,6 +188,45 @@ export function createApp(services: AppServices): Hono {
     c.header("cache-control", "no-store");
     return answer(c, () => services.gog.wishlist(c.req.query("user") ?? ""));
   });
+  const debugToken = options.debugToken?.trim();
+  if (debugToken !== undefined && debugToken !== "") {
+    // Debug mode only (§16.1). Without the token it answers as an unknown path does, so it can't be told
+    // apart from one. Never cached and never logged.
+    app.post(
+      INSPECT_PATH,
+      async (c, next) => {
+        if (!tokenMatches(c.req.header(DEBUG_TOKEN_HEADER), debugToken))
+          return c.json({ error: "Not found" }, 404);
+        c.header("cache-control", "no-store");
+        await next();
+      },
+      bodyLimit({
+        maxSize: MAX_INSPECT_BODY_BYTES,
+        onError: (c) => c.json({ error: "The request body is too large" }, 413),
+      }),
+      async (c) => {
+        let body: unknown;
+        try {
+          body = await c.req.json();
+        } catch {
+          return c.json({ error: "The body must be JSON" }, 400);
+        }
+        const request = parseInspectRequest(body);
+        if (isInspectRefusal(request))
+          return c.json<ApiErrorResponse>(
+            { error: request.error },
+            request.status,
+          );
+        const inspection = await inspect(request, services, options.env);
+        if (isInspectRefusal(inspection))
+          return c.json<ApiErrorResponse>(
+            { error: inspection.error },
+            inspection.status,
+          );
+        return c.json(inspection);
+      },
+    );
+  }
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
   app.use("/*", serveStatic({ root: WEB_DIST }));

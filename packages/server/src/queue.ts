@@ -1,4 +1,5 @@
 // One queue per provider, with a concurrency limit and a minimum interval between starts (SPEC §12.4).
+import { AsyncResource } from "node:async_hooks";
 
 export interface QueueLimits {
   /** Most tasks running at once. */
@@ -91,16 +92,20 @@ export class ProviderQueue {
       return Promise.reject(new QueueFullError());
     }
     return new Promise<T>((resolve, reject) => {
-      this.#waiting.push(() => {
-        this.#running++;
-        // The executor turns a synchronous throw into a rejection, so the slot is still freed.
-        new Promise<T>((settle) => settle(task()))
-          .then(resolve, reject)
-          .finally(() => {
-            this.#running--;
-            this.#pump();
-          });
-      });
+      // Bound to the caller's async context: the task runs in it, not in that of whichever task's end
+      // starts it. An inspection's recorder (§16.2) then sees only its own tasks.
+      this.#waiting.push(
+        AsyncResource.bind(() => {
+          this.#running++;
+          // The executor turns a synchronous throw into a rejection, so the slot is still freed.
+          new Promise<T>((settle) => settle(task()))
+            .then(resolve, reject)
+            .finally(() => {
+              this.#running--;
+              this.#pump();
+            });
+        }),
+      );
       this.#pump();
     });
   }

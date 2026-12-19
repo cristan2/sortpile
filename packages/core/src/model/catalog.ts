@@ -76,7 +76,9 @@ function parse(url: string): URL | undefined {
  * asks with the appid of its Steam Target URL, whether it came from a Source or was added by hand, or
  * with the GOG product id its `catalogQuery` holds: its GOG Source row's, or its GOG page's.
  */
-export function neededCatalogQuery(item: Item): CatalogQuery | undefined {
+export function neededCatalogQuery(
+  item: Pick<Item, "catalogEntry" | "type" | "targetUrl" | "catalogQuery">,
+): CatalogQuery | undefined {
   if (item.catalogEntry !== undefined) return undefined;
   const catalog = catalogOfType(item.type);
   if (catalog === "igdb") {
