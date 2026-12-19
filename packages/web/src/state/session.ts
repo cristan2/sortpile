@@ -364,14 +364,14 @@ export class Session {
     this.#setSettings({ storeCountry: storeCountryOf(storeCountry).code });
   }
 
-  /** Replaces the Preferred currencies (ง5.7.4), without repeats. A setting, so not undone. */
+  /** Replaces the Preferred currencies (ยง5.7.4), without repeats. A setting, so not undone. */
   setPreferredCurrencies(currencies: readonly string[]): void {
     this.#setSettings({
       preferredCurrencies: [...new Set(currencies)].filter(isKnownCurrency),
     });
   }
 
-  /** Adds a currency to the Preferred currencies if it isn't there (ง5.7.4). Not undone. */
+  /** Adds a currency to the Preferred currencies if it isn't there (ยง5.7.4). Not undone. */
   addPreferredCurrency(currency: string): void {
     const current = this.#history.state.settings.preferredCurrencies ?? [];
     if (current.includes(currency) || !isKnownCurrency(currency)) return;

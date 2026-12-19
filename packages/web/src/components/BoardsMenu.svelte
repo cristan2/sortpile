@@ -20,7 +20,7 @@
 
   /**
    * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme and Store country settings, then Backup, Restore, Export and About. A Board's row drags to reorder (§8), or
+   * the theme, Store country and Preferred currencies settings, then Backup, Restore, Export and About. A Board's row drags to reorder (§8), or
    * moves with Alt+↑/↓.
    */
   const store = getStore();

@@ -301,7 +301,7 @@ export interface Settings {
    */
   readonly storeCountry?: string;
   /**
-   * The Preferred currencies (�5.7.4): codes of `CURRENCIES`, without repeats, that shorten the Manual
+   * The Preferred currencies (§5.7.4): codes of `CURRENCIES`, without repeats, that shorten the Manual
    * price's currency picker. Missing or empty: none.
    */
   readonly preferredCurrencies?: readonly string[];

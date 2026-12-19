@@ -9,6 +9,7 @@
     sourceUserTags,
     splitTags,
     CURRENCIES,
+    isKnownCurrency,
     storeCountryOf,
     type Card,
     type Item,
@@ -92,8 +93,15 @@
   const ownCurrency = untrack(() => priceCurrency);
   /** Whether "Show more currencies…" was chosen: every currency, until the editor closes. */
   let expanded = $state(false);
+  /**
+   * Every currency, with the price's own if the list has it not: a restored Backup may hold any
+   * three-letter code, and the picker must show the currency the price is in.
+   */
+  const allCurrencies = isKnownCurrency(ownCurrency)
+    ? CURRENCIES
+    : [...CURRENCIES, ownCurrency].sort();
   /** The currencies that are not preferred, for the expanded picker. */
-  const otherCurrencies = CURRENCIES.filter((c) => !preferred.includes(c));
+  const otherCurrencies = allCurrencies.filter((c) => !preferred.includes(c));
   /** The short picker's currencies: the preferred ones, then the price's own if it isn't one. */
   const shortCurrencies = [
     ...preferred,
@@ -400,7 +408,7 @@
               {/if}
               <select value={priceCurrency} onchange={chooseCurrency}>
                 {#if preferred.length === 0}
-                  {#each CURRENCIES as currency (currency)}
+                  {#each allCurrencies as currency (currency)}
                     <option value={currency}>{currency}</option>
                   {/each}
                 {:else if expanded}

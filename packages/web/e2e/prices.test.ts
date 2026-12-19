@@ -322,6 +322,8 @@ test("Preferred currencies shorten the picker, and Show more currencies reveals 
   await add.selectOption("RON");
   await add.selectOption("GBP");
   await page.keyboard.press("Escape");
+  // Those added in the settings survive a reload too.
+  await page.reload();
 
   await addCard(page, PLAIN);
   await card(page, "No price").locator(".details").dblclick();

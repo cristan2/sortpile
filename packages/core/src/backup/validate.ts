@@ -302,9 +302,7 @@ const state = object<State>({
     preferredCurrencies: optional((value, path) => {
       if (!Array.isArray(value) || new Set(value).size !== value.length)
         fail(path);
-      value.forEach((code, index) =>
-        is(isKnownCurrency)(code, `${path}[${index}]`),
-      );
+      array(is(isKnownCurrency))(value, path);
     }),
     typeMappings: (value, path) => {
       if (!isObject(value)) fail(path);
