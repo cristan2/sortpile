@@ -225,6 +225,33 @@ describe("listTotal", () => {
     });
   });
 
+  it("is one zero when every priced Card is Checked, in the currency that comes first", () => {
+    const checked = (currency: string) => ({
+      card: { checked: true as const },
+      item: mine({ manualPrice: price(500, currency) }),
+    });
+    const cards = [
+      checked("USD"),
+      checked("RON"),
+      { card: {}, item: item({}) },
+    ];
+    const zero = (currency: string) => ({
+      totals: [{ currency, amount: 0 }],
+      leftOut: 2,
+    });
+    expect(listTotal(cards, { sources }, now, "US")).toEqual(zero("USD"));
+    // None of them has Germany's currency, so the first by code.
+    expect(listTotal(cards, { sources }, now, "DE")).toEqual(zero("RON"));
+    expect(listTotal(cards, { sources }, now)).toEqual(zero("RON"));
+    expect(
+      listTotal(
+        [{ card: { checked: true }, item: item({}) }],
+        { sources },
+        now,
+      ),
+    ).toEqual({ totals: [], leftOut: 0 });
+  });
+
   it("adds up per currency, the Store country's currency first, then by code", () => {
     const items = [
       mine({

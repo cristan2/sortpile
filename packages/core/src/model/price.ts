@@ -197,8 +197,9 @@ export interface ListTotal {
 /**
  * The List total (§7.6) of the Cards a List shows: the Price each shows (`shownPrice`, zero, stale and
  * other-country ones included) added up per currency, with no conversion. A Checked Card's is left out
- * (§7.8). Ordered with `country`'s currency first (when given), then the rest by code. `totals` is empty
- * when no unchecked Card shows a Price.
+ * (§7.8). Ordered with `country`'s currency first (when given), then the rest by code. When every Card
+ * that shows a Price is Checked, `totals` is one zero, in the currency of theirs that this order puts first;
+ * it is empty when no Card shows a Price.
  */
 export function listTotal(
   cards: Iterable<{
@@ -210,27 +211,38 @@ export function listTotal(
   country?: string,
 ): ListTotal {
   const totals = new Map<string, number>();
+  const leftOutCurrencies = new Set<string>();
   let leftOut = 0;
   for (const { card, item } of cards) {
     const shown = shownPrice(item, state, now, country);
     if (shown === undefined) continue;
+    const { currency, amount } = shown.price;
     if (card.checked) {
       leftOut++;
+      leftOutCurrencies.add(currency);
       continue;
     }
-    const { currency, amount } = shown.price;
     totals.set(currency, (totals.get(currency) ?? 0) + amount);
   }
   const first =
     country === undefined ? undefined : storeCountryOf(country).currency;
-  const sorted = [...totals]
-    .map(([currency, amount]) => ({ currency, amount }))
-    .sort(
+  const inOrder = (currencies: Iterable<string>) =>
+    [...currencies].sort(
       (a, b) =>
-        Number(b.currency === first) - Number(a.currency === first) ||
-        (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
+        Number(b === first) - Number(a === first) ||
+        (a < b ? -1 : a > b ? 1 : 0),
     );
-  return { totals: sorted, leftOut };
+  const currencies =
+    totals.size > 0
+      ? inOrder(totals.keys())
+      : inOrder(leftOutCurrencies).slice(0, 1);
+  return {
+    totals: currencies.map((currency) => ({
+      currency,
+      amount: totals.get(currency) ?? 0,
+    })),
+    leftOut,
+  };
 }
 
 /** A List total as it reads in the header: `35,99 € + 120,00 lei`. */

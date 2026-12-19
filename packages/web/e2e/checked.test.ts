@@ -100,6 +100,37 @@ test("the badge turns into a box on hover, and checking strikes the Card through
   expect(await total.getAttribute("title")).toBeNull();
 });
 
+test("when every priced Card shown is Checked, the total is zero and says how many it leaves out", async ({
+  page,
+}) => {
+  const total = header(page).locator(".total");
+  // A Checked Card without a Price leaves the header without a total.
+  await box(page, "Celeste").click();
+  await expect(box(page, "Celeste")).toBeChecked();
+  await expect(total).toHaveCount(0);
+  await box(page, "Celeste").click();
+
+  await price(page, "Hades", "5");
+  await box(page, "Hades").click();
+  await expect(total).toHaveText("€0.00");
+  await expect(total).toHaveAttribute("title", "1 Checked Card not counted");
+
+  // Only the Cards a search shows count.
+  await price(page, "Celeste", "2");
+  await expect(total).toHaveText("€2.00");
+  const search = page.getByRole("searchbox", { name: "Search cards" });
+  await search.fill("Hades");
+  await expect(total).toHaveText("€0.00");
+  await search.fill("");
+  await expect(total).toHaveText("€2.00");
+
+  await box(page, "Celeste").click();
+  await expect(total).toHaveText("€0.00");
+  await expect(total).toHaveAttribute("title", "2 Checked Cards not counted");
+  await page.getByRole("checkbox", { name: "Show prices" }).uncheck();
+  await expect(total).toHaveCount(0);
+});
+
 test("Space checks and unchecks the focused Card, and a press on the box starts no drag", async ({
   page,
 }) => {
