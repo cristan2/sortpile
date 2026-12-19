@@ -5,13 +5,16 @@ import {
   gogPackGameUrl,
   gogPackSlugs,
   MAX_INSPECTION_ROWS,
+  profileUrlOf,
   steamAppUrl,
   type GogGame,
   type Inspection,
+  type InspectionRouting,
   type SourceKind,
   type SourceKindInspection,
   type SourceRowInspection,
 } from "@sortpile/core";
+import { SourceError } from "../sources/errors.ts";
 import type { GogSources } from "../sources/gog.ts";
 import type { LetterboxdSources } from "../sources/letterboxd.ts";
 import type { SteamSources } from "../sources/steam.ts";
@@ -38,12 +41,14 @@ type Reading =
     }
   | { readonly error: string; readonly rows: readonly [] };
 
-/** The failure a Source threw, as the message a Pile would show (§4.7). */
+/**
+ * The failure a Source threw, as the message a Pile would show (§4.7). Only a `SourceError`'s message is
+ * one; anything else is a fault in sortpile, and says so.
+ */
 function failureOf(error: unknown): { error: string; rows: readonly [] } {
-  return {
-    error: error instanceof Error ? error.message : String(error),
-    rows: [],
-  };
+  if (error instanceof SourceError) return { error: error.message, rows: [] };
+  const message = error instanceof Error ? error.message : String(error);
+  return { error: `Unexpected error in sortpile: ${message}`, rows: [] };
 }
 
 /** The reading of a delivery: how many came, and the first rows, each with its Item link. */
@@ -112,8 +117,7 @@ async function readerOf(
       }
       case "letterboxd-diary": {
         // The member's name is a profile link's first path segment (`sourceKindsOfLink`).
-        const user =
-          new URL(url.trim()).pathname.split("/").find(Boolean) ?? "";
+        const user = profileUrlOf(url)?.pathname.split("/").find(Boolean) ?? "";
         const { items } = await services.letterboxd.diary(user);
         return reading(items, (entry) => entry.url);
       }
@@ -127,18 +131,18 @@ async function readerOf(
 }
 
 /**
- * Inspects a profile link: every kind of `kinds`, or only `picked`, one after the other, each as its own
+ * Inspects the profile link of `routing`: every one of its `sourceKinds`, or only `picked`, one after the other, each as its own
  * section. Everything is redacted before it returns.
  */
 export async function inspectSource(
-  url: string,
-  kinds: readonly SourceKind[],
+  routing: InspectionRouting,
   picked: SourceKind | undefined,
   services: SourceServices,
   recorder: Recorder,
 ): Promise<Inspection> {
   const started = performance.now();
-  const run = picked === undefined ? kinds : [picked];
+  const { url, sourceKinds = [] } = routing;
+  const run = picked === undefined ? sourceKinds : [picked];
   const sections = await withRecorder(recorder, async () => {
     const read = await readerOf(url, run, services);
     const sections: SourceKindInspection[] = [];
@@ -161,7 +165,7 @@ export async function inspectSource(
     },
     result: { target: "source", kinds: sections },
     metadata,
-    routing: { url, sourceKinds: kinds },
+    routing,
     requests,
   });
 }

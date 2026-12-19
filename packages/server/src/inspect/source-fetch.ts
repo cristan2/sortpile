@@ -14,11 +14,11 @@ const HTML_TYPES: ReadonlySet<string> = new Set([
   "application/xhtml+xml",
 ]);
 
-/** The first `maxBytes` of a clone of `response`'s body, or undefined when it has none or it broke off. */
+/** The first `maxBytes` of a clone of `response`'s body, or undefined when it has none. `error` says why it broke off. */
 async function startOf(
   response: Response,
   maxBytes: number,
-): Promise<{ body: Buffer; truncated: boolean } | undefined> {
+): Promise<{ body: Buffer; truncated: boolean; error?: string } | undefined> {
   const reader = response.clone().body?.getReader();
   if (reader === undefined) return undefined;
   const chunks: Uint8Array[] = [];
@@ -36,8 +36,12 @@ async function startOf(
       chunks.push(value);
       length += value.byteLength;
     }
-  } catch {
-    return undefined;
+  } catch (error) {
+    return {
+      body: Buffer.concat(chunks),
+      truncated: true,
+      error: error instanceof Error ? error.message : String(error),
+    };
   }
 }
 
@@ -62,6 +66,7 @@ const readSourceBody: BodyReader = async (recorder, response, url) => {
     bytes: read.body.length,
     ...(read.truncated && { truncated: true }),
     ...(title !== undefined && { title }),
+    ...(read.error !== undefined && { error: read.error }),
   };
 };
 

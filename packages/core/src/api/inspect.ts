@@ -271,21 +271,37 @@ const LETTERBOXD_EXPORT_PAGES: ReadonlySet<string> = new Set([
   "watchlist",
 ]);
 
+/** A link that names its scheme, `https:` or any other. */
+const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/**
+ * A link as a URL, `https` when it names no scheme: the Add Source dialogs take `gog.com/u/<name>` too.
+ * Undefined when it isn't an http or https URL.
+ */
+export function profileUrlOf(link: string): URL | undefined {
+  const text = link.trim();
+  try {
+    const url = new URL(HAS_SCHEME.test(text) ? text : `https://${text}`);
+    return isHttpProtocol(url.protocol) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The Source kinds a profile link supports (§16.2.2): a Steam profile's wishlist and library, a GOG
  * profile's library and wishlist, a Letterboxd member's diary. A member's list or watchlist link is
  * `letterboxd-zip`, which nothing fetches. Empty for any other link, a film or game page included.
  */
 export function sourceKindsOfLink(link: string): SourceKind[] {
-  let url: URL;
-  try {
-    url = new URL(link.trim());
-  } catch {
-    return [];
-  }
-  if (!isHttpProtocol(url.protocol)) return [];
+  const url = profileUrlOf(link);
+  if (url === undefined) return [];
   const host = siteOfHost(url.hostname);
-  const segments = url.pathname.split("/").filter((s) => s !== "");
+  // Only the site's own words are compared, and in any case, as the dialogs do.
+  const segments = url.pathname
+    .toLowerCase()
+    .split("/")
+    .filter((s) => s !== "");
   const [first, second] = segments;
   // A profile's page, or its wishlist's on the store: `/wishlist/id/<name>`.
   const steamProfile =
@@ -308,14 +324,13 @@ export function sourceKindsOfLink(link: string): SourceKind[] {
       : [];
   }
   if (host === "letterboxd.com") {
-    const page = second?.toLowerCase();
     const isMember =
       first !== undefined &&
-      !LETTERBOXD_SITE_PATHS.has(first.toLowerCase()) &&
+      !LETTERBOXD_SITE_PATHS.has(first) &&
       LETTERBOXD_USERNAME.test(first) &&
-      (page === undefined || LETTERBOXD_MEMBER_PAGES.has(page));
+      (second === undefined || LETTERBOXD_MEMBER_PAGES.has(second));
     if (!isMember) return [];
-    return page !== undefined && LETTERBOXD_EXPORT_PAGES.has(page)
+    return second !== undefined && LETTERBOXD_EXPORT_PAGES.has(second)
       ? ["letterboxd-zip"]
       : ["letterboxd-diary"];
   }

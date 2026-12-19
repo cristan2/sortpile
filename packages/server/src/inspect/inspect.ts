@@ -6,6 +6,7 @@ import {
   MAX_PREVIEW_URL_LENGTH,
   neededCatalogQuery,
   normalizeUrl,
+  profileUrlOf,
   sourceKinds,
   sourceKindsOfLink,
   typeOfPage,
@@ -17,6 +18,7 @@ import {
   type CatalogQuery,
   type InspectRequest,
   type Inspection,
+  type InspectionRouting,
   type ItemType,
   type PreviewResult,
   type SourceKind,
@@ -89,8 +91,8 @@ function secretsOf(env: Env): string[] {
 }
 
 /**
- * Inspects one link. A profile link runs its Source kinds (`inspectSource`); any other, the Item's preview through the providers, their queues and fetch safety, the cache
- * bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
+ * Inspects one link. A profile link runs its Source kinds (`inspectSource`); any other, the Item's
+ * preview through the providers, their queues and fetch safety, the cache bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
  */
 export async function inspect(
   request: InspectRequest,
@@ -104,7 +106,13 @@ export async function inspect(
   }
   const recorder = new Recorder(secretsOf(env));
   if (kinds.length > 0) {
-    return inspectSource(url, kinds, request.kind, services, recorder);
+    const key = normalizeUrl(profileUrlOf(url)?.href ?? url);
+    const routing: InspectionRouting = {
+      url,
+      ...keyRouting(key),
+      sourceKinds: kinds,
+    };
+    return inspectSource(routing, request.kind, services, recorder);
   }
   const started = performance.now();
   const key = normalizeUrl(url);
@@ -159,10 +167,6 @@ export async function inspect(
 
   const { requests, metadata } = recorder;
   const itemCatalog = catalogOfType(type);
-  const normalizedUrl =
-    key === undefined
-      ? undefined
-      : (urlOfGenericKey(key) ?? urlOfGogSlugKey(key));
   const inspection: Inspection = {
     summary: {
       ...(provider !== undefined && { provider: provider.name }),
@@ -180,8 +184,7 @@ export async function inspect(
     metadata,
     routing: {
       url,
-      ...(normalizedUrl !== undefined && { normalizedUrl }),
-      ...(key !== undefined && { key }),
+      ...keyRouting(key),
       ...(cacheKey !== undefined && { cacheKey }),
       ...(provider !== undefined && { provider: provider.name }),
       ...(provider?.countryFor !== undefined && {
@@ -193,6 +196,15 @@ export async function inspect(
     requests,
   };
   return recorder.redacted(inspection);
+}
+
+/** A link's key and the page it stands for, as its routing shows them (§16.2.3). */
+function keyRouting(
+  key: string | undefined,
+): Pick<InspectionRouting, "key" | "normalizedUrl"> {
+  if (key === undefined) return {};
+  const normalizedUrl = urlOfGenericKey(key) ?? urlOfGogSlugKey(key);
+  return { ...(normalizedUrl !== undefined && { normalizedUrl }), key };
 }
 
 /**

@@ -156,6 +156,8 @@ describe("inspect: a Steam profile", () => {
     ]);
     expect(inspection.routing).toEqual({
       url,
+      normalizedUrl: "https://steamcommunity.com/id/example-player",
+      key: "url:steamcommunity.com/id/example-player",
       sourceKinds: ["steam-wishlist", "steam-library"],
     });
     expect(inspection.summary).toMatchObject({
@@ -322,6 +324,28 @@ describe("inspect: a GOG profile", () => {
 });
 
 describe("inspect: a Letterboxd link", () => {
+  it("reads a link without its scheme, the member's name as written", async () => {
+    const { services, urls } = setup({ "/rss/": FEED });
+    const url = "letterboxd.com/FilmFan_Demo";
+    const inspection = await inspected({ url }, services);
+    expect(urls).toEqual(["https://letterboxd.com/FilmFan_Demo/rss/"]);
+    expect(inspection.routing.key).toBeDefined();
+  });
+
+  it("says when an error isn't one a Pile would show", async () => {
+    const { services } = setup({});
+    const inspection = await inspected(
+      { url: "https://letterboxd.com/filmfan_demo/" },
+      {
+        ...services,
+        letterboxd: { diary: () => Promise.reject(new TypeError("a bug")) },
+      },
+    );
+    expect(sections(inspection)[0]?.error).toBe(
+      "Unexpected error in sortpile: a bug",
+    );
+  });
+
   it("reads a member's diary feed, and keeps its raw text", async () => {
     const { services, urls } = setup({ "/rss/": FEED });
     const inspection = await inspected(
@@ -365,6 +389,32 @@ describe("inspect: a kind the link doesn't have", () => {
 });
 
 describe("recordingSourceFetch", () => {
+  it("records why an answer broke off, with what came", async () => {
+    const recorder = new Recorder();
+    let pulls = 0;
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        if (pulls++ === 0) controller.enqueue(new TextEncoder().encode("abc"));
+        else {
+          // Later than the first chunk, or the stream drops it unread.
+          await new Promise((resolve) => setTimeout(resolve));
+          controller.error(new Error("reset"));
+        }
+      },
+    });
+    const fetchFn = recordingSourceFetch(async () => new Response(body));
+    const response = await withRecorder(recorder, () =>
+      fetchFn("https://api.example/x"),
+    );
+    await expect(response.text()).rejects.toThrow("reset");
+    expect(recorder.requests[0]).toMatchObject({
+      status: 200,
+      bytes: 3,
+      truncated: true,
+      error: "reset",
+    });
+  });
+
   it("records only the start of an endless answer, and leaves it whole for the Source", async () => {
     const size = MAX_SOURCE_RECORDED_BYTES + 10;
     const recorder = new Recorder();

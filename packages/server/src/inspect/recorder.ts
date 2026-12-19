@@ -180,7 +180,10 @@ export class Recorder {
     return facts.title;
   }
 
-  /** Records an API's raw JSON answer, or a Source page's other raw text. A token it hands out becomes a secret of this inspection. */
+  /**
+   * Records an API's raw JSON answer, or a Source page's other raw text. A token it hands out becomes a
+   * secret of this inspection.
+   */
   json(url: string, status: number, text: string): void {
     try {
       const parsed: unknown = JSON.parse(text);
@@ -248,7 +251,10 @@ export class Recorder {
 }
 
 /** What reading an answer's body adds to its request. */
-export type BodyFacts = Pick<RecordedRequest, "bytes" | "truncated" | "title">;
+export type BodyFacts = Pick<
+  RecordedRequest,
+  "bytes" | "truncated" | "title" | "error"
+>;
 
 /** Records what a body says, from a clone of `response`, and gives what to note on its request. */
 export type BodyReader = (
