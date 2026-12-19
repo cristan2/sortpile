@@ -32,6 +32,11 @@ function fullState(): State {
     note: "n",
     color: "#1a2b3c",
   });
+  run({
+    kind: "editCard",
+    cardId: card!,
+    checked: true,
+  });
   const item: Item = {
     ...state.items[urlItem!]!,
     type: "game",
@@ -265,6 +270,10 @@ describe("Backup", () => {
     [
       "a Card colour that is neither a preset nor #rrggbb",
       (f: any) => (first(f.data.cards).color = "wheat"),
+    ],
+    [
+      "a Card checked that isn't true",
+      (f: any) => (first(f.data.cards).checked = false),
     ],
     [
       "a Board without showPrices",

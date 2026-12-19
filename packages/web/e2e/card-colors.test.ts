@@ -18,6 +18,13 @@ const background = (locator: Locator) =>
 const color = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).color);
 
+/** Takes the pointer and the focus off the Card, once the editor has closed. */
+async function leave(page: Page): Promise<void> {
+  await expect(dialog(page)).toBeHidden();
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+}
+
 /** Opens the Card editor, picks a colour by its radio's name, and saves. */
 async function pick(page: Page, name: string): Promise<void> {
   await card(page).dblclick();
@@ -77,6 +84,8 @@ test("a custom dark colour gets white text, a light one black, the same in both 
     dialog(page).getByRole("radio", { name: "Custom" }),
   ).toBeChecked();
   await dialog(page).getByRole("button", { name: "Save" }).click();
+  // The badge's text shows only while the Card is neither hovered nor focused (§7.8).
+  await leave(page);
   const title = card(page).locator(".title");
   const rank = card(page).locator(".rank");
   expect(await background(card(page))).toBe("rgb(26, 43, 60)");
@@ -89,6 +98,7 @@ test("a custom dark colour gets white text, a light one black, the same in both 
   await card(page).dblclick();
   await dialog(page).getByLabel("Custom colour").fill("#f0e68c");
   await dialog(page).getByRole("button", { name: "Save" }).click();
+  await leave(page);
   expect(await color(rank)).toBe("rgb(0, 0, 0)");
 });
 

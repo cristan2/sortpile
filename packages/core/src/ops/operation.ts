@@ -97,6 +97,8 @@ export type Operation =
       readonly note?: string | null;
       /** A preset's name or `#rrggbb` (§7.7). */
       readonly color?: CardColor | null;
+      /** `true` checks the Card, `false` unchecks it (§7.8). */
+      readonly checked?: boolean;
     }
   | {
       readonly kind: "editItem";

@@ -27,10 +27,11 @@
   import TypeChip from "./TypeChip.svelte";
 
   /**
-   * The Card face of §7.3: the badge, the image, the title over the site and rating line, and the Price on
-   * the right. The compact face is the same markup, restyled under the Board's `.compact` class: the
-   * badge, the title on one line, and the final Price. Double-click or Enter opens the editor, Delete deletes (with
-   * Ctrl, the Item), and Esc clears the search. It drags within and between the Board's Lists (§8).
+   * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site
+   * and rating line, and the Price on the right. The compact face is the same markup, restyled under the
+   * Board's `.compact` class: the badge, the title on one line, and the final Price. Double-click or
+   * Enter opens the editor, Delete deletes (with Ctrl, the Item), Space checks or unchecks, and Esc
+   * clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,
@@ -116,13 +117,27 @@
     (event.target as Element).closest("a, button") !== null;
 
   function ondblclick(event: MouseEvent): void {
-    if (!fromControl(event)) onedit();
+    // Two quick clicks on the badge check and uncheck.
+    const onBadge = (event.target as Element).closest(".rank") !== null;
+    if (!onBadge && !fromControl(event)) onedit();
+  }
+
+  function toggleChecked(): void {
+    store.do({ kind: "editCard", cardId: card.id, checked: !card.checked });
   }
 
   function onkeydown(event: KeyboardEvent): void {
     if (event.key === "Delete") {
       event.preventDefault();
       ondelete(deleteScope(event));
+    } else if (
+      event.key === " " &&
+      // Only the Card's own Space: a link, button or list inside it keeps its own.
+      (event.target as Element).matches(".card, .rank")
+    ) {
+      // Also keeps the List from scrolling.
+      event.preventDefault();
+      if (!event.repeat) toggleChecked();
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
       onedit();
@@ -146,10 +161,26 @@
   aria-describedby={describedBy}
   class:priced={price !== undefined}
   class:found
+  class:checked={card.checked}
   {ondblclick}
   {onkeydown}
 >
-  <span class="rank" id="{id}-rank" title="Rank on list">#{rank}</span>
+  <!-- The badge is the checkbox (§7.8), so that a Card gets no extra element. Space reaches it through
+       the Card's keydown. Its name keeps the Rank, which also describes the Card. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <span
+    class="rank"
+    id="{id}-rank"
+    role="checkbox"
+    tabindex="-1"
+    aria-checked={card.checked === true}
+    aria-label="#{rank} Check off {title}"
+    title="Rank on list. Click or press Space to check off"
+    data-no-drag
+    onclick={toggleChecked}
+  >
+    #{rank}
+  </span>
   {#if duplicatePiles.length > 0}
     <!-- Beside the badge, on the line it has anyway, so that the Card is no taller (§5.6.4). -->
     <span
@@ -266,6 +297,21 @@
     background: var(--card-bg);
   }
 
+  /* Checked on a custom colour: the Card's colour moved towards its black or white text, so it recedes. */
+  .card.custom.checked:not(.found) {
+    --card-checked-fg: color-mix(
+      in srgb,
+      var(--card-fg) var(--card-checked-mix),
+      var(--card-bg)
+    );
+    --color-text: var(--card-checked-fg);
+    --color-text-muted: var(--card-checked-fg);
+    --color-accent: var(--card-checked-fg);
+    --color-danger: var(--card-checked-fg);
+    --color-success: var(--card-checked-fg);
+    color: var(--card-checked-fg);
+  }
+
   .card.custom:not(.found) :global(:focus-visible) {
     outline-color: var(--card-fg);
   }
@@ -283,6 +329,66 @@
     flex: none;
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  /* Only as tall as its text, so that only the badge itself checks, not the Card's whole left edge. */
+  .rank {
+    align-self: flex-start;
+    cursor: pointer;
+  }
+
+  /*
+   * On hover or focus the badge turns into a box, ticked when Checked (§7.8). It is drawn over the text,
+   * which keeps its width, so that nothing moves.
+   */
+  .card:hover .rank,
+  .card:focus-within .rank {
+    position: relative;
+    color: transparent;
+  }
+
+  .card:hover .rank::after,
+  .card:focus-within .rank::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    box-sizing: border-box;
+    width: 1.2em;
+    height: 1.2em;
+    translate: -50% -50%;
+    border: 1px solid var(--color-text);
+    border-radius: 2px;
+    color: var(--color-text);
+    line-height: 1;
+    text-align: center;
+  }
+
+  .card:hover .rank[aria-checked="true"]::after,
+  .card:focus-within .rank[aria-checked="true"]::after {
+    content: "✓";
+  }
+
+  /*
+   * A Checked Card (§7.8): all its text struck through and muted. The colour tokens are redefined on the
+   * Card, as for a custom colour above, except the accent, which the found highlight's outline keeps (§7.2).
+   * The line is set on each run of text, so that the ✕ keeps none.
+   */
+  .card.checked {
+    --color-text: var(--color-text-muted);
+    --color-danger: var(--color-text-muted);
+    --color-success: var(--color-text-muted);
+    color: var(--color-text-muted);
+  }
+
+  .card.checked :is(.rank, .duplicate, .title, .details, .nopreview),
+  .card.checked :global(:is(.price, .type-chip)) {
+    text-decoration-line: line-through;
+  }
+
+  .card.checked a {
+    color: var(--color-text-muted);
+    text-decoration-line: underline line-through;
   }
 
   /* Next to the badge, closer than the Card's gap. */
@@ -357,6 +463,10 @@
 
   :global(.compact) .card {
     align-items: center;
+  }
+
+  :global(.compact) .rank {
+    align-self: center;
   }
 
   :global(.compact) .image,

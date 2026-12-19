@@ -59,6 +59,8 @@ export interface Card extends Entity {
   readonly note?: string;
   /** The Card colour (§7.7), missing for none. Applies to this Board only. */
   readonly color?: CardColor;
+  /** Checked (§7.8), missing otherwise. Applies to this Board only. */
+  readonly checked?: true;
 }
 
 /** The Types of §5.5. */

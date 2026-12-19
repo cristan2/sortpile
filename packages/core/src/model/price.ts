@@ -2,7 +2,7 @@
 import { PRICE_MAX_AGE_MS } from "../api/previews.ts";
 import { storeCountryOf } from "./countries.ts";
 import type { State } from "./state.ts";
-import type { Item, Price, Timestamp } from "./types.ts";
+import type { Card, Item, Price, Timestamp } from "./types.ts";
 
 /** What an Item's Price looks like where it shows (§5.7.4–§5.7.6). */
 export interface ShownPrice {
@@ -188,33 +188,61 @@ export interface CurrencyTotal {
   readonly amount: number;
 }
 
+export interface ListTotal {
+  readonly totals: CurrencyTotal[];
+  /** How many Checked Cards show a Price, which `totals` leaves out. */
+  readonly leftOut: number;
+}
+
 /**
- * The List total (§7.6) of the Items a List shows: the Price each shows (`shownPrice`, zero, stale and
- * other-country ones included) added up per currency, with no conversion. Ordered with `country`'s currency
- * first (when given), then the rest by code. Empty when no Item shows a Price.
+ * The List total (§7.6) of the Cards a List shows: the Price each shows (`shownPrice`, zero, stale and
+ * other-country ones included) added up per currency, with no conversion. A Checked Card's is left out
+ * (§7.8). Ordered with `country`'s currency first (when given), then the rest by code. When every Card
+ * that shows a Price is Checked, `totals` is one zero, in the currency of theirs that this order puts first;
+ * it is empty when no Card shows a Price.
  */
 export function listTotal(
-  items: Iterable<Item>,
+  cards: Iterable<{
+    readonly card: Pick<Card, "checked">;
+    readonly item: Item;
+  }>,
   state: Pick<State, "sources">,
   now: Timestamp,
   country?: string,
-): CurrencyTotal[] {
+): ListTotal {
   const totals = new Map<string, number>();
-  for (const item of items) {
+  const leftOutCurrencies = new Set<string>();
+  let leftOut = 0;
+  for (const { card, item } of cards) {
     const shown = shownPrice(item, state, now, country);
     if (shown === undefined) continue;
     const { currency, amount } = shown.price;
+    if (card.checked) {
+      leftOut++;
+      leftOutCurrencies.add(currency);
+      continue;
+    }
     totals.set(currency, (totals.get(currency) ?? 0) + amount);
   }
   const first =
     country === undefined ? undefined : storeCountryOf(country).currency;
-  return [...totals]
-    .map(([currency, amount]) => ({ currency, amount }))
-    .sort(
+  const inOrder = (currencies: Iterable<string>) =>
+    [...currencies].sort(
       (a, b) =>
-        Number(b.currency === first) - Number(a.currency === first) ||
-        (a.currency < b.currency ? -1 : a.currency > b.currency ? 1 : 0),
+        Number(b === first) - Number(a === first) ||
+        (a < b ? -1 : a > b ? 1 : 0),
     );
+  const currencies =
+    totals.size > 0
+      ? inOrder(totals.keys())
+      : inOrder(leftOutCurrencies).slice(0, 1);
+  return {
+    totals: currencies.map((currency) => ({
+      currency,
+      amount: totals.get(currency) ?? 0,
+    })),
+    leftOut,
+  };
 }
 
 /** A List total as it reads in the header: `35,99 € + 120,00 lei`. */

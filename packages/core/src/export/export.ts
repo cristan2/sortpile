@@ -10,6 +10,8 @@ interface Format {
   readonly card: (title: string, url: string | undefined) => string;
   /** A note, whose further lines stay part of their Card's list entry. */
   readonly note: (lines: readonly string[]) => string;
+  /** A Card's whole entry, after the list marker, when the Card is Checked (§7.8). */
+  readonly checked: (entry: string) => string;
 }
 
 /**
@@ -47,6 +49,12 @@ const markdown: Format = {
     [escapeInline(first!), ...rest.map((l) => escapeLine(l.trimStart()))].join(
       "\n  ",
     ),
+  // Each line on its own: a blank one in a note ends the paragraph, and the strikethrough with it.
+  checked: (entry) =>
+    entry
+      .split("\n")
+      .map((line) => line.replace(/^(\s*)(.*?\S)\s*$/s, "$1~~$2~~"))
+      .join("\n"),
 };
 
 const text: Format = {
@@ -55,6 +63,7 @@ const text: Format = {
   card: (title, url) =>
     url === undefined || url === title ? title : `${title} (${url})`,
   note: (lines) => lines.join("\n  "),
+  checked: (entry) => `✓ ${entry}`,
 };
 
 /** A Board as markdown. It cannot be restored (§11.5). */
@@ -91,10 +100,12 @@ function cardLine(card: Card, item: Item, format: Format): string {
       itemPreview(item).title ||
       (item.targetUrl ?? item.text),
   );
-  const line = `- ${format.card(title, item.targetUrl)}`;
+  const linked = format.card(title, item.targetUrl);
   const note = card.note?.trim();
-  if (!note) return line;
-  return `${line} — ${format.note(note.split(/\r\n|\r|\n/))}`;
+  const entry = note
+    ? `${linked} — ${format.note(note.split(/\r\n|\r|\n/))}`
+    : linked;
+  return `- ${card.checked ? format.checked(entry) : entry}`;
 }
 
 function oneLine(value: string): string {

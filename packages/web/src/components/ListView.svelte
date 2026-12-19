@@ -62,17 +62,23 @@
       : `Total of the ${shown.length} of ${list.cardIds.length} Cards the search shows`,
   );
   /** The List total of the Cards shown, "" for none or while the Board hides prices (§7.6). */
-  const total = $derived(
+  const shownTotal = $derived(
     store.showPrices
-      ? formatListTotal(
-          listTotal(
-            shown.map(({ item }) => item),
-            { sources: store.state.sources },
-            Date.now(),
-            store.storeCountry,
-          ),
+      ? listTotal(
+          shown,
+          { sources: store.state.sources },
+          Date.now(),
+          store.storeCountry,
         )
-      : "",
+      : undefined,
+  );
+  const total = $derived(
+    shownTotal === undefined ? "" : formatListTotal(shownTotal.totals),
+  );
+  const totalTitle = $derived(
+    shownTotal === undefined || shownTotal.leftOut === 0
+      ? undefined
+      : `${shownTotal.leftOut} Checked ${shownTotal.leftOut === 1 ? "Card" : "Cards"} not counted`,
   );
 
   // Development only, for the test that a drag re-renders no List (§8.8): counts each new `shown`,
@@ -215,7 +221,9 @@
       <span class="count" title={countTitle}>{count}</span>
     </div>
     <div class="end">
-      {#if total !== ""}<span class="total">{total}</span>{/if}
+      {#if total !== ""}
+        <span class="total" title={totalTitle}>{total}</span>
+      {/if}
       <Menu label="List menu: {title}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}

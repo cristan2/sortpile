@@ -283,6 +283,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
           op.titleOverride,
           op.note,
           op.color,
+          op.checked,
         ),
       );
       return;
@@ -519,6 +520,7 @@ function editCard(
   titleOverride: string | null | undefined,
   note: string | null | undefined,
   color: CardColor | null | undefined,
+  checked: boolean | undefined,
 ): Card {
   if (color != null && !isCardColor(color)) {
     throw new OperationError(
@@ -530,6 +532,7 @@ function editCard(
     titleOverride: oldTitle,
     note: oldNote,
     color: oldColor,
+    checked: oldChecked,
     ...rest
   } = card;
   const nextTitle =
@@ -541,6 +544,7 @@ function editCard(
     ...(nextTitle === undefined ? {} : { titleOverride: nextTitle }),
     ...(nextNote === undefined ? {} : { note: nextNote }),
     ...(nextColor === undefined ? {} : { color: nextColor }),
+    ...((checked ?? oldChecked) ? { checked: true as const } : {}),
   };
 }
 
