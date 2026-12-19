@@ -6,7 +6,11 @@
   import { setDrag } from "./drag/context.ts";
   import { DragController } from "./drag/controller.ts";
   import TopBar from "./components/TopBar.svelte";
-  import { historyShortcut, isSearchShortcut } from "./keyboard.ts";
+  import {
+    deleteScope,
+    historyShortcut,
+    isSearchShortcut,
+  } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
   import type { Inspector } from "./inspector/inspector.svelte.ts";
   import { onDestroy } from "svelte";
@@ -47,6 +51,19 @@
     if (card?.getAttribute("data-card-id") !== found) store.clearFoundCard();
   }
 
+  /**
+   * Whether Ctrl or Cmd is held, as an attribute of <html>, so that every Card's control shows from CSS
+   * alone what a click on it would do (§3.3). Pointer events say it too, for a key pressed before the
+   * window had the focus.
+   */
+  function holdCtrl(held: boolean): void {
+    document.documentElement.toggleAttribute("data-ctrl-held", held);
+  }
+
+  function trackCtrl(event: KeyboardEvent | PointerEvent): void {
+    holdCtrl(deleteScope(event) === "item");
+  }
+
   let topBar: TopBar | undefined = $state();
 
   function onkeydown(event: KeyboardEvent): void {
@@ -65,7 +82,15 @@
   }
 </script>
 
-<svelte:window {onkeydown} {onpointerdown} />
+<!-- A key released outside the window sends no keyup, so losing the focus lets go of it. -->
+<svelte:window
+  {onkeydown}
+  {onpointerdown}
+  onkeydowncapture={trackCtrl}
+  onkeyupcapture={trackCtrl}
+  onpointerovercapture={trackCtrl}
+  onblur={() => holdCtrl(false)}
+/>
 
 <div class="app">
   <TopBar bind:this={topBar} {board} />

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deleteScope,
+  moveToPileTooltip,
   historyShortcut,
   isSearchShortcut,
   reorderShortcut,
@@ -124,5 +125,12 @@ describe("deleteScope", () => {
     expect(deleteScope({ ctrlKey: false, metaKey: false })).toBe("card");
     expect(deleteScope({ ctrlKey: true, metaKey: false })).toBe("item");
     expect(deleteScope({ ctrlKey: false, metaKey: true })).toBe("item");
+  });
+});
+
+describe("moveToPileTooltip", () => {
+  it("names Ctrl, and Cmd on a Mac", () => {
+    expect(moveToPileTooltip("Win32")).toContain("(Ctrl+click:");
+    expect(moveToPileTooltip("MacIntel")).toContain("(⌘+click:");
   });
 });

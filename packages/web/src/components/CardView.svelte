@@ -1,3 +1,10 @@
+<script lang="ts" module>
+  import { moveToPileTooltip } from "../keyboard.ts";
+
+  /** Every Card's control has the same tooltip. */
+  const controlTooltip = moveToPileTooltip(navigator.platform);
+</script>
+
 <script lang="ts">
   import {
     cardTitle,
@@ -30,8 +37,9 @@
    * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site
    * and rating line, and the Price on the right. The compact face is the same markup, restyled under the
    * Board's `.compact` class: the badge, the title on one line, and the final Price. Double-click or
-   * Enter opens the editor, Delete deletes (with Ctrl, the Item), Space checks or unchecks, and Esc
-   * clears the search. It drags within and between the Board's Lists (§8).
+   * Enter opens the editor, Delete and the `<` control move the Card back to its Pile (with Ctrl, they
+   * delete the Item), Space checks or unchecks, and Esc clears the search. It drags within and between
+   * the Board's Lists (§8).
    */
   let {
     card,
@@ -229,14 +237,13 @@
   {#if price !== undefined}
     <PriceView {price} id="{id}-price" />
   {/if}
+  <!-- Its symbol comes from the CSS, which turns it into ✕ while Ctrl or Cmd is held. -->
   <button
     class="plain delete"
-    aria-label="Delete card"
-    title="Delete card (Ctrl+click: delete item everywhere)"
+    aria-label="Move to Pile"
+    title={controlTooltip}
     onclick={(event) => ondelete(deleteScope(event))}
-  >
-    ✕
-  </button>
+  ></button>
 </li>
 
 <style>
@@ -372,7 +379,7 @@
   /*
    * A Checked Card (§7.8): all its text struck through and muted. The colour tokens are redefined on the
    * Card, as for a custom colour above, except the accent, which the found highlight's outline keeps (§7.2).
-   * The line is set on each run of text, so that the ✕ keeps none.
+   * The line is set on each run of text, so that the Card's control keeps none.
    */
   .card.checked {
     --color-text: var(--color-text-muted);
@@ -421,7 +428,7 @@
     line-clamp: var(--card-title-lines);
   }
 
-  /* Clear of the ✕: the Price when there is one, otherwise the title. */
+  /* Clear of the control: the Price when there is one, otherwise the title. */
   .card:not(.priced) .title,
   .card > :global(.price) {
     padding-inline-end: var(--space-4);
@@ -459,6 +466,15 @@
   .card:hover .delete,
   .card:focus-within .delete {
     opacity: 1;
+  }
+
+  /* What a click does (§3.3). `App` sets the attribute once, for every Card. */
+  .delete::before {
+    content: "<";
+  }
+
+  :global([data-ctrl-held]) .delete::before {
+    content: "✕";
   }
 
   :global(.compact) .card {

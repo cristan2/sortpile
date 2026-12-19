@@ -102,11 +102,11 @@ test("a custom dark colour gets white text, a light one black, the same in both 
   expect(await color(rank)).toBe("rgb(0, 0, 0)");
 });
 
-test("the ✕ sits on the Card's colour, and a hovered ✕ on a custom colour keeps it", async ({
+test("the < control sits on the Card's colour, and hovered on a custom colour keeps it", async ({
   page,
 }) => {
   await pick(page, "Blue");
-  const remove = card(page).getByRole("button", { name: "Delete card" });
+  const remove = card(page).getByRole("button", { name: "Move to Pile" });
   await card(page).focus();
   expect(await background(remove)).toBe(BLUE.light);
 

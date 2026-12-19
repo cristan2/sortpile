@@ -99,7 +99,7 @@ async function expectAlphaNowhere(page: Page): Promise<void> {
 const card = (page: Page, title: string) =>
   page.locator(".cards > .card").filter({ hasText: title });
 const deleteControl = (page: Page, title: string) =>
-  card(page, title).getByRole("button", { name: "Delete card" });
+  card(page, title).getByRole("button", { name: "Move to Pile" });
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -127,7 +127,7 @@ test("adds Items with no Card; a placed one leaves the panel and comes back when
   await expect(rowTitles(page)).toHaveText(["Bravo"]);
   await expect(header(page)).toContainText("2 items · 1 unplaced");
 
-  await list(page, "One").getByRole("button", { name: "Delete card" }).click();
+  await list(page, "One").getByRole("button", { name: "Move to Pile" }).click();
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
   await expect(header(page)).toContainText("2 items · 2 unplaced");
 });
@@ -167,7 +167,7 @@ test("placing one copy of an Item hides its Duplicates in every Pile, and deleti
   await expect(header(page)).toContainText("3 items · 2 unplaced");
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
 
-  await list(page, "One").getByRole("button", { name: "Delete card" }).click();
+  await list(page, "One").getByRole("button", { name: "Move to Pile" }).click();
   await expect(header(page)).toContainText("3 items · 3 unplaced");
   await expect(rowTitles(page)).toHaveText([
     "Alpha",
@@ -241,13 +241,13 @@ test("collapses the panel, and a reload keeps it collapsed and the order of a pa
   await expect(rowTitles(page)).toHaveText(all);
 });
 
-test("Ctrl+click on a Card's delete control deletes its Item everywhere, and undoes it", async ({
+test("Ctrl+click on a Card's < control deletes its Item everywhere, and undoes it", async ({
   page,
 }) => {
   await placeOnTwoBoards(page);
   await expect(deleteControl(page, "Alpha")).toHaveAttribute(
     "title",
-    "Delete card (Ctrl+click: delete item everywhere)",
+    "Move to Pile (Ctrl+click: delete the Item from every Board and Pile)",
   );
   await deleteControl(page, "Alpha").click({ modifiers: ["Control"] });
   // The next Card takes the focus, and nothing asks first.
@@ -271,9 +271,34 @@ test("Ctrl+Delete on a focused Card deletes its Item everywhere", async ({
   await expectAlphaEverywhere(page);
 });
 
-test("a plain click on a Card's delete control keeps the Item", async ({
+test("a Card's control shows ✕ only while Ctrl or Cmd is held", async ({
   page,
 }) => {
+  await dropOnto(page, "Alpha", "One");
+  const control = deleteControl(page, "Alpha");
+  const symbol = () =>
+    control.evaluate((el) => getComputedStyle(el, "::before").content);
+  await card(page, "Alpha").hover();
+  expect(await symbol()).toBe('"<"');
+
+  for (const key of ["Control", "Meta"]) {
+    await page.keyboard.down(key);
+    expect(await symbol()).toBe('"✕"');
+    await page.keyboard.up(key);
+    expect(await symbol()).toBe('"<"');
+  }
+
+  // Released outside the window, it sends no keyup.
+  await page.keyboard.down("Control");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  expect(await symbol()).toBe('"<"');
+  // Still held when the focus comes back: the pointer says so.
+  await control.hover();
+  expect(await symbol()).toBe('"✕"');
+  await page.keyboard.up("Control");
+});
+
+test("a plain click on a Card's < control keeps the Item", async ({ page }) => {
   await placeOnTwoBoards(page);
   await deleteControl(page, "Alpha").click();
   await expect(cardTitles(page, "One")).toHaveText(["Charlie", "Delta"]);
