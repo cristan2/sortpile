@@ -1,13 +1,9 @@
 <script lang="ts">
-  import {
-    isPreviewError,
-    type Inspection,
-    type RecordedRequest,
-  } from "@sortpile/core";
+  import { isPreviewError, type Inspection } from "@sortpile/core";
   import {
     formatAge,
-    formatDuration,
     metaRow,
+    requestLine,
     summaryParts,
     valueText,
   } from "./format.ts";
@@ -34,11 +30,6 @@
     } catch {
       copied = "Couldn't copy";
     }
-  }
-
-  function requestLine(request: RecordedRequest): string {
-    const status = request.status ?? "no answer";
-    return `${request.method} ${status} · ${formatDuration(request.timeMs)}`;
   }
 </script>
 

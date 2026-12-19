@@ -1,5 +1,5 @@
 // How the Inspector words an inspection (SPEC §16.3.4).
-import type { Inspection } from "@sortpile/core";
+import type { Inspection, RecordedRequest } from "@sortpile/core";
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -45,6 +45,15 @@ export function summaryParts(inspection: Inspection): string[] {
         ? ["not cached"]
         : []),
   ];
+}
+
+/** A request on one line. An answer that broke off midway has both a status and an error. */
+export function requestLine(request: RecordedRequest): string {
+  return [
+    `${request.method} ${request.status ?? "no answer"}`,
+    ...(request.error === undefined ? [] : [request.error]),
+    formatDuration(request.timeMs),
+  ].join(" · ");
 }
 
 /** A block of JSON laid out to be read; text that doesn't parse, a cut block too, stays as it is. */

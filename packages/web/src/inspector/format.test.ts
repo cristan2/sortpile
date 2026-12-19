@@ -5,6 +5,7 @@ import {
   formatDuration,
   metaRow,
   prettyJson,
+  requestLine,
   summaryParts,
 } from "./format.ts";
 
@@ -59,6 +60,25 @@ describe("summaryParts", () => {
       "1.2 s",
       "not cached",
     ]);
+  });
+});
+
+describe("requestLine", () => {
+  const request = {
+    method: "GET",
+    url: "https://store.example/a",
+    timeMs: 12,
+    headers: {},
+  };
+
+  it("shows the status and the error of an answer that broke off", () => {
+    expect(requestLine({ ...request, status: 200 })).toBe("GET 200 · 12 ms");
+    expect(requestLine({ ...request, status: 200, error: "terminated" })).toBe(
+      "GET 200 · terminated · 12 ms",
+    );
+    expect(requestLine({ ...request, error: "Timed out" })).toBe(
+      "GET no answer · Timed out · 12 ms",
+    );
   });
 });
 
