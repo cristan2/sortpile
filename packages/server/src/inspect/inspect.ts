@@ -31,17 +31,16 @@ import {
 } from "../previews.ts";
 import { challengeVerdict } from "./challenge.ts";
 import { Recorder, withRecorder } from "./recorder.ts";
+import { inspectSource, type SourceServices } from "./sources.ts";
 
-export type InspectServices = PreviewServices & CatalogServices;
-
-/** The answer for a Source link until X2 inspects them. */
-export const SOURCE_LINKS_LATER =
-  "Inspecting a Source link isn't built yet: only Item links are inspected";
+export type InspectServices = PreviewServices &
+  CatalogServices &
+  SourceServices;
 
 /** A request the endpoint refuses, with its status. */
 export interface InspectRefusal {
   readonly error: string;
-  readonly status: 400 | 501;
+  readonly status: 400;
 }
 
 /** The request body, or why it is refused. */
@@ -90,9 +89,8 @@ function secretsOf(env: Env): string[] {
 }
 
 /**
- * Inspects one link: the Item's preview through the providers, their queues and fetch safety, the cache
+ * Inspects one link. A profile link runs its Source kinds (`inspectSource`); any other, the Item's preview through the providers, their queues and fetch safety, the cache
  * bypassed and never written, and the catalog match afresh. Everything is redacted before it returns.
- * A Source link is refused until X2.
  */
 export async function inspect(
   request: InspectRequest,
@@ -100,11 +98,15 @@ export async function inspect(
   env: Env = process.env,
 ): Promise<Inspection | InspectRefusal> {
   const { url, country } = request;
-  if (request.kind !== undefined || sourceKindsOfLink(url).length > 0) {
-    return { error: SOURCE_LINKS_LATER, status: 501 };
+  const kinds = sourceKindsOfLink(url);
+  if (request.kind !== undefined && !kinds.includes(request.kind)) {
+    return { error: "The link has no Source of that kind", status: 400 };
+  }
+  const recorder = new Recorder(secretsOf(env));
+  if (kinds.length > 0) {
+    return inspectSource(url, kinds, request.kind, services, recorder);
   }
   const started = performance.now();
-  const recorder = new Recorder(secretsOf(env));
   const key = normalizeUrl(url);
   const provider =
     key === undefined
