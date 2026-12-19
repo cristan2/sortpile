@@ -41,13 +41,30 @@ describe("summaryParts", () => {
         { rule: "blocking-status" as const, request: 0, detail: "HTTP 403" },
       ],
     };
-    expect(summaryParts(inspection({ challenge, timeMs: 1234 }))).toEqual([
+    const request = {
+      method: "GET",
+      url: "https://store.example/a",
+      timeMs: 1,
+      headers: {},
+    };
+    expect(
+      summaryParts({
+        ...inspection({ challenge, timeMs: 1234 }),
+        requests: [request],
+      }),
+    ).toEqual([
       "generic",
       "no answer",
       "challenged: blocking-status (HTTP 403)",
       "1.2 s",
       "not cached",
     ]);
+  });
+});
+
+describe("a link nothing fetches", () => {
+  it("says no request was made, not that none was answered", () => {
+    expect(summaryParts(inspection({}))).toContain("no requests");
   });
 });
 

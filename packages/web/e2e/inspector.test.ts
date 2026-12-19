@@ -388,7 +388,7 @@ test("a Source Pile's Inspect Source inspects its profile, and a 501 reads as a 
   await panel(page)
     .getByRole("button", { name: "Inspect", exact: true })
     .click();
-  await expect(panel(page)).toContainText("steam-wishlist · no answer");
+  await expect(panel(page)).toContainText("steam-wishlist · no requests");
   await expect(panel(page)).toContainText("1 delivered");
   // A row's unsafe URL is neither a link nor inspectable as a row's Item link.
   await expect(panel(page).locator('a[href^="javascript:"]')).toHaveCount(0);

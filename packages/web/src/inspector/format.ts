@@ -29,9 +29,12 @@ export function summaryParts(inspection: Inspection): string[] {
       ? result.kinds.map((k) => k.kind).join(", ") || "no Source kind"
       : "no provider");
   const { challenged, marks } = summary.challenge;
+  // A link nothing fetches, such as a Letterboxd list's, asked no one.
+  const unanswered =
+    inspection.requests.length === 0 ? "no requests" : "no answer";
   return [
     who,
-    summary.status === undefined ? "no answer" : `HTTP ${summary.status}`,
+    summary.status === undefined ? unanswered : `HTTP ${summary.status}`,
     challenged
       ? `challenged: ${marks.map((m) => `${m.rule} (${m.detail})`).join(", ")}`
       : "not challenged",
