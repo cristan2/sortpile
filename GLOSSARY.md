@@ -120,6 +120,10 @@ _Avoid_: Project, workspace, page
 A titled column on a Board that holds Cards in an order the user arranges.
 _Avoid_: Column, lane, group
 
+**List total**:
+The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. It covers only the Cards the List shows while a search or filter hides some.
+_Avoid_: Price calculation, sum, subtotal
+
 **Card**:
 An Item placed on a List of one Board. It can carry a title override and a note that apply to that Board only.
 _Avoid_: Note, item (when the placement is meant), ticket

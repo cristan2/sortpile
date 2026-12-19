@@ -12,11 +12,14 @@ F12 already gives a Pile a search (not saved) and a sort by title, with `Sort`'s
 
 V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, which touches the same Letterboxd and refresh code.
 
+V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of the rest of the plan. It needs only the Prices of milestone I and the Board's search; V's filters later follow its "what the List shows" rule (§7.6).
+
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | V1 | [Steam store facts for filtering: platforms, Deck, Early Access, coming soon, kind of product](../build-log/V1.md) | Shared | Agent | I4 | Done |
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Done |
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Done |
+| V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | Ready |
 
 Intended steps, not yet planned:
 - Filter model and evaluation in core (fields of §10.1, three-state chips, OR within a field, AND across fields), with tests.

@@ -158,6 +158,7 @@ A page that refuses the fetch (401, 403, 429, or a bot check) gives an error tha
 5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. My pile always includes prices. An Item's fetched Price shows when any Pile it is in includes prices. That rule covers fetched Prices only: a Manual price always shows (except for a film, 4), though the Board's Show/Hide prices toggle (7) still hides it.
 6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Item whose preview was answered for a country (Steam games, GOG games, Humble and Fanatical games) is fetched again, with or without a Price.
 7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
+8. Each List's header shows its **List total** (§7.6): the shown Prices of its Cards, added up per currency.
 
 ## §6 Source kinds
 
@@ -223,6 +224,16 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
 | Alt+← / Alt+→ | In a List's header, move the List left / right |
 
+### §7.6 List header
+
+- Left to right: the List's title, its Card count in parentheses ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)  35,99 € + 120,00 lei").
+- The count counts every Card the List shows, priced or not. The total adds exactly the Price each of those Cards shows (§5.7: the Manual price when there is one, a stale or other-country Price too, a zero Price too), and nothing for a Card that shows none (a film, a Plain-text Item, a game whose Piles don't include prices).
+- Each amount is formatted as a Card's Price is (§5.7.1), except that a total of zero shows as an amount (`0,00 lei`), not "Free": the total answers "how much would these Cards cost".
+- The currencies come in a fixed order: the Store country's currency first, then the others by currency code.
+- When a search (or, from milestone V, a filter, §10.3) hides some of the List's Cards, the count and the total cover only the Cards shown, and the count reads "(3/10)", with the tooltip "Total of the 3 of 10 Cards the search shows". A search that hides them all shows "(0/10)" and no total. An empty List shows "(0)".
+- No Card with a shown Price, no total. Show/Hide prices (§5.7.7) hides the total and keeps the count. Compact (§7.3) doesn't change the header.
+- Nothing in the header is cut: when the title, count and total don't fit the List's width, the header wraps onto another line.
+
 ## §8 Drag
 
 1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
@@ -266,7 +277,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 ### §10.3 Levels
 
 - **Board filter**: hides Cards in every List.
-- **List filter**: a List shows the Cards that pass the Board filter AND its own filter.
+- **List filter**: a List shows the Cards that pass the Board filter AND its own filter. Its header's count and List total (§7.6) cover the Cards it shows.
 - **Pile filter**: in the Piles panel.
 
 Until V's Pile filter, an open Pile has a text search (§10.1) that isn't saved: it clears when another Pile opens.
@@ -352,7 +363,6 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
 - a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
 - text file and CSV Sources (§6), and CSV Export (§11.5)
-- a total of the Prices on a List, with a rule for mixed currencies
 - user-made Types
 - IsThereAnyDeal or store-specific providers for Prices, if the I6 spike leaves them out
 - a practical way to add a Letterboxd film by hand, which today needs a new export upload or a diary entry to show properly
