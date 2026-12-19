@@ -53,8 +53,8 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
-   - **Deleted** with a hover control or the Delete key on a focused Card. The Item stays in its Pile.
-   - **Item deleted** with Ctrl+click on the same control or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), whatever Pile it is in, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
+   - **Moved back to its Pile** with a hover control, `<`, named "Move to Pile", or the Delete key on a focused Card. Only the Card is deleted: the Item never left its Pile, and shows there as unplaced again.
+   - **Item deleted** with Ctrl+click on the same control, which shows ✕ while Ctrl is held, or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), from every Board and every Pile, as the control's tooltip says, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
    - **Checked** with the box that replaces its Rank-on-list badge on hover, or the Space key on a focused Card (§7.8).
    - **Editable**: double-click opens the Card editor (title override, note, Card colour, §7.7). Editing the Item's own fields (§5.4) is in the same editor, in a separate section. It includes the Item's User tags: its own as chips with a ✕, a text input that adds one on Enter (or several, comma-separated) and suggests the tags other Items have, read from the state, and below them, apart and without a ✕, the tags its Sources delivered (§4.3). Save applies the tags with the rest, as one operation.
 4. **Once per Board.** An Item is **Placed** on a Board when it, or one of its Duplicates (§5.6), has a Card there, so a Board never holds the same game or film twice. A Placed Item can't be dragged from its Pile (§7.2), and adding one by hand asks first (§7.4). The Piles panel hides Placed Items, and shows them dimmed when "show placed" is on.
@@ -225,8 +225,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Space | Check or uncheck the focused Card (§7.8) |
 | `?` | Open Help (§7.9), outside a text field |
 | Esc | Cancel editing, a drag, or a dialog |
-| Delete | Delete the focused Card |
-| Ctrl+Delete | Delete the focused Card's Item everywhere (§3.3) |
+| Delete | Move the focused Card back to its Pile (§3.3) |
+| Ctrl+Delete | Delete the focused Card's Item from every Board and Pile (§3.3) |
 | Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
 | Alt+← / Alt+→ | In a List's header, move the List left / right |
 
@@ -260,7 +260,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.9 Help
 
-- **Help**, in the boards menu just above About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, Ctrl+click on a Card's ✕ (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- **Help**, in the boards menu just above About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
 - The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ## §8 Drag
