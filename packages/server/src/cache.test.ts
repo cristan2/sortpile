@@ -235,6 +235,27 @@ describe("MetadataCache: the cap on its rows", () => {
     cache.close();
   });
 
+  it("deletes the oldest rows too when large ones pass the cap in bytes", () => {
+    let time = 0;
+    const cache = new MetadataCache({
+      path: ":memory:",
+      now: () => time,
+      maxBytes: 400_000,
+      writesPerTrim: 5,
+      trimBatchRows: 10,
+    });
+    const large = { ok: true, preview: { title: "t".repeat(10_000) } } as const;
+    for (; time < 300; time++) cache.put(`key ${time}`, large);
+    const kept = Array.from({ length: 300 }, (_, i) => i).filter((i) =>
+      has(cache, i),
+    );
+    // A row takes 10 to 12 kB, and at most the writes between two looks pass the cap.
+    expect(kept.length).toBeLessThanOrEqual(40 + 5);
+    expect(kept.length).toBeGreaterThan(15);
+    expect(kept[0]).toBe(300 - kept.length);
+    cache.close();
+  });
+
   it("brings an oversized file back to the cap, a batch with each write", () => {
     const path = join(mkdtempSync(join(tmpdir(), "sortpile-cache-")), "c.db");
     let time = 0;

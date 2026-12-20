@@ -135,7 +135,11 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
  */
 export function loggedError(error: unknown): string {
   if (!(error instanceof Error)) return "unknown error";
-  const frames = (error.stack ?? "")
+  // The stack starts with the message, whose own lines may look like frames.
+  const stack = error.stack ?? "";
+  const messageAt = stack.indexOf(error.message);
+  const frames = stack
+    .slice(messageAt < 0 ? 0 : messageAt + error.message.length)
     .split("\n")
     .filter((line) => /^\s+at /.test(line));
   return [error.name, ...frames].join("\n");

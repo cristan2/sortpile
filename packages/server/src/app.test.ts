@@ -283,7 +283,7 @@ describe("an unexpected error", () => {
     try {
       const requestLimiter = new RequestLimiter<unknown>({
         person: () => {
-          throw Object.assign(new TypeError(`Invalid\n URL ${secret}`), {
+          throw Object.assign(new TypeError(`Invalid URL\n    at ${secret}`), {
             input: secret,
           });
         },
