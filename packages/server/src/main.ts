@@ -5,10 +5,11 @@ import { createApp, type AppServices } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { clientAddress } from "./client-address.ts";
-import { isProduction, passwordFrom, portFrom } from "./config.ts";
+import { limitedPerson } from "./access/access.ts";
+import { accessFrom, isProduction, portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
 import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
-import { RequestLimiter } from "./limiter.ts";
+import { MAX_SIGN_IN_ATTEMPTS, RequestLimiter } from "./limiter.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
   createGogProvider,
@@ -34,8 +35,10 @@ import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
-// Read before anything opens: in production a missing password stops the start (§12.7).
-const password = passwordFrom(process.env);
+// Read before anything opens: in production a missing secret stops the start (§12.7).
+const access = accessFrom(process.env);
+// Outside production nothing is limited, and fly.io's header can't be trusted (§12.8).
+const isLimited = isProduction(process.env);
 // A preview with a Price stays fresh only as long as its Price (§12.3).
 const cache = new MetadataCache<FetchedPreview>({ freshMsOf: previewFreshMs });
 const queues = new ProviderQueues();
@@ -89,11 +92,18 @@ const services: AppServices = {
 };
 // Debug mode (§16.1): only while SORTPILE_DEBUG_TOKEN is set does `POST /api/inspect` exist.
 const app = createApp(services, {
-  password,
+  access: access && {
+    settings: access,
+    signInLimiter: isLimited
+      ? new RequestLimiter({
+          person: clientAddress,
+          maxRequests: MAX_SIGN_IN_ATTEMPTS,
+        })
+      : undefined,
+  },
   debugToken: process.env[DEBUG_TOKEN_NAME],
-  // Only in production: elsewhere nothing is limited, and fly.io's header can't be trusted (§12.8).
-  requestLimiter: isProduction(process.env)
-    ? new RequestLimiter({ person: clientAddress })
+  requestLimiter: isLimited
+    ? new RequestLimiter({ person: limitedPerson })
     : undefined,
 });
 serve({ fetch: app.fetch, port }, (info) => {

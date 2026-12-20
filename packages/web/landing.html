@@ -5,7 +5,8 @@
   Each part that belongs to one way in is between a pair of comments, "way-in:steam" or
   "way-in:password", which are never nested, so that the server can cut out a way in that is off
   (SPEC §12.7). What is left must read well. A message for a failed sign-in shows while its id is the
-  address's fragment, for example "/#wrong-password".
+  address's fragment, for example "/#wrong-password". That one names the password's field rather than its
+  message, because a browser opens a closed "details" around the element a fragment names.
 -->
 <html lang="en">
   <head>
@@ -77,7 +78,7 @@
         </p>
         <!-- /way-in:steam -->
         <!-- way-in:password -->
-        <p class="message" id="wrong-password" tabindex="-1">
+        <p class="message" id="wrong-password-message">
           That isn’t the password. Please check it and try again.
         </p>
         <!-- /way-in:password -->
@@ -98,11 +99,12 @@
         <details>
           <summary>I have a password</summary>
           <form method="post" action="/auth/password">
-            <label for="password">Password</label>
+            <label for="wrong-password">Password</label>
             <input
-              id="password"
+              id="wrong-password"
               name="password"
               type="password"
+              aria-describedby="wrong-password-message"
               autocomplete="current-password"
               required
             />

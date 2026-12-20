@@ -54,6 +54,7 @@ export * from "./api/inspect.ts";
 export * from "./api/landing.ts";
 export * from "./api/letterboxd.ts";
 export * from "./api/previews.ts";
+export * from "./api/session.ts";
 export * from "./api/steam.ts";
 export * from "./api/gog.ts";
 export * from "./sources/rows.ts";

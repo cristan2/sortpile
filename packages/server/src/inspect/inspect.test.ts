@@ -1,3 +1,5 @@
+import { Sessions } from "../access/session.ts";
+import type { AccessSettings } from "../config.ts";
 import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import {
@@ -80,6 +82,7 @@ const ENV = {
   ITAD_API_KEY: "test-itad-api-key-value",
   SORTPILE_DEBUG_TOKEN: "test-debug-token-value",
   SORTPILE_PASSWORD: "test-shared-password-value",
+  SORTPILE_SESSION_SECRET: "test-session-secret-value-of-some-length",
 };
 const SECRETS = [...Object.values(ENV), IGDB_TEST_TOKEN];
 
@@ -669,7 +672,7 @@ describe("parseInspectRequest", () => {
 });
 
 describe("POST /api/inspect", () => {
-  function app(debugToken?: string, password?: string) {
+  function app(debugToken?: string, settings?: AccessSettings) {
     const { services } = setup(undefined, {
       name: "generic",
       maxBatch: 1,
@@ -679,7 +682,7 @@ describe("POST /api/inspect", () => {
     });
     return createApp(services as AppServices, {
       ...(debugToken !== undefined && { debugToken }),
-      password,
+      ...(settings !== undefined && { access: { settings } }),
       env: ENV,
     });
   }
@@ -737,21 +740,28 @@ describe("POST /api/inspect", () => {
     expect(inspection.routing.key).toBe("url:example.com/a");
   });
 
-  it("needs the shared password too when one is set, and never returns it", async () => {
+  it("needs a session too with access control on, and never returns its secrets", async () => {
     const token = ENV.SORTPILE_DEBUG_TOKEN;
-    const password = ENV.SORTPILE_PASSWORD;
-    const target = app(token, password);
-    // The preview's title repeats the link, so the password would come back in it.
-    const body = { url: `https://example.com/${password}` };
-    expect((await post(target, body, token)).status).toBe(401);
-    const credentials = Buffer.from(`anyone:${password}`).toString("base64");
-    const res = await post(target, body, token, {
-      authorization: `Basic ${credentials}`,
-    });
-    expect(res.status).toBe(200);
-    const inspection: unknown = await res.json();
-    expectNoSecret(inspection);
-    expect(JSON.stringify(inspection)).toContain("[redacted]");
+    const settings: AccessSettings = {
+      sessionSecret: ENV.SORTPILE_SESSION_SECRET,
+      origin: "http://localhost:8080",
+      steamSignIn: false,
+      password: ENV.SORTPILE_PASSWORD,
+      blockedSteamIds: new Set(),
+    };
+    const target = app(token, settings);
+    const session = new Sessions(settings).open({ way: "password" });
+    const headers = { cookie: `sortpile-session=${session}` };
+    for (const secret of [settings.password, settings.sessionSecret]) {
+      // The preview's title repeats the link, so the secret would come back in it.
+      const body = { url: `https://example.com/${secret}` };
+      expect((await post(target, body, token)).status).toBe(401);
+      const res = await post(target, body, token, headers);
+      expect(res.status).toBe(200);
+      const inspection: unknown = await res.json();
+      expectNoSecret(inspection);
+      expect(JSON.stringify(inspection)).toContain("[redacted]");
+    }
   });
 
   it("refuses a bad body with 400, and answers a Source link with its kinds", async () => {

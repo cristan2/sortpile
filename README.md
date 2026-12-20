@@ -22,7 +22,7 @@ Non-commercial. This product uses the TMDB API but is not endorsed or certified 
 
 ## Deploy
 
-A private deploy to [fly.io](https://fly.io), behind one shared password (any username). It takes a fly.io account with a payment method, and `flyctl`. Run these in PowerShell from the repository root, on an up-to-date `main`.
+A deploy to [fly.io](https://fly.io) that opens only to people who sign in: with one shared password, and, when you turn it on, with any Steam account. It takes a fly.io account with a payment method, and `flyctl`. Run these in PowerShell from the repository root, on an up-to-date `main`.
 
 ### Set up, once
 
@@ -36,10 +36,16 @@ fly version upgrade
 fly auth login
 ```
 
-Create the app. Its name becomes the address, `https://<name>.fly.dev`, and must be free across fly.io. Set the same name as `app` in [fly.toml](fly.toml) before going on.
+Create the app. Its name becomes the address, `https://<name>.fly.dev`, and must be free across fly.io. Set the same name as `app` and in `SORTPILE_ORIGIN` in [fly.toml](fly.toml) before going on.
 
 ```powershell
 fly apps create <name>
+```
+
+Set the session secret, which signs the cookies of the people who signed in. This makes a random one and never shows it:
+
+```powershell
+"SORTPILE_SESSION_SECRET=$([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))" | fly secrets import --stage
 ```
 
 Set the password, a long random one of letters and digits. It is typed at a prompt, which keeps it out of the shell's history:
@@ -66,16 +72,34 @@ The first deploy also creates the volume that keeps the preview cache. `--ha=fal
 fly deploy --ha=false
 ```
 
-Check that there is one machine, and that the address asks for the password in a private window:
+Check that there is one machine, and that the address shows the landing page in a private window:
 
 ```powershell
 fly status
 ```
 
-The machine stops when idle, so the first page after a pause is slower. `fly logs` shows why a deploy doesn't start: a server without `SORTPILE_PASSWORD` stops on purpose.
+The machine stops when idle, so the first page after a pause is slower. `fly logs` shows why a deploy doesn't start: a server stops on purpose without `SORTPILE_SESSION_SECRET`, `SORTPILE_ORIGIN` or any way to sign in, and the message names what is missing.
 
-To change the password, which shuts everyone out until they have the new one, set it without `--stage`, which restarts the machine:
+### Change who gets in
+
+Signing in only lets a person use the server. Their Boards stay in their browser, and none of these changes deletes any.
+
+**Turn Steam sign-in on or off**: set `SORTPILE_STEAM_SIGN_IN` to `"on"` or `"off"` in [fly.toml](fly.toml), and deploy. On lets in anyone with a Steam account. Off signs out everyone who came in through Steam, and leaves only the password.
+
+**Block a Steam account**: set every blocked steamID64, separated by commas. Each is refused from its next request. Setting the list replaces the old one, and `fly secrets unset SORTPILE_BLOCKED_STEAM_IDS` empties it.
+
+```powershell
+fly secrets set "SORTPILE_BLOCKED_STEAM_IDS=$(Read-Host 'steamID64s, separated by commas')"
+```
+
+**Change the password**: it signs out everyone who used the old one, and nobody else. Without `--stage`, the machine restarts with it at once:
 
 ```powershell
 fly secrets set "SORTPILE_PASSWORD=$(Read-Host 'Password')"
+```
+
+**Sign everyone out**: set a new session secret.
+
+```powershell
+"SORTPILE_SESSION_SECRET=$([guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N'))" | fly secrets import
 ```

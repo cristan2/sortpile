@@ -3,6 +3,8 @@
 
 /** Most API requests one person may make in a window *(default, §12.8)*. */
 export const MAX_API_REQUESTS = 120;
+/** Most attempts to sign in from one client address in a window *(default, §12.8)*. */
+export const MAX_SIGN_IN_ATTEMPTS = 10;
 /** How long a window lasts, from the person's first request in it: 1 minute. */
 export const REQUEST_WINDOW_MS = 60 * 1000;
 

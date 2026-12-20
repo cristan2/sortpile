@@ -25,7 +25,7 @@ export default defineConfig(({ command, mode }) => ({
       proxy: {
         "/api": serverOrigin(mode),
         // Never proxied: the landing page at the path the server gives it (SPEC §7.10).
-        [`^${WELCOME_PATH}(\\?|$)`]: { bypass: () => `/${LANDING_PAGE}` },
+        [`^${WELCOME_PATH}/?(\\?|$)`]: { bypass: () => `/${LANDING_PAGE}` },
       },
     }),
   },
