@@ -160,6 +160,16 @@ _Avoid_: Drag image, preview (that word is for an Item's metadata)
 The thin line that shows where a dragged Card or List would land if dropped now.
 _Avoid_: Insertion line, drop line, anchor, placeholder
 
+## Access
+
+**Landing page**:
+The page that says what sortpile does and offers the ways to sign in. Anyone who hasn't signed in sees it in place of the app.
+_Avoid_: Home page, welcome screen, login page
+
+**Sign-in**:
+Proving to the server that one may use it, through Steam or with the shared password. It gives access only: it brings no Boards along and creates no account.
+_Avoid_: Login, account, registration, user profile
+
 ## Sharing and data
 
 **Backup**:
