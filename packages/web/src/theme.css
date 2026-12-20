@@ -15,6 +15,9 @@
   --color-text: light-dark(#1a1a1a, #e6e6e6);
   --color-text-muted: light-dark(#575757, #a6a6a6);
   --color-border: light-dark(#c8c8c8, #444444);
+  /* The Piles panel's title bar (SPEC §7.2), and its hover: both apart from --color-surface-hover. */
+  --color-title-bar: light-dark(#e2e2e2, #363636);
+  --color-title-bar-hover: light-dark(#d4d4d4, #424242);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
   --color-success: light-dark(#1b6e2e, #8fd19e);

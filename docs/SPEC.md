@@ -196,7 +196,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
 - **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from My pile, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default. A Placed row (§3.4) shows dimmed and can't be dragged. Clicking it scrolls the Board to the Card that places it (its own or its Duplicate's), focuses it and highlights it with a thick accent outline and a tinted background, with no animation (§1), until the next click elsewhere or Esc.
-- A "Piles" title bar across the top of the panel: a click anywhere on it collapses the panel to a narrow strip, and a click anywhere on the strip opens it again.
+- A "Piles" title bar across the top of the panel, on a grey background of its own: a click anywhere on it collapses the panel to a narrow strip, and a click anywhere on the strip opens it again.
 - A "+ Create pile from source" button at the bottom, which opens the Add Source dialog.
 - The panel's own filter and sort controls (§10).
 

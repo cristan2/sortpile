@@ -181,6 +181,11 @@
     font-size: var(--font-size-title);
     font-weight: var(--font-weight-bold);
     text-align: start;
+    background: var(--color-title-bar);
+  }
+
+  .title:hover {
+    background: var(--color-title-bar-hover);
   }
 
   .strip {
