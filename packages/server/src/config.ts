@@ -124,5 +124,8 @@ function originFrom(env: Env): string {
     throw new Error(
       `${ORIGIN_NAME} must be an http or https address with no path, such as https://sortpile.example`,
     );
+  // With `http` the session's cookie would not be `Secure`, and could cross the network in the clear.
+  if (isProduction(env) && url.protocol !== "https:")
+    throw new Error(`${ORIGIN_NAME} must be an https address in production`);
   return url.origin;
 }

@@ -84,7 +84,7 @@ The machine stops when idle, so the first page after a pause is slower. `fly log
 
 Signing in only lets a person use the server. Their Boards stay in their browser, and none of these changes deletes any.
 
-**Turn Steam sign-in on or off**: set `SORTPILE_STEAM_SIGN_IN` to `"on"` or `"off"` in [fly.toml](fly.toml), and deploy. On lets in anyone with a Steam account. Off signs out everyone who came in through Steam, and leaves only the password.
+**Turn Steam sign-in on or off**: set `SORTPILE_STEAM_SIGN_IN` to `"on"` or `"off"` in [fly.toml](fly.toml), and deploy. On lets in anyone with a Steam account. Off signs out everyone who came in through Steam, and leaves only the password. Turned on again within 30 days, it lets their old sessions back in, unless you also set a new session secret.
 
 **Block a Steam account**: set every blocked steamID64, separated by commas. Each is refused from its next request. Setting the list replaces the old one, and `fly secrets unset SORTPILE_BLOCKED_STEAM_IDS` empties it.
 

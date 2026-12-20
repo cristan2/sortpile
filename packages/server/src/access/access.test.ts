@@ -534,6 +534,18 @@ describe("the gate", () => {
     },
   );
 
+  it("lets someone with a session sign in again", async () => {
+    const target = app();
+    const headers = signedIn(PASSWORD_PERSON);
+    const steam = await target.request("/auth/steam", { headers });
+    expect(steam.headers.get("location")).toContain(STEAM_OPENID_ENDPOINT);
+    const password = await sendPassword(target, PASSWORD, {
+      origin: ORIGIN,
+      ...headers,
+    });
+    expect(password.headers.get("location")).toBe("/");
+  });
+
   it("shows the landing page at / without a session, and the app with one", async () => {
     const target = app();
     for (const [headers, isRight] of [

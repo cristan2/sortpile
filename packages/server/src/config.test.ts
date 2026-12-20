@@ -98,6 +98,16 @@ describe("accessFrom", () => {
     );
   });
 
+  it("refuses an http origin in production, as its cookies would not be Secure", () => {
+    const env = { ...FULL, SORTPILE_ORIGIN: "http://sortpile.example" };
+    expect(accessFrom(env)).toMatchObject({
+      origin: "http://sortpile.example",
+    });
+    expect(() => accessFrom({ ...env, ...PRODUCTION })).toThrow(
+      "SORTPILE_ORIGIN must be an https address in production",
+    );
+  });
+
   it("keeps Steam off unless the setting says on", () => {
     for (const value of [undefined, "", "off"])
       expect(

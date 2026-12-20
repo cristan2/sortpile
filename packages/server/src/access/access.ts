@@ -49,7 +49,7 @@ export interface AccessOptions {
 export interface Access {
   /** The routes that sign people in and out. They need no session. */
   readonly routes: Hono;
-  /** The person whose session the request carries, or undefined. A session in use is renewed. */
+  /** The person whose session the request carries, kept for `personOf`, or undefined. A session in use is renewed. */
   enter(c: Context): Person | undefined;
 }
 
@@ -85,7 +85,9 @@ export function createAccess(options: AccessOptions): Access {
       ...cookie,
       maxAge: SESSION_MS / MS_PER_SECOND,
     });
-  const isOneTooMany = (c: Context) => signInLimiter?.count(c) !== undefined;
+  /** Counts an attempt to sign in, and says whether it is refused. */
+  const isAttemptRefused = (c: Context) =>
+    signInLimiter?.count(c) !== undefined;
 
   const routes = new Hono();
   routes.use("/auth/*", async (c, next) => {
@@ -108,7 +110,7 @@ export function createAccess(options: AccessOptions): Access {
       const answer = new URL(c.req.url).searchParams;
       if (!isOwnSignIn(answer, state)) return c.redirect(FAILED.signIn);
       // Counted only now, so that another site's links can't use up the person's attempts.
-      if (isOneTooMany(c)) return c.redirect(FAILED.attempts);
+      if (isAttemptRefused(c)) return c.redirect(FAILED.attempts);
       const steamId = await steamIdFrom(answer, origin, state, options.fetch);
       if (steamId === undefined) return c.redirect(FAILED.signIn);
       const person: Person = { way: "steam", steamId };
@@ -126,7 +128,7 @@ export function createAccess(options: AccessOptions): Access {
         onError: (c) => c.text("The request body is too large", 413),
       }),
       async (c) => {
-        if (isOneTooMany(c)) return c.redirect(FAILED.attempts, 303);
+        if (isAttemptRefused(c)) return c.redirect(FAILED.attempts, 303);
         const form = new URLSearchParams(await c.req.text());
         if (!isSecret(form.get("password") ?? undefined, password))
           return c.redirect(FAILED.password, 303);
