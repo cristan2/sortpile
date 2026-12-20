@@ -13,7 +13,11 @@ import { describe, expect, it, vi } from "vitest";
 import { catalogQueryKey } from "./items.ts";
 import { SessionEndedError } from "../access/access.ts";
 import { TooManyRequestsError } from "../rateLimit.ts";
-import { CatalogMatcher } from "./matcher.ts";
+import {
+  CATALOG_RETRY_DELAY_MS,
+  CatalogMatcher,
+  MAX_CATALOG_RETRIES,
+} from "./matcher.ts";
 
 const film = (n: number): SourceRow => ({
   targetUrl: `https://boxd.it/${n}`,
@@ -49,7 +53,7 @@ const entryOf = (query: CatalogQuery): CatalogEntry => ({
 function setup(
   state: State,
   answer: (query: CatalogQuery, index: number) => CatalogMatch = entryOf,
-  options: { batchSize?: number } = {},
+  options: { batchSize?: number; maxRetries?: number } = {},
 ) {
   const requests: CatalogQuery[][] = [];
   const fetch = vi.fn(async (sent: readonly CatalogQuery[]) => {
@@ -151,10 +155,14 @@ describe("CatalogMatcher", () => {
   it("asks a retryLater query again while requests bring something, and leaves it otherwise", async () => {
     const state = stateWith([film(1), film(2)]);
     let calls = 0;
-    const { matcher, requests } = setup(state, (q, i) => {
-      if (i === 0 && calls++ === 0) return entryOf(q);
-      return { error: "Busy", retryLater: true };
-    });
+    const { matcher, requests } = setup(
+      state,
+      (q, i) => {
+        if (i === 0 && calls++ === 0) return entryOf(q);
+        return { error: "Busy", retryLater: true };
+      },
+      { maxRetries: 0 },
+    );
     await matcher.load();
     // First request: one found, one later; second: nothing answered, so it stops.
     expect(requests).toEqual([
@@ -165,22 +173,127 @@ describe("CatalogMatcher", () => {
     expect(requests).toHaveLength(3);
   });
 
-  it("doesn't ask the queries of a failed request again this session", async () => {
+  it("leaves the queries of a failed request to the next pass once its tries are spent", async () => {
     const state = stateWith([film(1)]);
     const fetch = vi
       .fn()
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValueOnce({ matches: [null] });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const matcher = new CatalogMatcher({
-      state: () => state,
-      fetch,
-      store: () => {},
-    });
+    const matcher = new CatalogMatcher(
+      { state: () => state, fetch, store: () => {} },
+      { maxRetries: 0 },
+    );
     await matcher.load();
+    expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
     await matcher.load();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Answered now: not asked again this session.
+    await matcher.load();
+    expect(fetch).toHaveBeenCalledTimes(2);
     warn.mockRestore();
+  });
+
+  it("asks a failed request again after the pause, in the same session", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const stored = new Map<string, CatalogEntry>();
+      const fetch = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockImplementation(async (sent: readonly CatalogQuery[]) => ({
+          matches: sent.map(entryOf),
+        }));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: (entries) => entries.forEach((e, k) => stored.set(k, e)),
+      });
+      await matcher.load();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(true);
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS - 1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(stored.size).toBe(1);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops asking a failing query after the last try", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
+      // Left to the next pass, which asks it again (§12.2).
+      await matcher.load();
+      expect(fetch).toHaveBeenCalledTimes(2 + MAX_CATALOG_RETRIES);
+      matcher.stop();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a waiting retry when it stops", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      matcher.stop();
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks a query answered retryLater again after the pause, and leaves it for the next pass after the last try", async () => {
+    vi.useFakeTimers();
+    try {
+      const state = stateWith([film(1)]);
+      const fetch = vi.fn(async (sent: readonly CatalogQuery[]) => ({
+        matches: sent.map(() => ({ error: "Busy", retryLater: true as const })),
+      }));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
+      await matcher.load();
+      expect(fetch).toHaveBeenCalledTimes(2 + MAX_CATALOG_RETRIES);
+      matcher.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("counts a query as waiting from when it is queued until its request settles, answered or failed", async () => {

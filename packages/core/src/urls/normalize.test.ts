@@ -40,6 +40,14 @@ describe("normalizeUrl", () => {
     ["https://boxd.it/2bg8", "letterboxd:2bg8"],
     ["https://letterboxd.com/film/the-matrix/", "letterboxd:the-matrix"],
     [
+      "https://letterboxd.com/cristan/film/the-post-2017/",
+      "letterboxd:the-post-2017",
+    ],
+    [
+      "https://letterboxd.com/cristan/film/the-post-2017/1/",
+      "letterboxd:the-post-2017",
+    ],
+    [
       "https://letterboxd.com/film/the-matrix/reviews/",
       "letterboxd:the-matrix",
     ],
@@ -62,6 +70,20 @@ describe("normalizeUrl", () => {
     [
       "https://letterboxd.com/ana/watchlist/",
       "url:letterboxd.com/ana/watchlist",
+    ],
+    // A member's pages other than a review of one film.
+    ["https://letterboxd.com/ana/films/", "url:letterboxd.com/ana/films"],
+    [
+      "https://letterboxd.com/ana/film/heat/reviews/",
+      "url:letterboxd.com/ana/film/heat/reviews",
+    ],
+    [
+      "https://letterboxd.com/ana/film/heat/1/likes/",
+      "url:letterboxd.com/ana/film/heat/1/likes",
+    ],
+    [
+      "https://letterboxd.com/ana/list/heists/",
+      "url:letterboxd.com/ana/list/heists",
     ],
     [
       "https://www.themoviedb.org/movie/the-matrix",
