@@ -484,7 +484,7 @@
       {/if}
       {#if isBareLetterboxd(item)}
         {#if store.isCatalogWaiting(item)}
-          <p class="dim">{FETCHING_PREVIEW}</p>
+          <p class="fetching">{FETCHING_PREVIEW}</p>
         {:else}
           <p>{LETTERBOXD_ADVICE}</p>
         {/if}
@@ -585,7 +585,8 @@
     margin: 0;
   }
 
-  fieldset p {
+  fieldset p,
+  p.fetching {
     color: var(--color-text-muted);
   }
 
