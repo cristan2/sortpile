@@ -154,10 +154,15 @@ function serviceKey(
         ? `letterboxd:${first}`
         : undefined;
     case "letterboxd.com":
-      // A film's page, or a member's review of it, with or without a rewatch number after (§5.2).
+      // A film's page, or a member's review of it, with or without a rewatch number after (§5.2). A
+      // member's other pages of the film (`…/<slug>/activity/`) aren't the review.
       if (first === "film" && second !== undefined)
         return `letterboxd:${second.toLowerCase()}`;
-      return first !== undefined && second === "film" && third !== undefined
+      return first !== undefined &&
+        second === "film" &&
+        third !== undefined &&
+        (segments.length === 3 ||
+          (segments.length === 4 && DIGITS.test(segments[3] ?? "")))
         ? `letterboxd:${third.toLowerCase()}`
         : undefined;
     case "themoviedb.org": {

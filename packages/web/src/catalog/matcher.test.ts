@@ -173,7 +173,7 @@ describe("CatalogMatcher", () => {
     expect(requests).toHaveLength(3);
   });
 
-  it("doesn't ask the queries of a failed request again this session", async () => {
+  it("leaves the queries of a failed request to the next pass once its tries are spent", async () => {
     const state = stateWith([film(1)]);
     const fetch = vi
       .fn()
@@ -185,8 +185,12 @@ describe("CatalogMatcher", () => {
       { maxRetries: 0 },
     );
     await matcher.load();
+    expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
     await matcher.load();
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    // Answered now: not asked again this session.
+    await matcher.load();
+    expect(fetch).toHaveBeenCalledTimes(2);
     warn.mockRestore();
   });
 
@@ -235,9 +239,33 @@ describe("CatalogMatcher", () => {
       await matcher.load();
       await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
       expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
-      await matcher.load();
-      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
       expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
+      // Left to the next pass, which asks it again (§12.2).
+      await matcher.load();
+      expect(fetch).toHaveBeenCalledTimes(2 + MAX_CATALOG_RETRIES);
+      matcher.stop();
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a waiting retry when it stops", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      matcher.stop();
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       warn.mockRestore();
       vi.useRealTimers();

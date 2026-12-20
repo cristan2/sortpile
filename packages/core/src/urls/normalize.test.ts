@@ -71,6 +71,20 @@ describe("normalizeUrl", () => {
       "https://letterboxd.com/ana/watchlist/",
       "url:letterboxd.com/ana/watchlist",
     ],
+    // A member's pages other than a review of one film.
+    ["https://letterboxd.com/ana/films/", "url:letterboxd.com/ana/films"],
+    [
+      "https://letterboxd.com/ana/film/heat/reviews/",
+      "url:letterboxd.com/ana/film/heat/reviews",
+    ],
+    [
+      "https://letterboxd.com/ana/film/heat/1/likes/",
+      "url:letterboxd.com/ana/film/heat/1/likes",
+    ],
+    [
+      "https://letterboxd.com/ana/list/heists/",
+      "url:letterboxd.com/ana/list/heists",
+    ],
     [
       "https://www.themoviedb.org/movie/the-matrix",
       "url:themoviedb.org/movie/the-matrix",

@@ -55,8 +55,7 @@ export interface CatalogMatcherDeps {
  * - `null` (no exact match) and an error answer are not asked again this session;
  * - a query marked `retryLater` is asked again straight away, but only while each request brings
  *   something; when one brought nothing, and when a request fails as a whole, its queries are asked again
- *   after a pause, up to a few times (§12.2). After the last try, a `retryLater` query is left to the next
- *   pass, and a failed one counts as an error answer;
+ *   after a pause, up to a few times (§12.2). After the last try, they are left to the next pass;
  * - a request the server refused because this person made too many (§12.8) isn't a failure: it is sent
  *   again once the wait it asked for is over, and nothing is sent before;
  * - a request refused because the session has ended (§7.10) stops the matcher: nothing failed, and
@@ -217,13 +216,10 @@ export class CatalogMatcher {
         this.#pause.start(error.waitMs);
         return;
       }
-      // Asked again after a pause (§12.2); once the tries are spent, a failed request counts as an error
-      // answer for each query, not asked again this session (F4).
+      // Asked again after a pause (§12.2); once the tries are spent, left to the next pass, as a
+      // `retryLater` query is: when the app next opens or the Item changes.
       console.warn("sortpile could not look up catalog entries.", error);
-      for (const { key } of this.#retryLater(batch)) {
-        this.#answered.set(key, null);
-        this.#pending.delete(key);
-      }
+      for (const { key } of this.#retryLater(batch)) this.#pending.delete(key);
       return;
     }
     const found = new Map<string, CatalogEntry>();
