@@ -113,7 +113,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "partly",
-            note: "A game page: preview from the page, Price through IsThereAnyDeal. A bundle gets no Price.",
+            note: "A game page: preview from the page, Price through IsThereAnyDeal when its title matches the page's. A bundle gets no Price.",
           },
         ],
       },
@@ -188,7 +188,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "text",
             support: "yes",
-            note: "Type or paste lines into an add box: one Card per line, with no preview.",
+            note: "Type or paste lines into an add box: each line that isn't a link becomes an Item, with no preview, and a Card when typed into a List's box.",
           },
         ],
       },

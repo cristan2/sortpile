@@ -8,7 +8,7 @@ const card = (page: Page, text: string) =>
 const box = (page: Page, text: string) =>
   card(page, text).getByRole("checkbox");
 const header = (page: Page) => page.locator(".list header");
-const boardsMenu = (page: Page) =>
+const mainMenu = (page: Page) =>
   page.getByRole("button", { name: "Menu", exact: true });
 
 const style = (locator: Locator, property: "color" | "textDecorationLine") =>
@@ -34,7 +34,7 @@ async function price(page: Page, text: string, amount: string): Promise<void> {
 }
 
 async function download(page: Page, command: string): Promise<string> {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: command }).click();
   return readFile(await (await pending).path(), "utf8");
@@ -175,7 +175,7 @@ test("a Backup round trip keeps Checked, and the Markdown Export strikes it thro
   await page.keyboard.press("Control+z");
   await expect(box(page, "Hades")).not.toBeChecked();
 
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Restore backup…" }).click();
   await (

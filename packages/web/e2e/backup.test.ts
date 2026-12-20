@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** User flows of B7: Backup, Restore, Export and About (SPEC §11.2, §11.4, §11.5). */
 
-const boardsMenu = (page: Page) =>
+const mainMenu = (page: Page) =>
   page.getByRole("button", { name: "Menu", exact: true });
 const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
 const lists = (page: Page) => page.getByRole("main").getByRole("heading");
@@ -24,7 +24,7 @@ async function downloadFrom(
   page: Page,
   command: string,
 ): Promise<{ name: string; text: string }> {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: command }).click();
   const download = await pending;
@@ -33,7 +33,7 @@ async function downloadFrom(
 }
 
 async function pickBackup(page: Page, name: string, text: string) {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const pending = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Restore backup…" }).click();
   await (
@@ -46,11 +46,11 @@ async function pickBackup(page: Page, name: string, text: string) {
 }
 
 async function deleteBoard(page: Page): Promise<void> {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "Delete Games" }).click();
   await page.getByRole("button", { name: "Delete board" }).click();
   // Not Esc: the empty state's name field has the focus and keeps it to itself.
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
 }
 
 const empty = (page: Page) =>
@@ -134,7 +134,7 @@ for (const granted of [false, true]) {
     // The panel reads the answer as it opens, which may be before it is stored: open it again.
     await expect(async () => {
       await page.keyboard.press("Escape");
-      await boardsMenu(page).click();
+      await mainMenu(page).click();
       await page.getByRole("button", { name: "About" }).click();
       await expect(about).toContainText("Version");
       if (granted) await expect(notice).toBeHidden();
@@ -174,22 +174,22 @@ test("the Restore dialog stays while storing, then gives the focus back", async 
 
   await page.evaluate(() => Object.assign(window, { release: true }));
   await expect(dialog).toBeHidden();
-  await expect(boardsMenu(page)).toBeFocused();
+  await expect(mainMenu(page)).toBeFocused();
 });
 
 test("closing About gives the focus back to the main menu", async ({
   page,
 }) => {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "About" }).click();
   await page.keyboard.press("Escape");
-  await expect(boardsMenu(page)).toBeFocused();
+  await expect(mainMenu(page)).toBeFocused();
 });
 
 test("About credits TMDB and links to IsThereAnyDeal, as their terms ask (§1.3)", async ({
   page,
 }) => {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "About" }).click();
   const about = page.getByRole("dialog", { name: "About sortpile" });
   await expect(about.getByRole("img", { name: "TMDB" })).toBeVisible();

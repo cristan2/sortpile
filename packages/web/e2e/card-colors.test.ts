@@ -6,7 +6,7 @@ import { startDrag } from "./pointer.ts";
 
 const card = (page: Page) => page.locator(".card").first();
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Edit card" });
-const boardsMenu = (page: Page) =>
+const mainMenu = (page: Page) =>
   page.getByRole("button", { name: "Menu", exact: true });
 
 /** The preset blue's light and dark values, as `theme.css` has them. */
@@ -130,14 +130,14 @@ test("the drag ghost copies the colour", async ({ page }) => {
 
 test("a Backup carries the colour", async ({ page }) => {
   await pick(page, "Blue");
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download backup" }).click();
   const text = await readFile(await (await pending).path(), "utf8");
   expect(text).toMatch(/"color":\s*"blue"/);
 
   await pick(page, "None");
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Restore backup…" }).click();
   await (
