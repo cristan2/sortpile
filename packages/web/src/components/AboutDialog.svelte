@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { version } from "@sortpile/core";
+  import { version, WELCOME_PATH } from "@sortpile/core";
   // TMDB's own logo, from its logos page, served from this app rather than from TMDB (§1.3).
   import tmdbLogo from "../assets/tmdb-logo.svg";
   import { getStore } from "../state/store.svelte.ts";
@@ -26,7 +26,10 @@
 
 <dialog bind:this={dialog} aria-labelledby="about-title">
   <h2 id="about-title">About sortpile</h2>
-  <p>Version {version}</p>
+  <p>
+    Version {version}.
+    <a href={WELCOME_PATH} target="_blank">What sortpile is</a>
+  </p>
   <div class="attribution">
     <img src={tmdbLogo} alt="TMDB" width="120" />
     <p>

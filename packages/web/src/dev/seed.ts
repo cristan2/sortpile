@@ -7,6 +7,7 @@ import {
   type State,
   type Storage,
 } from "@sortpile/core";
+import { DEMO_VALUE, demoState } from "./demo.ts";
 
 /**
  * The large Board of the performance budget (SPEC §14.1), for development builds only: `main.ts` loads
@@ -120,8 +121,13 @@ export function seedState(previewsFetchedAt?: number): State {
  */
 export async function seedIfAsked(storage: Storage): Promise<void> {
   const query = new URLSearchParams(location.search);
-  if (!query.has(SEED_PARAM, SEED_VALUE)) return;
+  const seed = query.has(SEED_PARAM, SEED_VALUE)
+    ? seedState
+    : query.has(SEED_PARAM, DEMO_VALUE)
+      ? demoState
+      : undefined;
+  if (seed === undefined) return;
   const { boards, items } = await storage.load();
   if (Object.keys(boards).length + Object.keys(items).length > 0) return;
-  await storage.replaceAll(seedState(Date.now()));
+  await storage.replaceAll(seed(Date.now()));
 }

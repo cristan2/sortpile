@@ -9,7 +9,7 @@ const dialog = (page: Page) => page.getByRole("dialog", { name: "Edit card" });
 const boardsMenu = (page: Page) =>
   page.getByRole("button", { name: "Boards", exact: true });
 
-/** The preset blue's light and dark values, as `app.css` has them. */
+/** The preset blue's light and dark values, as `theme.css` has them. */
 const BLUE = { light: "rgb(220, 231, 247)", dark: "rgb(38, 53, 79)" };
 const NONE = "rgba(0, 0, 0, 0)";
 

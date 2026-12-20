@@ -111,7 +111,13 @@ const basic = (credentials: string) => ({
 
 describe("with a password", () => {
   const password = "made-up-password";
-  const paths = ["/", "/assets/index.js", "/api/steam/wishlist", "/api/nope"];
+  const paths = [
+    "/",
+    "/welcome",
+    "/assets/index.js",
+    "/api/steam/wishlist",
+    "/api/nope",
+  ];
 
   it.each(paths)("answers %s with a 401 without it", async (path) => {
     for (const headers of [

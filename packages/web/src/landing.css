@@ -1,0 +1,156 @@
+/*
+ * The landing page (SPEC §7.10): the theme's tokens, and this page's own few rules. It is read once by
+ * someone new, so its text is larger than the app's and follows the browser's font size.
+ */
+
+@import "./theme.css";
+
+:root {
+  --font-size: 100%;
+  --font-size-small: 0.875rem;
+  --line-height: 1.5;
+  --space-5: 32px;
+  --page-width: 80rem;
+  /* Beside the picture, on a wide window. */
+  --column-width: 24rem;
+}
+
+body {
+  box-sizing: border-box;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+}
+
+main {
+  display: grid;
+  gap: var(--space-4) var(--space-5);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+header,
+.tour,
+section,
+footer {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+header,
+.tour p,
+section,
+footer {
+  max-width: var(--text-max-width);
+}
+
+.tagline {
+  font-size: 1.25rem;
+}
+
+picture img {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* As wide as the button, so that the focus ring follows it. */
+.steam {
+  justify-self: start;
+}
+
+.steam img {
+  display: block;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+input,
+button {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius);
+  font: inherit;
+  color: inherit;
+  background: var(--color-surface);
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--color-surface-hover);
+}
+
+/* Why a sign-in failed: shown only while the address's fragment names it. */
+.message {
+  display: none;
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius);
+  background: var(--color-error-bg);
+}
+
+.message:target {
+  display: block;
+}
+
+footer {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--font-size-small);
+  color: var(--color-text-muted);
+}
+
+.attribution {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Wide enough for the text and the picture side by side, so that the ways in need no scrolling. */
+@media (min-width: 64rem) {
+  main {
+    grid-template: auto 1fr / var(--column-width) 1fr;
+  }
+
+  .tour {
+    grid-area: 1 / 2 / span 2;
+  }
+}
