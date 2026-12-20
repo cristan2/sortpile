@@ -19,7 +19,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [S: Setup](milestones/setup.md) | done |
 | [B: Board slice](milestones/board-slice.md) | done |
 | [T: Server and Steam](milestones/server-and-steam.md) | done |
-| [F: Films](milestones/films.md) | blocked |
+| [F: Films](milestones/films.md) | ready |
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
