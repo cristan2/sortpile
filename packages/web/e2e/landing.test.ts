@@ -21,7 +21,9 @@ const steamButton = (page: Page) =>
 test("shows what sortpile does and both ways in", async ({ page }) => {
   await page.goto("/welcome");
   await expect(page.getByRole("heading", { name: "sortpile" })).toBeVisible();
-  await expect(page.getByText("Your data stays in your browser")).toBeVisible();
+  await expect(
+    page.getByText("Your boards stay in your browser"),
+  ).toBeVisible();
   await expect(
     page.getByText("looks up the links and profiles you add"),
   ).toBeVisible();
