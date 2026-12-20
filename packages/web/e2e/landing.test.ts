@@ -29,6 +29,10 @@ test("shows what sortpile does and both ways in", async ({ page }) => {
   await expect(page.getByText("GOG profiles are public")).toBeVisible();
   await expect(page.getByText("make a backup to move them")).toBeVisible();
   await expect(page.getByText("endorsed or certified by TMDB")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Nullboard" })).toHaveAttribute(
+    "href",
+    "https://nullboard.io/preview",
+  );
   await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
 
   const board = page.getByRole("img", { name: /A sortpile board/ });
