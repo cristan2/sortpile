@@ -154,8 +154,10 @@
     background: var(--color-surface);
   }
 
+  /* No padding: the strip's button fills it, so a click anywhere on the strip opens the panel. */
   .collapsed {
     width: auto;
+    padding: 0;
   }
 
   .resize {
