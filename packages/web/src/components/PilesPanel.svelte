@@ -68,6 +68,14 @@
   bind:this={aside}
 >
   {#if settings.pilesPanelOpen}
+    <button
+      class="plain title"
+      title="Hide piles"
+      aria-expanded="true"
+      onclick={() => store.setPilesPanelOpen(false)}
+    >
+      Piles <span aria-hidden="true">«</span>
+    </button>
     <div class="bar">
       {#if hasSources}
         <button
@@ -82,15 +90,6 @@
         <input type="checkbox" bind:checked={showPlaced} />
         Show placed
       </label>
-      <button
-        class="plain"
-        aria-label="Hide piles"
-        title="Hide piles"
-        aria-expanded="true"
-        onclick={() => store.setPilesPanelOpen(false)}
-      >
-        «
-      </button>
     </div>
     {#each all as pile (pile.id)}
       <PileView
@@ -108,7 +107,7 @@
     {/each}
     {#if sourceAdapters.length > 0}
       <button class="plain add-source" onclick={() => sourceDialog.add()}>
-        + Add source
+        + Create pile from source
       </button>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -127,14 +126,15 @@
       ondblclick={() => store.setPilesPanelWidth(PILES_WIDTH_DEFAULT)}
     ></div>
   {:else}
+    <!-- The whole strip is the button, so a click anywhere on it opens the panel. -->
     <button
-      class="plain"
-      aria-label="Show piles"
+      class="plain strip"
       title="Show piles"
       aria-expanded="false"
       onclick={() => store.setPilesPanelOpen(true)}
     >
-      »
+      <span aria-hidden="true">»</span>
+      <span class="vertical">Piles</span>
     </button>
   {/if}
 </aside>
@@ -172,6 +172,28 @@
   .resize:hover,
   .resize:focus-visible {
     background: var(--color-border);
+  }
+
+  .title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--font-size-title);
+    font-weight: var(--font-weight-bold);
+    text-align: start;
+  }
+
+  .strip {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .vertical {
+    writing-mode: vertical-rl;
+    font-weight: var(--font-weight-bold);
   }
 
   .bar {

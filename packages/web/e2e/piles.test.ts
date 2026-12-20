@@ -149,7 +149,7 @@ test("placing one copy of an Item hides its Duplicates in every Pile, and deleti
   await addBox(page).blur();
   await expect(header(page)).toContainText("3 items · 3 unplaced");
 
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill(`${url}\nCharlie`);
@@ -232,10 +232,14 @@ test("collapses the panel, and a reload keeps it collapsed and the order of a pa
   await expect(rowTitles(page)).toHaveText(all);
 
   await showPlaced(page).check();
-  await page.getByRole("button", { name: "Hide piles" }).click();
+  await page
+    .getByRole("button", { name: "Piles", exact: true, expanded: true })
+    .click();
   await expect(rows(page)).toHaveCount(0);
   await page.reload();
-  await page.getByRole("button", { name: "Show piles" }).click();
+  await page
+    .getByRole("button", { name: "Piles", exact: true, expanded: false })
+    .click();
   // Off by default (§7.2).
   await expect(showPlaced(page)).not.toBeChecked();
   await expect(rowTitles(page)).toHaveText(all);
@@ -393,7 +397,7 @@ test("clicking the open Pile's header closes it, and a reload keeps it closed; o
 test("a closed Source Pile shows only its name and Item count, and opening it shows its row", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
   await dialog

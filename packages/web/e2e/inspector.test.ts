@@ -341,7 +341,7 @@ test("a Source Pile's Inspect Source inspects its profile, and a row its Item li
   await openDebugApp(page);
   await toggle(page).click();
   await useToken(page, TOKEN);
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Steam profile" }).fill(STEAM_ID);
   await dialog.getByRole("button", { name: "Add source" }).click();
