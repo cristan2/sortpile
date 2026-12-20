@@ -64,6 +64,14 @@ test("shows the message its fragment names, and no other", async ({ page }) => {
   }
 });
 
+test("opens the password's form when the password was wrong", async ({
+  page,
+}) => {
+  await page.goto("/welcome/#wrong-password");
+  await expect(page.locator("details")).toHaveAttribute("open");
+  await expect(page.getByLabel("Password")).toBeFocused();
+});
+
 test("loads no script and nothing of the app", async ({ page }) => {
   const loaded: string[] = [];
   page.on("request", (request) => loaded.push(request.resourceType()));

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
-import { BUILT_PORT, DEV_PORT } from "./e2e/ports.ts";
+import { BUILT_PORT, DEV_PORT, GATED_PORT } from "./e2e/ports.ts";
+import { PASSWORD, SESSION_SECRET } from "./e2e/sign-in.ts";
 
 /** Where the server finds the built web app from. */
 const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -50,9 +51,28 @@ export default defineConfig({
     {
       command: "npm run build && node packages/server/src/main.ts",
       cwd: REPO_ROOT,
-      // No password, even if the shell has one set: the tests don't sign in.
-      env: { PORT: String(BUILT_PORT), SORTPILE_PASSWORD: "" },
+      // No access control, even if the shell has it set: these tests don't sign in.
+      env: {
+        PORT: String(BUILT_PORT),
+        SORTPILE_SESSION_SECRET: "",
+        SORTPILE_PASSWORD: "",
+      },
       url: `http://127.0.0.1:${BUILT_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+    {
+      // Starts after the server above is up, so the web app is built. Steam is off: no test may reach it.
+      command: "node packages/server/src/main.ts",
+      cwd: REPO_ROOT,
+      env: {
+        PORT: String(GATED_PORT),
+        SORTPILE_SESSION_SECRET: SESSION_SECRET,
+        SORTPILE_ORIGIN: `http://127.0.0.1:${GATED_PORT}`,
+        SORTPILE_STEAM_SIGN_IN: "off",
+        SORTPILE_PASSWORD: PASSWORD,
+        SORTPILE_BLOCKED_STEAM_IDS: "",
+      },
+      url: `http://127.0.0.1:${GATED_PORT}/api/health`,
       reuseExistingServer: false,
     },
   ],

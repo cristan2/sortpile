@@ -1,9 +1,15 @@
-# The private deploy to fly.io (SPEC §12.7; README "Deploy"). No secret goes in this file.
+# The deploy to fly.io (SPEC §12.7; README "Deploy"). No secret goes in this file.
 
 # The owner picks the name, which becomes https://<name>.fly.dev: replace CHANGE-ME with the name
-# given to `fly apps create`.
+# given to `fly apps create`, here and in SORTPILE_ORIGIN below.
 app = "sortpile"
 primary_region = "fra"
+
+[env]
+  # The address people open, which the sign-ins need (SPEC §12.7).
+  SORTPILE_ORIGIN = "https://sortpile.fly.dev"
+  # "on" lets in anyone with a Steam account. "off" leaves only the password.
+  SORTPILE_STEAM_SIGN_IN = "off"
 
 [http_service]
   internal_port = 8080

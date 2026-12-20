@@ -129,6 +129,11 @@ button:hover {
   display: block;
 }
 
+/* Its fragment names the password's field, so that the browser opens the form around it. */
+section:has(#wrong-password:target) #wrong-password-message {
+  display: block;
+}
+
 footer {
   margin-top: var(--space-5);
   padding-top: var(--space-4);

@@ -104,62 +104,6 @@ describe("app", () => {
   });
 });
 
-/** A request's headers with `credentials`, `user:password`, as HTTP Basic sends them. */
-const basic = (credentials: string) => ({
-  authorization: `Basic ${Buffer.from(credentials).toString("base64")}`,
-});
-
-describe("with a password", () => {
-  const password = "made-up-password";
-  const paths = [
-    "/",
-    "/welcome",
-    "/assets/index.js",
-    "/api/steam/wishlist",
-    "/api/nope",
-  ];
-
-  it.each(paths)("answers %s with a 401 without it", async (path) => {
-    for (const headers of [
-      {},
-      basic("anyone:wrong"),
-      basic(`${password}:`),
-      { authorization: `Bearer ${password}` },
-    ]) {
-      const res = await app({ password }).request(path, { headers });
-      expect(res.status).toBe(401);
-      expect(res.headers.get("www-authenticate")).toBe(
-        'Basic realm="sortpile"',
-      );
-    }
-  });
-
-  it.each(paths)("answers %s as without one when it is right", async (path) => {
-    const open = await app().request(path);
-    for (const username of ["", "anyone"]) {
-      const res = await app({ password }).request(path, {
-        headers: basic(`${username}:${password}`),
-      });
-      expect(open.status).not.toBe(401);
-      expect(res.status).toBe(open.status);
-      expect(await res.text()).toBe(await open.clone().text());
-    }
-  });
-
-  it("asks for it before a preview", async () => {
-    const res = await app({ password }).request("/api/previews", {
-      method: "POST",
-      body: JSON.stringify({ urls: ["https://example.com/a"] }),
-    });
-    expect(res.status).toBe(401);
-  });
-
-  it("answers /api/health without it", async () => {
-    const res = await app({ password }).request("/api/health");
-    expect(res.status).toBe(200);
-  });
-});
-
 describe("POST /api/previews", () => {
   it("answers every URL", async () => {
     const res = await post(
@@ -266,15 +210,6 @@ describe("the request limit", () => {
       expect((await get("/api/health", "203.0.113.1")).status).toBe(200);
       expect((await get("/favicon.svg", "203.0.113.1")).status).not.toBe(429);
     }
-  });
-
-  it("counts only requests with the password", async () => {
-    const { get } = limited(1, { password: "made-up-password" });
-    for (let i = 0; i < 3; i++)
-      expect((await get("/api/nope", "203.0.113.1")).status).toBe(401);
-    const headers = basic(":made-up-password");
-    expect((await get("/api/nope", "203.0.113.1", headers)).status).toBe(404);
-    expect((await get("/api/nope", "203.0.113.1", headers)).status).toBe(429);
   });
 
   it("limits nothing without a limiter", async () => {

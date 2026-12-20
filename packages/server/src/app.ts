@@ -16,16 +16,19 @@ import {
   STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
+  SESSION_PATH,
   WELCOME_PATH,
   type ApiErrorResponse,
   type CatalogMatchResponse,
   type PreviewsResponse,
+  type SessionResponse,
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
-import { basicAuth } from "hono/basic-auth";
-import { HTTPException } from "hono/http-exception";
-import { timingSafeEqual } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
+import { existsSync, readFileSync } from "node:fs";
+import { createAccess, personOf, type AccessOptions } from "./access/access.ts";
+import { landingPage } from "./access/landing.ts";
+import { isSecret } from "./access/secrets.ts";
 import {
   matchCatalog,
   parseCatalogMatchRequest,
@@ -36,6 +39,7 @@ import {
   parsePreviewsRequest,
   type PreviewServices,
 } from "./previews.ts";
+import type { AccessSettings } from "./config.ts";
 import type { Env } from "./env.ts";
 import {
   inspect,
@@ -80,17 +84,11 @@ export const MAX_CATALOG_BODY_BYTES =
 export const MAX_INSPECT_BODY_BYTES =
   MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_OVERHEAD_BYTES;
 
-/** What the browser's password prompt names. */
-const AUTH_REALM = "sortpile";
-
 const MS_PER_SECOND = 1000;
 
 export interface AppOptions {
-  /**
-   * `SORTPILE_PASSWORD` (§12.7): set, everything but `GET /api/health` answers only a request with it
-   * as its HTTP Basic password, under any username. Missing, nothing asks for one.
-   */
-  readonly password?: string | undefined;
+  /** Access control (§12.7): set, only people who signed in may use the server. Missing, everything is open. */
+  readonly access?: AccessOptions | undefined;
   /**
    * `SORTPILE_DEBUG_TOKEN` (§16.1): set, it mounts `POST /api/inspect`, which answers only a request
    * carrying it. Missing or blank, the endpoint doesn't exist.
@@ -103,14 +101,8 @@ export interface AppOptions {
   readonly requestLimiter?: RequestLimiter<Context> | undefined;
   /** Where the secrets an inspection redacts are read from (§12.6). Replaceable in tests. */
   readonly env?: Env;
-}
-
-/** Whether `given` is `token`, compared in constant time. */
-function tokenMatches(given: string | undefined, token: string): boolean {
-  if (given === undefined) return false;
-  const a = Buffer.from(given);
-  const b = Buffer.from(token);
-  return a.length === b.length && timingSafeEqual(a, b);
+  /** Where the built web app is. Replaceable in tests. */
+  readonly webDist?: string;
 }
 
 export interface AppServices extends PreviewServices, CatalogServices {
@@ -146,14 +138,23 @@ export function loggedError(error: unknown): string {
   return [error.name, ...frames].join("\n");
 }
 
+/** The landing page this server shows, or undefined where the web app isn't built, as in development. */
+function landingFrom(
+  webDist: string,
+  settings: AccessSettings | undefined,
+): string | undefined {
+  const file = `${webDist}/landing.html`;
+  return existsSync(file)
+    ? landingPage(readFileSync(file, "utf8"), settings)
+    : undefined;
+}
+
 export function createApp(
   services: AppServices,
   options: AppOptions = {},
 ): Hono {
   const app = new Hono();
   app.onError((error, c) => {
-    // An answer thrown on purpose, such as the password's 401.
-    if (error instanceof HTTPException) return error.getResponse();
     console.error(`sortpile could not answer a request: ${loggedError(error)}`);
     return c.json<ApiErrorResponse>(
       { error: "The sortpile server failed. Try again later." },
@@ -161,20 +162,40 @@ export function createApp(
     );
   });
   app.get("/api/health", (c) => c.json({ ok: true }));
-  const { password } = options;
-  if (password !== undefined) {
-    // Before every other route, the web app's files included. Only the health check, above, is open.
-    app.use(
-      "*",
-      basicAuth({
-        realm: AUTH_REALM,
-        verifyUser: (_username, given) => tokenMatches(given, password),
-      }),
-    );
+  const access = options.access && createAccess(options.access);
+  if (access !== undefined) app.route("/", access.routes);
+  // A way in that is off, and every other path there, in place of the web app.
+  app.all("/auth/*", (c) => c.notFound());
+
+  const webDist = options.webDist ?? WEB_DIST;
+  const landing = landingFrom(webDist, options.access?.settings);
+  /** Answers the landing page, or 404 where the web app isn't built. */
+  const showLanding = (c: Context, cacheControl: string) => {
+    if (landing === undefined) return c.notFound();
+    c.header("cache-control", cacheControl);
+    return c.html(landing);
+  };
+  // Asked for again each time, as its ways in may have been turned on or off.
+  for (const path of [WELCOME_PATH, `${WELCOME_PATH}/`])
+    app.get(path, (c) => showLanding(c, "no-cache"));
+  // The web app's other files, open to everyone as they hold no secret. Its pages aren't among them.
+  app.get("/assets/*", serveStatic({ root: webDist }));
+
+  if (access !== undefined) {
+    // The gate: nothing registered after it answers someone who hasn't signed in.
+    app.use("*", async (c, next) => {
+      if (access.enter(c) !== undefined) return next();
+      if (/^\/api(\/|$)/.test(c.req.path))
+        return c.json<ApiErrorResponse>(
+          { error: "Your session has ended. Sign in again." },
+          401,
+        );
+      return c.req.path === "/" ? showLanding(c, "no-store") : c.redirect("/");
+    });
   }
   const { requestLimiter } = options;
   if (requestLimiter !== undefined) {
-    // After the password, so that only people let in are counted, and before every other API route.
+    // After the gate, so that only people let in are counted, and before every other API route.
     app.use("/api/*", async (c, next) => {
       const waitMs = requestLimiter.count(c);
       if (waitMs === undefined) return next();
@@ -188,6 +209,17 @@ export function createApp(
       );
     });
   }
+  app.get(SESSION_PATH, (c) => {
+    c.header("cache-control", "no-store");
+    const person = personOf(c);
+    if (person === undefined)
+      return c.json<SessionResponse>({ access: "open" });
+    return c.json<SessionResponse>(
+      person.way === "steam"
+        ? { access: "steam", steamId: person.steamId }
+        : { access: "password" },
+    );
+  });
   app.post(
     PREVIEWS_PATH,
     bodyLimit({
@@ -266,7 +298,7 @@ export function createApp(
     app.post(
       INSPECT_PATH,
       async (c, next) => {
-        if (!tokenMatches(c.req.header(DEBUG_TOKEN_HEADER), debugToken))
+        if (!isSecret(c.req.header(DEBUG_TOKEN_HEADER), debugToken))
           return c.json({ error: "Not found" }, 404);
         c.header("cache-control", "no-store");
         await next();
@@ -300,8 +332,14 @@ export function createApp(
   }
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
-  app.get(WELCOME_PATH, serveStatic({ path: `${WEB_DIST}/landing.html` }));
-  app.use("/*", serveStatic({ root: WEB_DIST }));
-  app.get("/*", serveStatic({ path: `${WEB_DIST}/index.html` }));
+  // The app's page, at every other path. Not kept: the same address is the landing page without a session.
+  app.get(
+    "/*",
+    async (c, next) => {
+      c.header("cache-control", "no-store");
+      await next();
+    },
+    serveStatic({ path: `${webDist}/index.html` }),
+  );
   return app;
 }
