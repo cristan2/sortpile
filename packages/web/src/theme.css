@@ -18,6 +18,9 @@
   /* The Piles panel's title bar (SPEC §7.2), and its hover: both apart from --color-surface-hover. */
   --color-title-bar: light-dark(#e2e2e2, #363636);
   --color-title-bar-hover: light-dark(#d4d4d4, #424242);
+  /* The Piles panel's "Create pile from source" button (SPEC §7.2): a dim green, and its hover. */
+  --color-create-pile: light-dark(#e1efdd, #263a29);
+  --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
   --color-success: light-dark(#1b6e2e, #8fd19e);

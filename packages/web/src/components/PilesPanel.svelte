@@ -211,6 +211,11 @@
   .add-source {
     margin-top: auto;
     text-align: start;
+    background: var(--color-create-pile);
+  }
+
+  .add-source:hover {
+    background: var(--color-create-pile-hover);
   }
 
   label {
