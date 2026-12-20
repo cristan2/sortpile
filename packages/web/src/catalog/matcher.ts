@@ -41,7 +41,10 @@ export interface CatalogMatcherDeps {
   ) => Promise<CatalogMatchResponse>;
   /** Keeps the entries found, keyed by `catalogQueryKey`. */
   readonly store: (entries: ReadonlyMap<string, CatalogEntry>) => void;
-  /** Called when the set of waiting queries may have changed: after a pass is queued and after a request settles. */
+  /**
+   * Called when the set of waiting queries may have changed: after a pass is queued, after a request
+   * settles, when a retry is queued again, and when the matcher stops.
+   */
   readonly onchange?: () => void;
 }
 
@@ -165,7 +168,10 @@ export class CatalogMatcher {
     return spent;
   }
 
-  /** Whether the Item's catalog query is queued or in a request now. A failed or answered one isn't waiting. */
+  /**
+   * Whether the Item's catalog query is queued, in a request now, or waiting to be asked again (§12.2).
+   * An answered one, one whose last try is spent, and every one after `stop()` isn't waiting.
+   */
   isWaiting(item: Item): boolean {
     const key = neededQueryKey(item);
     return key !== undefined && this.#pending.has(key);
