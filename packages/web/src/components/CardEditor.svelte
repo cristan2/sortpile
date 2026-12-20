@@ -5,6 +5,7 @@
     isCardColorPreset,
     isCustomCardColor,
     catalogOfType,
+    handAddedMetadataMode,
     isUrl,
     itemTitle,
     itemTypes,
@@ -242,10 +243,13 @@
     const typeChanged = isUrlItem && nextType !== (item.type ?? null);
     // A new Target URL resets the mode (it drops the catalog entry), so a chosen one is sent again. An
     // untouched "Its own page" isn't: the new link may be a film's, which takes its catalog's (§5.5.3).
+    // Nor is an untouched catalog mode that the old link gave: the new link gives its own.
     const modeChanged =
       isUrlItem &&
       (metadataMode !== item.metadataMode ||
-        (contentChanged && metadataMode !== "target"));
+        (contentChanged &&
+          metadataMode !== "target" &&
+          metadataMode !== handAddedMetadataMode(before)));
     const customChanged =
       isUrlItem &&
       metadataMode === "custom" &&

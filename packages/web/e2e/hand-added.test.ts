@@ -111,6 +111,25 @@ for (const [site, url] of Object.entries(KNOWN))
     ).toBeChecked();
   });
 
+test("editing the Target URL to a film link and away from it changes where the metadata comes from", async ({
+  page,
+}) => {
+  await addCard(page, OTHER);
+  await card(page, "store.example").locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "Target URL" }).fill(KNOWN.imdb);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(card(page, "Heat").locator(".facts")).toContainText("★ 79");
+
+  await card(page, "Heat").locator(".details").dblclick();
+  await dialog.getByRole("textbox", { name: "Target URL" }).fill(OTHER);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await card(page, "store.example").locator(".details").dblclick();
+  await expect(
+    dialog.getByRole("radio", { name: "Its own page" }),
+  ).toBeChecked();
+});
+
 test("a hand-added Steam link is a game", async ({ page }) => {
   await addCard(page, STEAM);
   await card(page, "steampowered").locator(".details").dblclick();

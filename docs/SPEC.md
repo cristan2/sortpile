@@ -129,7 +129,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 
    The Catalog is the one for the Item's Type. A choice of metadata provider comes back only if a Type gets a second one.
 
-   An Item added by hand from an IMDb title link or a Letterboxd film link takes `metadataMode = catalog`, and so does an Item whose Target URL is edited to one while it shows its own page: those pages refuse to be read, while the link names the film exactly. Any other hand-added Item takes `target`.
+   An Item added by hand from an IMDb title link or a Letterboxd film link takes `metadataMode = catalog`, and so does an Item whose Target URL is edited to one while it shows its own page: those pages refuse to be read, while the link names the film exactly. An Item with no Type edited to such a link also becomes a `film`, or its entry would never be looked up. Any other hand-added Item takes `target`, and so does an Item edited from such a link to another page, unless the user chose its mode in the same edit.
 
    Each Item can override these in its editor, and the Source settings dialog has "Save and apply to all Items", which saves the options and gives them to every Item of the Pile in one undoable step. Save alone changes only Items added later.
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
