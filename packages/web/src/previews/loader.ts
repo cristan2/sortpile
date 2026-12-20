@@ -186,6 +186,8 @@ export class PreviewLoader {
         this.stop();
         return;
       }
+      // Stopped meanwhile by another request: put back, the batch would wait for ever.
+      if (this.#stopped) return;
       if (error instanceof TooManyRequestsError) {
         // Still pending, and nothing failed.
         this.#queue.unshift(...batch);

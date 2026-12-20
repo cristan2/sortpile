@@ -84,9 +84,14 @@ test("a new Steam Source starts with the signed-in profile, which can be replace
     STEAM_ID,
   ]);
 
-  // A friend's public wishlist, whose settings keep the friend's id.
+  // A friend's public wishlist, whose settings keep the friend's id. Changing the kind keeps it too.
   await add.click();
+  await expect(profile(page)).toHaveValue(STEAM_ID);
   await profile(page).fill(FRIEND_ID);
+  const kind = dialog(page).getByRole("combobox", { name: "Kind" });
+  await kind.selectOption("steam-library");
+  await expect(profile(page)).toHaveValue(FRIEND_ID);
+  await kind.selectOption("steam-wishlist");
   await submit.click();
   await expect(dialog(page)).toHaveCount(0);
   await page
@@ -166,6 +171,12 @@ test("an ended session is said once, stops the lookups and stores no error", asy
   await expect(
     message.getByRole("link", { name: "Sign in again" }),
   ).toHaveAttribute("href", "/");
+
+  // The menu no longer says the person is signed in.
+  await boards(page).click();
+  await expect(page.getByRole("button", { name: "About" })).toBeVisible();
+  await expect(page.getByText(/Signed in/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Adding Items by hand and dragging still work, with no preview asked for.
   asked.length = 0;

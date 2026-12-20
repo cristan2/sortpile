@@ -3,14 +3,14 @@
 
   /**
    * The boards menu's last row (§7.10): how the person signed in, and Sign out. Nothing while access
-   * control is off. Signing out is a form post, as the server takes it only from its own page, and it
+   * control is off, or once the session has ended. Signing out is a form post, as the server takes it only from its own page, and it
    * touches nothing this browser stores.
    */
   const store = getStore();
   const access = $derived(store.access.access);
 </script>
 
-{#if access !== "open"}
+{#if access !== "open" && !store.sessionEnded}
   <div class="signed-in">
     <div class="row">
       <span>

@@ -98,6 +98,7 @@
 
   export function add(): void {
     editing = null;
+    config = {};
     choose(sourceAdapters[0]?.kind);
     autoRefresh = false;
     open();
@@ -139,11 +140,14 @@
 
   function choose(next: SourceKind | undefined): void {
     kind = next;
-    // A Steam Source starts with the profile that signed in, which can be replaced (§7.10).
+    // A Steam Source starts with the profile that signed in, which can be replaced (§7.10). Changing from
+    // one Steam kind to the other keeps the profile in the field, which may be a friend's.
+    const profile =
+      config[STEAM_ID_KEY] ??
+      (store.access.access === "steam" ? store.access.steamId : undefined);
     config =
-      store.access.access === "steam" &&
-      adapter?.fields.includes(STEAM_PROFILE_FIELD)
-        ? { [STEAM_ID_KEY]: store.access.steamId }
+      profile !== undefined && adapter?.fields.includes(STEAM_PROFILE_FIELD)
+        ? { [STEAM_ID_KEY]: profile }
         : {};
     nameTyped = false;
     type = adapter?.itemType ?? "mixed";

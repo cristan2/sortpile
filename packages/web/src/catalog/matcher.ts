@@ -157,6 +157,8 @@ export class CatalogMatcher {
         this.stop();
         return;
       }
+      // Stopped meanwhile by another request: put back, the batch would wait for ever.
+      if (this.#stopped) return;
       if (error instanceof TooManyRequestsError) {
         this.#queue.unshift(...batch);
         this.#pause.start(error.waitMs);

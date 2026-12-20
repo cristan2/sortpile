@@ -39,11 +39,12 @@ async function start(target: HTMLElement): Promise<void> {
       ? await loadInspector(() => store.storeCountry)
       : undefined;
     mount(App, { target, props: { store, inspector } });
+    // Not waited for: the first paint shows nothing about signing in. Asked before the rest, which may use
+    // up the request limit (§12.8).
+    void store.loadAccess();
     void store.refreshDue();
     void store.loadCatalogEntries();
     void store.loadPreviews();
-    // Not waited for: the first paint shows nothing about signing in.
-    void store.loadAccess();
     if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);

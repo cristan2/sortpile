@@ -232,6 +232,18 @@ describe("CatalogMatcher", () => {
     }
   });
 
+  it("settles when a request limit's answer comes after it stopped", async () => {
+    const { matcher, fetch } = setup(stateWith([film(1)]), entryOf);
+    fetch.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      throw new TooManyRequestsError(60_000);
+    });
+    const loading = matcher.load();
+    matcher.stop();
+    await loading;
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("stops at an ended session, and leaves the queries unanswered", async () => {
     const state = stateWith([film(1), film(2), film(3)]);
     const { matcher, fetch } = setup(state, entryOf, { batchSize: 2 });

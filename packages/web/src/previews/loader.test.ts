@@ -377,6 +377,21 @@ describe("PreviewLoader", () => {
     expect(loader.failureCount).toBe(0);
   });
 
+  it("settles when a request limit's answer comes after it stopped", async () => {
+    const { loader, fetch } = setup(stateWith(urls(2)), undefined, {
+      batchSize: 1,
+      maxParallel: 2,
+    });
+    fetch
+      .mockImplementationOnce(() => Promise.reject(new SessionEndedError()))
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+        throw new TooManyRequestsError(60_000);
+      });
+    await loader.load();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it("drops what waits out a request limit when stopped", async () => {
     const { loader, fetch } = setup(stateWith(urls(2)));
     fetch.mockImplementationOnce(() =>
