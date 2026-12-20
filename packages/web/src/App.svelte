@@ -108,6 +108,15 @@
 
 <div class="app">
   <TopBar bind:this={topBar} {board} onhelp={() => helpDialog.show()} />
+  {#if store.sessionEnded}
+    <!-- No Dismiss: it says why nothing is fetched, until the page is loaded again. -->
+    <div class="error" role="alert">
+      <span>
+        Your session has ended, so nothing is fetched. Your boards are still
+        here. <a href="/">Sign in again</a>
+      </span>
+    </div>
+  {/if}
   {#if store.error !== null}
     <div class="error" role="alert">
       <span>{store.error}</span>

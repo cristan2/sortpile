@@ -42,6 +42,8 @@ async function start(target: HTMLElement): Promise<void> {
     void store.refreshDue();
     void store.loadCatalogEntries();
     void store.loadPreviews();
+    // Not waited for: the first paint shows nothing about signing in.
+    void store.loadAccess();
     if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);

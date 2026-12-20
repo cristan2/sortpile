@@ -5,6 +5,7 @@ import {
   type InspectRequest,
   type Inspection,
 } from "@sortpile/core";
+import { SESSION_ENDED_MESSAGE, throwIfEnded } from "../access/access.ts";
 
 /** Where a token typed in the panel is kept: this tab only, never Settings or a Backup. */
 export const TOKEN_STORAGE_KEY = "sortpile.debugToken";
@@ -57,6 +58,11 @@ export async function requestInspection(
   } catch {
     // Not the error's own words: a browser may quote a refused header value, which is the token.
     return { problem: "The server couldn't be reached." };
+  }
+  try {
+    throwIfEnded(response);
+  } catch {
+    return { problem: SESSION_ENDED_MESSAGE };
   }
   if (response.status === 404) return { problem: DEBUG_OFF_MESSAGE, off: true };
   const body: unknown = await response.json().catch(() => undefined);

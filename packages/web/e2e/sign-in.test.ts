@@ -7,7 +7,7 @@ import { PASSWORD } from "./sign-in.ts";
 const ORIGIN = `http://127.0.0.1:${GATED_PORT}`;
 test.use({ baseURL: ORIGIN });
 
-test("the password opens the app, and signing out shows the landing page", async ({
+test("the password opens the app, and signing out keeps the Boards", async ({
   page,
 }) => {
   await page.goto("/");
@@ -31,18 +31,25 @@ test("the password opens the app, and signing out shows the landing page", async
   const session = await page.request.get("/api/session");
   expect(await session.json()).toEqual({ access: "password" });
 
-  // No button until D6: the form it will hold.
-  await page.evaluate(() => {
-    const form = document.createElement("form");
-    form.method = "post";
-    form.action = "/auth/sign-out";
-    document.body.append(form);
-    form.submit();
-  });
+  await page.getByRole("textbox", { name: "Board name" }).fill("Kept");
+  await page.getByRole("textbox", { name: "Board name" }).press("Enter");
+  await boards.click();
+  await expect(page.getByText("Signed in with the password")).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL("/welcome");
   await page.goto("/");
   await expect(password).toBeVisible();
   expect((await page.request.get("/api/session")).status()).toBe(401);
+
+  // Signing in again shows the same Boards: they never left this browser.
+  await password.fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await boards.click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .getByRole("button", { name: "Kept", exact: true }),
+  ).toBeVisible();
 });
 
 test("the landing page says nothing of Steam sign-in while it is off", async ({

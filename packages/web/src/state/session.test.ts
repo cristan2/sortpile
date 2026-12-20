@@ -7,6 +7,7 @@ import {
   type Storage,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
+import { SessionEndedError } from "../access/access.ts";
 import { PartialFetchError } from "../sources/adapter.ts";
 import { Session, type FileRefresh } from "./session.ts";
 
@@ -312,6 +313,16 @@ describe("Session refresh", () => {
     session.redo();
     await session.refresh(sourceId, () => Promise.resolve([{ text: "a" }]));
     expect(session.state.sources[sourceId]!.lastError).toBeUndefined();
+  });
+
+  it("stores nothing for a fetch that finds the session ended", async () => {
+    const { session, sourceId } = await withSource();
+    const before = session.state;
+    await session.refresh(sourceId, () =>
+      Promise.reject(new SessionEndedError()),
+    );
+    expect(session.state).toBe(before);
+    expect(session.refreshing.size).toBe(0);
   });
 
   it("tops the Pile up with a partial fetch's rows and shows its message", async () => {

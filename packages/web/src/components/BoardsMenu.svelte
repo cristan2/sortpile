@@ -16,6 +16,7 @@
   import DataCommands from "./DataCommands.svelte";
   import Menu from "./Menu.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
+  import SignedIn from "./SignedIn.svelte";
   import TextField from "./TextField.svelte";
 
   /**
@@ -232,6 +233,7 @@
       {onhelp}
       onabout={() => aboutDialog.show()}
     />
+    <SignedIn />
   {/snippet}
 </Menu>
 <RestoreDialog bind:this={restoreDialog} />

@@ -6,6 +6,7 @@ import {
   type Source,
   type SteamResolveResponse,
 } from "@sortpile/core";
+import { throwIfEnded } from "../access/access.ts";
 import type { ResolvedConfig, SourceField } from "./adapter.ts";
 
 /** The config key of the resolved steamID64. The dialog shows it in the profile field when editing. */
@@ -51,7 +52,10 @@ export async function resolveSteamProfile(
   };
 }
 
-/** GETs a sortpile server endpoint as JSON, or rejects with the server's own message. */
+/**
+ * GETs a sortpile server endpoint as JSON, or rejects with the server's own message, and with a
+ * `SessionEndedError` for a 401.
+ */
 export async function getJson<T>(
   fetchFn: typeof fetch,
   path: string,
@@ -63,6 +67,7 @@ export async function getJson<T>(
   } catch {
     throw new Error("The sortpile server didn't answer. Try again later.");
   }
+  throwIfEnded(response);
   let body: unknown;
   try {
     body = await response.json();
