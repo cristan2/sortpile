@@ -48,7 +48,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 
 ## §3 Boards, Lists, Cards
 
-1. Boards: create, rename, delete (with confirmation), switch, reorder in the boards menu. Deleting the active Board opens the first remaining one, or an empty "create a board" state.
+1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state.
 2. Lists: add (at the end), rename inline, delete, reorder by dragging the List header. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
@@ -184,7 +184,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.1 Layout
 
-- A top bar: the boards menu (switch, create, rename, delete, reorder, Backup, Export, settings, Help, About), the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
+- A top bar: the **main menu**, then the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
+- The main menu is a button, "☰ Menu" (its accessible name "Menu"), opening a panel in sections divided by a line: the Boards (switch, rename, delete, reorder), ending with "+ New board" on the dim green of the create-pile button (§7.2); the settings (theme, Store country, Preferred currencies); Backup, Restore and Export; Source support (§7.11), Help (§7.9) and About; and how the person signed in (§7.10). It holds more than the Boards, hence its plain name.
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
 - List width 338 px *(default)*.
 - The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
@@ -231,7 +232,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Esc | Cancel editing, a drag, or a dialog |
 | Delete | Move the focused Card back to its Pile (§3.3) |
 | Ctrl+Delete | Delete the focused Card's Item from every Board and Pile (§3.3) |
-| Alt+↑ / Alt+↓ | On a Board's name in the boards menu, move the Board up / down |
+| Alt+↑ / Alt+↓ | On a Board's name in the main menu, move the Board up / down |
 | Alt+← / Alt+→ | In a List's header, move the List left / right |
 
 On macOS, Cmd does what Ctrl does in every shortcut above.
@@ -265,7 +266,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.9 Help
 
-- **Help**, in the boards menu just above About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
 - The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ### §7.10 Landing page
@@ -275,7 +276,13 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 3. It says where the data lives: Boards stay in this browser, signing in again opens them, and signing in elsewhere doesn't bring them along; a Backup does.
 4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3).
 5. It is a static page with no script and its own small stylesheet, so it loads nothing of the app.
-6. In the app, the boards menu says how the person signed in and offers **Sign out**. The Steam Sources' profile field starts with the signed-in steamID64, which can be replaced. When the session has ended, the app says so once, with a link to sign in again, and everything that needs no server keeps working.
+6. In the app, the main menu says how the person signed in and offers **Sign out**. The Steam Sources' profile field starts with the signed-in steamID64, which can be replaced. When the session has ended, the app says so once, with a link to sign in again, and everything that needs no server keeps working.
+
+### §7.11 Source support
+
+- **Source support**, in the main menu just above Help, opens a dialog listing what each Source can do, grouped as Games (Steam, GOG, IGDB, Humble and Fanatical), Films (Letterboxd, IMDb, TMDB) and Everything else (any other link, plain text, text and CSV files).
+- For each Source it marks the actions that apply to it: import a library, a wishlist, a watchlist, lists or a diary, paste a link (preview, Price, catalog match) and import a file. Each is supported, partly supported or not supported, with a short note saying how when it isn't wholly supported, such as an IMDb TV series showing no preview or a Letterboxd film Wikidata doesn't know (§5.5.4).
+- The list says what the code does, and is one data module in `web`, which the dialog renders; a change to a Source's support changes its entry there.
 
 ## §8 Drag
 
