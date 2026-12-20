@@ -4,9 +4,11 @@ import type { FetchedPreview } from "@sortpile/core";
 import { createApp, type AppServices } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
-import { passwordFrom, portFrom } from "./config.ts";
+import { clientAddress } from "./client-address.ts";
+import { isProduction, passwordFrom, portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
 import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
+import { RequestLimiter } from "./limiter.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
   createGogProvider,
@@ -89,6 +91,10 @@ const services: AppServices = {
 const app = createApp(services, {
   password,
   debugToken: process.env[DEBUG_TOKEN_NAME],
+  // Only in production: elsewhere nothing is limited, and fly.io's header can't be trusted (§12.8).
+  requestLimiter: isProduction(process.env)
+    ? new RequestLimiter({ person: clientAddress })
+    : undefined,
 });
 serve({ fetch: app.fetch, port }, (info) => {
   console.log(`sortpile server on http://localhost:${info.port}`);

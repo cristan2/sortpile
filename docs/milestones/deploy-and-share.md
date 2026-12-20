@@ -12,8 +12,8 @@ sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §7.10, §
 |---|---|---|---|---|---|
 | D1 | [Private deploy: one shared password and the fly.io files](../build-log/D1.md) | Server | Agent | — | Done |
 | D2 | [First deploy and trial with a few people](../build-log/D2.md) | Shared | Human | D1 | Ready |
-| D3 | [Request limits and a cap on the cache](../build-log/D3.md) | Server | Agent | D1 | Ready |
-| D4 | [The landing page](../build-log/D4.md) | Web | Agent | D1 | Ready |
+| D3 | [Request limits and a cap on the cache](../build-log/D3.md) | Server | Agent | D1 | Done |
+| D4 | [The landing page](../build-log/D4.md) | Web | Agent | D1 | In progress (step/D4-the-landing-page) |
 | D5 | [Sign in through Steam, or with the password](../build-log/D5.md) | Server | Agent | D3, D4 | Blocked |
 | D6 | [The app knows who signed in: profile field, sign out, ended session](../build-log/D6.md) | Web | Agent | D5 | Blocked |
 | D7 | [Open the app to anyone with a Steam account](../build-log/D7.md) | Shared | Human | D2, D6 | Blocked |

@@ -35,11 +35,15 @@ describe("isPublicAddress", () => {
     "::ffff:7f00:1",
     "::ffff:169.254.169.254",
     "::ffff:8.8.8.8", // even a public one: we connect to IPv4 addresses directly
+    "::127.0.0.1", // IPv4-compatible loopback
+    "::ffff:0:a00:1", // IPv4-translated 10.0.0.1
     "64:ff9b::a00:1", // NAT64 of 10.0.0.1
+    "64:ff9b:1::a00:1", // NAT64 of 10.0.0.1, with a local prefix
     "fe80::1", // link-local
     "fe80::1%1",
     "fc00::1", // unique local
     "fd00:ec2::254", // AWS IPv6 metadata
+    "fdaa::3", // fly.io's private network and its DNS
     "ff02::1", // multicast
     "2001:db8::1", // documentation
     "2001::1", // Teredo
