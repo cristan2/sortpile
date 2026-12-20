@@ -39,6 +39,7 @@ Follow "How to work a step" in `docs/BUILD_PLAN.md`:
 - **No hard-coded tuning numbers.** Every number SPEC marks *(default)* is a named constant or a setting.
 - **Performance and legibility first** (SPEC §1, §14.1): no animations beyond the drag ghost, no UI kit, and the B8 performance tests stay green.
 - **Non-commercial** (ADR 0001), with TMDB's attribution (logo and notice) in the About panel (SPEC §1.3).
+- **Keep the Source support list true** (SPEC §7.11). A change to what a Source, a pasted link or a file can do (imports, previews, Prices, catalog matches, new sites) also updates `packages/web/src/sourceSupport.ts`. Its test checks only the list's shape, so nothing else catches a stale claim.
 
 ## Commands
 
