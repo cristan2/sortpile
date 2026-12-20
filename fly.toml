@@ -9,7 +9,7 @@ primary_region = "fra"
   # The address people open, which the sign-ins need (SPEC §12.7).
   SORTPILE_ORIGIN = "https://sortpile.fly.dev"
   # "on" lets in anyone with a Steam account. "off" leaves only the password.
-  SORTPILE_STEAM_SIGN_IN = "off"
+  SORTPILE_STEAM_SIGN_IN = "on"
 
 [http_service]
   internal_port = 8080
