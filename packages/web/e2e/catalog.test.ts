@@ -74,7 +74,7 @@ async function addFilms(
   lines: readonly string[],
   useSharedMetadata: boolean,
 ): Promise<void> {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
   await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(

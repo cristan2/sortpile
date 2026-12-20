@@ -111,7 +111,7 @@ const card = (page: Page, text: string) =>
 test("a wishlist game and a hand-added one both get their IGDB entry, and catalog mode shows IGDB's preview", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Steam profile" }).fill(STEAM_ID);
   // Off by default for games: IGDB's preview has no Price and no store facts (§5.5.3).

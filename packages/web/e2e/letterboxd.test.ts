@@ -53,7 +53,7 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
     await route.fulfill({ json: { previews: {} } });
   });
 
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("combobox", { name: "Kind" })
@@ -212,7 +212,7 @@ async function replayFeed(page: Page): Promise<string[]> {
 
 /** Adds the diary alone from the fixture export. */
 async function addDiary(page: Page): Promise<string> {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
     .getByRole("combobox", { name: "Kind" })

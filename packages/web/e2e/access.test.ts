@@ -64,7 +64,7 @@ test("a new Steam Source starts with the signed-in profile, which can be replace
   await signedIn(page, { access: "steam", steamId: STEAM_ID });
   const asked = await mockSteam(page);
   await open(page);
-  const add = page.getByRole("button", { name: "+ Add source" });
+  const add = page.getByRole("button", { name: "+ Create pile from source" });
   const submit = dialog(page).getByRole("button", { name: "Add source" });
 
   await add.click();
@@ -149,7 +149,7 @@ test("an ended session is said once, stops the lookups and stores no error", asy
   await signedIn(page, { access: "password" });
   await mockSteam(page);
   await open(page);
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   await profile(page).fill(STEAM_ID);
   await dialog(page).getByRole("button", { name: "Add source" }).click();
   await expect(dialog(page)).toHaveCount(0);

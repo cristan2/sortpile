@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function addWishlist(page: Page, profile: string) {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("combobox", { name: "Kind" })).toHaveValue(
     "steam-wishlist",

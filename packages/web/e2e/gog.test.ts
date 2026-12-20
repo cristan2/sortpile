@@ -90,7 +90,7 @@ async function start(page: Page): Promise<void> {
 }
 
 async function addSource(page: Page, kind: string, profile: string) {
-  await page.getByRole("button", { name: "+ Add source" }).click();
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox", { name: "Kind" }).selectOption(kind);
   await dialog.getByRole("textbox", { name: "GOG profile" }).fill(profile);
