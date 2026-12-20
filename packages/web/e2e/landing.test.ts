@@ -23,7 +23,7 @@ test("shows what sortpile does and both ways in", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "sortpile" })).toBeVisible();
   await expect(page.getByText("Keep it yours.")).toBeVisible();
   await expect(
-    page.getByText("looks up titles, pictures and prices"),
+    page.getByText("looks up the links and profiles you add"),
   ).toBeVisible();
   await expect(page.getByText("make a backup to move them")).toBeVisible();
   await expect(page.getByText("endorsed or certified by TMDB")).toBeVisible();
