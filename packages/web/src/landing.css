@@ -38,11 +38,18 @@ h1 {
 }
 
 header,
+.tour,
 section,
 footer {
   display: grid;
   gap: var(--space-4);
   align-content: start;
+}
+
+header,
+.tour p,
+section,
+footer {
   max-width: var(--text-max-width);
 }
 
@@ -143,7 +150,7 @@ footer {
     grid-template: auto 1fr / var(--column-width) 1fr;
   }
 
-  picture {
+  .tour {
     grid-area: 1 / 2 / span 2;
   }
 }

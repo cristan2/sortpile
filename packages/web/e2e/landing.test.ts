@@ -21,10 +21,12 @@ const steamButton = (page: Page) =>
 test("shows what sortpile does and both ways in", async ({ page }) => {
   await page.goto("/welcome");
   await expect(page.getByRole("heading", { name: "sortpile" })).toBeVisible();
-  await expect(page.getByText("Keep it yours.")).toBeVisible();
+  await expect(page.getByText("Your data stays in your browser")).toBeVisible();
   await expect(
     page.getByText("looks up the links and profiles you add"),
   ).toBeVisible();
+  await expect(page.getByText("Start by adding a source")).toBeVisible();
+  await expect(page.getByText("GOG profiles are public")).toBeVisible();
   await expect(page.getByText("make a backup to move them")).toBeVisible();
   await expect(page.getByText("endorsed or certified by TMDB")).toBeVisible();
   await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
@@ -72,7 +74,7 @@ test("has a title, a description and a picture for a link's preview", async ({
   await page.goto("/welcome");
   const content = (selector: string) =>
     page.locator(selector).getAttribute("content");
-  expect(await content('meta[name="description"]')).toContain("Gather");
+  expect(await content('meta[name="description"]')).toContain("Import");
   expect(await content('meta[property="og:title"]')).toContain("sortpile");
   const image = await request.get(
     (await content('meta[property="og:image"]')) ?? "",

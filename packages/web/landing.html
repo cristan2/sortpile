@@ -14,7 +14,7 @@
     <title>sortpile: sort your games, films and links into lists</title>
     <meta
       name="description"
-      content="Gather your games, films and links into piles. Sort them into lists. Free, with no ads, and your boards stay in your browser."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your data stays in your browser. Free, no tracking, no ads."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="sortpile" />
@@ -24,7 +24,7 @@
     />
     <meta
       property="og:description"
-      content="Gather your games, films and links into piles. Sort them into lists. Free, with no ads, and your boards stay in your browser."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your data stays in your browser. Free, no tracking, no ads."
     />
     <meta property="og:image" content="./src/assets/board-light.png" />
     <meta property="og:image:width" content="1920" />
@@ -41,34 +41,31 @@
       <header>
         <h1>sortpile</h1>
         <p class="tagline">
-          Gather your games, films and links into piles. Sort them into lists.
+          Import your games and films and sort them into lists.
         </p>
-        <p>
-          <strong>Gather</strong> your Steam wishlist and library, GOG games,
-          Letterboxd films, or any link you paste.
-        </p>
-        <p>
-          <strong>Sort</strong> them by dragging onto the lists of your boards:
-          what to play next, films for a rainy day, gift ideas.
-        </p>
-        <p>
-          <strong>Keep it yours.</strong> Your boards stay in this browser. No
-          ads, and free for good.
-        </p>
+        <p>Built for Steam, GOG and Letterboxd. Works for other links too.</p>
+        <p>Your data stays in your browser. Free, no tracking, no ads.</p>
       </header>
 
-      <picture>
-        <source
-          media="(prefers-color-scheme: dark)"
-          srcset="./src/assets/board-dark.png"
-        />
-        <img
-          src="./src/assets/board-light.png"
-          width="1920"
-          height="1008"
-          alt="A sortpile board called Evenings. On the left, a pile holds a Steam wishlist. On the right are two lists, “Play next” with games and their prices, and “Films for a rainy day”."
-        />
-      </picture>
+      <div class="tour">
+        <picture>
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="./src/assets/board-dark.png"
+          />
+          <img
+            src="./src/assets/board-light.png"
+            width="1920"
+            height="1008"
+            alt="A sortpile board called Evenings. On the left, a pile holds a Steam wishlist. On the right are two lists, “Play next” with games and their prices, and “Films for a rainy day”."
+          />
+        </picture>
+        <p>
+          Start by adding a source. It becomes a pile of games or films. Create
+          a board for your lists. Sort your pile into the lists. Paste your own
+          links on any list. Mix and match games and films.
+        </p>
+      </div>
 
       <section aria-label="Sign in">
         <!-- way-in:steam -->
@@ -119,7 +116,7 @@
           profiles you add, to fetch titles, pictures and prices, but your
           boards stay in this browser and don’t follow you to another one: make
           a backup to move them. Already have boards here? Sign in again and
-          they open.
+          they open. Make sure your Steam or GOG profiles are public.
         </p>
       </section>
     </main>
