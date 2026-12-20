@@ -2,6 +2,7 @@ import type {
   ApplyResult,
   Context,
   Id,
+  Item,
   ItemType,
   Operation,
   SessionResponse,
@@ -65,6 +66,8 @@ export class AppStore {
   loading: ReadonlyMap<Id, PileLoading>;
   /** The Metadata URLs the server answered with an error this session, with the error (§5.4). */
   previewErrors: ReadonlyMap<string, string>;
+  /** Counts the changes of what the matcher waits for, so that `isCatalogWaiting` re-reads when waiting ends. */
+  #catalogEpoch = $state(0);
   readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
@@ -95,7 +98,10 @@ export class AppStore {
       state: () => this.#session.state,
       fetch: fetchCatalogMatches,
       store: (entries) => this.#session.setCatalogEntries(entries),
-      onchange: () => this.#updateLoading(),
+      onchange: () => {
+        this.#catalogEpoch++;
+        this.#updateLoading();
+      },
     });
     this.#catalog = catalog;
     const session = new Session(
@@ -119,6 +125,15 @@ export class AppStore {
       previews.stop();
       catalog.stop();
     });
+  }
+
+  /**
+   * Whether the Item's catalog lookup is queued, under way or waiting for a retry (§12.2). Reactive: a view
+   * that asks re-renders when it stops waiting. Ask only about the few Items that need it, as it is read per call.
+   */
+  isCatalogWaiting(item: Item): boolean {
+    void this.#catalogEpoch;
+    return this.#catalog.isWaiting(item);
   }
 
   /** Recounts the Items that wait: once per pass and per settled request, not once per Item. */

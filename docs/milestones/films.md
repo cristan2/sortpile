@@ -32,4 +32,4 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F15 | [Improvement - A closed Pile shows only its name and Item count](../build-log/F15.md) | Web | Agent | F14 | Done |
 | F16 | [Improvement - Hand-added IMDb and Letterboxd links show their film](../build-log/F16.md) | Shared | Agent | F5, I13 | Done |
 | F17 | [Fix - Letterboxd review links, lookups asked again, and a clearer warning](../build-log/F17.md) | Shared | Agent | F16 | Done |
-| F18 | [Fix - A Letterboxd Item says "Fetching preview…" until its lookup has no answer left to wait for](../build-log/F18.md) | Web | Agent | F17 | In progress (step/F18-a-letterboxd-item-says) |
+| F18 | [Fix - A Letterboxd Item says "Fetching preview…" until its lookup has no answer left to wait for](../build-log/F18.md) | Web | Agent | F17 | Done |

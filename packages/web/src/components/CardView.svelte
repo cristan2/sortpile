@@ -30,6 +30,7 @@
   import { pileNames } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
+  import FetchingPreview from "./FetchingPreview.svelte";
   import LetterboxdChip from "./LetterboxdChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
@@ -62,6 +63,10 @@
   const title = $derived(cardTitle(card, item));
   const preview = $derived(itemPreview(item));
   const bareLetterboxd = $derived(isBareLetterboxd(item));
+  /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+  const fetchingLetterboxd = $derived(
+    bareLetterboxd && store.isCatalogWaiting(item),
+  );
   const unknownPageType = $derived(hasUnknownPageType(item));
   /**
    * An image that failed to load removes itself, and its slot with it. A background, not an `<img>`:
@@ -225,7 +230,8 @@
           no preview
         </button>
       {/if}
-      {#if bareLetterboxd}<LetterboxdChip />{/if}
+      {#if fetchingLetterboxd}<FetchingPreview
+        />{:else if bareLetterboxd}<LetterboxdChip />{/if}
       {#if unknownPageType}<TypeChip {item} />{/if}
       {#if card.note !== undefined}
         <span class="note" aria-hidden="true" title={card.note}>✎</span>

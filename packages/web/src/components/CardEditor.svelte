@@ -31,6 +31,7 @@
   import { cardColorNames, catalogLabels, typeLabels } from "../names.ts";
   import {
     isBareLetterboxd,
+    FETCHING_PREVIEW,
     LETTERBOXD_ADVICE,
   } from "../previews/face.svelte.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
@@ -482,7 +483,11 @@
         </fieldset>
       {/if}
       {#if isBareLetterboxd(item)}
-        <p>{LETTERBOXD_ADVICE}</p>
+        {#if store.isCatalogWaiting(item)}
+          <p class="dim">{FETCHING_PREVIEW}</p>
+        {:else}
+          <p>{LETTERBOXD_ADVICE}</p>
+        {/if}
       {/if}
       <fieldset class="choice">
         <legend>Manual price</legend>

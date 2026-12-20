@@ -74,6 +74,9 @@ export function noPreviewReason(
     : undefined;
 }
 
+/** What a bare Letterboxd Item says while its catalog lookup still has an answer to wait for (§7.3). */
+export const FETCHING_PREVIEW = "Fetching preview…";
+
 /** What a bare Letterboxd Item tells the user (§7.3): its page can't be read (ADR 0004) and its film has no TMDB match, so how to get the film in. */
 export const LETTERBOXD_ADVICE =
   "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview.";

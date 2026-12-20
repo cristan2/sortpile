@@ -13,6 +13,7 @@
   import { tick } from "svelte";
   import { cardCount } from "../state/piles.ts";
   import PriceView from "./PriceView.svelte";
+  import FetchingPreview from "./FetchingPreview.svelte";
   import LetterboxdChip from "./LetterboxdChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
@@ -37,6 +38,10 @@
   const title = $derived(itemTitle(item));
   const preview = $derived(itemPreview(item));
   const bareLetterboxd = $derived(isBareLetterboxd(item));
+  /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+  const fetchingLetterboxd = $derived(
+    bareLetterboxd && store.isCatalogWaiting(item),
+  );
   const unknownPageType = $derived(hasUnknownPageType(item));
   /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
   const image = new PreviewImage(() => preview.imageUrl);
@@ -159,7 +164,8 @@
       ⚠
     </span>
   {/if}
-  {#if bareLetterboxd}<LetterboxdChip />{/if}
+  {#if fetchingLetterboxd}<FetchingPreview
+    />{:else if bareLetterboxd}<LetterboxdChip />{/if}
   {#if unknownPageType}<TypeChip {item} />{/if}
   {#if price !== undefined}
     <PriceView {price} row />
