@@ -11,11 +11,37 @@ const LETTERBOXD = "https://letterboxd.com/film/heat-1995/";
 const STEAM = "https://store.steampowered.com/app/620/";
 const OTHER = "https://store.example/plain";
 
+/** A hand-added film link the mocked Catalog knows, by its query, and the TMDB page its preview comes from. */
+const KNOWN = {
+  imdb: "https://www.imdb.com/title/tt0113277/",
+  letterboxd: "https://letterboxd.com/film/heat/",
+  short: "https://boxd.it/2bg8",
+};
+const TMDB_HEAT = "https://www.themoviedb.org/movie/949";
+
 async function mockServer(page: Page): Promise<void> {
+  await page.route("**/api/catalog/match", async (route) => {
+    const { queries } = route.request().postDataJSON() as {
+      queries: Record<string, unknown>[];
+    };
+    const matches = queries.map((query) =>
+      query["imdbId"] === "tt0113277" ||
+      query["letterboxdSlug"] === "heat" ||
+      query["boxdCode"] === "2bg8"
+        ? { catalog: "tmdb", id: "949", url: TMDB_HEAT }
+        : null,
+    );
+    await route.fulfill({ json: { matches } });
+  });
   await page.route("**/api/previews", async (route) => {
     const { urls } = route.request().postDataJSON() as { urls: string[] };
     const previews = Object.fromEntries(
-      urls.map((url) => [url, { error: "Unknown" }]),
+      urls.map((url) => [
+        url,
+        url === TMDB_HEAT
+          ? { title: "Heat", site: "TMDB", rating: 79, fetchedAt: Date.now() }
+          : { error: "Unknown" },
+      ]),
     );
     await route.fulfill({ json: { previews } });
   });
@@ -55,7 +81,7 @@ test("a hand-added Letterboxd link is a film whose editor offers a Manual price,
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute(
     "title",
-    "Letterboxd pages can't be read directly. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.",
+    "Letterboxd pages can't be read directly, and this film has no TMDB match yet. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.",
   );
   await card(page, "letterboxd.com").locator(".details").dblclick();
   const dialog = page.getByRole("dialog");
@@ -67,6 +93,23 @@ test("a hand-added Letterboxd link is a film whose editor offers a Manual price,
     dialog.getByText(/Letterboxd pages can't be read/),
   ).toBeVisible();
 });
+
+for (const [site, url] of Object.entries(KNOWN))
+  test(`a hand-added film link (${site}) shows TMDB's title and rating, and opens its own page`, async ({
+    page,
+  }) => {
+    await addCard(page, url);
+    const heat = card(page, "Heat");
+    await expect(heat.locator(".facts")).toContainText("★ 79");
+    await expect(heat.getByRole("link")).toHaveAttribute("href", url);
+    await expect(heat.getByRole("img", { name: /can't be read/ })).toHaveCount(
+      0,
+    );
+    await heat.locator(".details").dblclick();
+    await expect(
+      page.getByRole("dialog").getByRole("radio", { name: "TMDB" }),
+    ).toBeChecked();
+  });
 
 test("a hand-added Steam link is a game", async ({ page }) => {
   await addCard(page, STEAM);

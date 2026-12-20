@@ -150,3 +150,47 @@ describe("the migration to version 6", () => {
     });
   });
 });
+
+describe("the migration to version 7", () => {
+  const item = (id: string, fields: object) => ({
+    id,
+    metadataMode: "target",
+    type: "film",
+    origins: [],
+    targetUrl: "https://www.imdb.com/title/tt0113277/",
+    ...fields,
+  });
+
+  it("gives bare hand-added film links their catalog entry's preview", () => {
+    const data = {
+      ...emptyState(),
+      items: {
+        a: item("a", {}),
+        b: item("b", {
+          type: undefined,
+          targetUrl: "https://letterboxd.com/film/heat-1995/",
+        }),
+      },
+    } as unknown as StoredData;
+    const { items } = migrate(data, 6, currentSchema);
+    expect(items).toMatchObject({
+      a: { type: "film", metadataMode: "catalog" },
+      b: { type: "film", metadataMode: "catalog" },
+    });
+  });
+
+  it.each([
+    ["a fetched preview", { preview: { title: "Heat" } }],
+    ["a manual preview", { manualPreview: { title: "Heat" } }],
+    ["a Source", { origins: [{ sourceId: "s", receivedIndex: 0 }] }],
+    ["another Type", { type: "product" }],
+    ["a custom Metadata URL", { metadataMode: "custom" }],
+    ["another site's URL", { targetUrl: "https://example.com/heat" }],
+  ])("leaves an Item with %s alone", (_, fields) => {
+    const data = {
+      ...emptyState(),
+      items: { a: item("a", fields) },
+    } as unknown as StoredData;
+    expect(migrate(data, 6, currentSchema).items).toEqual(data.items);
+  });
+});

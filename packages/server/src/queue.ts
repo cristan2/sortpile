@@ -42,6 +42,10 @@ export const PROVIDER_LIMITS = {
   gog: { concurrency: 1, minIntervalMs: 0 },
   igdb: { concurrency: 4, minIntervalMs: 250 },
   tmdb: { concurrency: 20, minIntervalMs: 50 },
+  // One query of up to 100 slugs at a time: Wikidata's query service is shared and asks for restraint.
+  wikidata: { concurrency: 1, minIntervalMs: 1000 },
+  // `boxd.it` short links, one request each: those over `maxWaiting` are refused and asked again.
+  letterboxd: { concurrency: 2, minIntervalMs: 250, maxWaiting: 20 },
   generic: {
     concurrency: 4,
     minIntervalMs: 0,

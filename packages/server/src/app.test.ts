@@ -10,6 +10,7 @@ import {
 import { MetadataCache } from "./cache.ts";
 import type { CachedMatch } from "./catalog.ts";
 import type { Provider } from "./providers/provider.ts";
+import { offlineFilmLinks } from "../test/offline-film-links.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
@@ -65,6 +66,7 @@ function app(options: AppOptions = {}) {
     }),
     matchCache,
     igdb: createIgdbClient({ env: {} }),
+    ...offlineFilmLinks,
     tmdb: createTmdbClient({
       env: {},
       fetch: () => Promise.reject(new Error("offline")),

@@ -1,6 +1,6 @@
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
-import { typeOfUrl } from "../model/catalog.ts";
+import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
@@ -205,6 +205,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
             : typeOfUrl(content.targetUrl);
         tx.put("items", {
           ...newItem(itemIds[index] as Id, now, content),
+          metadataMode: handAddedMetadataMode(content.targetUrl),
           ...(type === undefined ? {} : { type }),
         });
       });
@@ -566,14 +567,14 @@ function withContent(item: Item, content: ItemContent): Item {
   );
   if (content.text !== undefined)
     return { ...kept, metadataMode: "target", text: content.text };
-  // A URL Item keeps the custom Metadata URL the user typed; a catalog mode falls back to the Target URL.
+  // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).
   const custom = item.customMetadataUrl;
   return {
     ...kept,
     metadataMode:
       item.metadataMode === "custom" && custom !== undefined
         ? "custom"
-        : "target",
+        : handAddedMetadataMode(content.targetUrl),
     ...(custom === undefined ? {} : { customMetadataUrl: custom }),
     targetUrl: content.targetUrl,
   };

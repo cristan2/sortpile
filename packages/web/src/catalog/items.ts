@@ -1,6 +1,8 @@
 import {
   comparableTitle,
+  isBoxdCodeQuery,
   isGogProductQuery,
+  isLetterboxdSlugQuery,
   isImdbQuery,
   isSteamAppQuery,
   metadataUrl,
@@ -26,6 +28,8 @@ import {
 export function catalogQueryKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `steam:${query.steamAppId}`;
   if (isGogProductQuery(query)) return `gog:${query.gogProductId}`;
+  if (isLetterboxdSlugQuery(query)) return `letterboxd:${query.letterboxdSlug}`;
+  if (isBoxdCodeQuery(query)) return `boxd:${query.boxdCode}`;
   return isImdbQuery(query)
     ? `imdb:${query.imdbId.toLowerCase()}`
     : `title:${query.year}:${comparableTitle(query.title)}`;

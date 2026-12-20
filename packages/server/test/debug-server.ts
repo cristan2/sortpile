@@ -11,6 +11,7 @@ import type { CachedMatch } from "../src/catalog.ts";
 import { DEBUG_TOKEN_NAME } from "../src/inspect/inspect.ts";
 import { createGenericProvider } from "../src/providers/generic/provider.ts";
 import { createIgdbClient } from "../src/providers/igdb/client.ts";
+import { offlineFilmLinks } from "./offline-film-links.ts";
 import { createTmdbClient } from "../src/providers/tmdb/client.ts";
 import { ProviderQueues } from "../src/queue.ts";
 import { createGogSources } from "../src/sources/gog.ts";
@@ -76,6 +77,7 @@ const app = createApp(
     gog: createGogSources({ fetch: replaySource }),
     // Never asked: the fixture page is a generic product, with no Catalog.
     matchCache: new MetadataCache<CachedMatch>({ path: ":memory:" }),
+    ...offlineFilmLinks,
     tmdb: createTmdbClient(),
     igdb: createIgdbClient(),
   },

@@ -1,0 +1,26 @@
+{
+  "head" : {
+    "vars" : [ "slug", "tmdb" ]
+  },
+  "results" : {
+    "bindings" : [ {
+      "slug" : {
+        "type" : "literal",
+        "value" : "inception"
+      },
+      "tmdb" : {
+        "type" : "literal",
+        "value" : "27205"
+      }
+    }, {
+      "slug" : {
+        "type" : "literal",
+        "value" : "heat-1995"
+      },
+      "tmdb" : {
+        "type" : "literal",
+        "value" : "949"
+      }
+    } ]
+  }
+}

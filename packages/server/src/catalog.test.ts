@@ -31,6 +31,9 @@ import { PROVIDER_BUSY } from "./previews.ts";
 import { PROVIDER_LIMITS, ProviderQueues } from "./queue.ts";
 import { createIgdbClient, NO_CREDENTIALS } from "./providers/igdb/client.ts";
 import { fakeIgdb, IGDB_TEST_ENV, type FakeIgdb } from "../test/fake-igdb.ts";
+import { createShortLinks } from "./providers/letterboxd/short-links.ts";
+import { createWikidataClient } from "./providers/wikidata/client.ts";
+import { offlineFilmLinks } from "../test/offline-film-links.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createGogSources } from "./sources/gog.ts";
 import { createSteamSources } from "./sources/steam.ts";
@@ -133,6 +136,7 @@ function services(
   return {
     matchCache,
     queues,
+    ...offlineFilmLinks,
     tmdb: createTmdbClient({ env, fetch: tmdb.fetch }),
     igdb: createIgdbClient({ env, fetch: igdb.fetch }),
   };
@@ -660,5 +664,176 @@ describe(`POST ${CATALOG_MATCH_PATH} with Steam appids`, () => {
     );
     expect(answer).toEqual({ error: PROVIDER_BUSY, retryLater: true });
     expect(igdb.queries).toEqual([]);
+  });
+});
+
+describe(`POST ${CATALOG_MATCH_PATH} with Letterboxd links`, () => {
+  const RECORDED = readFileSync(
+    new URL("../test/fixtures/wikidata/films-by-slug.json", import.meta.url),
+    "utf8",
+  );
+
+  /** A fake Wikidata, recorded unless `reply` is given, and a fake boxd.it redirecting by code. */
+  function linkServices(
+    redirects: Readonly<Record<string, string>> = {},
+    reply: () => Response = () => new Response(RECORDED),
+    queues = new ProviderQueues(),
+  ) {
+    const sparql: string[] = [];
+    const codes: string[] = [];
+    const modes: (string | undefined)[] = [];
+    const s: CatalogServices = {
+      ...services(fakeTmdb(), {}, queues),
+      wikidata: createWikidataClient({
+        fetch: (_, init) => {
+          sparql.push((init?.body as URLSearchParams).get("query") ?? "");
+          return Promise.resolve(reply());
+        },
+      }),
+      shortLinks: createShortLinks({
+        fetch: (input, init) => {
+          const code = String(input).replace("https://boxd.it/", "");
+          codes.push(code);
+          modes.push(init?.redirect);
+          const location = redirects[code];
+          return Promise.resolve(
+            location === undefined
+              ? new Response(null, { status: 404 })
+              : new Response(null, { status: 302, headers: { location } }),
+          );
+        },
+      }),
+    };
+    return { s, sparql, codes, modes };
+  }
+
+  function rows(...pairs: [slug: string, tmdb: string][]): Response {
+    return answer({
+      results: {
+        bindings: pairs.map(([slug, tmdb]) => ({
+          slug: { value: slug },
+          tmdb: { value: tmdb },
+        })),
+      },
+    });
+  }
+
+  it("matches slugs in one Wikidata query, with no TMDB token, and caches them, a miss included", async () => {
+    const { s, sparql } = linkServices();
+    const queries = [
+      { letterboxdSlug: "heat-1995" },
+      { letterboxdSlug: "sortpile-no-such-film" },
+      { letterboxdSlug: "inception" },
+    ];
+    const expected = [tmdbEntry(949), null, tmdbEntry(27205)];
+    expect(await match(s, queries)).toEqual(expected);
+    expect(await match(s, queries)).toEqual(expected);
+    expect(sparql).toHaveLength(1);
+    expect(sparql[0]).toContain(
+      '"heat-1995" "sortpile-no-such-film" "inception"',
+    );
+  });
+
+  it("reads a short link's slug from its redirect, which it doesn't follow", async () => {
+    const { s, sparql, codes, modes } = linkServices({
+      "2bg8": "https://letterboxd.com/film/heat-1995/",
+      aBc: "https://letterboxd.com/ana/film/heat-1995/2/",
+    });
+    expect(
+      await match(s, [
+        { boxdCode: "2bg8" },
+        { boxdCode: "aBc" },
+        { boxdCode: "gone" },
+      ]),
+    ).toEqual([tmdbEntry(949), tmdbEntry(949), null]);
+    expect(codes).toEqual(["2bg8", "aBc", "gone"]);
+    expect(new Set(modes)).toEqual(new Set(["manual"]));
+    expect(sparql).toHaveLength(1);
+  });
+
+  it.each([
+    "https://letterboxd.com/ana/list/best/",
+    "https://example.com/film/heat-1995/",
+    "https://letterboxd.com/film/a%22b/",
+    "not a url",
+  ])("gives no match for a short link to %s", async (location) => {
+    const { s, sparql } = linkServices({ x: location });
+    expect(await match(s, [{ boxdCode: "x" }])).toEqual([null]);
+    expect(sparql).toEqual([]);
+  });
+
+  it("gives no match for a slug with two TMDB ids, or with a value that isn't one", async () => {
+    const { s } = linkServices({}, () =>
+      rows(
+        ["two", "1"],
+        ["two", "2"],
+        ["same", "3"],
+        ["same", "3"],
+        ["odd", "x"],
+      ),
+    );
+    expect(
+      await match(s, [
+        { letterboxdSlug: "two" },
+        { letterboxdSlug: "same" },
+        { letterboxdSlug: "odd" },
+      ]),
+    ).toEqual([null, tmdbEntry(3), null]);
+  });
+
+  it.each([
+    ["an HTTP error", () => new Response("busy", { status: 429 })],
+    ["a body that isn't JSON", () => new Response("<html>")],
+    ["JSON without rows", () => answer({})],
+  ])("answers retryLater after %s, and asks again", async (_, broken) => {
+    let reply = broken;
+    const { s } = linkServices({}, () => reply());
+    const queries = [{ letterboxdSlug: "heat-1995" }];
+    expect(await match(s, queries)).toEqual([
+      { error: expect.any(String) as string, retryLater: true },
+    ]);
+    reply = () => new Response(RECORDED);
+    expect(await match(s, queries)).toEqual([tmdbEntry(949)]);
+  });
+
+  it("answers retryLater for a short link when boxd.it is offline or refuses", async () => {
+    const { s } = linkServices();
+    for (const fetch of [
+      () => Promise.reject(new Error("offline")),
+      () => Promise.resolve(new Response("", { status: 403 })),
+    ])
+      expect(
+        await match({ ...s, shortLinks: createShortLinks({ fetch }) }, [
+          { boxdCode: "2bg8" },
+        ]),
+      ).toEqual([{ error: expect.any(String) as string, retryLater: true }]);
+  });
+
+  it("answers retryLater for the short links its queue has no room for", async () => {
+    const { s } = linkServices(
+      {},
+      undefined,
+      new ProviderQueues({
+        ...PROVIDER_LIMITS,
+        letterboxd: { concurrency: 1, minIntervalMs: 0, maxWaiting: 1 },
+      }),
+    );
+    expect(
+      await match(s, [{ boxdCode: "a" }, { boxdCode: "b" }, { boxdCode: "c" }]),
+    ).toEqual([null, null, { error: PROVIDER_BUSY, retryLater: true }]);
+  });
+
+  it.each([
+    { letterboxdSlug: 'a" }' },
+    { letterboxdSlug: "Heat" },
+    { letterboxdSlug: "" },
+    { letterboxdSlug: 5 },
+    { boxdCode: "a/b" },
+    { boxdCode: "" },
+    { letterboxdSlug: "heat-1995", boxdCode: "2bg8" },
+    { letterboxdSlug: "heat-1995", imdbId: "tt0113277" },
+  ])("refuses %j", async (query) => {
+    const { s } = linkServices();
+    expect((await post(s, { queries: [query] })).status).toBe(400);
   });
 });

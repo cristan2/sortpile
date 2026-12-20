@@ -240,9 +240,12 @@
     const contentChanged = next !== before;
     const nextType = type === "" ? null : type;
     const typeChanged = isUrlItem && nextType !== (item.type ?? null);
-    // A new Target URL resets the mode (it drops the catalog entry), so the chosen one is sent again.
+    // A new Target URL resets the mode (it drops the catalog entry), so a chosen one is sent again. An
+    // untouched "Its own page" isn't: the new link may be a film's, which takes its catalog's (§5.5.3).
     const modeChanged =
-      isUrlItem && (contentChanged || metadataMode !== item.metadataMode);
+      isUrlItem &&
+      (metadataMode !== item.metadataMode ||
+        (contentChanged && metadataMode !== "target"));
     const customChanged =
       isUrlItem &&
       metadataMode === "custom" &&

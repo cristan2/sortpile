@@ -342,6 +342,28 @@ describe("Lists", () => {
 });
 
 describe("addItemsFromLines", () => {
+  it("gives IMDb and Letterboxd film links the catalog mode, also when an edit makes one", () => {
+    const f = fixture();
+    const [film, short, other] = f.step({
+      kind: "addItemsFromLines",
+      text: "https://www.imdb.com/title/tt0113277/\nhttps://boxd.it/2bg8\nhttps://example.com/a",
+    });
+    const mode = (id: string | undefined) =>
+      f.get().items[id as string]?.metadataMode;
+    expect([film, short, other].map(mode).sort()).toEqual([
+      "catalog",
+      "catalog",
+      "target",
+    ]);
+    const plain = [film, short, other].find((id) => mode(id) === "target");
+    f.step({
+      kind: "editItem",
+      itemId: plain as string,
+      targetUrl: "https://letterboxd.com/film/heat-1995/",
+    });
+    expect(mode(plain)).toBe("catalog");
+  });
+
   it("assigns one operation's ids ascending in line order, as plain strings", () => {
     const ids = ["b", "c", "B", "a"];
     const { state } = apply(
@@ -942,6 +964,7 @@ describe("Items", () => {
         ...f.get().items,
         [item]: {
           ...f.get().items[item]!,
+          metadataMode: "target",
           preview: {
             title: "Arrival (2016)",
             site: "Letterboxd",

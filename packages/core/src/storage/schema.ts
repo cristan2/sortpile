@@ -1,5 +1,6 @@
+import { handAddedMetadataMode } from "../model/catalog.ts";
 import type { Collection } from "../model/state.ts";
-import type { Id } from "../model/types.ts";
+import type { Id, Item } from "../model/types.ts";
 
 /** Stored data of any schema version. Only the current version's has the shape of `State`. */
 export type StoredData = {
@@ -110,15 +111,40 @@ const dropMergeDuplicates: Migration = {
   }),
 };
 
+/**
+ * Version 7 (F16, §5.5.3): a film added by hand from an IMDb or Letterboxd link, and still bare, takes its
+ * preview from its catalog entry, as one added today does. One from before I13 has no Type, so it gets
+ * `film`. An Item with a preview, a manual one included, or from a Source, stays as it is.
+ */
+const showCatalogOfBareFilmLinks: Migration = {
+  from: 6,
+  to: 7,
+  migrate: (data) => ({
+    ...data,
+    items: mapRecords(data.items, (record) => {
+      const item = record as Partial<Item>;
+      return item.metadataMode === "target" &&
+        item.preview === undefined &&
+        item.manualPreview === undefined &&
+        (item.origins ?? []).length === 0 &&
+        (item.type ?? "film") === "film" &&
+        handAddedMetadataMode(item.targetUrl) === "catalog"
+        ? { ...item, type: "film", metadataMode: "catalog" }
+        : record;
+    }),
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 6,
+  version: 7,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
     addPrices,
     addTypeMappings,
     dropMergeDuplicates,
+    showCatalogOfBareFilmLinks,
   ],
 };
 
