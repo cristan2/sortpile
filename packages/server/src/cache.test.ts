@@ -1,4 +1,7 @@
 import { PRICE_MAX_AGE_MS, type FetchedPreview } from "@sortpile/core";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   FAILURE_FRESH_MS,
@@ -194,5 +197,94 @@ describe("MetadataCache", () => {
       ok: true,
       preview: { title: "2" },
     });
+  });
+});
+
+describe("MetadataCache: the cap on its rows", () => {
+  const entry = { ok: true, preview: { title: "t" } } as const;
+  const has = (cache: MetadataCache, i: number) =>
+    cache.peek(`key ${i}`) !== undefined;
+
+  it("deletes the rows fetched longest ago, and keeps the newest", () => {
+    let time = 0;
+    const cache = new MetadataCache({
+      path: ":memory:",
+      now: () => time,
+      maxRows: 10,
+      writesPerTrim: 5,
+      trimBatchRows: 8,
+    });
+    for (let i = 0; i < 10; i++) {
+      time = i;
+      cache.put(`key ${i}`, entry);
+    }
+    // Written again, so it is no longer among the oldest.
+    time = 10;
+    cache.put("key 0", entry);
+    for (let i = 11; i < 104; i++) {
+      time = i;
+      cache.put(`key ${i}`, entry);
+      const rows = Array.from({ length: i + 1 }, (_, n) => has(cache, n));
+      // At most the writes since the last look over the cap.
+      expect(rows.filter(Boolean).length).toBeLessThan(10 + 5);
+      expect(rows.slice(-10).every((kept, n) => kept || i - 9 + n === 10)).toBe(
+        true,
+      );
+    }
+    expect(has(cache, 0)).toBe(false);
+    cache.close();
+  });
+
+  it("deletes the oldest rows too when large ones pass the cap in bytes", () => {
+    let time = 0;
+    const cache = new MetadataCache({
+      path: ":memory:",
+      now: () => time,
+      maxBytes: 400_000,
+      writesPerTrim: 5,
+      trimBatchRows: 10,
+    });
+    const large = { ok: true, preview: { title: "t".repeat(10_000) } } as const;
+    for (; time < 300; time++) cache.put(`key ${time}`, large);
+    const kept = Array.from({ length: 300 }, (_, i) => i).filter((i) =>
+      has(cache, i),
+    );
+    // A row takes 10 to 12 kB, and at most the writes between two looks pass the cap.
+    expect(kept.length).toBeLessThanOrEqual(40 + 5);
+    expect(kept.length).toBeGreaterThan(15);
+    expect(kept[0]).toBe(300 - kept.length);
+    cache.close();
+  });
+
+  it("brings an oversized file back to the cap, a batch with each write", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "sortpile-cache-")), "c.db");
+    let time = 0;
+    const now = () => time;
+    const before = new MetadataCache({ path, now });
+    for (; time < 30; time++) before.put(`key ${time}`, entry);
+    before.close();
+
+    // Two caches on the file, as the server opens it: together they delete no more than the excess.
+    const options = { path, now, maxRows: 10, trimBatchRows: 4 };
+    const caches = [new MetadataCache(options), new MetadataCache(options)];
+    for (; time < 50; time++)
+      caches[time % 2]!.put(`key ${time}`, { ...entry });
+    const kept = Array.from({ length: 50 }, (_, i) => i).filter((i) =>
+      has(caches[0]!, i),
+    );
+    expect(kept.length).toBeGreaterThanOrEqual(10);
+    expect(kept).toEqual(
+      Array.from({ length: kept.length }, (_, i) => 50 - kept.length + i),
+    );
+    // What is left over the cap is the writes since the last trim of each cache.
+    const last = new MetadataCache(options);
+    last.put("key 49", entry);
+    last.put("key 49", entry);
+    last.put("key 49", entry);
+    expect(
+      Array.from({ length: 50 }, (_, i) => has(last, i)).filter(Boolean),
+    ).toHaveLength(10);
+    for (const cache of [...caches, last]) cache.close();
+    rmSync(dirname(path), { recursive: true });
   });
 });

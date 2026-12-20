@@ -4,8 +4,12 @@ import {
   type CatalogMatchResponse,
   type CatalogQuery,
 } from "@sortpile/core";
+import { throwIfTooMany } from "../rateLimit.ts";
 
-/** Asks the server for catalog entries (§12.2). Rejects when the request fails as a whole. */
+/**
+ * Asks the server for catalog entries (§12.2). Rejects when the request fails as a whole, with a
+ * `TooManyRequestsError` for a 429.
+ */
 export async function fetchCatalogMatches(
   queries: readonly CatalogQuery[],
 ): Promise<CatalogMatchResponse> {
@@ -15,6 +19,7 @@ export async function fetchCatalogMatches(
     headers: { "content-type": "application/json" },
     body: JSON.stringify(request),
   });
+  throwIfTooMany(response);
   if (!response.ok)
     throw new Error(
       `The server answered ${response.status} to catalog matches.`,

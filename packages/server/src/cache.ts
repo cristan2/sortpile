@@ -32,6 +32,21 @@ export function previewFreshMs(preview: FetchedPreview): number {
 }
 /** How long a failure is remembered, so a broken URL isn't fetched on every request: 1 day. */
 export const FAILURE_FRESH_MS = 24 * 60 * 60 * 1000;
+/** Most rows kept *(default, §12.3)*: past it, the rows fetched longest ago are deleted. */
+export const MAX_CACHE_ROWS = 200_000;
+/**
+ * Most bytes the rows may take *(default, §12.3)*: past it, the oldest are deleted too. A long
+ * URL or a page can make a row many times the usual size, so the cap on rows alone wouldn't keep the
+ * file within the volume.
+ */
+export const MAX_CACHE_BYTES = 600 * 1024 * 1024;
+/** Writes between two looks at the caps, which takes reading the whole index. */
+export const WRITES_PER_TRIM = 500;
+/**
+ * Most rows one write deletes, so that it stays fast even when they are large. The writes after it go on,
+ * a batch each, until the cache is back within its caps.
+ */
+export const TRIM_BATCH_ROWS = 100;
 /** The cache file, git-ignored. */
 export const DEFAULT_CACHE_PATH = "data/cache.db";
 
@@ -68,6 +83,10 @@ export interface CacheOptions<P = unknown> {
   readonly failureFreshMs?: number;
   /** How long one successful value stays fresh, when it isn't `freshMs` for every value. */
   readonly freshMsOf?: (value: P) => number;
+  readonly maxRows?: number;
+  readonly maxBytes?: number;
+  readonly writesPerTrim?: number;
+  readonly trimBatchRows?: number;
 }
 
 /** A cache row as it is, fresh or stale: what an inspection shows (§16.2.1). */
@@ -85,6 +104,10 @@ export interface PeekedEntry<P> {
  * Error messages are stored and returned with their query strings removed. That is the only
  * redaction, so a provider must never put a secret anywhere else in a message it throws.
  *
+ * The table holds at most `maxRows` rows and `maxBytes` bytes, give or take the writes since a look at
+ * both. Several caches may be open on one file: each looks after its own writes, and counts the rows of
+ * all.
+ *
  * While an inspection runs (§16.2.1) the cache is bypassed: `get` finds nothing, `put` writes nothing,
  * and `getOrFetch` neither shares another request's `load` nor lets another share its own.
  */
@@ -92,11 +115,18 @@ export class MetadataCache<P = unknown> {
   readonly #db: DatabaseSync;
   readonly #select: StatementSync;
   readonly #upsert: StatementSync;
+  readonly #trim: StatementSync;
   readonly #now: () => number;
   readonly #freshMs: number;
   readonly #failureFreshMs: number;
   /** Typed for any value, so that a cache's type stays covariant in `P`, as the tests' casts rely on. */
   readonly #freshMsOf: ((value: unknown) => number) | undefined;
+  readonly #maxRows: number;
+  readonly #maxBytes: number;
+  readonly #writesPerTrim: number;
+  readonly #trimBatchRows: number;
+  /** Writes left until the next trim. The first write trims, as the server may stop before many more. */
+  #writesToTrim = 1;
   readonly #inFlight = new Map<string, Promise<CacheEntry<P>>>();
 
   constructor(options: CacheOptions<P> = {}) {
@@ -109,7 +139,8 @@ export class MetadataCache<P = unknown> {
          preview TEXT NOT NULL,
          fetched_at INTEGER NOT NULL,
          status TEXT NOT NULL CHECK (status IN ('ok', 'error'))
-       )`,
+       );
+       CREATE INDEX IF NOT EXISTS metadata_fetched_at ON metadata (fetched_at)`,
     );
     this.#select = this.#db.prepare(
       "SELECT preview, fetched_at, status FROM metadata WHERE key = ?",
@@ -117,6 +148,23 @@ export class MetadataCache<P = unknown> {
     this.#upsert = this.#db.prepare(
       "INSERT OR REPLACE INTO metadata (key, preview, fetched_at, status) VALUES (?, ?, ?, ?)",
     );
+    // The excess is counted in the statement itself, so no other cache on the file deletes it twice.
+    // Over the cap in bytes it deletes a whole batch. Free pages don't count: new rows will use them.
+    this.#trim = this.#db.prepare(
+      `DELETE FROM metadata WHERE rowid IN (
+         SELECT rowid FROM metadata ORDER BY fetched_at, rowid
+         LIMIT CASE
+           WHEN (SELECT (page_count - freelist_count) * page_size
+                 FROM pragma_page_count, pragma_freelist_count, pragma_page_size) > :maxBytes
+           THEN :batch
+           ELSE max(0, min(:batch, (SELECT count(*) FROM metadata) - :maxRows))
+         END
+       )`,
+    );
+    this.#maxRows = options.maxRows ?? MAX_CACHE_ROWS;
+    this.#maxBytes = options.maxBytes ?? MAX_CACHE_BYTES;
+    this.#writesPerTrim = options.writesPerTrim ?? WRITES_PER_TRIM;
+    this.#trimBatchRows = options.trimBatchRows ?? TRIM_BATCH_ROWS;
     this.#now = options.now ?? Date.now;
     this.#freshMs = options.freshMs ?? FRESH_MS;
     this.#failureFreshMs = options.failureFreshMs ?? FAILURE_FRESH_MS;
@@ -161,6 +209,18 @@ export class MetadataCache<P = unknown> {
       this.#now(),
       ok ? "ok" : "error",
     );
+    if (--this.#writesToTrim <= 0) this.#trimOldest();
+  }
+
+  /** Deletes a batch of the rows over either cap, oldest first. After a full batch, the next write goes on. */
+  #trimOldest(): void {
+    const { changes } = this.#trim.run({
+      batch: this.#trimBatchRows,
+      maxRows: this.#maxRows,
+      maxBytes: this.#maxBytes,
+    });
+    this.#writesToTrim =
+      Number(changes) < this.#trimBatchRows ? this.#writesPerTrim : 1;
   }
 
   /**

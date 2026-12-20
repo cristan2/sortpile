@@ -8,6 +8,7 @@ import {
   type State,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
+import { TooManyRequestsError } from "../rateLimit.ts";
 import { PreviewLoader } from "./loader.ts";
 
 const NOW = 1_000_000;
@@ -330,5 +331,35 @@ describe("PreviewLoader", () => {
     const done = loader.load();
     expect(items.map((item) => loader.isWaiting(item))).toEqual([true, true]);
     await done;
+  });
+
+  it("waits out a request limit, then carries on with nothing failed", async () => {
+    vi.useFakeTimers();
+    try {
+      const { loader, fetch, requests, stored } = setup(
+        stateWith(urls(6)),
+        undefined,
+        { batchSize: 2, maxParallel: 2 },
+      );
+      const limited = () => Promise.reject(new TooManyRequestsError(3000));
+      fetch.mockImplementationOnce(limited).mockImplementationOnce(limited);
+      let done = false;
+      const loading = loader.load().then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(2999);
+      // Nothing is sent meanwhile, another pass's requests included.
+      void loader.load();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(done).toBe(false);
+      expect(stored.size).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetch).toHaveBeenCalledTimes(4);
+      await vi.runAllTimersAsync();
+      await loading;
+      expect(requests.flat().sort()).toEqual(urls(6));
+      expect([...stored.keys()].sort()).toEqual(urls(6));
+      expect(loader.failureCount).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

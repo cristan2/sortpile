@@ -11,6 +11,7 @@ import {
   type PreviewsResponse,
   type State,
 } from "@sortpile/core";
+import { Pause, TooManyRequestsError } from "../rateLimit.ts";
 import { needsPreview } from "./items.ts";
 
 /** What the "no preview" mark says when the server left a URL out of its answer. */
@@ -57,7 +58,9 @@ export interface PreviewLoaderDeps {
  * - a URL marked `retryLater` (the server fetches only so many new URLs per request) is asked again
  *   straight away, but only while each request brings something; a request that brought nothing leaves
  *   its URLs to the next pass;
- * - a request that failed as a whole leaves its URLs to the next pass too.
+ * - a request the server refused because this person made too many (§12.8) is sent again once the wait
+ *   it asked for is over, and nothing is sent before;
+ * - a request that failed as a whole for any other reason leaves its URLs to the next pass too.
  *
  * A pass runs when the app opens, after an operation adds Items, and after a Source refresh.
  */
@@ -76,6 +79,7 @@ export class PreviewLoader {
   /** URLs the server answered with an error, with its words, not asked again this session. */
   readonly #failed = new Map<string, string>();
   #running = 0;
+  readonly #pause = new Pause(() => this.#pump());
   #idle: (() => void)[] = [];
 
   constructor(deps: PreviewLoaderDeps, options: PreviewLoaderOptions = {}) {
@@ -140,6 +144,7 @@ export class PreviewLoader {
   }
 
   #pump(): void {
+    if (this.#pause.active) return;
     while (this.#running < this.#maxParallel && this.#queue.length > 0) {
       const batch = this.#queue.splice(0, this.#batchSize);
       this.#running++;
@@ -161,6 +166,12 @@ export class PreviewLoader {
     try {
       ({ previews } = await this.#deps.fetch(batch, this.#deps.country()));
     } catch (error) {
+      if (error instanceof TooManyRequestsError) {
+        // Still pending, and nothing failed.
+        this.#queue.unshift(...batch);
+        this.#pause.start(error.waitMs);
+        return;
+      }
       console.warn("sortpile could not fetch previews.", error);
       for (const url of batch) this.#pending.delete(url);
       return;

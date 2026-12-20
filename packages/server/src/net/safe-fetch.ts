@@ -37,6 +37,9 @@ const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
  */
 export const MAX_REFUSAL_BYTES = 64 * 1024;
 
+/** Most characters of a page's media type named in an error, which is cached. */
+const MAX_NAMED_TYPE_LENGTH = 100;
+
 export interface ResolvedAddress {
   readonly address: string;
   readonly family: 4 | 6;
@@ -257,7 +260,7 @@ async function fetchFollowing(
     if (!settings.accept(mediaType)) {
       response.destroy();
       throw new FetchError(
-        `The page is not HTML (${mediaType || "no type"})`,
+        `The page is not HTML (${mediaType.slice(0, MAX_NAMED_TYPE_LENGTH) || "no type"})`,
         "response",
       );
     }
@@ -406,6 +409,11 @@ function get(
     request.once("response", resolve);
     request.once("error", (error) =>
       reject(fetchError(error, signal, "connection")),
+    );
+    // Closed with neither a response nor an error, as after a `101 Switching Protocols`: without this the
+    // fetch would never end, deadline or not, and would keep its place in the queue.
+    request.once("close", () =>
+      reject(fetchError(undefined, signal, "connection")),
     );
     request.end();
   });
