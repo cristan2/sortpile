@@ -19,6 +19,11 @@ export function portFrom(env: Env): number {
   return port;
 }
 
+/** Whether the server runs deployed: `NODE_ENV` is `production`, as the Dockerfile sets it. */
+export function isProduction(env: Env): boolean {
+  return env["NODE_ENV"] === "production";
+}
+
 /** The environment variable holding a deployed server's one shared password (§12.7). */
 export const PASSWORD_NAME = "SORTPILE_PASSWORD";
 
@@ -30,7 +35,7 @@ export const PASSWORD_NAME = "SORTPILE_PASSWORD";
 export function passwordFrom(env: Env): string | undefined {
   const value = env[PASSWORD_NAME];
   if (value !== undefined && value.trim() !== "") return value;
-  if (env["NODE_ENV"] === "production") {
+  if (isProduction(env)) {
     throw new Error(`${PASSWORD_NAME} must be set in production`);
   }
   return undefined;

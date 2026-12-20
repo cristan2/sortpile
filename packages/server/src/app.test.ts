@@ -1,6 +1,6 @@
 import { createIgdbClient } from "./providers/igdb/client.ts";
 import type { Preview, PreviewsResponse } from "@sortpile/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createApp,
   MAX_PREVIEWS_BODY_BYTES,
@@ -9,6 +9,8 @@ import {
 } from "./app.ts";
 import { MetadataCache } from "./cache.ts";
 import type { CachedMatch } from "./catalog.ts";
+import { clientAddress, CLIENT_ADDRESS_HEADER } from "./client-address.ts";
+import { MAX_API_REQUESTS, RequestLimiter } from "./limiter.ts";
 import type { Provider } from "./providers/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
@@ -197,5 +199,106 @@ describe("POST /api/previews", () => {
     expect(await res.json()).toEqual({
       error: "The request body is too large",
     });
+  });
+});
+
+describe("the request limit", () => {
+  const WINDOW_MS = 60_000;
+
+  function limited(maxRequests = 2, options: AppOptions = {}) {
+    let time = 0;
+    const requestLimiter = new RequestLimiter({
+      person: clientAddress,
+      maxRequests,
+      windowMs: WINDOW_MS,
+      now: () => time,
+    });
+    const target = app({ ...options, requestLimiter });
+    return {
+      advance: (ms: number) => (time += ms),
+      get: (path: string, address: string, headers = {}) =>
+        target.request(path, {
+          headers: { [CLIENT_ADDRESS_HEADER]: address, ...headers },
+        }),
+    };
+  }
+
+  it("answers one request too many with a 429 and how long to wait, then answers again", async () => {
+    const { get, advance } = limited();
+    expect((await get("/api/nope", "203.0.113.1")).status).toBe(404);
+    advance(500);
+    expect((await get("/api/steam/library", "203.0.113.1")).status).toBe(400);
+    const refused = await get("/api/steam/library", "203.0.113.1");
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("60");
+    expect(await refused.json()).toEqual({
+      error: "Too many requests in a short time. Try again in 60 seconds.",
+    });
+    advance(WINDOW_MS - 1000);
+    const soon = await get("/api/nope", "203.0.113.1");
+    expect(soon.headers.get("retry-after")).toBe("1");
+    expect(await soon.json()).toMatchObject({
+      error: expect.stringContaining("1 second."),
+    });
+    advance(1000);
+    expect((await get("/api/nope", "203.0.113.1")).status).toBe(404);
+  });
+
+  it("counts each client apart", async () => {
+    const { get } = limited(1);
+    await get("/api/nope", "203.0.113.1");
+    expect((await get("/api/nope", "203.0.113.1")).status).toBe(429);
+    expect((await get("/api/nope", "203.0.113.2")).status).toBe(404);
+  });
+
+  it("never limits /api/health or the web app's files", async () => {
+    const { get } = limited(1);
+    await get("/api/nope", "203.0.113.1");
+    for (let i = 0; i < 5; i++) {
+      expect((await get("/api/health", "203.0.113.1")).status).toBe(200);
+      expect((await get("/favicon.svg", "203.0.113.1")).status).not.toBe(429);
+    }
+  });
+
+  it("counts only requests with the password", async () => {
+    const { get } = limited(1, { password: "made-up-password" });
+    for (let i = 0; i < 3; i++)
+      expect((await get("/api/nope", "203.0.113.1")).status).toBe(401);
+    const headers = basic(":made-up-password");
+    expect((await get("/api/nope", "203.0.113.1", headers)).status).toBe(404);
+    expect((await get("/api/nope", "203.0.113.1", headers)).status).toBe(429);
+  });
+
+  it("limits nothing without a limiter", async () => {
+    const open = app();
+    for (let i = 0; i <= MAX_API_REQUESTS; i++)
+      expect((await open.request("/api/nope")).status).toBe(404);
+  });
+});
+
+describe("an unexpected error", () => {
+  it("answers a 500, and logs where it was without quoting it", async () => {
+    const secret = "https://example.com/u/somebody";
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const requestLimiter = new RequestLimiter<unknown>({
+        person: () => {
+          throw Object.assign(new TypeError(`Invalid\n URL ${secret}`), {
+            input: secret,
+          });
+        },
+      });
+      const res = await app({ requestLimiter }).request("/api/nope");
+      expect(res.status).toBe(500);
+      expect(await res.json()).toEqual({
+        error: "The sortpile server failed. Try again later.",
+      });
+      const logged = log.mock.calls.flat().map(String).join("\n");
+      expect(logged).toContain("TypeError");
+      expect(logged).toContain("app.test.ts");
+      expect(logged).not.toContain("somebody");
+    } finally {
+      log.mockRestore();
+    }
   });
 });
