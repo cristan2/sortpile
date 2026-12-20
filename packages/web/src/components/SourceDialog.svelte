@@ -17,6 +17,10 @@
   import { PartialFetchError, type SourceAdapter } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
   import {
+    STEAM_ID_KEY,
+    STEAM_PROFILE_FIELD,
+  } from "../sources/steamProfile.ts";
+  import {
     LETTERBOXD_CONFIG,
     letterboxdRows,
     readExport,
@@ -94,6 +98,7 @@
 
   export function add(): void {
     editing = null;
+    config = {};
     choose(sourceAdapters[0]?.kind);
     autoRefresh = false;
     open();
@@ -135,7 +140,15 @@
 
   function choose(next: SourceKind | undefined): void {
     kind = next;
-    config = {};
+    // A Steam Source starts with the profile that signed in, which can be replaced (§7.10). Changing from
+    // one Steam kind to the other keeps the profile in the field, which may be a friend's.
+    const profile =
+      config[STEAM_ID_KEY] ??
+      (store.access.access === "steam" ? store.access.steamId : undefined);
+    config =
+      profile !== undefined && adapter?.fields.includes(STEAM_PROFILE_FIELD)
+        ? { [STEAM_ID_KEY]: profile }
+        : {};
     nameTyped = false;
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;

@@ -4,6 +4,7 @@ import type {
   Id,
   ItemType,
   Operation,
+  SessionResponse,
   State,
   Storage,
   Sort,
@@ -11,6 +12,7 @@ import type {
 } from "@sortpile/core";
 import { placingCard, storeCountryCode, textMatcher } from "@sortpile/core";
 import { createContext } from "svelte";
+import { fetchAccess, onSessionEnded } from "../access/access.ts";
 import { fetchCatalogMatches } from "../catalog/client.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
@@ -46,6 +48,10 @@ export class AppStore {
   error: string | null;
   /** The Sources being fetched now. */
   refreshing: ReadonlySet<Id>;
+  /** How the person got in (§7.10): `open` until the server says otherwise. Never stored. */
+  access: SessionResponse = $state.raw({ access: "open" });
+  /** Whether a request found the session ended: until the page is loaded again, nothing is fetched. */
+  sessionEnded = $state(false);
   /** The text search of the open Board (§7.5). Never stored, and cleared when another Board opens. */
   #search = $state("");
   /**
@@ -108,6 +114,11 @@ export class AppStore {
     this.refreshing = $state.raw(session.refreshing);
     this.loading = $state.raw(NOT_LOADING);
     this.previewErrors = $state.raw(previews.failures());
+    onSessionEnded(() => {
+      this.sessionEnded = true;
+      previews.stop();
+      catalog.stop();
+    });
   }
 
   /** Recounts the Items that wait: once per pass and per settled request, not once per Item. */
@@ -172,6 +183,11 @@ export class AppStore {
 
   redo(): void {
     this.#session.redo();
+  }
+
+  /** Asks the server how the person got in. Run once, after the app has rendered. */
+  async loadAccess(): Promise<void> {
+    this.access = await fetchAccess();
   }
 
   /** Fetches the previews that Items lack or that have grown old (§5.1). Run once, when the app opens. */

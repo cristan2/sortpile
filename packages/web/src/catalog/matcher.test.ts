@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
 import { catalogQueryKey } from "./items.ts";
+import { SessionEndedError } from "../access/access.ts";
 import { TooManyRequestsError } from "../rateLimit.ts";
 import { CatalogMatcher } from "./matcher.ts";
 
@@ -229,5 +230,30 @@ describe("CatalogMatcher", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("settles when a request limit's answer comes after it stopped", async () => {
+    const { matcher, fetch } = setup(stateWith([film(1)]), entryOf);
+    fetch.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+      throw new TooManyRequestsError(60_000);
+    });
+    const loading = matcher.load();
+    matcher.stop();
+    await loading;
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops at an ended session, and leaves the queries unanswered", async () => {
+    const state = stateWith([film(1), film(2), film(3)]);
+    const { matcher, fetch } = setup(state, entryOf, { batchSize: 2 });
+    fetch.mockImplementationOnce(() => Promise.reject(new SessionEndedError()));
+    await matcher.load();
+    await matcher.load();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const waiting = Object.values(state.items).filter((item) =>
+      matcher.isWaiting(item),
+    );
+    expect(waiting).toEqual([]);
   });
 });

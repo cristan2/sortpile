@@ -9,6 +9,7 @@ import {
   type Item,
   type State,
 } from "@sortpile/core";
+import { SessionEndedError } from "../access/access.ts";
 import { Pause, TooManyRequestsError } from "../rateLimit.ts";
 import { catalogQueryKey, neededQueryKey } from "./items.ts";
 
@@ -47,7 +48,9 @@ export interface CatalogMatcherDeps {
  * - a query marked `retryLater` is asked again straight away, but only while each request brings
  *   something; a request that brought nothing leaves its queries to the next pass;
  * - a request the server refused because this person made too many (§12.8) isn't a failure: it is sent
- *   again once the wait it asked for is over, and nothing is sent before.
+ *   again once the wait it asked for is over, and nothing is sent before;
+ * - a request refused because the session has ended (§7.10) stops the matcher: nothing failed, and
+ *   nothing more is asked until the page is loaded again.
  *
  * A pass runs when the app opens, after an operation adds or changes Items, and after a Source refresh.
  */
@@ -63,6 +66,7 @@ export class CatalogMatcher {
   /** Keys answered this session: with the entry found, or `null` for no match or an error. */
   readonly #answered = new Map<string, CatalogEntry | null>();
   #running = 0;
+  #stopped = false;
   readonly #pause = new Pause(() => this.#pump());
   #idle: (() => void)[] = [];
 
@@ -90,7 +94,7 @@ export class CatalogMatcher {
         if (answer !== null) known.set(key, answer);
         continue;
       }
-      if (this.#pending.has(key)) continue;
+      if (this.#stopped || this.#pending.has(key)) continue;
       this.#pending.add(key);
       this.#queue.push({ key, query });
     }
@@ -98,6 +102,15 @@ export class CatalogMatcher {
     this.#pump();
     this.#deps.onchange?.();
     return this.#whenIdle();
+  }
+
+  /** Asks for nothing more, as long as this matcher lives: what waits is dropped, unanswered. */
+  stop(): void {
+    this.#stopped = true;
+    this.#queue = [];
+    this.#pending.clear();
+    this.#deps.onchange?.();
+    this.#settleIdle();
   }
 
   /** Whether the Item's catalog query is queued or in a request now. A failed or answered one isn't waiting. */
@@ -113,7 +126,7 @@ export class CatalogMatcher {
   }
 
   #pump(): void {
-    if (this.#pause.active) return;
+    if (this.#stopped || this.#pause.active) return;
     while (this.#running < this.#maxParallel && this.#queue.length > 0) {
       const batch = this.#queue.splice(0, this.#batchSize);
       this.#running++;
@@ -121,13 +134,16 @@ export class CatalogMatcher {
         this.#running--;
         this.#deps.onchange?.();
         this.#pump();
-        if (this.#running === 0 && this.#queue.length === 0) {
-          const waiting = this.#idle;
-          this.#idle = [];
-          for (const resolve of waiting) resolve();
-        }
+        this.#settleIdle();
       });
     }
+  }
+
+  #settleIdle(): void {
+    if (this.#running > 0 || this.#queue.length > 0) return;
+    const waiting = this.#idle;
+    this.#idle = [];
+    for (const resolve of waiting) resolve();
   }
 
   async #request(
@@ -137,6 +153,12 @@ export class CatalogMatcher {
     try {
       ({ matches } = await this.#deps.fetch(batch.map((q) => q.query)));
     } catch (error) {
+      if (error instanceof SessionEndedError) {
+        this.stop();
+        return;
+      }
+      // Stopped meanwhile by another request: put back, the batch would wait for ever.
+      if (this.#stopped) return;
       if (error instanceof TooManyRequestsError) {
         this.#queue.unshift(...batch);
         this.#pause.start(error.waitMs);
@@ -174,7 +196,7 @@ export class CatalogMatcher {
       answered++;
     });
     if (found.size > 0) this.#deps.store(found);
-    if (later.length === 0) return;
+    if (later.length === 0 || this.#stopped) return;
     if (answered > 0) {
       // Still pending: asked again ahead of the queries that haven't been asked yet.
       this.#queue.unshift(...later);

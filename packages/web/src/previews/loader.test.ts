@@ -8,6 +8,7 @@ import {
   type State,
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
+import { SessionEndedError } from "../access/access.ts";
 import { TooManyRequestsError } from "../rateLimit.ts";
 import { PreviewLoader } from "./loader.ts";
 
@@ -361,5 +362,45 @@ describe("PreviewLoader", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("stops at an ended session, with nothing failed", async () => {
+    const { loader, fetch, stored } = setup(stateWith(urls(6)), undefined, {
+      batchSize: 2,
+      maxParallel: 1,
+    });
+    fetch.mockImplementationOnce(() => Promise.reject(new SessionEndedError()));
+    await loader.load();
+    await loader.load();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(stored.size).toBe(0);
+    expect(loader.failureCount).toBe(0);
+  });
+
+  it("settles when a request limit's answer comes after it stopped", async () => {
+    const { loader, fetch } = setup(stateWith(urls(2)), undefined, {
+      batchSize: 1,
+      maxParallel: 2,
+    });
+    fetch
+      .mockImplementationOnce(() => Promise.reject(new SessionEndedError()))
+      .mockImplementationOnce(async () => {
+        await new Promise((resolve) => setTimeout(resolve));
+        throw new TooManyRequestsError(60_000);
+      });
+    await loader.load();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("drops what waits out a request limit when stopped", async () => {
+    const { loader, fetch } = setup(stateWith(urls(2)));
+    fetch.mockImplementationOnce(() =>
+      Promise.reject(new TooManyRequestsError(60_000)),
+    );
+    const loading = loader.load();
+    await new Promise((resolve) => setTimeout(resolve));
+    loader.stop();
+    await loading;
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });
