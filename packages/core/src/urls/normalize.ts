@@ -154,8 +154,11 @@ function serviceKey(
         ? `letterboxd:${first}`
         : undefined;
     case "letterboxd.com":
-      return first === "film" && second !== undefined
-        ? `letterboxd:${second.toLowerCase()}`
+      // A film's page, or a member's review of it, with or without a rewatch number after (§5.2).
+      if (first === "film" && second !== undefined)
+        return `letterboxd:${second.toLowerCase()}`;
+      return first !== undefined && second === "film" && third !== undefined
+        ? `letterboxd:${third.toLowerCase()}`
         : undefined;
     case "themoviedb.org": {
       const id =

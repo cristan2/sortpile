@@ -16,7 +16,16 @@ import { catalogQueryKey, neededQueryKey } from "./items.ts";
 /** Most `POST /api/catalog/match` requests under way at once. */
 export const MAX_PARALLEL_CATALOG_REQUESTS = 1;
 
+/** How long a query waits before it is asked again, after a `retryLater` answer or a failed request (SPEC §12.2). */
+export const CATALOG_RETRY_DELAY_MS = 30_000;
+/** How many times a query is asked again after that, in one session (SPEC §12.2). */
+export const MAX_CATALOG_RETRIES = 3;
+
 export interface CatalogMatcherOptions {
+  /** How long a query waits before it is asked again. */
+  readonly retryDelayMs?: number;
+  /** Most times a query is asked again. */
+  readonly maxRetries?: number;
   /** Most queries in one request. */
   readonly batchSize?: number;
   /** Most requests under way at once. */
@@ -43,10 +52,11 @@ export interface CatalogMatcherDeps {
  *
  * - an entry found is kept for the session, so an Item that asks the same thing later (another Source's,
  *   or one an undo or redo brought back) gets it without a request;
- * - `null` (no exact match) and an error, or a request that failed as a whole, are not asked again this
- *   session;
+ * - `null` (no exact match) and an error answer are not asked again this session;
  * - a query marked `retryLater` is asked again straight away, but only while each request brings
- *   something; a request that brought nothing leaves its queries to the next pass;
+ *   something; when one brought nothing, and when a request fails as a whole, its queries are asked again
+ *   after a pause, up to a few times (§12.2). After the last try, a `retryLater` query is left to the next
+ *   pass, and a failed one counts as an error answer;
  * - a request the server refused because this person made too many (§12.8) isn't a failure: it is sent
  *   again once the wait it asked for is over, and nothing is sent before;
  * - a request refused because the session has ended (§7.10) stops the matcher: nothing failed, and
@@ -58,6 +68,12 @@ export class CatalogMatcher {
   readonly #deps: CatalogMatcherDeps;
   readonly #batchSize: number;
   readonly #maxParallel: number;
+  readonly #retryDelayMs: number;
+  readonly #maxRetries: number;
+  /** Times each query has been asked again after a pause, by key. */
+  readonly #retries = new Map<string, number>();
+  /** Timers of the batches waiting to be asked again. */
+  readonly #retryTimers = new Set<ReturnType<typeof setTimeout>>();
 
   /** Queries waiting for a request, in order, by key. */
   #queue: { key: string; query: CatalogQuery }[] = [];
@@ -74,6 +90,8 @@ export class CatalogMatcher {
     this.#deps = deps;
     this.#batchSize = options.batchSize ?? MAX_CATALOG_QUERIES;
     this.#maxParallel = options.maxParallel ?? MAX_PARALLEL_CATALOG_REQUESTS;
+    this.#retryDelayMs = options.retryDelayMs ?? CATALOG_RETRY_DELAY_MS;
+    this.#maxRetries = options.maxRetries ?? MAX_CATALOG_RETRIES;
   }
 
   /**
@@ -109,8 +127,43 @@ export class CatalogMatcher {
     this.#stopped = true;
     this.#queue = [];
     this.#pending.clear();
+    for (const timer of this.#retryTimers) clearTimeout(timer);
+    this.#retryTimers.clear();
+    this.#retries.clear();
     this.#deps.onchange?.();
     this.#settleIdle();
+  }
+
+  /**
+   * Asks the batch again after the pause, if each query has tries left; returns the queries that have none.
+   * The queries stay pending meanwhile, so they aren't queued twice.
+   */
+  #retryLater(
+    batch: readonly { key: string; query: CatalogQuery }[],
+  ): { key: string; query: CatalogQuery }[] {
+    const again: { key: string; query: CatalogQuery }[] = [];
+    const spent: { key: string; query: CatalogQuery }[] = [];
+    for (const queued of batch) {
+      const tries = this.#retries.get(queued.key) ?? 0;
+      if (tries < this.#maxRetries) {
+        this.#retries.set(queued.key, tries + 1);
+        again.push(queued);
+      } else {
+        this.#retries.delete(queued.key);
+        spent.push(queued);
+      }
+    }
+    if (again.length > 0) {
+      const timer = setTimeout(() => {
+        this.#retryTimers.delete(timer);
+        if (this.#stopped) return;
+        this.#queue.push(...again);
+        this.#pump();
+        this.#deps.onchange?.();
+      }, this.#retryDelayMs);
+      this.#retryTimers.add(timer);
+    }
+    return spent;
   }
 
   /** Whether the Item's catalog query is queued or in a request now. A failed or answered one isn't waiting. */
@@ -164,9 +217,10 @@ export class CatalogMatcher {
         this.#pause.start(error.waitMs);
         return;
       }
-      // Not asked again this session (F4): a failed request counts as an error answer for each query.
+      // Asked again after a pause (§12.2); once the tries are spent, a failed request counts as an error
+      // answer for each query, not asked again this session (F4).
       console.warn("sortpile could not look up catalog entries.", error);
-      for (const { key } of batch) {
+      for (const { key } of this.#retryLater(batch)) {
         this.#answered.set(key, null);
         this.#pending.delete(key);
       }
@@ -191,6 +245,7 @@ export class CatalogMatcher {
           ? null
           : match;
       this.#answered.set(queued.key, entry);
+      this.#retries.delete(queued.key);
       if (entry !== null) found.set(queued.key, entry);
       this.#pending.delete(queued.key);
       answered++;
@@ -201,7 +256,7 @@ export class CatalogMatcher {
       // Still pending: asked again ahead of the queries that haven't been asked yet.
       this.#queue.unshift(...later);
     } else {
-      for (const { key } of later) this.#pending.delete(key);
+      for (const { key } of this.#retryLater(later)) this.#pending.delete(key);
     }
   }
 }

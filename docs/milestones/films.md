@@ -31,4 +31,4 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F14 | [Improvement - Pile loading progress, dividers, and closing the open Pile](../build-log/F14.md) | Web | Agent | F12 | Done |
 | F15 | [Improvement - A closed Pile shows only its name and Item count](../build-log/F15.md) | Web | Agent | F14 | Done |
 | F16 | [Improvement - Hand-added IMDb and Letterboxd links show their film](../build-log/F16.md) | Shared | Agent | F5, I13 | Done |
-| F17 | [Fix - Letterboxd review links, lookups asked again, and a clearer warning](../build-log/F17.md) | Shared | Agent | F16 | In progress (step/F17-letterboxd-review-links-lookups) |
+| F17 | [Fix - Letterboxd review links, lookups asked again, and a clearer warning](../build-log/F17.md) | Shared | Agent | F16 | Done |

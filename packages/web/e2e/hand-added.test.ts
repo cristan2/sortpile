@@ -16,6 +16,8 @@ const KNOWN = {
   imdb: "https://www.imdb.com/title/tt0113277/",
   letterboxd: "https://letterboxd.com/film/heat/",
   short: "https://boxd.it/2bg8",
+  review: "https://letterboxd.com/cristan/film/heat/",
+  rewatch: "https://letterboxd.com/cristan/film/heat/1/",
 };
 const TMDB_HEAT = "https://www.themoviedb.org/movie/949";
 
@@ -81,7 +83,7 @@ test("a hand-added Letterboxd link is a film whose editor offers a Manual price,
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute(
     "title",
-    "Letterboxd pages can't be read directly, and this film has no TMDB match yet. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.",
+    "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview.",
   );
   await card(page, "letterboxd.com").locator(".details").dblclick();
   const dialog = page.getByRole("dialog");

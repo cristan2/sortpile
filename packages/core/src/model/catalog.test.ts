@@ -71,6 +71,14 @@ describe("letterboxdQueryOfUrl", () => {
       "https://letterboxd.com/film/film:80033/",
       { letterboxdSlug: "film:80033" },
     ],
+    [
+      "https://letterboxd.com/cristan/film/the-post-2017/",
+      { letterboxdSlug: "the-post-2017" },
+    ],
+    [
+      "https://letterboxd.com/cristan/film/the-post-2017/1/",
+      { letterboxdSlug: "the-post-2017" },
+    ],
     ["https://boxd.it/2bG8", { boxdCode: "2bG8" }],
     ["https://letterboxd.com/ana/watchlist/", undefined],
     ["https://letterboxd.com/film/a%22b/", undefined],

@@ -194,3 +194,28 @@ describe("the migration to version 7", () => {
     expect(migrate(data, 6, currentSchema).items).toEqual(data.items);
   });
 });
+
+describe("the migration to version 8", () => {
+  it("gives bare member review links their catalog entry's preview", () => {
+    const review = (id: string, targetUrl: string) => ({
+      id,
+      metadataMode: "target",
+      type: "film",
+      origins: [],
+      targetUrl,
+    });
+    const data = {
+      ...emptyState(),
+      items: {
+        a: review("a", "https://letterboxd.com/cristan/film/the-post-2017/"),
+        b: review("b", "https://letterboxd.com/cristan/film/the-post-2017/1/"),
+        c: review("c", "https://letterboxd.com/cristan/watchlist/"),
+      },
+    } as unknown as StoredData;
+    expect(migrate(data, 7, currentSchema).items).toMatchObject({
+      a: { metadataMode: "catalog" },
+      b: { metadataMode: "catalog" },
+      c: { metadataMode: "target" },
+    });
+  });
+});

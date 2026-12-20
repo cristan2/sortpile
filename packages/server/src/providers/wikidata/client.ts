@@ -52,7 +52,15 @@ export function createWikidataClient(
           body: new URLSearchParams({ query: sparqlOf(slugs) }),
           signal: AbortSignal.timeout(WIKIDATA_TIMEOUT_MS),
         });
-      } catch {
+      } catch (error) {
+        // The cause (a timeout, a refused or reset connection, a DNS failure) is only in the log: the
+        // answer to the person stays the same (F17).
+        const cause = (error as { cause?: { code?: unknown } } | null)?.cause;
+        console.warn(
+          "Wikidata didn't answer:",
+          (error as Error | null)?.name,
+          typeof cause?.code === "string" ? cause.code : "",
+        );
         throw new UncachedError("Wikidata didn't answer. Ask again later");
       }
       if (!response.ok)

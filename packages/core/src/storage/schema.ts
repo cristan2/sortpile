@@ -135,9 +135,19 @@ const showCatalogOfBareFilmLinks: Migration = {
   }),
 };
 
+/**
+ * Version 8 (F17, §5.2): a member's review link, `letterboxd.com/<member>/film/<slug>/`, now names its film, so
+ * one added by hand and still bare takes its preview from its catalog entry, by the rule of version 7.
+ */
+const showCatalogOfBareReviewLinks: Migration = {
+  from: 7,
+  to: 8,
+  migrate: showCatalogOfBareFilmLinks.migrate,
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 7,
+  version: 8,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -145,6 +155,7 @@ export const currentSchema: Schema = {
     addTypeMappings,
     dropMergeDuplicates,
     showCatalogOfBareFilmLinks,
+    showCatalogOfBareReviewLinks,
   ],
 };
 

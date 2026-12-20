@@ -40,6 +40,14 @@ describe("normalizeUrl", () => {
     ["https://boxd.it/2bg8", "letterboxd:2bg8"],
     ["https://letterboxd.com/film/the-matrix/", "letterboxd:the-matrix"],
     [
+      "https://letterboxd.com/cristan/film/the-post-2017/",
+      "letterboxd:the-post-2017",
+    ],
+    [
+      "https://letterboxd.com/cristan/film/the-post-2017/1/",
+      "letterboxd:the-post-2017",
+    ],
+    [
       "https://letterboxd.com/film/the-matrix/reviews/",
       "letterboxd:the-matrix",
     ],
