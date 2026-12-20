@@ -12,8 +12,13 @@ const without = (way: "steam" | "password") =>
     "",
   );
 
-const STEAM = /\/auth\/steam|through Steam|Steam ID|Steam account|Valve/;
-const PASSWORD = /\/auth\/password|type="password"|I have a password/;
+const STEAM =
+  /\/auth\/steam|through Steam|Steam ID|Valve|id="signin-failed"|id="blocked"/g;
+const PASSWORD =
+  /\/auth\/password|type="password"|I have a password|id="wrong-password"/g;
+
+/** Which of a way in's parts the HTML holds, each once. */
+const parts = (page: string, way: RegExp) => [...new Set(page.match(way))];
 
 describe("the landing page's marks", () => {
   it("are pairs, never nested", () => {
@@ -27,13 +32,12 @@ describe("the landing page's marks", () => {
   });
 
   it("leave only the password without Steam", () => {
-    expect(without("steam")).not.toMatch(STEAM);
-    expect(without("steam")).toMatch(PASSWORD);
+    expect(parts(without("steam"), STEAM)).toEqual([]);
+    expect(parts(without("steam"), PASSWORD)).toHaveLength(4);
   });
 
   it("leave only Steam without the password", () => {
-    expect(without("password")).not.toMatch(PASSWORD);
-    expect(without("password")).not.toContain('id="wrong-password"');
-    expect(without("password")).toMatch(STEAM);
+    expect(parts(without("password"), PASSWORD)).toEqual([]);
+    expect(parts(without("password"), STEAM)).toHaveLength(6);
   });
 });

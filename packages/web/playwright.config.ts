@@ -50,7 +50,8 @@ export default defineConfig({
     {
       command: "npm run build && node packages/server/src/main.ts",
       cwd: REPO_ROOT,
-      env: { PORT: String(BUILT_PORT) },
+      // No password, even if the shell has one set: the tests don't sign in.
+      env: { PORT: String(BUILT_PORT), SORTPILE_PASSWORD: "" },
       url: `http://127.0.0.1:${BUILT_PORT}/api/health`,
       reuseExistingServer: false,
     },

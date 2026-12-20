@@ -162,14 +162,14 @@ export function demoState(now: number): State {
 
   const [boardId] = run({ kind: "createBoard", name: "Evenings" });
   if (boardId === undefined) throw new Error("The demo made no Board.");
-  for (const { title, cards } of LISTS) {
-    const [listId] = run({ kind: "addList", boardId, title });
+  for (const list of LISTS) {
+    const [listId] = run({ kind: "addList", boardId, title: list.title });
     if (listId === undefined) throw new Error("The demo made no List.");
-    for (const [index, { item: name, ...edits }] of cards.entries()) {
+    for (const [index, { item: title, ...edits }] of list.cards.entries()) {
       const item = Object.values(state.items).find(
-        (item) => (item.preview?.title ?? item.text) === name,
+        (candidate) => (candidate.preview?.title ?? candidate.text) === title,
       );
-      if (item === undefined) throw new Error(`The demo has no "${name}".`);
+      if (item === undefined) throw new Error(`The demo has no "${title}".`);
       run({ kind: "placeItem", itemId: item.id, listId, index });
       const cardId = state.lists[listId]?.cardIds[index];
       if (cardId !== undefined) run({ kind: "editCard", cardId, ...edits });
