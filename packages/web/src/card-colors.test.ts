@@ -6,9 +6,9 @@ import {
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 
-const css = readFileSync(new URL("./app.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
 
-/** A colour token's light and dark values, read from `app.css`. */
+/** A colour token's light and dark values, read from `theme.css`. */
 function token(name: string): { light: string; dark: string } {
   const match = new RegExp(
     `--${name}:\\s*light-dark\\((#[0-9a-f]{6}),\\s*(#[0-9a-f]{6})\\)`,

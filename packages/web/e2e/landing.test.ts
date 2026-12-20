@@ -1,0 +1,99 @@
+import { expect, test, type Page } from "@playwright/test";
+import { BUILT_PORT } from "./ports.ts";
+
+/** The landing page of D4 (SPEC §7.10), as built and served by the real server. */
+
+test.use({ baseURL: `http://127.0.0.1:${BUILT_PORT}` });
+
+/** A phone's width, since people often open a first link on one. */
+const PHONE = { width: 375, height: 740 };
+
+const MESSAGES = {
+  "signin-failed": /Steam didn’t confirm/,
+  "wrong-password": /That isn’t the password/,
+  blocked: /This Steam account can’t be used/,
+  "too-many-attempts": /Too many attempts/,
+};
+
+const steamButton = (page: Page) =>
+  page.getByRole("link", { name: "Sign in through Steam" });
+
+test("shows what sortpile does and both ways in", async ({ page }) => {
+  await page.goto("/welcome");
+  await expect(page.getByRole("heading", { name: "sortpile" })).toBeVisible();
+  await expect(
+    page.getByText("Your boards stay in this browser"),
+  ).toBeVisible();
+  await expect(page.getByText("make a backup to move them")).toBeVisible();
+  await expect(page.getByText("endorsed or certified by TMDB")).toBeVisible();
+  await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
+
+  const board = page.getByRole("img", { name: /A sortpile board/ });
+  await expect
+    .poll(() => board.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await expect(steamButton(page)).toHaveAttribute("href", "/auth/steam");
+  const password = page.getByLabel("Password");
+  await expect(password).toBeHidden();
+  await page.getByText("I have a password").click();
+  await expect(password).toBeVisible();
+  const form = page.locator("form");
+  await expect(form).toHaveAttribute("action", "/auth/password");
+  await expect(form).toHaveAttribute("method", "post");
+});
+
+test("shows the message its fragment names, and no other", async ({ page }) => {
+  await page.goto("/welcome");
+  for (const text of Object.values(MESSAGES))
+    await expect(page.getByText(text)).toBeHidden();
+  for (const id of Object.keys(MESSAGES)) {
+    await page.goto(`/welcome#${id}`);
+    for (const [other, text] of Object.entries(MESSAGES))
+      await expect(page.getByText(text)).toBeVisible({ visible: other === id });
+  }
+});
+
+test("loads no script and nothing of the app", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (request) => loaded.push(request.resourceType()));
+  await page.goto("/welcome", { waitUntil: "networkidle" });
+  expect(loaded).toContain("stylesheet");
+  expect(loaded).not.toContain("script");
+  // A preload is requested as something else, so the HTML is checked too.
+  await expect(page.locator("script, link[rel=modulepreload]")).toHaveCount(0);
+});
+
+test("has a title, a description and a picture for a link's preview", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/welcome");
+  const content = (selector: string) =>
+    page.locator(selector).getAttribute("content");
+  expect(await content('meta[name="description"]')).toContain("Gather");
+  expect(await content('meta[property="og:title"]')).toContain("sortpile");
+  const image = await request.get(
+    (await content('meta[property="og:image"]')) ?? "",
+  );
+  expect(image.headers()["content-type"]).toBe("image/png");
+});
+
+test("fits a phone's width", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await page.goto("/welcome#too-many-attempts");
+  await page.getByText("I have a password").click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(PHONE.width);
+});
+
+test("About links to it, beside the app at /", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "About" }).click();
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "What sortpile is" }).click();
+  await expect(steamButton(await opened)).toBeVisible();
+});

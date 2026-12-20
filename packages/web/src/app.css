@@ -1,115 +1,15 @@
 /*
- * Global styles: the design tokens, and plain defaults for elements (SPEC §7.1, §14.4).
+ * The app's global styles: the theme, and plain defaults for elements (SPEC §7.1, §14.4).
  *
  * Conventions every component follows:
- * - A component styles itself in its own <style> block, which Svelte scopes, using only the tokens below
- *   for colours, spacing, sizes and fonts. A new token goes here, never a literal value in a component.
+ * - A component styles itself in its own <style> block, which Svelte scopes, using only the tokens of
+ *   `theme.css` for colours, spacing, sizes and fonts. A new token goes there, never a literal value in
+ *   a component.
  * - No transitions or animations (SPEC §1): the drag ghost is the one exception, and it is moved by
  *   `transform` from the drag module, not by a CSS animation.
- * - Themes: `color-scheme` picks light or dark, from `prefers-color-scheme` or the theme setting that
- *   `App` writes to `data-theme` on <html>, and each colour is a `light-dark()` pair.
  */
 
-:root {
-  color-scheme: light dark;
-
-  /* Colours, each meeting WCAG AA against the background it is used on. */
-  --color-page: light-dark(#ececec, #161616);
-  --color-surface: light-dark(#ffffff, #242424);
-  --color-surface-hover: light-dark(#f2f2f2, #303030);
-  --color-text: light-dark(#1a1a1a, #e6e6e6);
-  --color-text-muted: light-dark(#575757, #a6a6a6);
-  --color-border: light-dark(#c8c8c8, #444444);
-  --color-accent: light-dark(#0b57d0, #8ab4f8);
-  --color-danger: light-dark(#b3261e, #f2b8b5);
-  --color-success: light-dark(#1b6e2e, #8fd19e);
-  --color-error-bg: light-dark(#fce8e6, #4a1c1a);
-  /* The Card a Placed Pile row found (SPEC §7.2): its tinted background. */
-  --color-found-bg: light-dark(#e3ecfb, #263449);
-  /* SPEC §7.7: the Card colour presets, muted, named as core's CARD_COLOR_PRESETS. Both the text and
-     the muted text meet AA on each, in each theme (checked by card-colors.test.ts). */
-  --color-card-gray: light-dark(#e9e9e9, #363636);
-  --color-card-red: light-dark(#f7dede, #4a2b2b);
-  --color-card-orange: light-dark(#f9e4d0, #4a3323);
-  --color-card-yellow: light-dark(#f6f0c8, #3f3a1b);
-  --color-card-green: light-dark(#dff0dc, #273f2a);
-  --color-card-teal: light-dark(#d6efec, #1f3e3c);
-  --color-card-blue: light-dark(#dce7f7, #26354f);
-  --color-card-purple: light-dark(#e9dff5, #3a2d4b);
-  --color-backdrop: light-dark(#00000066, #000000a6);
-  --color-focus: light-dark(#0b57d0, #8ab4f8);
-
-  /* Type: the system font stack, dense like Nullboard. */
-  --font-family:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    sans-serif;
-  --font-size: 13px;
-  --font-size-small: 12px;
-  --font-size-title: 15px;
-  --line-height: 1.35;
-  --font-weight-bold: 600;
-
-  /* Spacing. */
-  --space-1: 2px;
-  --space-2: 4px;
-  --space-3: 8px;
-  --space-4: 16px;
-  --radius: 3px;
-
-  /* Layout. */
-  --top-bar-height: 36px;
-  /* SPEC §7.1: List width (default). */
-  --list-width: 338px;
-  --menu-width: 280px;
-  --resize-handle-width: 6px;
-  --pile-image-width: 50px;
-  /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
-  --placed-image-opacity: 0.4;
-  /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */
-  --found-outline-width: 3px;
-  --search-width: 260px;
-  --dialog-width: 28rem;
-  --card-image-width: 64px;
-  /* A Card colour swatch in the Card editor (SPEC §7.7). */
-  --swatch-size: 20px;
-  --swatch-ring-width: 3px;
-  /* SPEC §7.3: lines of a Card title before it is cut (default). */
-  --card-title-lines: 2;
-  /* SPEC §7.8: how far a Checked Card's text moves from a custom colour towards black or white (default). */
-  --card-checked-mix: 50%;
-  --card-image-ratio: 16 / 9;
-  /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
-     Board's median, a preview Card's. After that the Card keeps its last height. */
-  --card-estimated-height: 60px;
-  --add-box-max-height: 8rem;
-  /* A raw block of the debug Inspector (SPEC §16.3.4) scrolls past this. */
-  --raw-block-max-height: 20rem;
-  --menu-min-width: 160px;
-  /* The longest comfortable line of running text. */
-  --text-max-width: 40rem;
-
-  /* Stacking: what floats above the Board. */
-  --z-menu: 10;
-  --z-drag: 20;
-
-  /* Drag (SPEC §8): the ghost, the element it was dragged from, and the insertion line. */
-  --drag-ghost-opacity: 0.85;
-  --drag-source-opacity: 0.4;
-
-  font-family: var(--font-family);
-  font-size: var(--font-size);
-  line-height: var(--line-height);
-  color: var(--color-text);
-  background: var(--color-page);
-}
-
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-}
+@import "./theme.css";
 
 body {
   margin: 0;

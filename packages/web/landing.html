@@ -1,0 +1,155 @@
+<!doctype html>
+<!--
+  The landing page (SPEC §7.10): static, with no script, so that a visitor downloads nothing of the app.
+
+  Each part that belongs to one way in is between a pair of comments, "way-in:steam" or
+  "way-in:password", which are never nested, so that the server can cut out a way in that is off
+  (SPEC §12.7). What is left must read well. A message for a failed sign-in shows while its id is the
+  address's fragment, for example "/#wrong-password".
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sortpile: sort your games, films and links into lists</title>
+    <meta
+      name="description"
+      content="Gather your games, films and links into piles. Sort them into lists. Free, with no ads, and your boards stay in your browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="sortpile" />
+    <meta
+      property="og:title"
+      content="sortpile: sort your games, films and links into lists"
+    />
+    <meta
+      property="og:description"
+      content="Gather your games, films and links into piles. Sort them into lists. Free, with no ads, and your boards stay in your browser."
+    />
+    <meta property="og:image" content="./src/assets/board-light.png" />
+    <meta property="og:image:width" content="1920" />
+    <meta property="og:image:height" content="1008" />
+    <meta
+      property="og:image:alt"
+      content="A sortpile board with a list of games and a list of films"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./src/landing.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>sortpile</h1>
+        <p class="tagline">
+          Gather your games, films and links into piles. Sort them into lists.
+        </p>
+        <p>
+          <strong>Gather</strong> your Steam wishlist and library, GOG games,
+          Letterboxd films, or any link you paste.
+        </p>
+        <p>
+          <strong>Sort</strong> them by dragging onto the lists of your boards:
+          what to play next, films for a rainy day, gift ideas.
+        </p>
+        <p>
+          <strong>Keep it yours.</strong> Your boards stay in this browser. No
+          ads, and free for good.
+        </p>
+      </header>
+
+      <picture>
+        <source
+          media="(prefers-color-scheme: dark)"
+          srcset="./src/assets/board-dark.png"
+        />
+        <img
+          src="./src/assets/board-light.png"
+          width="1920"
+          height="1008"
+          alt="A sortpile board called Evenings. On the left, a pile holds a Steam wishlist. On the right are two lists, “Play next” with games and their prices, and “Films for a rainy day”."
+        />
+      </picture>
+
+      <section aria-label="Sign in">
+        <!-- way-in:steam -->
+        <p class="message" id="signin-failed" tabindex="-1">
+          Steam didn’t confirm that it’s you. Please try again.
+        </p>
+        <p class="message" id="blocked" tabindex="-1">
+          This Steam account can’t be used to sign in here.
+        </p>
+        <!-- /way-in:steam -->
+        <!-- way-in:password -->
+        <p class="message" id="wrong-password" tabindex="-1">
+          That isn’t the password. Please check it and try again.
+        </p>
+        <!-- /way-in:password -->
+        <p class="message" id="too-many-attempts" tabindex="-1">
+          Too many attempts to sign in. Please wait a minute and try again.
+        </p>
+
+        <!-- way-in:steam -->
+        <a class="steam" href="/auth/steam"
+          ><img
+            src="./src/assets/steam-sign-in.png"
+            width="180"
+            height="35"
+            alt="Sign in through Steam"
+        /></a>
+        <!-- /way-in:steam -->
+        <!-- way-in:password -->
+        <details>
+          <summary>I have a password</summary>
+          <form method="post" action="/auth/password">
+            <label for="password">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+            />
+            <button>Sign in</button>
+          </form>
+        </details>
+        <!-- /way-in:password -->
+
+        <p>
+          Signing in only lets you use the server. Your boards are not sent to
+          it, so they don’t follow you to another browser: make a backup to move
+          them. Already have boards here? Sign in again and they open.
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <!-- way-in:steam -->
+      <p>
+        <strong>Your Steam ID:</strong> when you sign in through Steam, it is
+        kept in a cookie in this browser. It is used to let you in, to limit
+        requests and to fill in your profile, and is not stored on the server.
+      </p>
+      <!-- /way-in:steam -->
+      <div class="attribution">
+        <img
+          src="./src/assets/tmdb-logo.svg"
+          width="120"
+          height="16"
+          alt="TMDB"
+        />
+        <p>
+          This product uses the TMDB API but is not endorsed or certified by
+          TMDB.
+        </p>
+      </div>
+      <p>
+        Game data comes from <a href="https://www.igdb.com/">IGDB</a>. Prices of
+        Humble and Fanatical games come from the API of
+        <a href="https://isthereanydeal.com/">IsThereAnyDeal</a>.
+      </p>
+      <!-- way-in:steam -->
+      <p>Not affiliated with Valve.</p>
+      <!-- /way-in:steam -->
+    </footer>
+  </body>
+</html>

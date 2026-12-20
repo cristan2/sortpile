@@ -1,7 +1,9 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@playwright/test";
+import { BUILT_PORT, DEV_PORT } from "./e2e/ports.ts";
 
-/** A port of its own, so a running `npm run dev` is left alone. */
-const PORT = 4173;
+/** Where the server finds the built web app from. */
+const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 const PERFORMANCE_TESTS = "**/performance.test.ts";
 
@@ -20,7 +22,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env["CI"]),
   reporter: "list",
   use: {
-    baseURL: `http://127.0.0.1:${PORT}`,
+    baseURL: `http://127.0.0.1:${DEV_PORT}`,
     ...(channel === "bundled" ? {} : { channel }),
     trace: "retain-on-failure",
   },
@@ -39,9 +41,18 @@ export default defineConfig({
       use: { trace: "off" },
     },
   ],
-  webServer: {
-    command: `npm run dev -- --port ${PORT} --strictPort`,
-    url: `http://127.0.0.1:${PORT}`,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    {
+      command: `npm run dev -- --port ${DEV_PORT} --strictPort`,
+      url: `http://127.0.0.1:${DEV_PORT}`,
+      reuseExistingServer: false,
+    },
+    {
+      command: "npm run build && node packages/server/src/main.ts",
+      cwd: REPO_ROOT,
+      env: { PORT: String(BUILT_PORT) },
+      url: `http://127.0.0.1:${BUILT_PORT}/api/health`,
+      reuseExistingServer: false,
+    },
+  ],
 });

@@ -16,6 +16,7 @@ import {
   STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
+  WELCOME_PATH,
   type ApiErrorResponse,
   type CatalogMatchResponse,
   type PreviewsResponse,
@@ -249,6 +250,7 @@ export function createApp(
   }
   // Before the web app, so an unknown API path never gets index.html.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
+  app.get(WELCOME_PATH, serveStatic({ path: `${WEB_DIST}/landing.html` }));
   app.use("/*", serveStatic({ root: WEB_DIST }));
   app.get("/*", serveStatic({ path: `${WEB_DIST}/index.html` }));
   return app;
