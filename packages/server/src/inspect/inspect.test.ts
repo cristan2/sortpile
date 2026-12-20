@@ -40,6 +40,7 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "../providers/steam/provider.ts";
+import { offlineFilmLinks } from "../../test/offline-film-links.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { createTmdbProvider } from "../providers/tmdb/provider.ts";
 import { PROVIDER_LIMITS, ProviderQueues } from "../queue.ts";
@@ -229,6 +230,7 @@ function setup(server?: TestServer, generic?: Provider): Setup {
       page,
     ],
     matchCache: memoryCache<CachedMatch>(),
+    ...offlineFilmLinks,
     tmdb: createTmdbClient({ env: ENV, fetch: tmdbFetch }),
     igdb: igdbClient,
     steam: createSteamSources({ fetch: offline, env: {} }),

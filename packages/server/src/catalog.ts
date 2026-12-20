@@ -1,13 +1,18 @@
 // `POST /api/catalog/match` (SPEC §5.5.4, §12.2): the exact catalog entry, from the metadata cache or
-// from the Catalog: TMDB's for a film's title and year or for an IMDb id, IGDB's for a Steam appid.
+// from the Catalog: TMDB's for a film's title and year or for an IMDb id, or for a Letterboxd link by way of
+// Wikidata, IGDB's for a Steam appid or a GOG product id.
 import {
+  BOXD_CODE,
   comparableTitle,
   igdbGameUrl,
   IMDB_ID,
+  isBoxdCodeQuery,
   isImdbQuery,
+  isLetterboxdSlugQuery,
   isSteamAppQuery,
   isGogProductQuery,
   GOG_PRODUCT_ID,
+  LETTERBOXD_SLUG,
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
   MAX_CATALOG_YEAR,
@@ -30,6 +35,11 @@ import {
   type IgdbClient,
 } from "./providers/igdb/client.ts";
 import { NOT_FOUND, type TmdbClient } from "./providers/tmdb/client.ts";
+import type { ShortLinks } from "./providers/letterboxd/short-links.ts";
+import {
+  WIKIDATA_MAX_SLUGS,
+  type WikidataClient,
+} from "./providers/wikidata/client.ts";
 import { QueueFullError, type ProviderQueues } from "./queue.ts";
 
 /**
@@ -59,6 +69,8 @@ export interface CatalogServices {
   readonly matchCache: MetadataCache<CachedMatch>;
   readonly queues: ProviderQueues;
   readonly tmdb: TmdbClient;
+  readonly wikidata: WikidataClient;
+  readonly shortLinks: ShortLinks;
   readonly igdb: IgdbClient;
 }
 
@@ -73,7 +85,7 @@ export function parseCatalogMatchRequest(
   if (!Array.isArray(queries)) {
     return {
       error:
-        "The body must be { queries: ({ title, year } | { imdbId } | { steamAppId } | { gogProductId })[] }",
+        "The body must be { queries: ({ title, year } | { imdbId } | { letterboxdSlug } | { boxdCode } | { steamAppId } | { gogProductId })[] }",
     };
   }
   if (queries.length > MAX_CATALOG_QUERIES) {
@@ -84,7 +96,7 @@ export function parseCatalogMatchRequest(
     const one = parseQuery(query);
     if (one === undefined) {
       return {
-        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, { steamAppId } with a Steam appid such as "620", or { gogProductId } with a GOG product id such as "1207658924"`,
+        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, { letterboxdSlug } with a Letterboxd film slug such as "heat-1995", { boxdCode } with a boxd.it code such as "2bg8", { steamAppId } with a Steam appid such as "620", or { gogProductId } with a GOG product id such as "1207658924"`,
       };
     }
     parsed.push(one);
@@ -99,6 +111,17 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
     string,
     unknown
   >;
+  if ("letterboxdSlug" in query || "boxdCode" in query) {
+    if (Object.keys(query).length !== 1) return undefined;
+    const { letterboxdSlug, boxdCode } = query as Record<string, unknown>;
+    if (typeof letterboxdSlug === "string")
+      return LETTERBOXD_SLUG.test(letterboxdSlug)
+        ? { letterboxdSlug }
+        : undefined;
+    return typeof boxdCode === "string" && BOXD_CODE.test(boxdCode)
+      ? { boxdCode }
+      : undefined;
+  }
   if (gogProductId !== undefined) {
     return title === undefined &&
       year === undefined &&
@@ -148,12 +171,15 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
 export function matchKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `match:igdb:steam:${query.steamAppId}`;
   if (isGogProductQuery(query)) return `match:igdb:gog:${query.gogProductId}`;
+  if (isLetterboxdSlugQuery(query))
+    return `match:tmdb:letterboxd:${query.letterboxdSlug}`;
+  if (isBoxdCodeQuery(query)) return `match:tmdb:boxd:${query.boxdCode}`;
   return isImdbQuery(query)
     ? `match:tmdb:imdb:${query.imdbId.toLowerCase()}`
     : `match:tmdb:title:${comparableTitle(query.title)}:${query.year}`;
 }
 
-/** How to settle the match of a store id waiting for its IGDB batch. */
+/** How to settle the match of a query waiting for its batch. */
 interface PendingMatch {
   readonly resolve: (match: CachedMatch) => void;
   readonly reject: (error: Error) => void;
@@ -164,7 +190,8 @@ interface PendingMatch {
  *
  * Each distinct key is answered from the cache or looked up once, even when several queries or several
  * concurrent requests share it. Each TMDB lookup is one task on the `tmdb` queue; IGDB's misses are
- * looked up together, up to `IGDB_MAX_ROWS` store ids in one task on the `igdb` queue. Answers are
+ * looked up together, up to `IGDB_MAX_ROWS` store ids in one task on the `igdb` queue, and Letterboxd's, up
+ * to `WIKIDATA_MAX_SLUGS` slugs in one task on the `wikidata` queue. Answers are
  * cached, "no match" included. As in previews (F2), a miss over `MAX_MATCH_MISSES_PER_REQUEST`, a miss refused by a
  * full queue, a failure about this server (no token, a refused token) and a passing failure of TMDB are
  * not cached, and answer `retryLater`.
@@ -175,6 +202,8 @@ export async function matchCatalog(
 ): Promise<CatalogMatch[]> {
   const byKey = new Map<string, Promise<CatalogMatch>>();
   const igdbWaiting = new Map<ExternalGameSource, Map<string, PendingMatch>>();
+  const slugsWaiting = new Map<string, PendingMatch>();
+  const codesWaiting = new Map<string, PendingMatch>();
   let misses = 0;
   for (const query of queries) {
     const key = matchKey(query);
@@ -191,12 +220,20 @@ export async function matchCatalog(
       misses++;
     }
     // `getOrFetch` calls `load` at once, and only for a key neither cached nor in flight, so
-    // `igdbWaiting` ends up holding exactly the store ids this request must look up.
+    // the waiting maps end up holding exactly the ids this request must look up.
     const entry = services.matchCache.getOrFetch(key, () => {
+      const { promise, resolve, reject } = Promise.withResolvers<CachedMatch>();
+      if (isLetterboxdSlugQuery(query)) {
+        slugsWaiting.set(query.letterboxdSlug, { resolve, reject });
+        return promise;
+      }
+      if (isBoxdCodeQuery(query)) {
+        codesWaiting.set(query.boxdCode, { resolve, reject });
+        return promise;
+      }
       const store = storeIdOf(query);
       if (store === undefined)
         return lookUp(query as TitleYearQuery | ImdbQuery, services);
-      const { promise, resolve, reject } = Promise.withResolvers<CachedMatch>();
       let forSource = igdbWaiting.get(store.source);
       if (forSource === undefined) {
         forSource = new Map();
@@ -212,6 +249,12 @@ export async function matchCatalog(
       void lookUpExternalGames(source, new Map(batch), services);
     }
   }
+  // Apart, so that slugs don't wait for the short links' redirects.
+  void lookUpSlugs(
+    [...slugsWaiting].map(([slug, pending]) => ({ slug, pending })),
+    services,
+  );
+  void lookUpCodes(codesWaiting, services);
   return Promise.all(
     queries.map((query) => byKey.get(matchKey(query)) as Promise<CatalogMatch>),
   );
@@ -255,12 +298,7 @@ async function lookUpExternalGames(
         ),
       );
   } catch (error) {
-    const failure =
-      error instanceof QueueFullError
-        ? new UncachedError(PROVIDER_BUSY)
-        : error instanceof Error
-          ? error
-          : new Error(String(error));
+    const failure = failureOf(error);
     for (const pending of batch.values()) pending.reject(failure);
     return;
   }
@@ -295,6 +333,68 @@ async function lookUpExternalGames(
     const found = [...(games.get(uid)?.values() ?? [])];
     pending.resolve(found.length === 1 ? (found[0] as CatalogEntry) : null);
   }
+}
+
+/** What a batch's waits are rejected with: a full queue passes, so it isn't cached. */
+function failureOf(error: unknown): Error {
+  if (error instanceof QueueFullError) return new UncachedError(PROVIDER_BUSY);
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+/**
+ * The films of Letterboxd slugs, by the TMDB ids Wikidata holds for them, settling each slug's wait. A slug
+ * is matched only when Wikidata gives it exactly one TMDB id. Never rejects.
+ */
+async function lookUpSlugs(
+  films: readonly { readonly slug: string; readonly pending: PendingMatch }[],
+  services: CatalogServices,
+): Promise<void> {
+  await Promise.all(
+    chunks(films, WIKIDATA_MAX_SLUGS).map(async (batch) => {
+      try {
+        const ids = await services.queues
+          .for("wikidata")
+          .run(() =>
+            services.wikidata.tmdbIdsOf([...new Set(batch.map((f) => f.slug))]),
+          );
+        for (const { slug, pending } of batch) {
+          const [id, ...others] = ids.get(slug) ?? [];
+          pending.resolve(
+            id === undefined || others.length > 0
+              ? null
+              : { catalog: "tmdb", id, url: tmdbMovieUrl(id) },
+          );
+        }
+      } catch (error) {
+        for (const { pending } of batch) pending.reject(failureOf(error));
+      }
+    }),
+  );
+}
+
+/**
+ * The films of `boxd.it` codes: each code's slug, as a task on the `letterboxd` queue, then all the slugs
+ * together (`lookUpSlugs`). Settles each code's wait; never rejects.
+ */
+async function lookUpCodes(
+  codes: ReadonlyMap<string, PendingMatch>,
+  services: CatalogServices,
+): Promise<void> {
+  const films: { slug: string; pending: PendingMatch }[] = [];
+  await Promise.all(
+    [...codes].map(async ([code, pending]) => {
+      try {
+        const slug = await services.queues
+          .for("letterboxd")
+          .run(() => services.shortLinks.slugOf(code));
+        if (slug === null) pending.resolve(null);
+        else films.push({ slug, pending });
+      } catch (error) {
+        pending.reject(failureOf(error));
+      }
+    }),
+  );
+  await lookUpSlugs(films, services);
 }
 
 /** One TMDB lookup, as a task on the `tmdb` queue. */

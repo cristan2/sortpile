@@ -55,6 +55,15 @@ export const GOG_PRODUCT_ID = new RegExp(
   `^[1-9]\\d{0,${MAX_GOG_PRODUCT_ID_DIGITS - 1}}$`,
 );
 
+/**
+ * A Letterboxd film's slug, such as `heat-1995`, lower-case. Some are `film:80033`. It goes into a query
+ * of Wikidata's, so it allows nothing else.
+ */
+export const LETTERBOXD_SLUG = /^[a-z0-9:_-]{1,200}$/;
+
+/** The code of a `boxd.it` short link, such as `2bg8`. Its case matters. */
+export const BOXD_CODE = /^[A-Za-z0-9]{1,20}$/;
+
 /** An IMDb title id: TMDB's `/find` (§5.5.4). */
 export interface ImdbQuery {
   readonly imdbId: string;
@@ -65,9 +74,24 @@ export interface SteamAppQuery {
   readonly steamAppId: string;
 }
 
+/** A Letterboxd film's slug: the TMDB id Wikidata holds for it (§5.5.4). */
+export interface LetterboxdSlugQuery {
+  readonly letterboxdSlug: string;
+}
+
+/** A `boxd.it` short link's code: the slug it redirects to, then as `LetterboxdSlugQuery` (§5.5.4). */
+export interface BoxdCodeQuery {
+  readonly boxdCode: string;
+}
+
 /** Every query the catalog match takes. A GOG product id asks IGDB's `external_games` with source 5, GOG. */
 export type CatalogQuery =
-  TitleYearQuery | ImdbQuery | SteamAppQuery | GogProductQuery;
+  | TitleYearQuery
+  | ImdbQuery
+  | LetterboxdSlugQuery
+  | BoxdCodeQuery
+  | SteamAppQuery
+  | GogProductQuery;
 
 export interface CatalogMatchRequest {
   readonly queries: readonly CatalogQuery[];
@@ -98,6 +122,18 @@ export function isCatalogMatchError<T extends object | null>(
 /** Tells an IMDb query from the others. */
 export function isImdbQuery(query: CatalogQuery): query is ImdbQuery {
   return "imdbId" in query;
+}
+
+/** Tells a Letterboxd slug query from the others. */
+export function isLetterboxdSlugQuery(
+  query: CatalogQuery,
+): query is LetterboxdSlugQuery {
+  return "letterboxdSlug" in query;
+}
+
+/** Tells a `boxd.it` code query from the others. */
+export function isBoxdCodeQuery(query: CatalogQuery): query is BoxdCodeQuery {
+  return "boxdCode" in query;
 }
 
 /** Tells a Steam appid query from the others. */

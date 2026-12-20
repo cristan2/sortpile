@@ -22,6 +22,8 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "./providers/steam/provider.ts";
+import { createShortLinks } from "./providers/letterboxd/short-links.ts";
+import { createWikidataClient } from "./providers/wikidata/client.ts";
 import { createIgdbClient } from "./providers/igdb/client.ts";
 import { createIgdbProvider } from "./providers/igdb/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
@@ -80,6 +82,8 @@ const services: AppServices = {
   matchCache: new MetadataCache<CachedMatch>(),
   // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).
   tmdb: createTmdbClient(),
+  wikidata: createWikidataClient(),
+  shortLinks: createShortLinks(),
   // Without TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET every Steam appid answers with an error (§12.6).
   igdb,
 };

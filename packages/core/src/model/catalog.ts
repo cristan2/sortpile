@@ -1,15 +1,21 @@
 // Types and Catalogs (SPEC §5.5): the Type a URL implies, the Catalog a Type implies, and the query that
 // looks an Item's catalog entry up.
-import type { CatalogQuery } from "../api/catalog.ts";
+import type {
+  BoxdCodeQuery,
+  CatalogQuery,
+  LetterboxdSlugQuery,
+} from "../api/catalog.ts";
 import {
+  BOXD_CODE,
   GOG_PRODUCT_ID,
   IMDB_ID,
   isGogProductQuery,
+  LETTERBOXD_SLUG,
   STEAM_APP_ID,
 } from "../api/catalog.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 import { normalizeUrl, STEAM_APP_KEY_PREFIX } from "../urls/normalize.ts";
-import type { Catalog, Item, ItemType } from "./types.ts";
+import type { Catalog, Item, ItemType, MetadataMode } from "./types.ts";
 
 /** The Catalog of each Type that has one (§5.5.2). Open Library for books comes after the prototype. */
 const CATALOG_OF_TYPE: Partial<Record<ItemType, Catalog>> = {
@@ -60,6 +66,39 @@ export function imdbIdOfUrl(targetUrl: string): string | undefined {
     : undefined;
 }
 
+/** Starts the key of a Letterboxd film link (§5.2), whose rest is the film's slug or its short link's code. */
+const LETTERBOXD_KEY_PREFIX = "letterboxd:";
+
+/**
+ * The query that finds the film of a Letterboxd link (§5.5.4): its slug for `letterboxd.com/film/<slug>/`,
+ * its code for `boxd.it/<code>`. Undefined for any other URL.
+ */
+export function letterboxdQueryOfUrl(
+  targetUrl: string,
+): LetterboxdSlugQuery | BoxdCodeQuery | undefined {
+  const key = normalizeUrl(targetUrl);
+  if (key?.startsWith(LETTERBOXD_KEY_PREFIX) !== true) return undefined;
+  const id = key.slice(LETTERBOXD_KEY_PREFIX.length);
+  const parsed = parse(targetUrl);
+  if (parsed !== undefined && siteOfHost(parsed.hostname) === "boxd.it")
+    return BOXD_CODE.test(id) ? { boxdCode: id } : undefined;
+  return LETTERBOXD_SLUG.test(id) ? { letterboxdSlug: id } : undefined;
+}
+
+/**
+ * The metadata mode of an Item the user adds by hand (§5.5.3): `catalog` for an IMDb or Letterboxd film
+ * link, whose own page refuses to be read while the link names the film exactly; `target` for any other.
+ */
+export function handAddedMetadataMode(
+  targetUrl: string | undefined,
+): MetadataMode {
+  return targetUrl !== undefined &&
+    (imdbIdOfUrl(targetUrl) !== undefined ||
+      letterboxdQueryOfUrl(targetUrl) !== undefined)
+    ? "catalog"
+    : "target";
+}
+
 function parse(url: string): URL | undefined {
   try {
     const parsed = new URL(url.trim());
@@ -72,7 +111,7 @@ function parse(url: string): URL | undefined {
 /**
  * The query that looks an Item's catalog entry up (§5.5.4), or undefined when it needs none: it has an
  * entry already, or its Type's Catalog can't be asked, or it has nothing to ask with. A film (TMDB)
- * asks with its Source row's `catalogQuery`, or else with the id of its IMDb Target URL. A game (IGDB)
+ * asks with its Source row's `catalogQuery`, or else with the id its IMDb or Letterboxd Target URL holds. A game (IGDB)
  * asks with the appid of its Steam Target URL, whether it came from a Source or was added by hand, or
  * with the GOG product id its `catalogQuery` holds: its GOG Source row's, or its GOG page's.
  */
@@ -94,9 +133,11 @@ export function neededCatalogQuery(
   if (catalog !== "tmdb") return undefined;
   if (item.catalogQuery !== undefined && !isGogProductQuery(item.catalogQuery))
     return { title: item.catalogQuery.title, year: item.catalogQuery.year };
-  const imdbId =
-    item.targetUrl === undefined ? undefined : imdbIdOfUrl(item.targetUrl);
-  return imdbId === undefined ? undefined : { imdbId };
+  if (item.targetUrl === undefined) return undefined;
+  const imdbId = imdbIdOfUrl(item.targetUrl);
+  return imdbId === undefined
+    ? letterboxdQueryOfUrl(item.targetUrl)
+    : { imdbId };
 }
 
 /** The appid of a Steam app page (`store.steampowered.com/app/620/…`), or undefined for any other URL. */

@@ -7,6 +7,7 @@ import type {
 } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
+import { offlineFilmLinks } from "../../test/offline-film-links.ts";
 import { MetadataCache } from "../cache.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
@@ -335,6 +336,7 @@ describe("the Steam endpoints", () => {
       gog: createGogSources({ fetch: fetchFn }),
       matchCache,
       igdb: createIgdbClient({ env: {} }),
+      ...offlineFilmLinks,
       tmdb: createTmdbClient({
         env: {},
         fetch: () => Promise.reject(new Error("offline")),

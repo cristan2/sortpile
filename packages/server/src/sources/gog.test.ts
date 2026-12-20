@@ -9,6 +9,7 @@ import { createApp } from "../app.ts";
 import { MetadataCache } from "../cache.ts";
 import { USER_AGENT } from "../net/safe-fetch.ts";
 import { createIgdbClient } from "../providers/igdb/client.ts";
+import { offlineFilmLinks } from "../../test/offline-film-links.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
 import { STATUS, SourceError } from "./errors.ts";
@@ -405,6 +406,7 @@ describe("the GOG endpoints", () => {
       gog: createGogSources({ fetch: fetchFn }),
       matchCache,
       igdb: createIgdbClient({ env: {} }),
+      ...offlineFilmLinks,
       tmdb: createTmdbClient({ env: {}, fetch: offline }),
     });
   }

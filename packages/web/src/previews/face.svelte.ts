@@ -74,14 +74,14 @@ export function noPreviewReason(
     : undefined;
 }
 
-/** What a bare Letterboxd Item tells the user (§7.3): its page can't be read (ADR 0004), so how to get the film in. */
+/** What a bare Letterboxd Item tells the user (§7.3): its page can't be read (ADR 0004) and its film has no TMDB match, so how to get the film in. */
 export const LETTERBOXD_ADVICE =
-  "Letterboxd pages can't be read directly. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.";
+  "Letterboxd pages can't be read directly, and this film has no TMDB match yet. Add the film to your watchlist and upload a new export to its Pile, or log it in your diary and refresh the diary Pile.";
 
 /**
  * Whether an Item is a Letterboxd page with nothing to show (§7.3): no preview, no manual preview and no
  * catalog entry. Items of a Letterboxd Source always have their row's preview, so in practice only
- * hand-added ones.
+ * hand-added ones that Wikidata has no TMDB id for (§5.5.4).
  */
 export function isBareLetterboxd(item: Item): boolean {
   // The cheap facts first: almost every Item has a preview or no Target URL, and normalizing a URL costs.

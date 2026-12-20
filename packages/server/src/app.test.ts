@@ -12,6 +12,7 @@ import type { CachedMatch } from "./catalog.ts";
 import { clientAddress, CLIENT_ADDRESS_HEADER } from "./client-address.ts";
 import { MAX_API_REQUESTS, RequestLimiter } from "./limiter.ts";
 import type { Provider } from "./providers/provider.ts";
+import { offlineFilmLinks } from "../test/offline-film-links.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
@@ -67,6 +68,7 @@ function app(options: AppOptions = {}) {
     }),
     matchCache,
     igdb: createIgdbClient({ env: {} }),
+    ...offlineFilmLinks,
     tmdb: createTmdbClient({
       env: {},
       fetch: () => Promise.reject(new Error("offline")),

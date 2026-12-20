@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   catalogOfType,
   imdbIdOfUrl,
+  handAddedMetadataMode,
+  letterboxdQueryOfUrl,
   neededCatalogQuery,
   typeOfUrl,
 } from "./catalog.ts";
@@ -58,6 +60,42 @@ describe("catalogOfType", () => {
   });
 });
 
+describe("letterboxdQueryOfUrl", () => {
+  it.each([
+    ["https://letterboxd.com/film/Heat-1995/", { letterboxdSlug: "heat-1995" }],
+    [
+      "https://www.letterboxd.com/film/heat-1995/reviews/",
+      { letterboxdSlug: "heat-1995" },
+    ],
+    [
+      "https://letterboxd.com/film/film:80033/",
+      { letterboxdSlug: "film:80033" },
+    ],
+    ["https://boxd.it/2bG8", { boxdCode: "2bG8" }],
+    ["https://letterboxd.com/ana/watchlist/", undefined],
+    ["https://letterboxd.com/film/a%22b/", undefined],
+    ["https://boxd.it/a-b", undefined],
+    ["https://www.imdb.com/title/tt0113277/", undefined],
+    ["Heat", undefined],
+  ])("reads %s", (url, query) => {
+    expect(letterboxdQueryOfUrl(url)).toEqual(query);
+  });
+});
+
+describe("handAddedMetadataMode", () => {
+  it.each([
+    ["https://www.imdb.com/title/tt0113277/", "catalog"],
+    ["https://letterboxd.com/film/heat-1995/", "catalog"],
+    ["https://boxd.it/2bg8", "catalog"],
+    ["https://www.imdb.com/name/nm0000134/", "target"],
+    ["https://www.themoviedb.org/movie/949", "target"],
+    ["https://store.steampowered.com/app/620/", "target"],
+    [undefined, "target"],
+  ])("gives %s the mode %s", (url, mode) => {
+    expect(handAddedMetadataMode(url)).toBe(mode);
+  });
+});
+
 describe("neededCatalogQuery", () => {
   const item = (fields: Record<string, unknown>): Item =>
     ({
@@ -90,6 +128,15 @@ describe("neededCatalogQuery", () => {
     ).toEqual({ imdbId: "tt2543164" });
   });
 
+  it("asks with the slug or the short link's code of a Letterboxd Target URL", () => {
+    expect(neededCatalogQuery(item({}))).toEqual({
+      letterboxdSlug: "arrival-2016",
+    });
+    expect(
+      neededCatalogQuery(item({ targetUrl: "https://boxd.it/2bg8" })),
+    ).toEqual({ boxdCode: "2bg8" });
+  });
+
   it("prefers the row's title and year to an IMDb id", () => {
     expect(
       neededCatalogQuery(
@@ -111,7 +158,9 @@ describe("neededCatalogQuery", () => {
         }),
       ),
     ).toBeUndefined();
-    expect(neededCatalogQuery(item({}))).toBeUndefined();
+    expect(
+      neededCatalogQuery(item({ targetUrl: "https://example.com/arrival" })),
+    ).toBeUndefined();
     expect(
       neededCatalogQuery(item({ type: "game", catalogQuery: query })),
     ).toBeUndefined();
