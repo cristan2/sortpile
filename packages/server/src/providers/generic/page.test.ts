@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   BLOCKED_MESSAGE,
   MAX_DESCRIPTION_LENGTH,
+  MAX_IMAGE_URL_LENGTH,
+  MAX_PAGE_TYPE_LENGTH,
   MAX_TITLE_LENGTH,
   previewOf,
   readPage,
@@ -39,6 +41,27 @@ describe("readPage and previewOf", () => {
       imageUrl: "https://www.example.com/images/cover.jpg?size=large",
       description: "A collection of stories — seven in all.",
       fetchedAt: NOW,
+    });
+  });
+
+  it("leaves out an image URL or a type too long to keep, so no page fills the cache", () => {
+    const long = `https://cdn.example.org/${"x".repeat(MAX_IMAGE_URL_LENGTH)}`;
+    const type = "T".repeat(MAX_PAGE_TYPE_LENGTH);
+    const page = (image: string, type: string) =>
+      preview(
+        `<title>t</title><meta property="og:image" content="${image}">` +
+          `<meta name="twitter:image" content="/short.png">` +
+          `<script type="application/ld+json">{"@type":["${type}","Book"]}</script>`,
+      );
+    expect(page(long, `${type}T`)).toEqual({
+      title: "t",
+      site: "example.com",
+      imageUrl: "https://www.example.com/short.png",
+      fetchedAt: NOW,
+    });
+    expect(page("/ok.png", type)).toMatchObject({
+      imageUrl: "https://www.example.com/ok.png",
+      pageType: type,
     });
   });
 

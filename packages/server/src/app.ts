@@ -23,6 +23,7 @@ import {
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
 import { basicAuth } from "hono/basic-auth";
+import { HTTPException } from "hono/http-exception";
 import { timingSafeEqual } from "node:crypto";
 import { bodyLimit } from "hono/body-limit";
 import {
@@ -41,6 +42,7 @@ import {
   isInspectRefusal,
   parseInspectRequest,
 } from "./inspect/inspect.ts";
+import type { RequestLimiter } from "./limiter.ts";
 import { SourceError } from "./sources/errors.ts";
 import type { GogSources } from "./sources/gog.ts";
 import type { LetterboxdSources } from "./sources/letterboxd.ts";
@@ -81,6 +83,8 @@ export const MAX_INSPECT_BODY_BYTES =
 /** What the browser's password prompt names. */
 const AUTH_REALM = "sortpile";
 
+const MS_PER_SECOND = 1000;
+
 export interface AppOptions {
   /**
    * `SORTPILE_PASSWORD` (§12.7): set, everything but `GET /api/health` answers only a request with it
@@ -92,6 +96,11 @@ export interface AppOptions {
    * carrying it. Missing or blank, the endpoint doesn't exist.
    */
   readonly debugToken?: string | undefined;
+  /**
+   * Counts each person's API requests (§12.8), and one too many answers 429. Missing, nothing is limited,
+   * as outside production.
+   */
+  readonly requestLimiter?: RequestLimiter<Context> | undefined;
   /** Where the secrets an inspection redacts are read from (§12.6). Replaceable in tests. */
   readonly env?: Env;
 }
@@ -121,11 +130,36 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
   }
 }
 
+/**
+ * An unexpected error as the log keeps it: its name and where it was thrown. Never its message or its
+ * fields, which may quote a URL, a profile or a piece of an answer (§12.6, ADR 0002).
+ */
+export function loggedError(error: unknown): string {
+  if (!(error instanceof Error)) return "unknown error";
+  // The stack starts with the message, whose own lines may look like frames.
+  const stack = error.stack ?? "";
+  const messageAt = stack.indexOf(error.message);
+  const frames = stack
+    .slice(messageAt < 0 ? 0 : messageAt + error.message.length)
+    .split("\n")
+    .filter((line) => /^\s+at /.test(line));
+  return [error.name, ...frames].join("\n");
+}
+
 export function createApp(
   services: AppServices,
   options: AppOptions = {},
 ): Hono {
   const app = new Hono();
+  app.onError((error, c) => {
+    // An answer thrown on purpose, such as the password's 401.
+    if (error instanceof HTTPException) return error.getResponse();
+    console.error(`sortpile could not answer a request: ${loggedError(error)}`);
+    return c.json<ApiErrorResponse>(
+      { error: "The sortpile server failed. Try again later." },
+      500,
+    );
+  });
   app.get("/api/health", (c) => c.json({ ok: true }));
   const { password } = options;
   if (password !== undefined) {
@@ -137,6 +171,22 @@ export function createApp(
         verifyUser: (_username, given) => tokenMatches(given, password),
       }),
     );
+  }
+  const { requestLimiter } = options;
+  if (requestLimiter !== undefined) {
+    // After the password, so that only people let in are counted, and before every other API route.
+    app.use("/api/*", async (c, next) => {
+      const waitMs = requestLimiter.count(c);
+      if (waitMs === undefined) return next();
+      const seconds = Math.ceil(waitMs / MS_PER_SECOND);
+      c.header("retry-after", String(seconds));
+      return c.json<ApiErrorResponse>(
+        {
+          error: `Too many requests in a short time. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
+        },
+        429,
+      );
+    });
   }
   app.post(
     PREVIEWS_PATH,

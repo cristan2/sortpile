@@ -9,6 +9,7 @@ import {
   type Item,
   type State,
 } from "@sortpile/core";
+import { Pause, TooManyRequestsError } from "../rateLimit.ts";
 import { catalogQueryKey, neededQueryKey } from "./items.ts";
 
 /** Most `POST /api/catalog/match` requests under way at once. */
@@ -44,7 +45,9 @@ export interface CatalogMatcherDeps {
  * - `null` (no exact match) and an error, or a request that failed as a whole, are not asked again this
  *   session;
  * - a query marked `retryLater` is asked again straight away, but only while each request brings
- *   something; a request that brought nothing leaves its queries to the next pass.
+ *   something; a request that brought nothing leaves its queries to the next pass;
+ * - a request the server refused because this person made too many (§12.8) isn't a failure: it is sent
+ *   again once the wait it asked for is over, and nothing is sent before.
  *
  * A pass runs when the app opens, after an operation adds or changes Items, and after a Source refresh.
  */
@@ -60,6 +63,7 @@ export class CatalogMatcher {
   /** Keys answered this session: with the entry found, or `null` for no match or an error. */
   readonly #answered = new Map<string, CatalogEntry | null>();
   #running = 0;
+  readonly #pause = new Pause(() => this.#pump());
   #idle: (() => void)[] = [];
 
   constructor(deps: CatalogMatcherDeps, options: CatalogMatcherOptions = {}) {
@@ -109,6 +113,7 @@ export class CatalogMatcher {
   }
 
   #pump(): void {
+    if (this.#pause.active) return;
     while (this.#running < this.#maxParallel && this.#queue.length > 0) {
       const batch = this.#queue.splice(0, this.#batchSize);
       this.#running++;
@@ -132,6 +137,11 @@ export class CatalogMatcher {
     try {
       ({ matches } = await this.#deps.fetch(batch.map((q) => q.query)));
     } catch (error) {
+      if (error instanceof TooManyRequestsError) {
+        this.#queue.unshift(...batch);
+        this.#pause.start(error.waitMs);
+        return;
+      }
       // Not asked again this session (F4): a failed request counts as an error answer for each query.
       console.warn("sortpile could not look up catalog entries.", error);
       for (const { key } of batch) {

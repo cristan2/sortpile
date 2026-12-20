@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
 import { catalogQueryKey } from "./items.ts";
+import { TooManyRequestsError } from "../rateLimit.ts";
 import { CatalogMatcher } from "./matcher.ts";
 
 const film = (n: number): SourceRow => ({
@@ -205,5 +206,28 @@ describe("CatalogMatcher", () => {
     });
     await matcher.load();
     expect(onchange).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits out a request limit, then carries on with every query", async () => {
+    vi.useFakeTimers();
+    try {
+      const { matcher, fetch, stored } = setup(
+        stateWith([film(1), film(2), film(3)]),
+        entryOf,
+        { batchSize: 2 },
+      );
+      fetch.mockImplementationOnce(() =>
+        Promise.reject(new TooManyRequestsError(3000)),
+      );
+      const loading = matcher.load();
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.runAllTimersAsync();
+      await loading;
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(stored.size).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

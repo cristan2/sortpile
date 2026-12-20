@@ -103,12 +103,18 @@ describe("safeFetch: the address, checked before connecting", () => {
     ["the cloud metadata address", "169.254.169.254"],
     ["a hostname resolving to a private address", "intranet.test"],
     ["a hostname with one private address among public ones", "mixed.test"],
+    ["a hostname resolving to an IPv4-mapped loopback", "mapped.test"],
+    ["a hostname resolving to a NAT64 address", "nat64.test"],
+    ["a hostname resolving to a 6to4 address", "6to4.test"],
   ])("refuses %s", async (_name, host) => {
     const options = {
       resolve: fakeResolver({
         localhost: ["127.0.0.1", "::1"],
         "intranet.test": ["10.1.2.3"],
         "mixed.test": ["93.184.215.14", "192.168.0.10"],
+        "mapped.test": ["::ffff:7f00:1"],
+        "nat64.test": ["64:ff9b::7f00:1"],
+        "6to4.test": ["2002:7f00:1::1"],
       }),
       allowedPorts: new Set([server.port]),
     };
@@ -198,6 +204,7 @@ describe("safeFetch: a public page", () => {
       () => "http://169.254.169.254/latest/meta-data/",
     ],
     ["::1", () => `http://[::1]:${server.port}/`],
+    ["IPv4-mapped 127.0.0.1", () => `http://[::ffff:7f00:1]:${server.port}/`],
     ["localhost", () => `http://localhost:${server.port}/`],
     [
       "a hostname resolving to a private address",
@@ -260,6 +267,17 @@ describe("safeFetch: a public page", () => {
 });
 
 describe("safeFetch: the limits", () => {
+  it("fails when the server switches protocols and closes, rather than wait for ever", async () => {
+    routes["/"] = (response) => {
+      response.socket?.end(
+        "HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n",
+      );
+    };
+    await expect(
+      safeFetch(`${server.origin}/`, testFetchOptions(server)),
+    ).rejects.toMatchObject({ failure: "connection" });
+  });
+
   it("gives up when the server doesn't answer in time", async () => {
     routes["/"] = () => {}; // Never answers.
     await expect(

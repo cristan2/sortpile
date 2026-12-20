@@ -15,6 +15,10 @@ export const MAX_SITE_LENGTH = 100;
 export const MAX_DATE_LENGTH = 40;
 /** Longest description kept, in characters. A longer one is cut. */
 export const MAX_DESCRIPTION_LENGTH = 1000;
+/** Longest image URL kept, in characters. A longer one is left out, since a cut one leads nowhere. */
+export const MAX_IMAGE_URL_LENGTH = 2048;
+/** Longest JSON-LD type kept, in characters. A longer one is left out: no type of schema.org's is near it. */
+export const MAX_PAGE_TYPE_LENGTH = 100;
 
 /** What a page says about itself, before it becomes a Preview. */
 export interface PageFacts {
@@ -295,10 +299,10 @@ export function previewOf(
     text(meta.get("og:site_name"), MAX_SITE_LENGTH) ||
     siteOfHost(pageUrl.hostname);
   const imageUrl =
-    absoluteUrl(stringOf(entity?.["image"]), pageUrl) ??
-    absoluteUrl(meta.get("og:image"), pageUrl) ??
-    absoluteUrl(meta.get("twitter:image"), pageUrl) ??
-    absoluteUrl(facts.imageSrc, pageUrl);
+    imageUrlOf(stringOf(entity?.["image"]), pageUrl) ??
+    imageUrlOf(meta.get("og:image"), pageUrl) ??
+    imageUrlOf(meta.get("twitter:image"), pageUrl) ??
+    imageUrlOf(facts.imageSrc, pageUrl);
   const description =
     text(
       stringOf(entity?.["description"], "description"),
@@ -323,7 +327,8 @@ export function previewOf(
     ...(releaseDate !== "" && { releaseDate }),
     ...(description !== "" && { description }),
     ...(price !== undefined && { price }),
-    ...(pageType !== undefined && { pageType }),
+    ...(pageType !== undefined &&
+      pageType.length <= MAX_PAGE_TYPE_LENGTH && { pageType }),
     fetchedAt,
   };
 }
@@ -333,8 +338,8 @@ function text(value: string | undefined, maxLength: number): string {
   return (value ?? "").replace(/\s+/g, " ").trim().slice(0, maxLength).trim();
 }
 
-/** `value` resolved against the page, when that gives an http or https URL. */
-function absoluteUrl(
+/** `value` resolved against the page, when that gives an http or https URL of a length to keep. */
+function imageUrlOf(
   value: string | undefined,
   pageUrl: URL,
 ): string | undefined {
@@ -342,7 +347,10 @@ function absoluteUrl(
   if (!trimmed) return undefined;
   try {
     const url = new URL(trimmed, pageUrl);
-    return isHttpProtocol(url.protocol) ? url.href : undefined;
+    return isHttpProtocol(url.protocol) &&
+      url.href.length <= MAX_IMAGE_URL_LENGTH
+      ? url.href
+      : undefined;
   } catch {
     return undefined;
   }
