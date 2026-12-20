@@ -9,7 +9,7 @@ const box = (page: Page, text: string) =>
   card(page, text).getByRole("checkbox");
 const header = (page: Page) => page.locator(".list header");
 const boardsMenu = (page: Page) =>
-  page.getByRole("button", { name: "Boards", exact: true });
+  page.getByRole("button", { name: "Menu", exact: true });
 
 const style = (locator: Locator, property: "color" | "textDecorationLine") =>
   locator.evaluate((element, p) => getComputedStyle(element)[p], property);

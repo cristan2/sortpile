@@ -2,7 +2,7 @@
   import { getStore } from "../state/store.svelte.ts";
 
   /**
-   * The boards menu's last row (§7.10): how the person signed in, and Sign out. Nothing while access
+   * The main menu's last row (§7.10): how the person signed in, and Sign out. Nothing while access
    * control is off, or once the session has ended. Signing out is a form post, as the server takes it only from its own page, and it
    * touches nothing this browser stores.
    */

@@ -66,7 +66,7 @@ export function helpGroups(platform: string): HelpGroup[] {
       rows: [
         {
           keys: "Alt+↑ / Alt+↓",
-          does: "On a Board's name in the boards menu, move the Board up or down",
+          does: "On a Board's name in the main menu, move the Board up or down",
         },
         {
           keys: "Alt+← / Alt+→",

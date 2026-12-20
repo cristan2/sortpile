@@ -165,7 +165,7 @@ test("a wishlist game and a hand-added one both get their IGDB entry, and catalo
 });
 
 test("About credits IGDB", async ({ page }) => {
-  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "About" }).click();
   const about = page.getByRole("dialog", { name: "About sortpile" });
   await expect(about.getByRole("link", { name: "IGDB" })).toHaveAttribute(

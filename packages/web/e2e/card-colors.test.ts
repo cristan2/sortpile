@@ -7,7 +7,7 @@ import { startDrag } from "./pointer.ts";
 const card = (page: Page) => page.locator(".card").first();
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Edit card" });
 const boardsMenu = (page: Page) =>
-  page.getByRole("button", { name: "Boards", exact: true });
+  page.getByRole("button", { name: "Menu", exact: true });
 
 /** The preset blue's light and dark values, as `theme.css` has them. */
 const BLUE = { light: "rgb(220, 231, 247)", dark: "rgb(38, 53, 79)" };

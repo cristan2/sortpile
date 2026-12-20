@@ -2,10 +2,10 @@
   import type { Board } from "@sortpile/core";
   import { getInspector } from "../debug.ts";
   import { getStore } from "../state/store.svelte.ts";
-  import BoardsMenu from "./BoardsMenu.svelte";
+  import MainMenu from "./MainMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
 
-  /** The top bar of §7.1: the boards menu, the Board name, the text search, and the compact and Show prices toggles. */
+  /** The top bar of §7.1: the main menu, the Board name, the text search, and the compact and Show prices toggles. */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
 
@@ -27,7 +27,7 @@
 </script>
 
 <header class="top-bar">
-  <BoardsMenu {onhelp} />
+  <MainMenu {onhelp} />
   {#if board !== undefined}
     <h1 class="board-name">
       <InlineEdit

@@ -52,6 +52,15 @@ button.plain:hover {
   background: var(--color-surface-hover);
 }
 
+/* A button that makes something new, on a dim green: "+ Create pile from source", "+ New board". */
+button.create {
+  background: var(--color-create-pile);
+}
+
+button.create:hover {
+  background: var(--color-create-pile-hover);
+}
+
 input,
 select,
 textarea {

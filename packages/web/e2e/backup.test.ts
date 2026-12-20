@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 /** User flows of B7: Backup, Restore, Export and About (SPEC §11.2, §11.4, §11.5). */
 
 const boardsMenu = (page: Page) =>
-  page.getByRole("button", { name: "Boards", exact: true });
+  page.getByRole("button", { name: "Menu", exact: true });
 const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
 const lists = (page: Page) => page.getByRole("main").getByRole("heading");
 
@@ -19,7 +19,7 @@ async function createBoardWithList(page: Page): Promise<void> {
   await title.press("Escape");
 }
 
-/** Picks a command of the boards menu and returns the file it downloads. */
+/** Picks a command of the main menu and returns the file it downloads. */
 async function downloadFrom(
   page: Page,
   command: string,
@@ -177,7 +177,7 @@ test("the Restore dialog stays while storing, then gives the focus back", async 
   await expect(boardsMenu(page)).toBeFocused();
 });
 
-test("closing About gives the focus back to the boards menu", async ({
+test("closing About gives the focus back to the main menu", async ({
   page,
 }) => {
   await boardsMenu(page).click();
