@@ -113,6 +113,59 @@ for (const [site, url] of Object.entries(KNOWN))
     ).toBeChecked();
   });
 
+/** Holds `/api/catalog/match` answers until `release` is called, then hands them on to the mock. */
+async function holdCatalog(page: Page): Promise<() => void> {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  // Registered after the mock's, so it answers first.
+  await page.route("**/api/catalog/match", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return release;
+}
+
+test('a Letterboxd link says "Fetching preview…" while its lookup waits, then its film, never the warning', async ({
+  page,
+}) => {
+  const release = await holdCatalog(page);
+  await addCard(page, KNOWN.letterboxd);
+  const waiting = card(page, "letterboxd.com");
+  await expect(waiting.getByText("Fetching preview…")).toBeVisible();
+  await expect(waiting.getByRole("img", { name: /can't be read/ })).toHaveCount(
+    0,
+  );
+  await waiting.locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Fetching preview…")).toBeVisible();
+  await expect(dialog.getByText(/Letterboxd pages can't be read/)).toHaveCount(
+    0,
+  );
+  release();
+  await expect(dialog.getByText("Fetching preview…")).toHaveCount(0);
+  await expect(dialog.getByText(/Letterboxd pages can't be read/)).toHaveCount(
+    0,
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(card(page, "Heat").locator(".facts")).toContainText("★ 79");
+  await expect(page.getByText("Fetching preview…")).toHaveCount(0);
+});
+
+test('a Letterboxd link Wikidata doesn\'t know says "Fetching preview…" and then shows the warning', async ({
+  page,
+}) => {
+  const release = await holdCatalog(page);
+  await addCard(page, LETTERBOXD);
+  const bare = card(page, "letterboxd.com");
+  await expect(bare.getByText("Fetching preview…")).toBeVisible();
+  await expect(bare.getByRole("img", { name: /can't be read/ })).toHaveCount(0);
+  release();
+  await expect(bare.getByText("Fetching preview…")).toHaveCount(0);
+  await expect(
+    bare.getByRole("img", { name: /Letterboxd page can't be read/ }),
+  ).toBeVisible();
+});
+
 test("editing the Target URL to a film link and away from it changes where the metadata comes from", async ({
   page,
 }) => {

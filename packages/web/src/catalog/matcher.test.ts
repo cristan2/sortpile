@@ -250,6 +250,57 @@ describe("CatalogMatcher", () => {
     }
   });
 
+  it("counts a query waiting for its retry as waiting, until its last try is spent", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const item = Object.values(state.items)[0]!;
+      const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      for (let retry = 0; retry < MAX_CATALOG_RETRIES; retry++) {
+        // Between two tries: nothing under way, a timer waiting.
+        expect(matcher.isWaiting(item)).toBe(true);
+        await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS);
+      }
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      expect(matcher.isWaiting(item)).toBe(false);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops counting a waiting retry when the session ends", async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const state = stateWith([film(1)]);
+      const item = Object.values(state.items)[0]!;
+      const fetch = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockRejectedValue(new SessionEndedError());
+      const matcher = new CatalogMatcher({
+        state: () => state,
+        fetch,
+        store: () => {},
+      });
+      await matcher.load();
+      expect(matcher.isWaiting(item)).toBe(true);
+      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS);
+      expect(matcher.isWaiting(item)).toBe(false);
+    } finally {
+      warn.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it("drops a waiting retry when it stops", async () => {
     vi.useFakeTimers();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
