@@ -1,0 +1,207 @@
+/**
+ * The Source support list (SPEC §7.11): what each Source can do and how well, by category.
+ * `SourceSupportDialog` renders it. It says what the code does: when a Source's support changes, change
+ * its entry here. Where each fact comes from: the kinds the Add Source dialog offers
+ * (`sources/adapters.ts`, SPEC §6), the links with a key (`core/urls/normalize.ts`, §5.2), the providers
+ * (§5.3), catalog matching (§5.5.4) and Prices (§5.7).
+ */
+
+/** What a Source can be asked to do, in the order the list shows them. */
+export const SOURCE_ACTIONS = [
+  "library",
+  "wishlist",
+  "lists",
+  "link",
+  "text",
+  "file",
+] as const;
+export type SourceAction = (typeof SOURCE_ACTIONS)[number];
+
+export const ACTION_NAMES: Readonly<Record<SourceAction, string>> = {
+  library: "Import library",
+  wishlist: "Import wishlist",
+  lists: "Import watchlist, lists, diary",
+  link: "Paste a link",
+  text: "Type or paste text",
+  file: "Import a file",
+};
+
+export type Support = "yes" | "partly" | "no";
+
+/** The status in words, for the legend and for a screen reader, which skips the symbol. */
+export const SUPPORT_NAMES: Readonly<Record<Support, string>> = {
+  yes: "Supported",
+  partly: "Partly supported",
+  no: "Not supported",
+};
+
+export const SUPPORT_SYMBOLS: Readonly<Record<Support, string>> = {
+  yes: "✓",
+  partly: "◐",
+  no: "✕",
+};
+
+export type ActionSupport = {
+  action: SourceAction;
+  support: Support;
+  /** What it gives, or how it falls short. Required unless the action is wholly supported. */
+  note?: string;
+};
+
+/** A Source and the actions that apply to it; an action it has no use for is left out. */
+export type SupportedSource = { name: string; actions: ActionSupport[] };
+
+export type SourceCategory = { title: string; sources: SupportedSource[] };
+
+export const SOURCE_SUPPORT: readonly SourceCategory[] = [
+  {
+    title: "Games",
+    sources: [
+      {
+        name: "Steam",
+        actions: [
+          {
+            action: "library",
+            support: "yes",
+            note: "From a public profile whose game details are public.",
+          },
+          {
+            action: "wishlist",
+            support: "partly",
+            note: "In your wishlist's order, with Prices. Your wishlist's own categories aren't imported.",
+          },
+          {
+            action: "link",
+            support: "yes",
+            note: "A store page: preview, Price in your Store country, platforms and Steam Deck facts, IGDB match.",
+          },
+        ],
+      },
+      {
+        name: "GOG",
+        actions: [
+          {
+            action: "library",
+            support: "yes",
+            note: "From a public profile. A game sold in a pack shows its own title and cover.",
+          },
+          {
+            action: "wishlist",
+            support: "yes",
+            note: "From a public profile, with Prices.",
+          },
+          {
+            action: "link",
+            support: "yes",
+            note: "A game page: preview, Price in your Store country, IGDB match.",
+          },
+        ],
+      },
+      {
+        name: "IGDB",
+        actions: [
+          {
+            action: "link",
+            support: "yes",
+            note: "A game page: cover, rating, release date and genres. No Price.",
+          },
+        ],
+      },
+      {
+        name: "Humble, Fanatical",
+        actions: [
+          {
+            action: "link",
+            support: "partly",
+            note: "A game page: preview from the page, Price through IsThereAnyDeal when its title matches the page's. A bundle gets no Price.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Films",
+    sources: [
+      {
+        name: "Letterboxd",
+        actions: [
+          {
+            action: "lists",
+            support: "yes",
+            note: "Watchlist, lists and diary from your export ZIP, with your ratings, likes and diary tags. The diary also tops up from your public RSS feed.",
+          },
+          {
+            action: "link",
+            support: "partly",
+            note: "A film or review link shows its film only when Wikidata knows the film. Letterboxd pages are never read.",
+          },
+          {
+            action: "file",
+            support: "yes",
+            note: "Your Letterboxd export ZIP.",
+          },
+        ],
+      },
+      {
+        name: "IMDb",
+        actions: [
+          {
+            action: "lists",
+            support: "no",
+            note: "No IMDb Source: add films by their links.",
+          },
+          {
+            action: "link",
+            support: "partly",
+            note: "A film shows TMDB's preview. A TV series or episode shows no preview.",
+          },
+        ],
+      },
+      {
+        name: "TMDB",
+        actions: [
+          {
+            action: "link",
+            support: "partly",
+            note: "A film page shows TMDB's preview. A TV series page is read like any other page.",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    title: "Everything else",
+    sources: [
+      {
+        name: "Any other link",
+        actions: [
+          {
+            action: "link",
+            support: "partly",
+            note: "Preview and Price from what the page says about itself. Sites that block automatic previews show none: set a manual preview.",
+          },
+        ],
+      },
+      {
+        name: "Plain text",
+        actions: [
+          {
+            action: "text",
+            support: "yes",
+            note: "Type or paste lines into an add box: each line that isn't a link becomes an Item, with no preview, and a Card when typed into a List's box.",
+          },
+        ],
+      },
+      {
+        name: "Text and CSV files",
+        actions: [
+          {
+            action: "file",
+            support: "no",
+            note: "Not yet: paste the lines into an add box instead.",
+          },
+        ],
+      },
+    ],
+  },
+];

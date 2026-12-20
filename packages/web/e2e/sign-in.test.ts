@@ -11,7 +11,7 @@ test("the password opens the app, and signing out keeps the Boards", async ({
   page,
 }) => {
   await page.goto("/");
-  const boards = page.getByRole("button", { name: "Boards", exact: true });
+  const boards = page.getByRole("button", { name: "Menu", exact: true });
   const password = page.getByLabel("Password");
   await expect(password).toBeVisible();
   await expect(boards).toHaveCount(0);

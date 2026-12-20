@@ -109,7 +109,7 @@ test("fits a phone's width", async ({ page }) => {
 
 test("About links to it, beside the app at /", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "About" }).click();
   const opened = page.waitForEvent("popup");
   await page.getByRole("link", { name: "What sortpile is" }).click();

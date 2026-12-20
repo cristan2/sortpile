@@ -3,8 +3,8 @@ import { dragTo } from "./pointer.ts";
 
 /** User flows of B4a: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
 
-const boardsMenu = (page: Page) =>
-  page.getByRole("button", { name: "Boards", exact: true });
+const mainMenu = (page: Page) =>
+  page.getByRole("button", { name: "Menu", exact: true });
 
 /** The open Board's name in the top bar. */
 const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -21,7 +21,7 @@ async function createFirstBoard(page: Page, name: string): Promise<void> {
 }
 
 async function createBoard(page: Page, name: string): Promise<void> {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill(name);
   await page.keyboard.press("Enter");
@@ -38,9 +38,9 @@ async function addLists(page: Page, ...titles: string[]): Promise<void> {
   await field.press("Escape");
 }
 
-/** Switches Boards from the boards menu. */
+/** Switches Boards from the main menu. */
 async function openBoard(page: Page, name: string): Promise<void> {
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(boardName(page)).toHaveText(name);
 }
@@ -65,8 +65,8 @@ test("creates two Boards, switches, renames and deletes them", async ({
   await field.press("Enter");
   await expect(boardName(page)).toHaveText("Video games");
 
-  // Rename another Board from the boards menu; Esc cancels a rename.
-  await boardsMenu(page).click();
+  // Rename another Board from the main menu; Esc cancels a rename.
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "Rename Films" }).click();
   await page.getByRole("textbox", { name: "Board name" }).fill("Nope");
   await page.keyboard.press("Escape");
@@ -181,7 +181,7 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
   await addLists(page, "Tonight");
   await openBoard(page, "Games");
   await page.getByRole("checkbox", { name: "Compact" }).check();
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
   await page.keyboard.press("Escape");
 
@@ -198,11 +198,11 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Tonight"]);
 });
 
-test("a rename in the boards menu is kept when a click outside closes the menu", async ({
+test("a rename in the main menu is kept when a click outside closes the menu", async ({
   page,
 }) => {
   await createFirstBoard(page, "Games");
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "Rename Games" }).click();
   await page.getByRole("textbox", { name: "Board name" }).fill("Video games");
   await page.mouse.click(600, 300);
@@ -212,7 +212,7 @@ test("a rename in the boards menu is kept when a click outside closes the menu",
   await expect(boardName(page)).toHaveText("Video games");
 });
 
-test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
+test("Help opens from the main menu, and with ?, and Esc closes it", async ({
   page,
 }) => {
   await createFirstBoard(page, "Games");
@@ -220,7 +220,7 @@ test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
   const help = page.getByRole("dialog", { name: "Help" });
   const ctrlEnter = help.getByRole("row", { name: /^Ctrl\+Enter / });
 
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   await page.getByRole("button", { name: "Help" }).click();
   await expect(help).toBeVisible();
   await expect(ctrlEnter).toBeVisible();
@@ -239,7 +239,7 @@ test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
   await expect(help).toBeHidden();
 
   // Over an open menu, Esc closes Help alone, and the focus goes back into the menu.
-  await boardsMenu(page).click();
+  await mainMenu(page).click();
   const firstInMenu = page.getByRole("button", { name: "Games" }).first();
   await expect(firstInMenu).toBeFocused();
   await page.keyboard.press("?");
@@ -247,4 +247,50 @@ test("Help opens from the boards menu, and with ?, and Esc closes it", async ({
   await page.keyboard.press("Escape");
   await expect(help).toBeHidden();
   await expect(firstInMenu).toBeFocused();
+});
+
+test("Source support opens from the main menu, below the Boards and Export", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await mainMenu(page).click();
+
+  // "+ New board" ends the Boards' section, and a line parts Export from Source support.
+  const panelId = await mainMenu(page).getAttribute("aria-controls");
+  const commands = page.locator(`[id="${panelId}"]`).locator("button, hr");
+  const names = await commands.evaluateAll((elements) =>
+    elements.map((element) =>
+      element.tagName === "HR" ? "—" : (element.textContent ?? "").trim(),
+    ),
+  );
+  const newBoard = names.indexOf("+ New board");
+  expect(names.slice(newBoard - 3, newBoard + 2)).toEqual([
+    "Games",
+    "✎",
+    "✕",
+    "+ New board",
+    "Download backup",
+  ]);
+  const help = names.indexOf("Help");
+  expect(names.slice(help - 3, help + 2)).toEqual([
+    "Export board: Text",
+    "—",
+    "Source support",
+    "Help",
+    "About",
+  ]);
+
+  await page.getByRole("button", { name: "Source support" }).click();
+  const dialog = page.getByRole("dialog", { name: "Source support" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("rowheader", { name: "Steam" })).toBeVisible();
+  await expect(
+    dialog
+      .getByRole("row", { name: /^IMDb / })
+      .getByRole("listitem")
+      .filter({ hasText: "Partly supported: Paste a link" }),
+  ).toContainText("A TV series or episode shows no preview");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(mainMenu(page)).toBeFocused();
 });

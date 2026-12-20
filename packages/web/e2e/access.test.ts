@@ -16,7 +16,7 @@ const dialog = (page: Page) => page.getByRole("dialog");
 const profile = (page: Page) =>
   dialog(page).getByRole("textbox", { name: "Steam profile" });
 const boards = (page: Page) =>
-  page.getByRole("button", { name: "Boards", exact: true });
+  page.getByRole("button", { name: "Menu", exact: true });
 
 const signedIn = (page: Page, body: unknown) =>
   page.route("**/api/session", (route) => route.fulfill({ json: body }));
@@ -101,7 +101,7 @@ test("a new Steam Source starts with the signed-in profile, which can be replace
   await expect(profile(page)).toHaveValue(FRIEND_ID);
 });
 
-test("the boards menu says how the person signed in", async ({ page }) => {
+test("the main menu says how the person signed in", async ({ page }) => {
   for (const [body, text] of [
     [{ access: "steam", steamId: STEAM_ID }, "Signed in through Steam"],
     [{ access: "password" }, "Signed in with the password"],

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { helpGroups } from "../help.ts";
 
-  /** Help (§7.9): the shortcuts and gestures, by group. Opened from the boards menu or with `?`. */
+  /** Help (§7.9): the shortcuts and gestures, by group. Opened from the main menu or with `?`. */
   const groups = helpGroups(navigator.platform);
 
   let dialog: HTMLDialogElement;

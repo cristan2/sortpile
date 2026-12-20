@@ -3,15 +3,20 @@
   import { backupFileName, boardFileName, download } from "../files.ts";
   import { getStore } from "../state/store.svelte.ts";
 
-  /** The boards menu's commands on data: Backup, Restore, Export of the open Board (§11.4, §11.5), Help (§7.9) and About. */
+  /**
+   * The main menu's commands: Backup, Restore, Export of the open Board (§11.4, §11.5), then, past a
+   * line, Source support (§7.11), Help (§7.9) and About.
+   */
   let {
     close,
     onrestore,
+    onsourcesupport,
     onhelp,
     onabout,
   }: {
     close: () => void;
     onrestore: () => void;
+    onsourcesupport: () => void;
     onhelp: () => void;
     onabout: () => void;
   } = $props();
@@ -66,6 +71,10 @@
       </button>
     {/each}
   {/if}
+  <hr />
+  <button class="plain" onclick={() => run(onsourcesupport)}>
+    Source support
+  </button>
   <button class="plain" aria-keyshortcuts="?" onclick={() => run(onhelp)}>
     Help
   </button>
@@ -83,5 +92,12 @@
 
   button {
     text-align: start;
+  }
+
+  hr {
+    width: 100%;
+    margin: var(--space-2) 0;
+    border: none;
+    border-top: 1px solid var(--color-border);
   }
 </style>

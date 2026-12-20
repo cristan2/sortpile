@@ -314,7 +314,7 @@ test("Save and apply to all Items replaces the Items' overrides, in one undoable
 });
 
 test("About shows TMDB's logo and notice", async ({ page }) => {
-  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "About" }).click();
   const about = page.getByRole("dialog", { name: "About sortpile" });
   await expect(about.getByRole("img", { name: "TMDB" })).toBeVisible();

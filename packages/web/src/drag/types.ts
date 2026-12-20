@@ -2,7 +2,7 @@ import type { Id } from "@sortpile/core";
 
 /**
  * What is being dragged (§8.4, §8.5): a Card, an Item row of the open Pile (B6), a List by its header,
- * or a Board in the boards menu.
+ * or a Board in the main menu.
  */
 export type DragSource =
   | { readonly kind: "card"; readonly cardId: Id }

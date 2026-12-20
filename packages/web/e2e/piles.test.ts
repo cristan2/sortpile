@@ -40,9 +40,9 @@ async function deleteItem(page: Page, title: string): Promise<void> {
   await row(page, title).getByRole("button", { name: "Delete item" }).click();
 }
 
-/** Switches Boards from the boards menu. */
+/** Switches Boards from the main menu. */
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
@@ -62,7 +62,7 @@ async function placeOnTwoBoards(page: Page): Promise<void> {
   await dropOnto(page, "Alpha", "One");
   await addCard("One", "Delta");
 
-  await page.getByRole("button", { name: "Boards", exact: true }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill("Later");
   await page.keyboard.press("Enter");

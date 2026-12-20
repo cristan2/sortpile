@@ -17,12 +17,14 @@
   import Menu from "./Menu.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
   import SignedIn from "./SignedIn.svelte";
+  import SourceSupportDialog from "./SourceSupportDialog.svelte";
   import TextField from "./TextField.svelte";
 
   /**
-   * The boards menu of §7.1: switch, create, rename, delete (with confirmation) and reorder Boards, and
-   * the theme, Store country and Preferred currencies settings, then Backup, Restore, Export, Help and About, then how the person signed in (§7.10). A Board's row drags to reorder (§8), or
-   * moves with Alt+↑/↓.
+   * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
+   * the theme, Store country and Preferred currencies settings; Backup, Restore and Export; Source
+   * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
+   * or moves with Alt+↑/↓.
    */
   let { onhelp }: { onhelp: () => void } = $props();
 
@@ -44,6 +46,7 @@
   let menu: Menu;
   let restoreDialog: RestoreDialog;
   let aboutDialog: AboutDialog;
+  let sourceSupportDialog: SourceSupportDialog;
 
   const themes: { value: Theme; label: string }[] = [
     { value: "system", label: "System" },
@@ -91,83 +94,89 @@
   }
 </script>
 
-<Menu bind:this={menu} label="Boards">
-  {#snippet trigger()}☰ Boards{/snippet}
+<Menu bind:this={menu} label="Menu">
+  {#snippet trigger()}☰ Menu{/snippet}
   {#snippet children(close)}
-    {#if boards.length > 0}
-      <ul
-        class="boards"
-        bind:this={list}
-        use:drag.dropzone={{
-          target: { kind: "boards" },
-          accepts: ["board"],
-          axis: "vertical",
-        }}
-      >
-        {#each boards as board, index (board.id)}
-          <!-- Keys come from the row's buttons; Alt+↑/↓ reorders. -->
-          <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-          <li
-            use:drag.draggable={{
-              source: { kind: "board", boardId: board.id },
-            }}
-            onkeydown={(event) => onkeydown(event, board, index)}
-          >
-            {#if renaming === board.id}
-              <TextField
-                value={board.name}
-                label="Board name"
-                submitOnBlur
-                onsubmit={(name) => rename(board, name)}
-                oncancel={() => (renaming = null)}
-              />
-            {:else if confirmingDelete === board.id}
-              <span class="question">Delete “{board.name}”?</span>
-              <button class="danger" onclick={() => remove(board)}>
-                Delete board
-              </button>
-              <button onclick={() => (confirmingDelete = null)}>Cancel</button>
-            {:else}
-              <button
-                class="plain name"
-                aria-current={board.id === settings.activeBoardId}
-                aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                onclick={() => open(board, close)}
-              >
-                {displayName(board.name)}
-              </button>
-              <button
-                class="plain"
-                aria-label="Rename {board.name}"
-                onclick={() => (renaming = board.id)}
-              >
-                ✎
-              </button>
-              <button
-                class="plain danger"
-                aria-label="Delete {board.name}"
-                onclick={() => (confirmingDelete = board.id)}
-              >
-                ✕
-              </button>
-            {/if}
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <div class="row">
-      {#if creating}
-        <TextField
-          label="New board name"
-          placeholder="Board name"
-          onsubmit={create}
-          oncancel={() => (creating = false)}
-        />
-      {:else}
-        <button class="plain" onclick={() => (creating = true)}>
-          + New board
-        </button>
+    <div class="boards">
+      {#if boards.length > 0}
+        <ul
+          bind:this={list}
+          use:drag.dropzone={{
+            target: { kind: "boards" },
+            accepts: ["board"],
+            axis: "vertical",
+          }}
+        >
+          {#each boards as board, index (board.id)}
+            <!-- Keys come from the row's buttons; Alt+↑/↓ reorders. -->
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <li
+              use:drag.draggable={{
+                source: { kind: "board", boardId: board.id },
+              }}
+              onkeydown={(event) => onkeydown(event, board, index)}
+            >
+              {#if renaming === board.id}
+                <TextField
+                  value={board.name}
+                  label="Board name"
+                  submitOnBlur
+                  onsubmit={(name) => rename(board, name)}
+                  oncancel={() => (renaming = null)}
+                />
+              {:else if confirmingDelete === board.id}
+                <span class="question">Delete “{board.name}”?</span>
+                <button class="danger" onclick={() => remove(board)}>
+                  Delete board
+                </button>
+                <button onclick={() => (confirmingDelete = null)}>
+                  Cancel
+                </button>
+              {:else}
+                <button
+                  class="plain name"
+                  aria-current={board.id === settings.activeBoardId}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  onclick={() => open(board, close)}
+                >
+                  {displayName(board.name)}
+                </button>
+                <button
+                  class="plain"
+                  aria-label="Rename {board.name}"
+                  onclick={() => (renaming = board.id)}
+                >
+                  ✎
+                </button>
+                <button
+                  class="plain danger"
+                  aria-label="Delete {board.name}"
+                  onclick={() => (confirmingDelete = board.id)}
+                >
+                  ✕
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
       {/if}
+      <div class="row">
+        {#if creating}
+          <TextField
+            label="New board name"
+            placeholder="Board name"
+            onsubmit={create}
+            oncancel={() => (creating = false)}
+          />
+        {:else}
+          <button
+            class="plain create new-board"
+            onclick={() => (creating = true)}
+          >
+            + New board
+          </button>
+        {/if}
+      </div>
     </div>
     <label class="row">
       Theme
@@ -230,6 +239,7 @@
         menu.focus();
       }}
       onrestore={() => restoreDialog.pick()}
+      onsourcesupport={() => sourceSupportDialog.show()}
       {onhelp}
       onabout={() => aboutDialog.show()}
     />
@@ -237,16 +247,26 @@
   {/snippet}
 </Menu>
 <RestoreDialog bind:this={restoreDialog} />
+<SourceSupportDialog bind:this={sourceSupportDialog} />
 <AboutDialog bind:this={aboutDialog} />
 
 <style>
   .boards {
     width: var(--menu-width);
     max-width: 100%;
-    margin: 0;
-    padding: 0 0 var(--space-2);
+    padding-bottom: var(--space-2);
     border-bottom: 1px solid var(--color-border);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
     list-style: none;
+  }
+
+  .new-board {
+    flex: 1;
+    text-align: start;
   }
 
   li,

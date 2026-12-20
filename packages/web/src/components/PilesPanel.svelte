@@ -106,7 +106,10 @@
       />
     {/each}
     {#if sourceAdapters.length > 0}
-      <button class="plain add-source" onclick={() => sourceDialog.add()}>
+      <button
+        class="plain create add-source"
+        onclick={() => sourceDialog.add()}
+      >
         + Create pile from source
       </button>
     {/if}
@@ -213,11 +216,6 @@
   .add-source {
     margin-top: auto;
     text-align: start;
-    background: var(--color-create-pile);
-  }
-
-  .add-source:hover {
-    background: var(--color-create-pile-hover);
   }
 
   label {

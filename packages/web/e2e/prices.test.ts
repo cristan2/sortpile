@@ -278,7 +278,7 @@ test("a Source with Include prices off shows no fetched Price, and on shows it",
 test("the Store country can be chosen, and sets the Manual price's currency", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const country = page.getByRole("combobox", { name: "Store country" });
   // Filled from the browser's locale on load.
   await expect(country).toHaveValue("US");
@@ -292,9 +292,9 @@ test("the Store country can be chosen, and sets the Manual price's currency", as
   ).toHaveValue("GBP");
 });
 
-/** The settings' "Preferred currencies" row, in the open Boards menu. */
+/** The settings' "Preferred currencies" row, in the open main menu. */
 async function openPreferred(page: Page) {
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   return page.getByRole("combobox", { name: "Add a preferred currency" });
 }
 
@@ -373,7 +373,7 @@ test("saving a Manual price makes its currency preferred, and undo keeps it", as
 
   // It survives a reload.
   await page.reload();
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove RON" })).toBeVisible();
 });
 
@@ -393,7 +393,7 @@ test("Preferred currencies can be removed in the settings, and Cancel adds none"
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "Price" }).fill("5");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
 });
 
@@ -425,7 +425,7 @@ test("a Price kept after a failed fetch for a new Store country shows muted, wit
     );
     await route.fulfill({ json: { previews } });
   });
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   const country = page.getByRole("combobox", { name: "Store country" });
   await expect(country).toHaveValue("US");
   await page.keyboard.press("Escape");
@@ -435,7 +435,7 @@ test("a Price kept after a failed fetch for a new Store country shows muted, wit
   await expect(amount).not.toHaveClass(/stale/);
 
   failing = true;
-  await page.getByRole("button", { name: "Boards" }).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await country.selectOption({ label: "United Kingdom" });
   await page.keyboard.press("Escape");
   // The next load asks again for the new country; the failed fetch leaves the old Price.
