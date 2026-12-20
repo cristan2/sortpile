@@ -6,7 +6,7 @@ Its steps' IDs start with `U`.
 
 Small UI and UX improvements and additions that stand on their own. Unlike the other milestones, this one is outside the roadmap's order: no other milestone waits on it, and it waits on none, so a step is taken whenever it is Ready. A standalone UI or UX improvement or fix planned from now on gets a U step here, not a step in whichever milestone is open. SPEC: §3.3, §7.4, §7.5, §7.6, §7.7, §7.8, §7.9, §11.5, §13.1.
 
-Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits for U2, which changes the same Card model and face. U5, planned later the same day, waits for U3, which changes the same Card markup. U4 waits for U1, U3 and U5, so that the list of shortcuts it ships is whole. U6, from the owner's feedback on U3, waits for U5 too, and can run in parallel with U4.
+Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits for U2, which changes the same Card model and face. U5, planned later the same day, waits for U3, which changes the same Card markup. U4 waits for U1, U3 and U5, so that the list of shortcuts it ships is whole. U6, from the owner's feedback on U3, waits for U5 too, and can run in parallel with U4. U7, planned on 2026-12-21 from the owner's request, stands alone.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -16,3 +16,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U4 | [Help: every shortcut and gesture, from the boards menu or `?`](../build-log/U4.md) | Web | Agent | U1, U3, U5 | Done |
 | U5 | [Improvement - A Card's `<` moves it back to its Pile, and says what Ctrl+click deletes](../build-log/U5.md) | Web | Agent | U3 | Done |
 | U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Ready |
+| U7 | [Improvement - The Piles panel gets a title bar that collapses it](../build-log/U7.md) | Web | Agent | B4b | Ready |
