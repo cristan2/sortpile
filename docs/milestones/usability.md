@@ -16,4 +16,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U4 | [Help: every shortcut and gesture, from the boards menu or `?`](../build-log/U4.md) | Web | Agent | U1, U3, U5 | Done |
 | U5 | [Improvement - A Card's `<` moves it back to its Pile, and says what Ctrl+click deletes](../build-log/U5.md) | Web | Agent | U3 | Done |
 | U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Ready |
-| U7 | [Improvement - The Piles panel gets a title bar that collapses it](../build-log/U7.md) | Web | Agent | B4b | In progress (step/U7-piles-title-bar) |
+| U7 | [Improvement - The Piles panel gets a title bar that collapses it](../build-log/U7.md) | Web | Agent | B4b | Done |
