@@ -21,4 +21,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U9 | [Improvement - Hover cues and a grab cursor show what can be dragged](../build-log/U9.md) | Web | Agent | — | Done |
 | U10 | [Fix - The duplicate marker sits under the Rank badge](../build-log/U10.md) | Web | Agent | — | Done |
 | U11 | [Improvement - The hover cue darkens the background, not the border](../build-log/U11.md) | Web | Agent | U9 | Done |
-| U12 | [First-time onboarding improvements](../build-log/U12.md) | Shared | Agent | — | Ready |
+| U12 | [First-time onboarding improvements](../build-log/U12.md) | Shared | Agent | — | In progress (step/U12-first-time-onboarding) |
