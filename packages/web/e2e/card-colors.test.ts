@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { startDrag } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /** User flows of U2: the Card colour (SPEC §7.7). Each test starts with one Card on one List. */
 
@@ -11,10 +12,11 @@ const mainMenu = (page: Page) =>
 
 /** The preset blue's light and dark values, as `theme.css` has them. */
 const BLUE = { light: "rgb(220, 231, 247)", dark: "rgb(38, 53, 79)" };
-const NONE = "rgba(0, 0, 0, 0)";
 
 const background = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+/** An uncoloured Card's background: the List's own surface, which it has opaque (U11). */
+const uncoloured = (page: Page) => background(page.locator(".list").first());
 const color = (locator: Locator) =>
   locator.evaluate((element) => getComputedStyle(element).color);
 
@@ -36,9 +38,7 @@ async function pick(page: Page, name: string): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");
@@ -53,7 +53,7 @@ test.beforeEach(async ({ page }) => {
 test("a preset fills the Card in both faces and both themes, and undo takes it back", async ({
   page,
 }) => {
-  expect(await background(card(page))).toBe(NONE);
+  expect(await background(card(page))).toBe(await uncoloured(page));
   await pick(page, "Blue");
   expect(await background(card(page))).toBe(BLUE.light);
   await page.emulateMedia({ colorScheme: "dark" });
@@ -67,7 +67,7 @@ test("a preset fills the Card in both faces and both themes, and undo takes it b
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
   await pick(page, "None");
-  expect(await background(card(page))).toBe(NONE);
+  expect(await background(card(page))).toBe(await uncoloured(page));
   expect(await card(page).getAttribute("class")).not.toMatch(/color-|custom/);
   expect(await card(page).getAttribute("style")).toBeNull();
   await page.keyboard.press("Control+z");

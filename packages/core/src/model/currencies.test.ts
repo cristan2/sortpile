@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { CURRENCIES, isKnownCurrency } from "./currencies.ts";
+import {
+  CURRENCIES,
+  DEFAULT_PREFERRED_CURRENCIES,
+  isKnownCurrency,
+  preferredCurrenciesOf,
+} from "./currencies.ts";
 import { STORE_COUNTRIES } from "./countries.ts";
 
 describe("CURRENCIES", () => {
@@ -20,5 +25,16 @@ describe("CURRENCIES", () => {
     expect(isKnownCurrency("ron")).toBe(false);
     expect(isKnownCurrency("XXX")).toBe(false);
     expect(isKnownCurrency(5)).toBe(false);
+  });
+});
+
+describe("preferredCurrenciesOf", () => {
+  it("gives EUR and RON while the setting is missing, and keeps an empty one empty", () => {
+    expect(preferredCurrenciesOf({})).toEqual(["EUR", "RON"]);
+    expect(DEFAULT_PREFERRED_CURRENCIES.every(isKnownCurrency)).toBe(true);
+    expect(preferredCurrenciesOf({ preferredCurrencies: [] })).toEqual([]);
+    expect(preferredCurrenciesOf({ preferredCurrencies: ["USD"] })).toEqual([
+      "USD",
+    ]);
   });
 });

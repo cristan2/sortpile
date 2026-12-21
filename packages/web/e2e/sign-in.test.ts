@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { GATED_PORT } from "./ports.ts";
 import { PASSWORD } from "./sign-in.ts";
+import { startOnBoard } from "./start.ts";
 
 /** Signing in on the real server, with the password as its only way in (SPEC §7.10, §12.7). */
 
@@ -31,8 +32,7 @@ test("the password opens the app, and signing out keeps the Boards", async ({
   const session = await page.request.get("/api/session");
   expect(await session.json()).toEqual({ access: "password" });
 
-  await page.getByRole("textbox", { name: "Board name" }).fill("Kept");
-  await page.getByRole("textbox", { name: "Board name" }).press("Enter");
+  await startOnBoard(page, "Kept");
   await boards.click();
   await expect(page.getByText("Signed in with the password")).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();

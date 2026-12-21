@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /** User flows of B4b: Cards (SPEC §3.3, §7.3, §7.4, §7.5). Each test starts with one empty List. */
 
@@ -43,9 +44,7 @@ async function add(page: Page, text: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");

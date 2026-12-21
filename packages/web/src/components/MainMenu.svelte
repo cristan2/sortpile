@@ -1,8 +1,8 @@
 <script lang="ts">
   import {
     CURRENCIES,
+    preferredCurrenciesOf,
     STORE_COUNTRIES,
-    storeCountryOf,
     type Board,
     type Id,
     type Theme,
@@ -32,7 +32,7 @@
   const drag = getDrag();
 
   const settings = $derived(store.state.settings);
-  const preferredCurrencies = $derived(settings.preferredCurrencies ?? []);
+  const preferredCurrencies = $derived(preferredCurrenciesOf(settings));
   const boards = $derived(
     settings.boardOrder.flatMap((id) => store.state.boards[id] ?? []),
   );
@@ -192,7 +192,7 @@
     <label class="row">
       Store country
       <select
-        value={storeCountryOf(settings.storeCountry).code}
+        value={store.storeCountry}
         onchange={(event) => store.setStoreCountry(event.currentTarget.value)}
       >
         {#each STORE_COUNTRIES as country (country.code)}

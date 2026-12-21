@@ -1,18 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
- * User flows of B6: the Piles panel and My pile (SPEC §4.6, §7.2, §8.4), and of B10: deleting an Item
+ * User flows of B6: the Piles panel and Everything else (SPEC §4.6, §7.2, §8.4), and of B10: deleting an Item
  * from its Card (§3.3, §7.5). Each test starts with a Board
- * with the Lists "One" and "Two", and Alpha and Bravo in My pile.
+ * with the Lists "One" and "Two", and Alpha and Bravo in Everything else.
  */
 
 const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Piles" });
 const header = (page: Page) =>
-  panel(page).getByRole("button", { name: /^My pile/ });
+  panel(page).getByRole("button", { name: /^Everything else/ });
 const addBox = (page: Page) =>
-  page.getByRole("textbox", { name: "Add to My pile" });
+  page.getByRole("textbox", { name: "Add to Everything else" });
 /** The rows, without the drag ghost, which is a copy outside the panel. */
 const rows = (page: Page) => panel(page).locator(".items > .item");
 const rowTitles = (page: Page) => rows(page).locator(".title");
@@ -103,9 +104,7 @@ const deleteControl = (page: Page, title: string) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await addList(page, "One");
   await addList(page, "Two");
   for (const title of ["Alpha", "Bravo"]) {
@@ -329,9 +328,9 @@ test("a plain click on a Card's < control keeps the Item", async ({ page }) => {
 });
 
 const find = (page: Page) =>
-  panel(page).getByRole("searchbox", { name: "Search My pile" });
+  panel(page).getByRole("searchbox", { name: "Search Everything else" });
 const sortBy = (page: Page) =>
-  panel(page).getByRole("combobox", { name: "Sort My pile" });
+  panel(page).getByRole("combobox", { name: "Sort Everything else" });
 
 test("searches the open Pile, shows the count and clears on Esc; a dropped row still makes its Card", async ({
   page,
@@ -462,7 +461,7 @@ test("the panel's edge resizes it by mouse and keyboard, within limits, and a re
   expect(await width()).toBe(320);
 });
 
-test("Ctrl+Enter in My pile's add box adds the Item and opens no editor", async ({
+test("Ctrl+Enter in the Everything else Pile's add box adds the Item and opens no editor", async ({
   page,
 }) => {
   await addBox(page).fill("Charlie");

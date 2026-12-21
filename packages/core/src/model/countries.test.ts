@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   isCountryCode,
   STORE_COUNTRIES,
+  DEFAULT_STORE_COUNTRY_CODE,
   storeCountryCode,
   storeCountryOf,
-  storeCountryOfLocale,
 } from "./countries.ts";
 
 describe("Store countries", () => {
@@ -49,20 +49,11 @@ describe("Store countries", () => {
     expect(storeCountryOf("NG").code).toBe("US");
   });
 
-  it("gives a request the setting, else the locale's country, else the fallback", () => {
-    expect(storeCountryCode("RO", "en-GB")).toBe("RO");
-    expect(storeCountryCode("NG", "en-GB")).toBe("US");
-    expect(storeCountryCode(undefined, "en-GB")).toBe("GB");
-    expect(storeCountryCode(undefined, "en-NG")).toBe("US");
-    expect(storeCountryCode(undefined, undefined)).toBe("US");
-  });
-
-  it("reads a country from a locale", () => {
-    expect(storeCountryOfLocale("ro-RO")).toBe("RO");
-    expect(storeCountryOfLocale("en-GB")).toBe("GB");
-    expect(storeCountryOfLocale("de")).toBe("DE");
-    expect(storeCountryOfLocale("en-AQ")).toBeUndefined();
-    expect(storeCountryOfLocale("not a locale")).toBeUndefined();
+  it("gives a request the setting, else the default, Romania", () => {
+    expect(storeCountryCode("GB")).toBe("GB");
+    expect(storeCountryCode("NG")).toBe("US");
+    expect(storeCountryCode(undefined)).toBe(DEFAULT_STORE_COUNTRY_CODE);
+    expect(DEFAULT_STORE_COUNTRY_CODE).toBe("RO");
   });
 
   it("tells a two-letter code from anything else", () => {

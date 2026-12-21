@@ -207,7 +207,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
       const contents = parseLines(op.text);
       // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:
-      // My pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
+      // Everything else lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
       const itemIds = contents.map(() => tx.newId("items")).sort();
       // Before the new Items go in, so that the Duplicates index of the State's own Items is reused.
       const placed =

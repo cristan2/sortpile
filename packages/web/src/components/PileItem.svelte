@@ -19,7 +19,7 @@
 
   /**
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
-   * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6). A Placed
+   * ✕, shown on hover or focus, deletes it from Everything else, asking first when it has Cards (§4.6). A Placed
    * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
    */
   let {

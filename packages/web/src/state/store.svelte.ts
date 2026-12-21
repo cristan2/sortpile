@@ -98,12 +98,9 @@ export class AppStore {
     const previews = new PreviewLoader({
       state: () => this.#session.state,
       fetch: fetchPreviews,
-      // Until the setting is chosen, the browser locale's country (§5.7.3).
+      // Until the setting is chosen, the default country (§5.7.3).
       country: () =>
-        storeCountryCode(
-          this.#session.state.settings.storeCountry,
-          globalThis.navigator?.language,
-        ),
+        storeCountryCode(this.#session.state.settings.storeCountry),
       store: (fetched) => this.#session.setPreviews(fetched),
       onchange: () => this.#updateLoading(),
     });
@@ -373,18 +370,20 @@ export class AppStore {
     this.#session.addPreferredCurrency(currency);
   }
 
-  /** Fills a missing Store country from the browser's locales (§5.7.3). */
-  fillStoreCountry(locales: readonly string[]): void {
-    this.#session.fillStoreCountry(locales);
+  /** Fills a missing Store country with the default (§5.7.3). */
+  fillStoreCountry(): void {
+    this.#session.fillStoreCountry();
   }
 
-  /** The Store country the previews are asked for (§5.7.3): the setting, until it is set the browser locale's country. */
+  /** On a first run, creates the starter Board with one empty List and opens it (§3.1). */
+  createStarterBoard(): void {
+    this.#session.createStarterBoard();
+  }
+
+  /** The Store country the previews are asked for (§5.7.3): the setting, until it is set the default. */
   get storeCountry(): string {
     // Through `this.state`, which the components track; the Session's own state isn't reactive.
-    return storeCountryCode(
-      this.state.settings.storeCountry,
-      globalThis.navigator?.language,
-    );
+    return storeCountryCode(this.state.settings.storeCountry);
   }
 
   /**
@@ -404,7 +403,7 @@ export class AppStore {
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
     // A Backup from before I3b has no Store country.
-    this.fillStoreCountry(navigator.languages);
+    this.fillStoreCountry();
     void this.loadCatalogEntries();
     void this.loadPreviews();
   }

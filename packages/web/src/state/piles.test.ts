@@ -32,13 +32,13 @@ function twoBoards() {
 }
 
 describe("piles", () => {
-  it("shows My pile even when it is empty", () => {
+  it("shows Everything else even when it is empty", () => {
     expect(piles(emptyState())).toEqual([
-      { id: MY_PILE_ID, name: "My pile", items: [] },
+      { id: MY_PILE_ID, name: "Everything else", items: [] },
     ]);
   });
 
-  it("keeps My pile in the order the Items were added, however they are keyed", () => {
+  it("keeps Everything else in the order the Items were added, however they are keyed", () => {
     const { state } = run(emptyState(), {
       kind: "addItemsFromLines",
       text: "one\ntwo\nthree",
@@ -53,7 +53,7 @@ describe("piles", () => {
     ]);
   });
 
-  it("lists one Pile per Source after My pile, oldest Source first, its Items in Pile order", () => {
+  it("lists one Pile per Source after Everything else, oldest Source first, its Items in Pile order", () => {
     let clock = 0;
     const timed: Context = { newId: sequentialIds("s"), now: () => ++clock };
     let state = emptyState();

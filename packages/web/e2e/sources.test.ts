@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of T5: Sources and their Piles (SPEC §4), with the development-only `fake` Source kind,
@@ -39,9 +40,7 @@ async function setRows(page: Page, pile: string, rows: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const field = page.getByRole("textbox", { name: "New list title" });
   await field.fill("One");
@@ -62,7 +61,7 @@ test.beforeEach(async ({ page }) => {
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
 });
 
-test("refreshing keeps an Item with a Card as an Orphan in My pile, and undo takes the refresh back", async ({
+test("refreshing keeps an Item with a Card as an Orphan in Everything else, and undo takes the refresh back", async ({
   page,
 }) => {
   await dragTo(
@@ -81,7 +80,7 @@ test("refreshing keeps an Item with a Card as an Orphan in My pile, and undo tak
   );
   await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
 
-  await pileHeader(page, "My pile").click();
+  await pileHeader(page, "Everything else").click();
   await page.getByRole("checkbox", { name: "Show placed" }).check();
   await expect(rowTitles(page)).toHaveText(["Alpha"]);
 
@@ -107,7 +106,7 @@ test("a failed refresh shows its error on the Pile and keeps the Pile", async ({
   await expect(pileSection(page, "Wishlist").getByRole("alert")).toHaveCount(0);
 });
 
-test("renames a Source, and deleting it with Keep Cards leaves its placed Items in My pile", async ({
+test("renames a Source, and deleting it with Keep Cards leaves its placed Items in Everything else", async ({
   page,
 }) => {
   await pileCommand(page, "Wishlist", "Rename");
@@ -129,7 +128,7 @@ test("renames a Source, and deleting it with Keep Cards leaves its placed Items 
   await dialog.getByRole("button", { name: "Keep Cards" }).click();
   await expect(pileHeader(page, "Steam")).toHaveCount(0);
   await expect(cardTitles(page, "One")).toHaveText(["Bravo"]);
-  await expect(pileHeader(page, "My pile")).toContainText(
+  await expect(pileHeader(page, "Everything else")).toContainText(
     "1 item · 0 unplaced",
   );
 });
@@ -146,10 +145,10 @@ test("deleting a Source with Delete Cards removes its Cards too", async ({
   await page.getByRole("button", { name: "Delete Cards" }).click();
   await expect(pileHeader(page, "Wishlist")).toHaveCount(0);
   await expect(cardTitles(page, "One")).toHaveText([]);
-  await expect(pileHeader(page, "My pile")).toContainText("0 items");
+  await expect(pileHeader(page, "Everything else")).toContainText("0 items");
 });
 
-test("a refresh that delivers an Orphan again takes it back from My pile", async ({
+test("a refresh that delivers an Orphan again takes it back from Everything else", async ({
   page,
 }) => {
   await dragTo(
@@ -160,15 +159,15 @@ test("a refresh that delivers an Orphan again takes it back from My pile", async
   await setRows(page, "Wishlist", "Bravo");
   await page.getByRole("button", { name: "Refresh Wishlist" }).click();
   // A closed Pile shows only its count (F15): open it to read "N items".
-  await pileHeader(page, "My pile").click();
-  await expect(pileHeader(page, "My pile")).toContainText("1 item");
+  await pileHeader(page, "Everything else").click();
+  await expect(pileHeader(page, "Everything else")).toContainText("1 item");
   await pileHeader(page, "Wishlist").click();
   await setRows(page, "Wishlist", "Alpha\nBravo");
   await page.getByRole("button", { name: "Refresh Wishlist" }).click();
   await expect(pileHeader(page, "Wishlist")).toContainText(
     "2 items · 1 unplaced",
   );
-  await pileHeader(page, "My pile").click();
-  await expect(pileHeader(page, "My pile")).toContainText("0 items");
+  await pileHeader(page, "Everything else").click();
+  await expect(pileHeader(page, "Everything else")).toContainText("0 items");
   await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
 });

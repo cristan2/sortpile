@@ -26,7 +26,7 @@
 
   /**
    * One Pile of the panel: its header row (name, Item count, unplaced count) and, when it is the open
-   * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
+   * one, its Items, without the placed ones unless `showPlaced`. Everything else has an add box on top, and
    * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
    * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2). The
    * refresh button of a Source read from a file asks for a newer file (§4.4). After an upload, a note
@@ -394,7 +394,11 @@
       </select>
     </div>
     {#if pile.id === MY_PILE_ID}
-      <AddBox label="Add to {pile.name}" placeholder="Add item…" onadd={add} />
+      <AddBox
+        label="Add to {pile.name}"
+        placeholder="Paste a link or write something…"
+        onadd={add}
+      />
     {/if}
     <ul class="items" bind:this={itemList}>
       {#each shown as item (item.id)}

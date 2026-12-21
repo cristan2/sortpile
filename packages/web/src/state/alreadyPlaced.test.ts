@@ -137,7 +137,7 @@ describe("alreadyPlaced", () => {
 });
 
 describe("pileNames", () => {
-  it("names My pile first, then the Sources oldest first, each once", () => {
+  it("names Everything else first, then the Sources oldest first, each once", () => {
     let clock = 0;
     const timed: Context = { newId: sequentialIds("p"), now: () => ++clock };
     let state = emptyState();
@@ -159,7 +159,7 @@ describe("pileNames", () => {
     );
     const ids = Object.keys(added.state.items).reverse();
     expect(pileNames(added.state, ids)).toEqual([
-      "My pile",
+      "Everything else",
       "GOG library",
       "Steam wishlist",
     ]);

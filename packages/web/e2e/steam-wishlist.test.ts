@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of T6: adding a Steam wishlist (SPEC §6). The server's `/api/steam/*` answers are
@@ -26,9 +27,7 @@ test.beforeEach(async ({ page }) => {
     json(route, { steamId: STEAM_ID, personaName: "Example Player" }),
   );
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
 });
 
 async function addWishlist(page: Page, profile: string) {

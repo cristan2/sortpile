@@ -75,7 +75,7 @@ function withRowData(base: Item, row: SourceRow, now: Timestamp): Item {
 
 /**
  * Takes this Source's origin off Items that it no longer holds, and applies §4.3's rule to those left
- * with no origin and not in My pile: one with a Card becomes an Orphan when `keepCards`, otherwise it
+ * with no origin and not in Everything else: one with a Card becomes an Orphan when `keepCards`, otherwise it
  * is deleted with its Cards. The caller takes the Items out of the Source's `itemIds` first, or removes
  * the Source.
  */
@@ -269,7 +269,7 @@ export function refreshSource(
         ? (orphans ??= orphansOf(tx, source)).get(key)
         : undefined;
     if (orphan !== undefined) {
-      // Re-adopted: back in the Pile and out of My pile, with its Cards as they are.
+      // Re-adopted: back in the Pile and out of Everything else, with its Cards as they are.
       item = withRowData(
         withRowContent(
           source,
@@ -380,7 +380,7 @@ export function topUpSource(
     const orphan = (orphans ??= orphansOf(tx, source)).get(key);
     let item: Item;
     if (orphan !== undefined) {
-      // Re-adopted: back in the Pile and out of My pile, with its Cards and its content as they are.
+      // Re-adopted: back in the Pile and out of Everything else, with its Cards and its content as they are.
       item = withRowData(
         { ...orphan, inMyPile: false, origins: [origin] },
         row,
@@ -419,7 +419,7 @@ function withToppedUpOrigin(item: Item, sourceId: Id, row: SourceRow): Item {
 }
 
 /**
- * This Source's Orphans by identity: Items in My pile with no origin whose `originalSourceId` is the
+ * This Source's Orphans by identity: Items in Everything else with no origin whose `originalSourceId` is the
  * Source. Of several with one identity, the oldest. A refresh re-adopts them rather than adding the
  * Item again (§4.3).
  */
@@ -478,7 +478,7 @@ export function applyImportOptions(tx: Transaction, source: Source): void {
 
 /**
  * Deletes a Source (§4.5). Its Items lose it; those in no other Pile are deleted, except that with
- * `keepCards` the ones with a Card become Orphans in My pile.
+ * `keepCards` the ones with a Card become Orphans in Everything else.
  */
 export function deleteSource(
   tx: Transaction,

@@ -13,13 +13,13 @@ export interface Pile {
   readonly name: string;
   /** In Pile order. */
   readonly items: readonly Item[];
-  /** The Source that fills it; none for My pile. */
+  /** The Source that fills it; none for Everything else. */
   readonly source?: Source;
 }
 
-export const MY_PILE_NAME = "My pile";
+export const MY_PILE_NAME = "Everything else";
 
-/** The Piles of the panel: My pile first (§4.6), then one per Source, oldest Source first. */
+/** The Piles of the panel: Everything else first (§4.6), then one per Source, oldest Source first. */
 export function piles(state: State): Pile[] {
   const mine = Object.values(state.items)
     .filter((item) => item.inMyPile)
@@ -41,7 +41,7 @@ export function piles(state: State): Pile[] {
 }
 
 /**
- * The names of the Piles that hold some of these Items, in the panel's order (My pile first, then the
+ * The names of the Piles that hold some of these Items, in the panel's order (Everything else first, then the
  * Sources oldest first), each once: what a Card's duplicate marker names (§5.6.4).
  */
 export function pileNames(state: State, itemIds: readonly Id[]): string[] {

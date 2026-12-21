@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of F4: import options and catalog entries (SPEC §5.5), and of F5: the Item editor's
@@ -124,9 +125,7 @@ let requests: Requests;
 test.beforeEach(async ({ page }) => {
   requests = await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Films");
-  await name.press("Enter");
+  await startOnBoard(page, "Films");
 });
 
 test("films in catalog mode show TMDB's title, poster and rating once matched, labelled with the site their title opens; one without a match keeps its URL face", async ({

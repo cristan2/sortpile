@@ -2,14 +2,14 @@
   import { parseLines } from "@sortpile/core";
 
   /**
-   * The add box of §7.4, under a List and atop My pile, which overrides the placeholder. Enter adds
+   * The add box of §7.4, under a List and atop Everything else, which overrides the placeholder. Enter adds
    * what is in it, one Item per line; Shift+Enter starts a new line; Esc empties it. Pasting several
    * lines adds them at once, and leaves what was typed. Ctrl+Enter (Cmd+Enter) adds as Enter does and
    * asks `onadd` to open the editor on the new Card, which a List's box does when the add made exactly one.
    */
   let {
     label,
-    placeholder = "Add card…",
+    placeholder = "Paste a link or write something…",
     onadd,
   }: {
     /** The accessible name. */

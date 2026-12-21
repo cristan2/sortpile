@@ -12,12 +12,12 @@ _Avoid_: Provider (that word is for metadata providers), feed, import, connectio
 The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
 _Avoid_: Shelf, backlog, base list, library, deck
 
-**My pile**:
-The built-in Pile that no external Source fills. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited.
-_Avoid_: Added by hand, manual list
+**Everything else**:
+The built-in Pile that no external Source fills. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited. Called My pile until U12; the code keeps that name (`MY_PILE_ID`, `inMyPile`), since `inMyPile` is stored.
+_Avoid_: My pile (outside code names), added by hand, manual list, unsorted
 
 **Orphan**:
-An Item that has lost its last Source but still has at least one Card. It moves to My pile and remembers its original Source.
+An Item that has lost its last Source but still has at least one Card. It moves to Everything else and remembers its original Source.
 _Avoid_: Stale item, removed item
 
 **Top-up**:

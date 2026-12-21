@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
+import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../src/names.ts";
 
 /** User flows of B4a: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
 
@@ -13,11 +15,9 @@ const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
 const listTitles = (page: Page) =>
   page.getByRole("heading", { level: 2 }).allInnerTexts();
 
+/** Takes the starter Board as the first Board, named `name`, without its List. */
 async function createFirstBoard(page: Page, name: string): Promise<void> {
-  const field = page.getByRole("textbox", { name: "Board name" });
-  await field.fill(name);
-  await field.press("Enter");
-  await expect(boardName(page)).toHaveText(name);
+  await startOnBoard(page, name);
 }
 
 async function createBoard(page: Page, name: string): Promise<void> {
@@ -47,6 +47,26 @@ async function openBoard(page: Page, name: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
+});
+
+test("a first run opens on the starter Board with one empty List, which Undo leaves", async ({
+  page,
+}) => {
+  await expect(boardName(page)).toHaveText(STARTER_BOARD_NAME);
+  expect(await listTitles(page)).toEqual([STARTER_LIST_TITLE]);
+  await page.locator("body").press("Control+z");
+  await expect(boardName(page)).toHaveText(STARTER_BOARD_NAME);
+  expect(await listTitles(page)).toEqual([STARTER_LIST_TITLE]);
+  await expect(
+    page.getByRole("textbox", { name: `Add card to ${STARTER_LIST_TITLE}` }),
+  ).toHaveAttribute("placeholder", "Paste a link or write something…");
+
+  // Renamed, it stays as it is after a reload, and no second starter Board appears.
+  await createFirstBoard(page, "Games");
+  await page.reload();
+  await expect(boardName(page)).toHaveText("Games");
+  await mainMenu(page).click();
+  await expect(page.locator("li button[aria-current]")).toHaveText(["Games"]);
 });
 
 test("creates two Boards, switches, renames and deletes them", async ({
@@ -264,12 +284,13 @@ test("Source support opens from the main menu, below the Boards and Export", asy
     ),
   );
   const newBoard = names.indexOf("+ New board");
+  // The settings' first button is the ✕ of the first Preferred currency.
   expect(names.slice(newBoard - 3, newBoard + 2)).toEqual([
     "Games",
     "✎",
     "✕",
     "+ New board",
-    "Download backup",
+    "✕",
   ]);
   const help = names.indexOf("Help");
   expect(names.slice(help - 3, help + 2)).toEqual([
