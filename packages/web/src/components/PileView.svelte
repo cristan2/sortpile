@@ -394,7 +394,11 @@
       </select>
     </div>
     {#if pile.id === MY_PILE_ID}
-      <AddBox label="Add to {pile.name}" placeholder="Add item…" onadd={add} />
+      <AddBox
+        label="Add to {pile.name}"
+        placeholder="Paste a link or write something…"
+        onadd={add}
+      />
     {/if}
     <ul class="items" bind:this={itemList}>
       {#each shown as item (item.id)}

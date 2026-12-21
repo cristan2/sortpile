@@ -9,7 +9,7 @@
    */
   let {
     label,
-    placeholder = "Add card…",
+    placeholder = "Paste a link or write something…",
     onadd,
   }: {
     /** The accessible name. */

@@ -14,3 +14,13 @@ export const CURRENCIES: readonly string[] =
 export function isKnownCurrency(value: unknown): value is string {
   return typeof value === "string" && CURRENCIES.includes(value);
 }
+
+/** The Preferred currencies until the user changes them (§5.7.4) *(default)*. */
+export const DEFAULT_PREFERRED_CURRENCIES: readonly string[] = ["EUR", "RON"];
+
+/** The Preferred currencies (§5.7.4): the setting, or the defaults while it is missing. Empty stays empty. */
+export function preferredCurrenciesOf(settings: {
+  readonly preferredCurrencies?: readonly string[];
+}): readonly string[] {
+  return settings.preferredCurrencies ?? DEFAULT_PREFERRED_CURRENCIES;
+}

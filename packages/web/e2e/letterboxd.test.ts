@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of F6 and F7: Letterboxd export ZIP Sources (SPEC §6, §4.4) and the diary's top-up from
@@ -39,9 +40,7 @@ const zip = (buffer: Buffer) => ({
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Films");
-  await name.press("Enter");
+  await startOnBoard(page, "Films");
 });
 
 test("adds the watchlist and a list from the export, then one newer ZIP refreshes both", async ({

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of G5: adding a GOG wishlist and a GOG library (SPEC §6). The server's `/api/gog/*` answers
@@ -84,9 +85,7 @@ const rows = (page: Page) => panel(page).locator(".items > .item");
 
 async function start(page: Page): Promise<void> {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
 }
 
 async function addSource(page: Page, kind: string, profile: string) {

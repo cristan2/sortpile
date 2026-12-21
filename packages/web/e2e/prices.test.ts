@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of I3b: Prices on Cards and Pile rows (SPEC §5.7, §7.2, §7.3), with `/api/previews` mocked.
@@ -74,9 +75,7 @@ async function typePrice(
 test.beforeEach(async ({ page }) => {
   await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");
@@ -197,9 +196,9 @@ test("a List header shows its count and its total per currency, narrowed by a se
     header.getByRole("button", { name: "Next", exact: true }),
   ).toHaveAttribute("title", "Next\nClick to rename");
   await expect(header.locator(".total")).toHaveText("€21.59");
-  await typePrice(page, "No price", "5", "USD");
-  // The Store country is the United States' here, so its currency comes first; the unpriced Card adds nothing.
-  await expect(header.locator(".total")).toHaveText("$5.00 + €21.59");
+  await typePrice(page, "No price", "5", "RON");
+  // The Store country is Romania's here, so its currency, EUR, comes first; the unpriced Card adds nothing.
+  await expect(header.locator(".total")).toHaveText(/^€21\.59 \+ lei\s5\.00$/);
   await expect(header.locator(".heading .total")).toHaveCount(0);
   await expect(header.locator(".count")).toHaveText("(3)");
 
@@ -280,8 +279,8 @@ test("the Store country can be chosen, and sets the Manual price's currency", as
 }) => {
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const country = page.getByRole("combobox", { name: "Store country" });
-  // Filled from the browser's locale on load.
-  await expect(country).toHaveValue("US");
+  // Romania until the user picks one, whatever the browser's locale.
+  await expect(country).toHaveValue("RO");
   await country.selectOption({ label: "United Kingdom" });
   await page.keyboard.press("Escape");
 
@@ -298,9 +297,33 @@ async function openPreferred(page: Page) {
   return page.getByRole("combobox", { name: "Add a preferred currency" });
 }
 
+/** Removes the default Preferred currencies, EUR and RON, in the settings, and closes the menu. */
+async function removePreferred(page: Page): Promise<void> {
+  await openPreferred(page);
+  for (const currency of ["EUR", "RON"])
+    await page.getByRole("button", { name: `Remove ${currency}` }).click();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+}
+
+test("the Preferred currencies start as EUR and RON", async ({ page }) => {
+  await addCard(page, PLAIN);
+  await card(page, "No price").locator(".details").dblclick();
+  const currency = page
+    .getByRole("dialog")
+    .getByRole("combobox", { name: "Currency" });
+  await expect(currency).toHaveValue("EUR");
+  await expect(currency.locator("option")).toHaveText([
+    "EUR",
+    "RON",
+    "Show more currencies…",
+  ]);
+});
+
 test("the Manual price's currency picker offers every currency, RON too, with a hint to set preferred ones", async ({
   page,
 }) => {
+  await removePreferred(page);
   await addCard(page, PLAIN);
   await card(page, "No price").locator(".details").dblclick();
   const dialog = page.getByRole("dialog");
@@ -318,6 +341,7 @@ test("the Manual price's currency picker offers every currency, RON too, with a 
 test("Preferred currencies shorten the picker, and Show more currencies reveals the rest, preferred first", async ({
   page,
 }) => {
+  await removePreferred(page);
   const add = await openPreferred(page);
   await add.selectOption("RON");
   await add.selectOption("GBP");
@@ -333,13 +357,13 @@ test("Preferred currencies shorten the picker, and Show more currencies reveals 
   await expect(currency.locator("option")).toHaveText([
     "RON",
     "GBP",
-    "USD",
+    "EUR",
     "Show more currencies…",
   ]);
   await expect(dialog.getByTitle(/Set your preferred/)).toHaveCount(0);
 
   await currency.selectOption({ label: "Show more currencies…" });
-  await expect(currency).toHaveValue("USD");
+  await expect(currency).toHaveValue("EUR");
   await expect(currency.locator("optgroup")).toHaveAttribute(
     "label",
     "★ Preferred",
@@ -352,6 +376,7 @@ test("Preferred currencies shorten the picker, and Show more currencies reveals 
 test("saving a Manual price makes its currency preferred, and undo keeps it", async ({
   page,
 }) => {
+  await removePreferred(page);
   await addCard(page, PLAIN);
   await typePrice(page, "No price", "12", "RON");
   await page.keyboard.press("Control+z");
@@ -363,7 +388,7 @@ test("saving a Manual price makes its currency preferred, and undo keeps it", as
     .getByRole("combobox", { name: "Currency" });
   await expect(currency.locator("option")).toHaveText([
     "RON",
-    "USD",
+    "EUR",
     "Show more currencies…",
   ]);
   await page
@@ -381,11 +406,11 @@ test("Preferred currencies can be removed in the settings, and Cancel adds none"
   page,
 }) => {
   const add = await openPreferred(page);
-  await add.selectOption("RON");
   await expect(add.locator("option[value=RON]")).toHaveCount(0);
   await page.getByRole("button", { name: "Remove RON" }).click();
   await expect(page.getByRole("button", { name: "Remove RON" })).toHaveCount(0);
   await expect(add.locator("option[value=RON]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Remove EUR" }).click();
   await page.keyboard.press("Escape");
 
   await addCard(page, PLAIN);
@@ -427,7 +452,7 @@ test("a Price kept after a failed fetch for a new Store country shows muted, wit
   });
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const country = page.getByRole("combobox", { name: "Store country" });
-  await expect(country).toHaveValue("US");
+  await country.selectOption("US");
   await page.keyboard.press("Escape");
   await addCard(page, STEAM);
   const amount = card(page, "Portal 2").locator(".price .amount");
@@ -468,6 +493,7 @@ test("the Item editor fits its dialog, with no horizontal overflow, in every mod
   }
 
   // No Preferred currencies: the whole list.
+  await removePreferred(page);
   await addCard(page, PLAIN);
   await card(page, "No price").locator(".details").dblclick();
   const currency = page

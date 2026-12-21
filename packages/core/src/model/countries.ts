@@ -144,6 +144,9 @@ export const STORE_COUNTRIES: readonly StoreCountry[] = [
 /** The Store country an unknown code falls back to. */
 export const FALLBACK_STORE_COUNTRY_CODE = "US";
 
+/** The Store country until the user picks one (§5.7.3) *(default)*. */
+export const DEFAULT_STORE_COUNTRY_CODE = "RO";
+
 const byCode = new Map(STORE_COUNTRIES.map((c) => [c.code, c]));
 
 /** Whether a value is a two-letter country code in upper case: all a request may carry (ADR 0002). */
@@ -168,30 +171,8 @@ export function storeCountryOf(code: string | undefined): StoreCountry {
 }
 
 /**
- * The Store country a locale names, such as `RO` for `ro-RO`, or undefined when its region is none of
- * the table's. A locale without a region gets its likeliest one (`de` is `DE`).
+ * The Store country a previews request carries (§5.7.3): the setting, or until it is set the default.
  */
-export function storeCountryOfLocale(locale: string): string | undefined {
-  let region: string | undefined;
-  try {
-    region = new Intl.Locale(locale).maximize().region;
-  } catch {
-    return undefined;
-  }
-  return region !== undefined && byCode.has(region) ? region : undefined;
-}
-
-/**
- * The Store country a previews request carries (§5.7.3): the setting, or until it is set the browser
- * locale's country, or else the fallback.
- */
-export function storeCountryCode(
-  setting: string | undefined,
-  locale: string | undefined,
-): string {
-  if (setting !== undefined) return storeCountryOf(setting).code;
-  return (
-    (locale === undefined ? undefined : storeCountryOfLocale(locale)) ??
-    FALLBACK_STORE_COUNTRY_CODE
-  );
+export function storeCountryCode(setting: string | undefined): string {
+  return storeCountryOf(setting ?? DEFAULT_STORE_COUNTRY_CODE).code;
 }

@@ -15,6 +15,7 @@
     splitTags,
     CURRENCIES,
     isKnownCurrency,
+    preferredCurrenciesOf,
     storeCountryOf,
     type Card,
     type CardColor,
@@ -102,7 +103,7 @@
     untrack(
       () =>
         item.manualPrice?.currency ??
-        storeCountryOf(store.state.settings.storeCountry).currency,
+        storeCountryOf(store.storeCountry).currency,
     ),
   );
   /** The Item's own User tags as edited, and the tag typed but not added yet, which Save adds. */
@@ -121,9 +122,7 @@
   /** The value of the picker's last option, which expands it and is never a currency. */
   const MORE = "more";
   /** The Preferred currencies (§5.7.4), read when the editor opens: the picker doesn't move under the user. */
-  const preferred = untrack(
-    () => store.state.settings.preferredCurrencies ?? [],
-  );
+  const preferred = untrack(() => preferredCurrenciesOf(store.state.settings));
   /** The Manual price's own currency, kept in the picker though it isn't preferred. */
   const ownCurrency = untrack(() => priceCurrency);
   /** Whether "Show more currencies…" was chosen: every currency, until the editor closes. */

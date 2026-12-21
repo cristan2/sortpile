@@ -170,7 +170,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
     ],
   },
   {
-    title: "Everything else",
+    title: "Other sites and text",
     sources: [
       {
         name: "Any other link",

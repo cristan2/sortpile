@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of B6: the Piles panel and My pile (SPEC §4.6, §7.2, §8.4), and of B10: deleting an Item
@@ -103,9 +104,7 @@ const deleteControl = (page: Page, title: string) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await addList(page, "One");
   await addList(page, "Two");
   for (const title of ["Alpha", "Bravo"]) {

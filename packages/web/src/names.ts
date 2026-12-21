@@ -5,6 +5,12 @@ export function displayName(name: string): string {
   return name.trim() === "" ? "Untitled" : name;
 }
 
+/** The name of the Board a first run starts on (§3.1). */
+export const STARTER_BOARD_NAME = "My first board (click to rename me)";
+
+/** The title of the starter Board's one List (§3.1). */
+export const STARTER_LIST_TITLE = "My first list (click to rename me)";
+
 /** The names of the Types (§5.5.1), and of `mixed` for a Source. */
 export const typeLabels: Readonly<Record<ItemType | "mixed", string>> = {
   game: "Game",

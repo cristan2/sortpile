@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of T8: previews on Cards and Pile rows (SPEC §5.1, §7.3), with `/api/previews` and the
@@ -78,9 +79,7 @@ let requests: string[][];
 test.beforeEach(async ({ page }) => {
   requests = await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");

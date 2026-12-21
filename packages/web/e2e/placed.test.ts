@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of G4: Placed Items on screen (SPEC §3.4, §5.6.4, §7.2, §7.4). A Placed Pile row doesn't
@@ -71,9 +72,7 @@ async function undo(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await addList(page, "Wishlist");
   await addList(page, "Next");
   await addLines(page, "Wishlist", [HADES, TUNIC]);

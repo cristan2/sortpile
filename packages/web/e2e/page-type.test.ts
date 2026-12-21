@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of I5: an Item's Type from its page's JSON-LD type, and the "Type?" chip (SPEC §5.5.1), with
@@ -43,9 +44,7 @@ test.beforeEach(async ({ page }) => {
     await route.fulfill({ json: { previews } });
   });
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");

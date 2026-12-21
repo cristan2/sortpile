@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of G2: Steam games get their IGDB catalog entry by appid, from a Source or added by hand,
@@ -95,9 +96,7 @@ let requests: Requests;
 test.beforeEach(async ({ page }) => {
   requests = await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");

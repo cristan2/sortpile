@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of I13 and I15: hand-added links take their Type from the domain, films take a Price, and a bare
@@ -63,9 +64,7 @@ async function addCard(page: Page, url: string): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await mockServer(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Films");
-  await name.press("Enter");
+  await startOnBoard(page, "Films");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");

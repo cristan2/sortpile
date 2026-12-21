@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of T5: Sources and their Piles (SPEC §4), with the development-only `fake` Source kind,
@@ -39,9 +40,7 @@ async function setRows(page: Page, pile: string, rows: string): Promise<void> {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const field = page.getByRole("textbox", { name: "New list title" });
   await field.fill("One");

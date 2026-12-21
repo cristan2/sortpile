@@ -1,5 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
+import { STARTER_BOARD_NAME } from "../src/names.ts";
 
 /** User flows of B7: Backup, Restore, Export and About (SPEC §11.2, §11.4, §11.5). */
 
@@ -9,9 +11,7 @@ const boardName = (page: Page) => page.getByRole("heading", { level: 1 });
 const lists = (page: Page) => page.getByRole("main").getByRole("heading");
 
 async function createBoardWithList(page: Page): Promise<void> {
-  const field = page.getByRole("textbox", { name: "Board name" });
-  await field.fill("Games");
-  await field.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");
@@ -121,7 +121,7 @@ for (const granted of [false, true]) {
       navigator.storage.persist = async () => answer;
     }, granted);
     // The answer is asked once and stored, so start over with no data, once the app has opened it.
-    await expect(empty(page)).toBeVisible();
+    await expect(boardName(page)).toHaveText(STARTER_BOARD_NAME);
     await page.evaluate(
       () =>
         new Promise((resolve) => {

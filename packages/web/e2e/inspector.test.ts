@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of X3: the debug-only Inspector (SPEC §16). Links are inspected by a real server in debug
@@ -84,9 +85,7 @@ function inspectorRequests(page: Page): string[] {
 
 async function openDebugApp(page: Page): Promise<void> {
   await page.goto("/?debug");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await page.getByRole("button", { name: "+ Add list" }).click();
   const title = page.getByRole("textbox", { name: "New list title" });
   await title.fill("Next");
@@ -104,9 +103,7 @@ test("without debug mode there is no toggle, no panel and no chunk", async ({
 }) => {
   const asked = inspectorRequests(page);
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await expect(page.getByRole("button", { name: "+ Add list" })).toBeVisible();
   await expect(toggle(page)).toHaveCount(0);
   await expect(panel(page)).toHaveCount(0);

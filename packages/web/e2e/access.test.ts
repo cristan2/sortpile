@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of D6 (SPEC §7.10): the signed-in Steam profile, the menu's row and the ended session.
@@ -26,9 +27,7 @@ async function open(page: Page): Promise<void> {
   const answered = page.waitForResponse("**/api/session");
   await page.goto("/");
   await answered;
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
 }
 
 async function mockSteam(page: Page): Promise<string[]> {

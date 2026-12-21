@@ -1,6 +1,7 @@
 import {
+  apply,
   changesOf,
-  FALLBACK_STORE_COUNTRY_CODE,
+  DEFAULT_STORE_COUNTRY_CODE,
   isKnownCurrency,
   History,
   metadataUrl,
@@ -8,8 +9,8 @@ import {
   PILES_WIDTH_MAX,
   PILES_WIDTH_MIN,
   OperationError,
+  preferredCurrenciesOf,
   storeCountryOf,
-  storeCountryOfLocale,
   type ApplyResult,
   type CatalogEntry,
   type Changes,
@@ -37,6 +38,7 @@ import {
   itemsWithNewMetadataUrl,
   itemsWithPreviews,
 } from "../previews/items.ts";
+import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../names.ts";
 import { dropOperation } from "./drops.ts";
 
 /** What a file uploaded to refresh Sources does: the Sources it refreshes with their rows, and the Sources it can't refresh, with why. */
@@ -375,21 +377,60 @@ export class Session {
 
   /** Adds a currency to the Preferred currencies if it isn't there (§5.7.4). Not undone. */
   addPreferredCurrency(currency: string): void {
-    const current = this.#history.state.settings.preferredCurrencies ?? [];
+    const current = preferredCurrenciesOf(this.#history.state.settings);
     if (current.includes(currency) || !isKnownCurrency(currency)) return;
     this.setPreferredCurrencies([...current, currency]);
   }
 
   /**
-   * Fills a missing Store country from the browser's locales, the first the table knows, or the fallback
-   * country when none is (§5.7.3, I3a). A Store country already set stays.
+   * Fills a missing Store country with the default, Romania, whatever the browser's locale (§5.7.3):
+   * on first run, and after a Restore of a Backup that has none. A Store country already set stays.
    */
-  fillStoreCountry(locales: readonly string[]): void {
+  fillStoreCountry(): void {
     if (this.#history.state.settings.storeCountry !== undefined) return;
-    const found = locales
-      .map((locale) => storeCountryOfLocale(locale))
-      .find((code) => code !== undefined);
-    this.setStoreCountry(found ?? FALLBACK_STORE_COUNTRY_CODE);
+    this.setStoreCountry(DEFAULT_STORE_COUNTRY_CODE);
+  }
+
+  /**
+   * On a first run, with no Boards, Sources or Items, creates the starter Board with one empty List and
+   * opens it (§3.1). It is stored without an undo step: undo on a fresh app has nothing to take back.
+   */
+  createStarterBoard(): void {
+    const state = this.#history.state;
+    const isEmpty =
+      Object.keys(state.boards).length === 0 &&
+      Object.keys(state.sources).length === 0 &&
+      Object.keys(state.items).length === 0;
+    if (!isEmpty || this.#restoring) return;
+    const board = apply(
+      state,
+      { kind: "createBoard", name: STARTER_BOARD_NAME },
+      this.#ctx,
+    );
+    const boardId = board.createdIds[0]!;
+    const list = apply(
+      board.state,
+      { kind: "addList", boardId, title: STARTER_LIST_TITLE },
+      this.#ctx,
+    );
+    this.#history.replaceState(list.state);
+    // One write for both, so that a failed or interrupted write can't store the Board without its List,
+    // which the next load, no longer empty, would leave so. Both read the final State's records.
+    const touched = changesOf({ state: list.state, inverse: board.inverse });
+    const added = changesOf(list);
+    const keys = new Set([...Object.keys(touched), ...Object.keys(added)]);
+    this.#write(
+      Object.fromEntries(
+        [...keys].map((key) => [
+          key,
+          {
+            ...touched[key as keyof Changes],
+            ...added[key as keyof Changes],
+          },
+        ]),
+      ) as Changes,
+    );
+    this.#onChange();
   }
 
   /**

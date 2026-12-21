@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragTo, moveTo, pointAt, startDrag } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of B5: dragging Cards and Lists (SPEC §8). Each test starts with a Board whose List "One"
@@ -48,9 +49,7 @@ const listRenders = (page: Page) =>
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  const name = page.getByRole("textbox", { name: "Board name" });
-  await name.fill("Games");
-  await name.press("Enter");
+  await startOnBoard(page, "Games");
   await addList(page, "One");
   await addList(page, "Two");
   await addCards(page, "One", "Alpha", "Bravo", "Charlie");

@@ -1,0 +1,23 @@
+import { expect, type Page } from "@playwright/test";
+import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../src/names.ts";
+
+/**
+ * Takes a fresh app's starter Board (§3.1) as a test's own: renames it to `name` and deletes its empty
+ * List, so that the test adds the Lists it needs, as it would on a Board it created.
+ */
+export async function startOnBoard(page: Page, name: string): Promise<void> {
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(STARTER_BOARD_NAME);
+  await heading.getByRole("button").click();
+  const field = page.getByRole("textbox", { name: "Board name" });
+  await field.fill(name);
+  await field.press("Enter");
+  await expect(heading).toHaveText(name);
+  await page
+    .getByRole("button", { name: `List menu: ${STARTER_LIST_TITLE}` })
+    .click();
+  await page.getByRole("button", { name: "Delete list" }).click();
+  await expect(page.getByText("This board has no lists yet.")).toBeVisible();
+  // Away from where the first List will be, so that no hover cue sits on what the test adds next.
+  await page.mouse.move(0, 0);
+}

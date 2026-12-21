@@ -8,6 +8,7 @@ import {
 } from "@sortpile/core";
 import { describe, expect, it, vi } from "vitest";
 import { SessionEndedError } from "../access/access.ts";
+import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../names.ts";
 import { PartialFetchError } from "../sources/adapter.ts";
 import { Session, type FileRefresh } from "./session.ts";
 
@@ -211,24 +212,56 @@ describe("the Piles panel's width", () => {
 });
 
 describe("the Store country", () => {
-  it("is filled from the first locale the table knows, and stored", async () => {
+  it("is filled with Romania, whatever the locale, and stored", async () => {
     const { session, reload } = await setup();
-    session.fillStoreCountry(["xx", "ro-RO", "de-DE"]);
+    session.fillStoreCountry();
     expect(session.canUndo).toBe(false);
     expect((await reload()).settings.storeCountry).toBe("RO");
-  });
-
-  it("falls back to the United States when no locale is known", async () => {
-    const { session } = await setup();
-    session.fillStoreCountry([]);
-    expect(session.state.settings.storeCountry).toBe("US");
   });
 
   it("is not filled again once set", async () => {
     const { session } = await setup();
     session.setStoreCountry("GB");
-    session.fillStoreCountry(["de-DE"]);
+    session.fillStoreCountry();
     expect(session.state.settings.storeCountry).toBe("GB");
+  });
+});
+
+describe("the starter Board", () => {
+  it("is created on a first run with one empty List, opened, stored, and not undoable", async () => {
+    const { session, reload } = await setup();
+    session.createStarterBoard();
+    const [board] = Object.values(session.state.boards);
+    expect(board?.name).toBe(STARTER_BOARD_NAME);
+    expect(session.state.settings.activeBoardId).toBe(board?.id);
+    const lists = Object.values(session.state.lists);
+    expect(lists.map((list) => [list.title, list.cardIds])).toEqual([
+      [STARTER_LIST_TITLE, []],
+    ]);
+    expect(session.canUndo).toBe(false);
+    expect(await reload()).toEqual(session.state);
+  });
+
+  it("is stored in one write, so its Board is never stored without its List", async () => {
+    const storage = new MemoryStorage();
+    const { session } = await setup(storage);
+    const write = vi.spyOn(storage, "write");
+    session.createStarterBoard();
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it("is not created when there is data already", async () => {
+    const { session } = await setup();
+    session.do({ kind: "addItemsFromLines", text: "a" });
+    session.createStarterBoard();
+    expect(Object.keys(session.state.boards)).toEqual([]);
+  });
+
+  it("is not created twice", async () => {
+    const { session } = await setup();
+    session.createStarterBoard();
+    session.createStarterBoard();
+    expect(Object.keys(session.state.boards)).toHaveLength(1);
   });
 });
 
@@ -243,14 +276,25 @@ describe("the Preferred currencies", () => {
     ]);
   });
 
-  it("take an added currency once, and start the list when missing", async () => {
+  it("take an added currency once, after the defaults when missing", async () => {
     const { session } = await setup();
     session.addPreferredCurrency("RON");
-    session.addPreferredCurrency("RON");
+    expect(session.state.settings.preferredCurrencies).toBeUndefined();
     session.addPreferredCurrency("nope");
     session.addPreferredCurrency("USD");
-    expect(session.state.settings.preferredCurrencies).toEqual(["RON", "USD"]);
+    expect(session.state.settings.preferredCurrencies).toEqual([
+      "EUR",
+      "RON",
+      "USD",
+    ]);
     expect(session.canUndo).toBe(false);
+  });
+
+  it("stay empty once the user removes them all", async () => {
+    const { session } = await setup();
+    session.setPreferredCurrencies([]);
+    session.addPreferredCurrency("RON");
+    expect(session.state.settings.preferredCurrencies).toEqual(["RON"]);
   });
 });
 
