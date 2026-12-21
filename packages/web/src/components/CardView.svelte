@@ -195,7 +195,7 @@
     #{rank}
   </span>
   {#if duplicatePiles.length > 0}
-    <!-- Beside the badge, on the line it has anyway, so that the Card is no taller (§5.6.4). -->
+    <!-- Under the badge, or beside it on the compact face, so that the Card is no taller (§5.6.4). -->
     <span
       class="duplicate"
       role="img"
@@ -404,9 +404,14 @@
     text-decoration-line: underline line-through;
   }
 
-  /* Next to the badge, closer than the Card's gap. */
+  /*
+   * Under the badge, out of the flow, so that the image and title start at the same place on every Card
+   * whether or not it has Duplicates, and the Card is no taller.
+   */
   .duplicate {
-    margin-inline-start: calc(var(--space-1) - var(--space-3));
+    position: absolute;
+    top: calc(var(--space-2) + 1lh);
+    left: var(--space-3);
     cursor: default;
   }
 
@@ -489,6 +494,12 @@
 
   :global(.compact) .rank {
     align-self: center;
+  }
+
+  /* The compact face has one line, so the marker sits beside the badge, closer than the Card's gap. */
+  :global(.compact) .duplicate {
+    position: static;
+    margin-inline-start: calc(var(--space-1) - var(--space-3));
   }
 
   :global(.compact) .image,
