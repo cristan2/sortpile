@@ -258,7 +258,7 @@ describe("refreshSource", () => {
     ).toBe(true);
   });
 
-  it("turns a gone Item with a Card into an Orphan in Everything else that keeps its Cards", () => {
+  it("turns a gone Item with a Card into an Orphan in My pile that keeps its Cards", () => {
     const { state, step, list, sourceId } = fixture();
     const a = itemAt(state(), sourceId, "a");
     step({ kind: "placeItem", itemId: a.id, listId: list, index: 0 });
@@ -377,7 +377,7 @@ describe("refreshSource", () => {
     ]);
   });
 
-  it("leaves a gone Item that is also in Everything else there, without Cards lost", () => {
+  it("leaves a gone Item that is also in My pile there, without Cards lost", () => {
     const { state, sourceId } = fixture();
     const a = itemAt(state(), sourceId, "a");
     const base: State = {
@@ -611,7 +611,7 @@ describe("deleteSource", () => {
     expect(result.state.lists[list]!.cardIds).toEqual([]);
   });
 
-  it("keeps Items that are also in Everything else, with their Cards", () => {
+  it("keeps Items that are also in My pile, with their Cards", () => {
     const { state, sourceId, list, a } = placedFixture();
     const base: State = {
       ...state(),

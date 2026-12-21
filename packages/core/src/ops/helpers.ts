@@ -96,8 +96,8 @@ export function removeItems(tx: Transaction, itemIds: ReadonlySet<Id>): void {
 }
 
 /**
- * §2's last rule: of the given Items, those in no Pile (no origins, not in Everything else) are deleted, with
- * their Cards. Every operation that removes origins or takes Items out of Everything else calls this once,
+ * §2's last rule: of the given Items, those in no Pile (no origins, not in My pile) are deleted, with
+ * their Cards. Every operation that removes origins or takes Items out of My pile calls this once,
  * with all the Items it touched. Returns the ids deleted.
  */
 export function removeItemsInNoPile(

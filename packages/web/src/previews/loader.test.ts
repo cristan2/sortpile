@@ -17,7 +17,7 @@ const MAX_AGE = 1000;
 const PRICE_MAX_AGE = 100;
 const COUNTRY = "RO";
 
-/** A State whose Everything else holds the given lines, in order. */
+/** A State whose My pile holds the given lines, in order. */
 function stateWith(lines: readonly string[]): State {
   return apply(
     emptyState(),

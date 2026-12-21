@@ -32,7 +32,7 @@ function addSource(state: State, name: string, rows: SourceRow[]): State {
   }).state;
 }
 
-/** The id of the one Item whose Target URL or text is `content`, in the Pile of Source `name` or Everything else. */
+/** The id of the one Item whose Target URL or text is `content`, in the Pile of Source `name` or My pile. */
 function idOf(state: State, content: string, pile?: string): Id {
   const sourceId = Object.values(state.sources).find(
     (s) => s.name === pile,
@@ -91,7 +91,7 @@ describe("duplicatesIndex", () => {
     expect(duplicatesIndex(state.items).duplicatesOf(mine)).toEqual([gog]);
   });
 
-  it("finds Duplicates by Target URL within Everything else", () => {
+  it("finds Duplicates by Target URL within My pile", () => {
     const { state } = run(emptyState(), {
       kind: "addItemsFromLines",
       text: `${STEAM_HADES}\nhttps://store.steampowered.com/app/1145360`,
@@ -140,7 +140,7 @@ describe("duplicatesIndex", () => {
 });
 
 describe("placement", () => {
-  /** A Board with one List, a Steam and a GOG Pile each holding Hades, and Celeste in Everything else. */
+  /** A Board with one List, a Steam and a GOG Pile each holding Hades, and Celeste in My pile. */
   function setup() {
     let { state, ids } = run(emptyState(), { kind: "createBoard", name: "B" });
     const boardId = ids[0]!;

@@ -8,7 +8,7 @@ import { startOnBoard } from "./start.ts";
  * it would put a game on the Board twice. `/api/previews` is mocked to know nothing.
  *
  * Each test starts with a Board "Games" whose List "Wishlist" holds Hades and Tunic, a List "Next" with
- * no Cards, and a second Hades, a Duplicate, in Everything else.
+ * no Cards, and a second Hades, a Duplicate, in My pile.
  */
 
 const HADES = "https://store.example/hades";
@@ -41,7 +41,7 @@ const card = (page: Page, title: string) =>
 const addBox = (page: Page, listTitle: string) =>
   page.getByRole("textbox", { name: `Add card to ${listTitle}` });
 const myPileBox = (page: Page) =>
-  page.getByRole("textbox", { name: "Add to Everything else" });
+  page.getByRole("textbox", { name: "Add to My pile" });
 const question = (page: Page) => list(page, "Next").locator(".question");
 
 async function addList(page: Page, title: string): Promise<void> {
@@ -125,10 +125,10 @@ test("a Card with a Duplicate shows the marker, naming its Piles", async ({
   page,
 }) => {
   const marker = card(page, HADES_TITLE).getByRole("img", {
-    name: "Duplicates also in: Everything else",
+    name: "Duplicates also in: My pile",
   });
   await expect(marker).toBeVisible();
-  await expect(marker).toHaveAttribute("title", "also in: Everything else");
+  await expect(marker).toHaveAttribute("title", "also in: My pile");
   await expect(
     card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicates/ }),
   ).toHaveCount(0);
@@ -148,7 +148,7 @@ test("adding a game already on the Board asks; Keep it there leaves its Card", a
     HADES_TITLE,
     TUNIC_TITLE,
   ]);
-  // The new Items are in Everything else either way.
+  // The new Items are in My pile either way.
   await expect(rows(page)).toHaveCount(5);
 
   await undo(page);

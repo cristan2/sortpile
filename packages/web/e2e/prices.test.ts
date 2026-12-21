@@ -81,7 +81,7 @@ test.beforeEach(async ({ page }) => {
   await title.fill("Next");
   await title.press("Enter");
   await title.press("Escape");
-  // The Items added by hand are in Everything else, placed: its rows show them only so.
+  // The Items added by hand are in My pile, placed: its rows show them only so.
   await page.getByRole("checkbox", { name: "Show placed" }).check();
 });
 

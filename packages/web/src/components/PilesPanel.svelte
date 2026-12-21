@@ -26,7 +26,7 @@
   const settings = $derived(store.state.settings);
   const all = $derived(piles(store.state));
   const placed = $derived(placedItemIds(store.state, board));
-  /** The open Pile: the stored one, or Everything else when none is stored or it is gone; none once it was closed. */
+  /** The open Pile: the stored one, or My pile when none is stored or it is gone; none once it was closed. */
   const openId: Id | null = $derived(
     settings.openPileId === NO_OPEN_PILE_ID
       ? null

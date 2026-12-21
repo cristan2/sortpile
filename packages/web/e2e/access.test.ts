@@ -179,9 +179,9 @@ test("an ended session is said once, stops the lookups and stores no error", asy
 
   // Adding Items by hand and dragging still work, with no preview asked for.
   asked.length = 0;
-  const add = page.getByRole("textbox", { name: /Add to Everything else/ });
+  const add = page.getByRole("textbox", { name: /Add to My pile/ });
   await panel(page)
-    .getByRole("button", { name: /^Everything else/ })
+    .getByRole("button", { name: /^My pile/ })
     .click();
   await add.fill("https://store.example/hades");
   await add.press("Enter");

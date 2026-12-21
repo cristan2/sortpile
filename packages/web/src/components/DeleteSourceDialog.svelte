@@ -4,7 +4,7 @@
 
   /**
    * Deleting a Source (§4.5). When some of its Items have Cards that no other Pile holds, it asks
-   * whether those Cards go too: Keep Cards makes their Items Orphans in Everything else. Either way, the
+   * whether those Cards go too: Keep Cards makes their Items Orphans in My pile. Either way, the
    * Source's other Items are deleted, and undo brings it all back (§9.3).
    */
   const store = getStore();

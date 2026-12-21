@@ -40,11 +40,11 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`, `includePrices` (§5.7). The Type implies the Catalog (§5.5.2).
   - `autoRefresh` (default **off**), `lastRefreshedAt`, `lastError?`.
   - `itemIds` in Pile order.
-- **Pile**: not stored separately. A Source's Pile is its `itemIds`. **Everything else** is the Items with `inMyPile = true`, in the order they were added.
+- **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
 
 Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `pilesPanelWidth` (optional), `openPileId`, `activeBoardId`, `boardOrder`, `pileSorts`, `storeCountry` (§5.7), `preferredCurrencies` (optional, §5.7), `typeMappings` (§5.5.1).
 
-Deleting an Item removes its Cards everywhere and takes it out of every Pile, Everything else and Sources' alike. An Item exists as long as it is in some Pile (a Source's or Everything else). An Item in no Pile is deleted.
+Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
 ## §3 Boards, Lists, Cards
 
@@ -65,7 +65,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, Ev
 1. **Adding a Source** opens a dialog: kind, kind-specific fields (profile, file), name (prefilled), and import options (§5.5). The first fetch fills its Pile. A Pile holds exactly what its Source delivers, whatever other Piles hold (§5.6).
 2. **Pile order**: the Source's own ranking when it has one (Steam wishlist priority, Letterboxd list position), otherwise the order of delivery (`receivedIndex`).
 3. **Refreshing a Source** fetches again and compares by Item identity (the normalized Target URL, §5.2, or the text for plain-text rows, or for the Letterboxd diary the film's title and year, §6):
-   - New Items are added at their rank. An Orphan of this Source (an Item in Everything else with no origins whose `originalSourceId` is this Source) that is delivered again is re-adopted instead: it gets this Source's origin back, returns to the Pile and leaves Everything else (`inMyPile = false`), and its Cards stay as they are.
+   - New Items are added at their rank. An Orphan of this Source (an Item in My pile with no origins whose `originalSourceId` is this Source) that is delivered again is re-adopted instead: it gets this Source's origin back, returns to the Pile and leaves My pile (`inMyPile = false`), and its Cards stay as they are.
    - Items still present get their rank, `addedToSourceAt`, Own rating, like and User tags updated: what the Source no longer has (a rating removed, a like taken back, a tag removed) goes from the origin. The one exception: an origin's Own rating dated later (`ownRatedAt`) than the row's rating, or than the day the row's Source knew the Item unrated, stays, so an older Letterboxd export doesn't undo a newer rating from the feed.
    - An Item no longer delivered loses this Source's origin. If it has no origins left:
      - with a Card on any Board, it becomes an **Orphan**: `inMyPile = true`, with `originalSourceId` kept;
@@ -75,8 +75,8 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, Ev
 
    A **top-up** is a refresh that only adds: it adds new Items and re-adopts Orphans as above, and never removes or reranks an Item. The Letterboxd diary uses it with its RSS feed, which holds only the latest entries (§6). For an Item the Pile already holds, a top-up row gives only its like and its Own rating (the feed brings no tags, so the origin's User tags stay): the rating replaces the origin's unless the origin's `ownRatedAt` is later than the row's, and a row without one keeps the origin's.
 4. **Refresh controls**: a button per Pile, and "Refresh all" at the top of the Piles panel. Automatic refresh is per Source and **off by default**. When on, the Source refreshes when the app opens if it is older than 24 h *(default)*. File Sources refresh only when a new file is uploaded to them. One Letterboxd export ZIP refreshes every Letterboxd Source of that user whose file is in it. Afterwards the Pile it was uploaded to says how many Piles it refreshed and, when the export holds files that aren't Sources yet, offers them with an "Add…" button; no dialog opens by itself. The Letterboxd diary also tops up from its RSS feed, by its refresh button and by automatic refresh.
-5. **Deleting a Source** asks: "Delete its N Cards from your Boards too?" with **Delete Cards** / **Keep Cards** / Cancel. Kept Cards' Items become Orphans in Everything else (rule 3). Items with no Cards are deleted.
-6. **Everything else** is always first in the Piles panel. It is never refreshed. It has its own add box (§7.4). Deleting an Item from Everything else asks for confirmation when the Item has Cards.
+5. **Deleting a Source** asks: "Delete its N Cards from your Boards too?" with **Delete Cards** / **Keep Cards** / Cancel. Kept Cards' Items become Orphans in My pile (rule 3). Items with no Cards are deleted.
+6. **My pile** is always first in the Piles panel. It is never refreshed. It has its own add box (§7.4). Deleting an Item from My pile asks for confirmation when the Item has Cards.
 7. A failed fetch keeps the Pile as it was and shows the error on the Pile header (`lastError`). Each failure says what to do, e.g. "This Steam profile's game details are private".
 
 ## §5 Items and metadata
@@ -115,7 +115,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 
 1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator, whose tooltip gives the reason. It shows when the fetch failed or the page gave neither a title nor an image; never while a preview is loading, and never on a Plain-text Item.
 2. In the Item editor the user can set a **custom Metadata URL** (`metadataMode = custom`). Clicking still goes to the Target URL. Example: the Target URL is an Amazon page and the preview comes from IGDB.
-3. As a last resort the user can type a title and an image URL (`manualPreview`). This is allowed for every Item, not only those in Everything else, and the Item editor offers "clear manual preview".
+3. As a last resort the user can type a title and an image URL (`manualPreview`). This is allowed for every Item, not only those in My pile, and the Item editor offers "clear manual preview".
 
 ### §5.5 Types, Catalogs and catalog entries
 
@@ -147,7 +147,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 1. **Duplicates** are Items with the same `catalogEntry`, or the same normalized Target URL (§5.2), in different Piles or in the same one: two Items added by hand with one URL are Duplicates too. The relation carries through: when one Item shares a catalog entry with a second, and the second a Target URL with a third, all three are Duplicates. A Plain-text Item has none.
 2. Duplicates are **never merged** (ADR 0006). Every Pile holds exactly what its Source delivers, and each Item keeps its own preview, Price, origins and tags.
 3. Duplicates share their **placement**: an Item is Placed on a Board when it or any of its Duplicates has a Card there (§3.4). Placing the Steam copy of a game takes the GOG copy out of the GOG library's Pile too, on that Board.
-4. A Card whose Item has Duplicates shows a small **duplicate marker**, with an accessible name, one line under its Rank badge (beside it on the compact face), so that the Card is no taller and its image and title line up with other Cards'. Its tooltip names the Piles that hold them ("also in: GOG library, Everything else"). Clicking it does nothing. A Card shows its own Item's preview and Price only.
+4. A Card whose Item has Duplicates shows a small **duplicate marker**, with an accessible name, one line under its Rank badge (beside it on the compact face), so that the Card is no taller and its image and title line up with other Cards'. Its tooltip names the Piles that hold them ("also in: GOG library, My pile"). Clicking it does nothing. A Card shows its own Item's preview and Price only.
 
 ### §5.7 Prices
 
@@ -160,7 +160,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 3. The **Store country** (`Settings.storeCountry`) is one app-wide setting, chosen from core's table of countries, each with its known currency, and Romania *(default)* until the user picks one, whatever the browser's locale. It applies wherever a store lets sortpile ask for a country (Steam, GOG, and Humble and Fanatical games through IsThereAnyDeal). Only the two-letter code reaches the server (ADR 0002).
 4. A **Manual price**, typed in the Item editor (amount and currency), wins over the fetched one. The editor offers "clear manual price". Every Type takes a Price, films included, with no exception: TMDB gives a film none, so a film usually shows only a Manual price the user typed (a cinema ticket, say), though a film whose Target URL is a shop page can show that page's fetched Price under the rule of 5.
    The currency is chosen from core's fixed list of active ISO 4217 codes, each option showing its code alone (`RON`). The **Preferred currencies** (`Settings.preferredCurrencies`, one app-wide list) shorten that picker: when there are any, it offers them, then the Manual price's own currency if it isn't one, then a last option "Show more currencies…", which fills the same picker with every currency, a "★ Preferred" group first, and opens it again. While the setting is missing they are EUR and RON *(default)*; the user can remove either or both. When there are none (empty), the picker offers every currency, with an ℹ beside its label whose tooltip says to set Preferred currencies in Settings to shorten the list. They are edited in the settings, under the Store country, as chips with a ✕ and an "Add…" picker of the other currencies. Saving the Item editor with a Manual price adds its currency to them if it isn't there; nothing else is added for the user. Changes to them are stored at once and never undone, as the Store country's, and undoing that Save keeps the currency. Backup carries them with the other Settings. The Store country table's currencies stay as they are: Romania stays EUR there.
-5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. Everything else always includes prices. An Item's fetched Price shows when any Pile it is in includes prices. That rule covers fetched Prices only: a Manual price always shows, though the Board's Show/Hide prices toggle (7) still hides it.
+5. **Include prices** is an import option of a Source: on by default for the Steam wishlist, off for the Steam library, and not offered for the Letterboxd kinds. My pile always includes prices. An Item's fetched Price shows when any Pile it is in includes prices. That rule covers fetched Prices only: a Manual price always shows, though the Board's Show/Hide prices toggle (7) still hides it.
 6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Item whose preview was answered for a country (Steam games, GOG games, Humble and Fanatical games) is fetched again, with or without a Price.
 7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
 8. Each List's header shows its **List total** (§7.6): the shown Prices of its Cards, added up per currency.
@@ -195,7 +195,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A closed Pile's row shows only its name and Item count in parentheses ("Letterboxd list: Watchlist 2 (61)"), on one line: the name is cut with an ellipsis, and the count always shows. The open Pile's row adds the unplaced count, refresh button, error indicator, loading progress, last refresh, and a menu (rename, settings, delete Source). "Refresh all" and automatic refresh still refresh closed Piles; their results show once the Pile is opened.
 - While a Pile's Items wait for their catalog entries or previews, its open row shows a progress bar and "Loading N of M" (never an indeterminate bar, §1); the total counts the Items that waited since the bar appeared, and the bar goes when none waits. A line divides each row from the next.
-- **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from Everything else, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means Everything else is open).
+- **One Pile is open at a time**. Its Items show as a compact list (image + title, and the Price at the row's right edge with its discount, §5.7) that you can drag from. A row shows a ✕ over its right edge on hover or focus (it doesn't move the Price) that deletes the Item from My pile, asking first when the Item has Cards (§4.6; Esc or a click outside dismisses the question); a row has no other actions. Clicking the open Pile's row closes it, so that no Pile is open (stored as its own value; `null` still means My pile is open).
 - "Show placed" toggle, off by default. A Placed row (§3.4) shows dimmed and can't be dragged. Clicking it scrolls the Board to the Card that places it (its own or its Duplicate's), focuses it and highlights it with a thick accent outline and a tinted background, with no animation (§1), until the next click elsewhere or Esc.
 - A "Piles" title bar across the top of the panel, on a grey background of its own: a click anywhere on it collapses the panel to a narrow strip, and a click anywhere on the strip opens it again.
 - A "+ Create pile from source" button at the bottom, on a dim green background, which opens the Add Source dialog.
@@ -210,13 +210,13 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 ### §7.4 Adding by hand
 
-- An "add card" box at the bottom of every List, and one at the top of Everything else. Both read "Paste a link or write something…" until typed in.
+- An "add card" box at the bottom of every List, and one at the top of My pile. Both read "Paste a link or write something…" until typed in.
 - Enter adds. Shift+Enter adds a new line.
-- Ctrl+Enter (Cmd+Enter on macOS) in a List's box adds the same way, then opens the Card editor on the new Card, so that its details can be filled in at once. It opens the editor only when the add made exactly one new Card; for several lines, or a line that is already on this Board (below), it does what Enter does. In the box of Everything else it does what Enter does, as a Pile row has no editor. The Card stays whether the editor is saved or cancelled, the focus goes back to the box when it closes, and the add and the edit are two operations (§9).
+- Ctrl+Enter (Cmd+Enter on macOS) in a List's box adds the same way, then opens the Card editor on the new Card, so that its details can be filled in at once. It opens the editor only when the add made exactly one new Card; for several lines, or a line that is already on this Board (below), it does what Enter does. In My pile's box it does what Enter does, as a Pile row has no editor. The Card stays whether the editor is saved or cancelled, the focus goes back to the box when it closes, and the add and the edit are two operations (§9).
 - Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
 - A URL line takes the Type its domain implies (§5.5.1): a Letterboxd link is a film, a Steam link a game. An IMDb or Letterboxd film link shows its TMDB preview once its catalog entry is found (§5.5.3); a Letterboxd link with none gets no title or image, as its page can't be read (§7.3).
-- Items from a List's box go to Everything else and get a Card on that List. Items from the box of Everything else get no Card.
-- A line whose URL is already an Item's Target URL still creates a new Item: a Duplicate (§5.6) in Everything else.
+- Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
+- A line whose URL is already an Item's Target URL still creates a new Item: a Duplicate (§5.6) in My pile.
 - In a List's box, a line whose new Item is Placed on this Board already, through a Duplicate's Card, gets no second Card. An inline question under the box (not a dialog) reads "Tiny Bookshop is already on this Board, in Wishlist." with **Keep it there** and **Move it here**; for several such lines, one question covers them all ("3 of these are already on this Board"). Esc keeps them where they are. The other lines get their Cards at once. The add is one operation and **Move it here** a second (§9), so the first undo puts the moved Cards back and the next takes the add back.
 
 ### §7.5 Keyboard
@@ -284,7 +284,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.11 Source support
 
-- **Source support**, in the main menu just above Help, opens a dialog listing what each Source can do, grouped as Games (Steam, GOG, IGDB, Humble and Fanatical), Films (Letterboxd, IMDb, TMDB) and Everything else (any other link, plain text, text and CSV files).
+- **Source support**, in the main menu just above Help, opens a dialog listing what each Source can do, grouped as Games (Steam, GOG, IGDB, Humble and Fanatical), Films (Letterboxd, IMDb, TMDB) and Other sites and text (any other link, plain text, text and CSV files).
 - For each Source it marks the actions that apply to it: import a library, a wishlist, a watchlist, lists or a diary, paste a link (preview, Price, catalog match) and import a file. Each is supported, partly supported or not supported, with a short note saying how when it isn't wholly supported, such as an IMDb TV series showing no preview or a Letterboxd film Wikidata doesn't know (§5.5.4).
 - The list says what the code does, and is one data module in `web`, which the dialog renders; a change to a Source's support changes its entry there.
 
@@ -419,7 +419,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 1. The link carries the Board's name, Lists and Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
 2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
-3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to Everything else, previews are fetched, and nothing stays linked to the sender.
+3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to My pile, previews are fetched, and nothing stays linked to the sender.
 4. Links over 8,000 characters *(default)* get a warning that some apps cut long links.
 
 ## §14 Quality

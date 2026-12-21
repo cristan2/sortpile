@@ -19,7 +19,7 @@ export interface ShownPrice {
 }
 
 /**
- * Whether any Pile the Item is in includes prices (§5.7.5): Everything else always does, a Source's Pile when
+ * Whether any Pile the Item is in includes prices (§5.7.5): My pile always does, a Source's Pile when
  * the Source's "Include prices" is on.
  */
 export function pricesIncluded(item: Item, sources: State["sources"]): boolean {

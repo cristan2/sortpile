@@ -89,7 +89,7 @@ describe("shownPrice", () => {
     expect(shownPrice(item(inPile("gone")), { sources }, now)).toBeUndefined();
   });
 
-  it("always includes prices in Everything else", () => {
+  it("always includes prices in My pile", () => {
     expect(
       shownPrice(item({ inMyPile: true }), { sources }, now)?.price,
     ).toEqual(fetched);

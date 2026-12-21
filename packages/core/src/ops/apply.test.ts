@@ -310,7 +310,7 @@ describe("Lists", () => {
     expect(state.lists[f.l2]!.title).toBe("Later");
   });
 
-  it("deleteList deletes its Cards and leaves its Items in Everything else", () => {
+  it("deleteList deletes its Cards and leaves its Items in My pile", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
     const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
@@ -547,7 +547,7 @@ describe("addItemsFromLines", () => {
     expect(byLine.map((item) => item.id)).toEqual(["B", "a", "b", "c"]);
   });
 
-  it("adds Items to Everything else only, from the Everything else box", () => {
+  it("adds Items to My pile only, from the My pile box", () => {
     const f = fixture();
     const { state, createdIds } = run(f.state, {
       kind: "addItemsFromLines",
@@ -638,7 +638,7 @@ describe("addItemsFromLines", () => {
       text: `a\n${url}\nb`,
       listId: f.l1,
     });
-    // Three Items, all in Everything else, and Cards for the two lines that weren't Placed.
+    // Three Items, all in My pile, and Cards for the two lines that weren't Placed.
     expect(createdIds).toHaveLength(5);
     expect(
       createdIds.slice(0, 3).every((id) => state.items[id]!.inMyPile),
