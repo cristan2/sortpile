@@ -19,5 +19,5 @@ The owner's decisions:
 | C1 | [Columns of Lists: the model, its migration, Backup and Export](../build-log/C1.md) | Shared | Agent | — | Done |
 | C2 | [Resizable Column widths, kept on this device](../build-log/C2.md) | Web | Agent | C1 | Done |
 | C3 | [Collapsible Lists, and stacked Lists sharing a Column's height](../build-log/C3.md) | Web | Agent | C1 | Done |
-| C4 | [Stacking Lists from the List menu and Alt+arrows](../build-log/C4.md) | Shared | Agent | C3 | In progress (step/C4-stacking-lists-from-the) |
-| C5 | [Dragging a List above, below or between Columns](../build-log/C5.md) | Web | Agent | C4 | Blocked |
+| C4 | [Stacking Lists from the List menu and Alt+arrows](../build-log/C4.md) | Shared | Agent | C3 | Done |
+| C5 | [Dragging a List above, below or between Columns](../build-log/C5.md) | Web | Agent | C4 | Ready |

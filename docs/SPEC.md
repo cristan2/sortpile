@@ -49,7 +49,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 ## §3 Boards, Lists, Cards
 
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state.
-2. Lists: add, rename inline, delete, reorder by dragging the List header. A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+2. Lists: add, rename inline, delete, reorder by dragging the List header. A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. From its menu a List can "Stack into column on the left" or "on the right" (to the bottom of that Column), "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
@@ -233,7 +233,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | Delete | Move the focused Card back to its Pile (§3.3) |
 | Ctrl+Delete | Delete the focused Card's Item from every Board and Pile (§3.3) |
 | Alt+↑ / Alt+↓ | On a Board's name in the main menu, move the Board up / down |
-| Alt+← / Alt+→ | In a List's header, move the List left / right |
+| Alt+← / Alt+→ | In a List's header, move the List left / right: a List alone in its Column moves its Column; a stacked List moves out into a new Column of its own on that side |
+| Alt+↑ / Alt+↓ | In a List's header, move the List up / down within its Column |
 
 On macOS, Cmd does what Ctrl does in every shortcut above.
 
