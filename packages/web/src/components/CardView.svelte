@@ -261,16 +261,18 @@
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
+    /* The List's own colour, but opaque: the List's hover tint (§8.10) stays behind its Cards. */
+    background: var(--color-surface);
     /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
     content-visibility: auto;
     contain-intrinsic-size: auto var(--card-estimated-height);
     cursor: grab;
   }
 
-  /* The cue that the Card can be dragged: a darker border, over any Card colour. Links and buttons keep
-     their pointing hand. */
+  /* The cue that the Card can be dragged: a tint over its background, whatever its colour (§8.10).
+     Links and buttons keep their pointing hand. */
   .card:hover {
-    border-color: var(--color-border-draggable-hover);
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */
@@ -313,6 +315,11 @@
     --color-success: var(--card-fg);
     --color-surface: var(--card-bg);
     --color-surface-hover: var(--card-bg);
+    /* The hover tint goes towards the text's black or white: the theme's tint can vanish into a dark
+       custom colour in the light theme, or a pale one in the dark. Set whole, since the theme's shadow
+       took its tint on :root. */
+    --draggable-hover-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--card-fg) var(--card-hover-tint-mix), transparent);
     color: var(--card-fg);
     background: var(--card-bg);
   }
@@ -475,7 +482,7 @@
     top: var(--space-1);
     right: var(--space-1);
     padding-block: 0;
-    /* The Card's own background, whether a List's, a Card colour or the found highlight. */
+    /* The Card's own background, whether plain, a Card colour or the found highlight. */
     background: inherit;
     /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
     opacity: 0;
@@ -484,6 +491,13 @@
   .card:hover .delete,
   .card:focus-within .delete {
     opacity: 1;
+  }
+
+  /* Over the Price it hides, it takes the Card's hover tint too, so that it isn't a patch without it,
+     and a border, so that it reads as a button. */
+  .card:hover .delete {
+    border-color: var(--hover-control-border);
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   /* What a click does (§3.3). `App` sets the attribute once, for every Card. */

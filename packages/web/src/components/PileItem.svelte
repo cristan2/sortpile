@@ -208,7 +208,7 @@
 
   /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */
   .item:not(.placed):hover {
-    border-color: var(--color-border-draggable-hover);
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   .image {
@@ -266,6 +266,16 @@
   .item:hover .delete,
   .item:focus-within .delete {
     opacity: 1;
+  }
+
+  /* As on a Card: a border, and the row's hover tint, which a Placed row hasn't, so that it isn't a
+     patch without it. */
+  .item:hover .delete {
+    border-color: var(--hover-control-border);
+  }
+
+  .item:not(.placed):hover .delete {
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   .confirm {

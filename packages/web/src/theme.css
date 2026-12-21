@@ -15,8 +15,16 @@
   --color-text: light-dark(#1a1a1a, #e6e6e6);
   --color-text-muted: light-dark(#575757, #a6a6a6);
   --color-border: light-dark(#c8c8c8, #444444);
-  /* The border of a hovered Card, Pile row or List header's List: the cue that it can be dragged. */
-  --color-border-draggable-hover: light-dark(#8c8c8c, #767676);
+  /* The tint over a hovered Card, Pile row or List header's List: the cue that it can be dragged.
+     Translucent, so that it works over every Card colour; light in the dark theme, where darker hardly
+     shows. */
+  --color-draggable-hover-tint: light-dark(#00000012, #ffffff14);
+  /* Paints that tint over an element's own background, under its content, whatever sets the background. */
+  --draggable-hover-shadow: inset 0 0 0 100vmax
+    var(--color-draggable-hover-tint);
+  /* The border of a control that shows on hover over that tint (a Card's < or ✕, a Pile row's ✕):
+     its own text colour, faded, so that it follows a custom Card colour or a Checked Card. */
+  --hover-control-border: color-mix(in srgb, currentColor 45%, transparent);
   /* The Piles panel's title bar (SPEC §7.2), and its hover: both apart from --color-surface-hover. */
   --color-title-bar: light-dark(#e2e2e2, #363636);
   --color-title-bar-hover: light-dark(#d4d4d4, #424242);
@@ -78,6 +86,8 @@
   --card-title-lines: 2;
   /* SPEC §7.8: how far a Checked Card's text moves from a custom colour towards black or white (default). */
   --card-checked-mix: 50%;
+  /* SPEC §8.10: how far the hover tint of a custom-coloured Card moves towards its black or white text. */
+  --card-hover-tint-mix: 8%;
   --card-image-ratio: 16 / 9;
   /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
      Board's median, a preview Card's. After that the Card keeps its last height. */
