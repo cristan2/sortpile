@@ -244,11 +244,10 @@
     // A collapsed or shrunk List shows no Cards: one dropped on its header goes to its end (§8.3).
     ...(open ? { entries: ".cards" } : {}),
   }}
-  use:observe
 >
   <!-- Keys come from the header's buttons (the toggle among them); Alt+←/→ reorders. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header onkeydown={onheaderkeydown} onclick={onheaderclick}>
+  <header onkeydown={onheaderkeydown} onclick={onheaderclick} use:observe>
     <button
       class="plain toggle"
       aria-expanded={open}
@@ -311,7 +310,7 @@
           {/each}
         </ul>
       </div>
-      <div class="foot">
+      <div class="foot" use:observe>
         <AddBox label="Add card to {title}" onadd={add} />
         {#if question !== null}
           <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->

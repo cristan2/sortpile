@@ -60,9 +60,8 @@
   const widthOf = (id: string): number => widths[id] ?? COLUMN_WIDTH_DEFAULT;
 
   function setWidth(id: string, width: number | undefined): void {
-    const rest = pruneColumnWidths(
-      widths,
-      new Set(Object.keys(widths).filter((other) => other !== id)),
+    const rest = Object.fromEntries(
+      Object.entries(widths).filter(([other]) => other !== id),
     );
     widths =
       width === undefined ? rest : { ...rest, [id]: clampColumnWidth(width) };
@@ -153,7 +152,11 @@
   });
   onDestroy(() => observer.disconnect());
 
-  /** Watches what a Column's layout depends on: the Column itself, each List, and each List's Cards. */
+  /**
+   * Watches what a Column's layout depends on: the Column itself, and each List's header, Cards and foot.
+   * Not the Lists themselves, nor anything else a room resizes: a room applied in the observer's callback
+   * would then resize what it watches, and the browser reports a ResizeObserver loop.
+   */
   const observe = (node: HTMLElement) => {
     observer.observe(node);
     return { destroy: () => observer.unobserve(node) };
@@ -161,11 +164,21 @@
 
   let boardElement: HTMLElement | undefined = $state();
 
-  // A List added to or taken from a Column resizes nothing the observer watches, and a List the app must
-  // show a Card in changes the order in which they shrink: both lay the Columns out again.
-  /** Which Lists each Column holds: a string, so that an operation that moves none lays nothing out. */
+  // A List added to or taken from a Column, or collapsed or opened, resizes nothing the observer watches,
+  // and a List the app must show a Card in changes the order in which they shrink: all lay the Columns out
+  // again.
+  /**
+   * Which Lists each Column holds, a collapsed one marked: a string, so that an operation that moves or
+   * collapses none lays nothing out.
+   */
   const arrangement = $derived(
-    board.columns.map((column) => column.listIds.join(",")).join("|"),
+    board.columns
+      .map((column) =>
+        column.listIds
+          .map((id) => (store.isCollapsed(id) ? `-${id}` : id))
+          .join(","),
+      )
+      .join("|"),
   );
   // Not on its first run: the observer measures every Column in the first frame, after its layout, where
   // measuring now would force the layout early, into the Board's render time (§14.1).
@@ -227,7 +240,8 @@
       ></div>
     </div>
   {/each}
-  <div class="add-list">
+  <!-- As wide as a new Column: one width, the constant's (§7.1). -->
+  <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
     {#if columns.length === 0 && !adding}
       <p class="empty">This board has no lists yet.</p>
     {/if}
@@ -290,7 +304,6 @@
 
   .add-list {
     flex: none;
-    width: var(--list-width);
   }
 
   .empty {

@@ -38,7 +38,8 @@ export interface ListRoom {
  * not that much, the lowest Lists shrink first, each down to its header; the top List shrinks last, and
  * `keepOpen`, a List the app had to show a Card in, after it.
  *
- * Rooms are whole pixels, rounded down, so the Lists never add up to more than the Column.
+ * A List that gets all it needs gets exactly that, fraction included, so it never scrolls; any other
+ * room is rounded down to whole pixels, so the Lists never add up to more than the Column.
  */
 export function shareColumnHeight(
   height: number,
@@ -95,9 +96,12 @@ export function shareColumnHeight(
   });
 
   return new Map(
-    [...rooms].map(([id, { cards, shrunk }]) => [
-      id,
-      { cards: shrunk ? 0 : Math.max(0, Math.floor(cards)), shrunk },
-    ]),
+    open.map((list): [string, ListRoom] => {
+      const { cards, shrunk } = room(list);
+      if (shrunk) return [list.id, { cards: 0, shrunk }];
+      // All it needs, exactly as measured: rounded down, a List that fits would scroll by a fraction.
+      if (cards >= list.cards) return [list.id, { cards: list.cards, shrunk }];
+      return [list.id, { cards: Math.max(0, Math.floor(cards)), shrunk }];
+    }),
   );
 }

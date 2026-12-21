@@ -80,6 +80,12 @@ async function openGames(
   counts: Record<string, number>,
 ): Promise<void> {
   await page.setViewportSize(VIEWPORT);
+  // Any error the page reports, such as a ResizeObserver loop, which no handler of the app would show.
+  await page.addInitScript(() => {
+    const errors: string[] = [];
+    (window as unknown as { pageErrors: string[] }).pageErrors = errors;
+    window.addEventListener("error", (event) => errors.push(event.message));
+  });
   await page.goto("/");
   await restore(page, backup(counts));
   await expect(list(page, "Bottom")).toBeVisible();
@@ -92,6 +98,10 @@ const cards = (page: Page, title: string) =>
 const toggle = (page: Page, title: string) =>
   list(page, title).getByRole("button", { name: /^(Collapse|Expand) list$/ });
 const column = (page: Page) => page.locator(".column").first();
+const pageErrors = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { pageErrors: string[] }).pageErrors,
+  );
 
 /** Clicks a List's header where it has no control: between the title's count and the total or menu. */
 async function clickHeader(page: Page, title: string): Promise<void> {
@@ -115,7 +125,7 @@ const heights = (page: Page) =>
     ),
     scrollers: [...node.querySelectorAll(".scroller")].map((scroller) => ({
       height: scroller.clientHeight,
-      overflows: scroller.scrollHeight > scroller.clientHeight + 1,
+      overflows: scroller.scrollHeight > scroller.clientHeight,
     })),
     overflows: node.scrollHeight > node.clientHeight + 1,
   }));
@@ -288,4 +298,51 @@ test("a Card dropped on a collapsed List's header goes to its end, and the List 
     "Middle 2",
     "Side 1",
   ]);
+});
+
+test("laying out a Column as Cards are added and the window resizes reports no error", async ({
+  page,
+}) => {
+  await openGames(page, { Top: 2, Middle: 2, Bottom: 2 });
+  const box = page.getByRole("textbox", { name: "Add card to Middle" });
+  for (let i = 0; i < 6; i++) {
+    await box.fill(`Added ${i}`);
+    await box.press("Enter");
+  }
+  await expect(cards(page, "Middle")).toHaveCount(8);
+  for (const height of [500, 320, 900]) {
+    await page.setViewportSize({ width: VIEWPORT.width, height });
+    await page.evaluate(
+      () =>
+        new Promise((done) => requestAnimationFrame(() => setTimeout(done))),
+    );
+  }
+  expect(await pageErrors(page)).toEqual([]);
+});
+
+test("a Placed row's click opens the shrunk List of its Card, and a drop on a shrunk header goes to its end", async ({
+  page,
+}) => {
+  await openGames(page, { Top: 40, Middle: 40, Bottom: 40, Side: 2 });
+  await page.setViewportSize({ width: VIEWPORT.width, height: 420 });
+  const bottom = list(page, "Bottom");
+  await expect(bottom).toHaveClass(/shrunk/);
+
+  await dragTo(
+    page,
+    cards(page, "Side").filter({ hasText: "Side 1" }),
+    bottom.locator("header"),
+  );
+  await expect(cards(page, "Side")).toHaveCount(1);
+  await expect(bottom.locator(".count")).toHaveText("(41)");
+  await expect(bottom).toHaveClass(/shrunk/);
+
+  const panel = page.getByRole("complementary", { name: "Piles" });
+  await panel.getByLabel("Show placed").check();
+  await panel.locator(".items > .item").filter({ hasText: "Side 1" }).click();
+  await expect(bottom).not.toHaveClass(/shrunk/);
+  const found = cards(page, "Bottom").filter({ hasText: "Side 1" });
+  await expect(found).toBeFocused();
+  await expect(found).toBeInViewport();
+  expect(await pageErrors(page)).toEqual([]);
 });

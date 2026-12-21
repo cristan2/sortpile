@@ -129,4 +129,11 @@ describe("the Lists of a Column share its height (§7.12)", () => {
       2 * LIST_MIN_CARDS_HEIGHT_PX,
     );
   });
+
+  it("gives a List that fits exactly what it needs, fraction included, so it doesn't scroll", () => {
+    expect(rooms(1000, [list("a", 39.5), list("b", 63.25)])).toEqual({
+      a: { cards: 39.5, shrunk: false },
+      b: { cards: 63.25, shrunk: false },
+    });
+  });
 });
