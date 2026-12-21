@@ -261,6 +261,8 @@
     padding: var(--space-2) var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
+    /* The List's own colour, but opaque: the List's hover tint (§8.10) stays behind its Cards. */
+    background: var(--color-surface);
     /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
     content-visibility: auto;
     contain-intrinsic-size: auto var(--card-estimated-height);
@@ -480,7 +482,7 @@
     top: var(--space-1);
     right: var(--space-1);
     padding-block: 0;
-    /* The Card's own background, whether a List's, a Card colour or the found highlight. */
+    /* The Card's own background, whether plain, a Card colour or the found highlight. */
     background: inherit;
     /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
     opacity: 0;
@@ -489,6 +491,11 @@
   .card:hover .delete,
   .card:focus-within .delete {
     opacity: 1;
+  }
+
+  /* Over the Price it hides, it takes the Card's hover tint too, so that it isn't a patch without it. */
+  .card:hover .delete {
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   /* What a click does (§3.3). `App` sets the attribute once, for every Card. */
