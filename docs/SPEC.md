@@ -310,7 +310,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
 3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point. A collapsed or shrunk List (§7.6, §7.12) is a target too, its header included: a Card dropped on it goes to the end of the List, and the List stays collapsed.
 4. Sources of a drag: Cards in Lists, and the open Pile's rows of Items that aren't Placed (§3.4). Dropping a Pile Item creates a Card.
-5. List headers drag to reorder Lists, with the same module.
+5. List headers drag Lists, with the same module, the ghost being the header. A List drops above or below a List of any Column, its own included, and the drop indicator runs across that Column; or, with the pointer within 40 px *(default)* of a Column's left or right side (at most a quarter of its width), or between Columns, it drops between them as a Column of its own, and the indicator runs between them. A List alone in its Column takes its Column along. Each drop is one `moveList` (or `moveColumn`), undone in one step; a drop where the List already was changes nothing.
 6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.
 7. Esc or a drop outside every target cancels, and nothing changes.
 8. A drag in progress must not re-render the Lists. Only the ghost and the indicator move.

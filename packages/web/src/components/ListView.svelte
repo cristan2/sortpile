@@ -32,7 +32,7 @@
 
   /**
    * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
-   * Its header drags it among the Board's Lists (or Alt+←/→ moves it), and Cards drop anywhere on it
+   * Its header drags it above or below another List, or between Columns (or Alt+arrows move it), and Cards drop anywhere on it
    * (§8.3, §8.5). A click on the header's empty space, or its toggle, collapses it to the header and opens
    * it again (§7.6); its Column gives it `room` for its Cards, or shrinks it to its header (§7.12).
    */

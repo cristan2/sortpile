@@ -18,6 +18,12 @@ export const AUTO_SCROLL_EDGE_PX = 40;
 /** The auto-scroll speed right at the edge, in pixels per frame; it falls to 0 at the edge's inner side. */
 export const AUTO_SCROLL_MAX_SPEED_PX = 20;
 
+/**
+ * §8.5: how near a Column's left or right side a dragged List drops between Columns, as a Column of its own,
+ * rather than into the Column above or below one of its Lists (default). At most a quarter of the Column.
+ */
+export const COLUMN_SIDE_EDGE_PX = 40;
+
 /** How thick the insertion line is (§8.3). */
 export const INDICATOR_THICKNESS_PX = 2;
 

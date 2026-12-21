@@ -101,14 +101,14 @@ test("a drop where the Card was makes no operation", async ({ page }) => {
 });
 
 test("reorders Lists by their headers", async ({ page }) => {
-  await dragTo(
-    page,
-    header(page, "Two"),
-    list(page, "One"),
-    "before",
-    "horizontal",
-  );
+  // Near the left side of One's Column: between Columns (§8.5), so Two's Column goes before it.
+  const column = page.locator(".column").filter({ has: list(page, "One") });
+  const box = (await column.boundingBox())!;
+  await startDrag(page, header(page, "Two"));
+  await page.mouse.move(box.x + 8, box.y + 20, { steps: 12 });
+  await page.mouse.up();
   await expect(listTitles(page)).toHaveText(["Two", "One"]);
+  await expect(page.locator(".column")).toHaveCount(2);
   await page.keyboard.press("Control+z");
   await expect(listTitles(page)).toHaveText(["One", "Two"]);
 });

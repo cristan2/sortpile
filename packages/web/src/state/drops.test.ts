@@ -207,6 +207,63 @@ describe("dropOperation", () => {
     ).toEqual({ kind: "moveList", listId: one, newColumnAt: 1 });
   });
 
+  it("drops a List above or below the Lists of a Column, and a drop where it was makes nothing", () => {
+    const { state, board, one, two } = setup();
+    const [c1, c2] = state.boards[board]!.columns.map(({ id }) => id) as [
+      Id,
+      Id,
+    ];
+    const into = (columnId: Id, gap: number, shownIds: Id[]) =>
+      dropOperation(state, {
+        source: { kind: "list", listId: two },
+        target: { kind: "column", columnId },
+        gap,
+        shownIds,
+      });
+    expect(into(c1, 0, [one])).toEqual({
+      kind: "moveList",
+      listId: two,
+      toColumnId: c1,
+      toIndex: 0,
+    });
+    expect(into(c1, 1, [one])).toEqual({
+      kind: "moveList",
+      listId: two,
+      toColumnId: c1,
+      toIndex: 1,
+    });
+    // Alone in its own Column: above or below itself is where it is.
+    expect(into(c2, 0, [two])).toBeNull();
+    expect(into(c2, 1, [two])).toBeNull();
+    // A Column that is gone.
+    expect(into("gone", 0, [])).toBeNull();
+  });
+
+  it("moves a stacked List within its Column, and ignores a drop where it was", () => {
+    const { state: start, board, one, two } = setup();
+    const [c1] = start.boards[board]!.columns.map(({ id }) => id) as [Id];
+    const state = apply(
+      start,
+      { kind: "moveList", listId: two, toColumnId: c1, toIndex: 1 },
+      { newId: sequentialIds("x"), now: () => 1 },
+    ).state;
+    const drop = (gap: number) =>
+      dropOperation(state, {
+        source: { kind: "list", listId: one },
+        target: { kind: "column", columnId: c1 },
+        gap,
+        shownIds: [one, two],
+      });
+    expect(drop(2)).toEqual({
+      kind: "moveList",
+      listId: one,
+      toColumnId: c1,
+      toIndex: 1,
+    });
+    expect(drop(0)).toBeNull();
+    expect(drop(1)).toBeNull();
+  });
+
   it("ignores a drop on a target of the wrong kind", () => {
     const { state, board, one } = setup();
     expect(

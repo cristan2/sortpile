@@ -14,6 +14,7 @@ import {
   gapAt,
   indicatorBox,
   pastThreshold,
+  withoutSides,
   zoneAt,
   type Axis,
   type Box,
@@ -44,6 +45,11 @@ export interface DropzoneOptions {
   axis: Axis;
   /** A selector for the element whose children are the zone's entries; default the zone itself. */
   entries?: string;
+  /**
+   * A strip this wide along the zone's left and right sides belongs to the zone around it instead (see
+   * `withoutSides`): a Column's sides drop a List between Columns (§8.5).
+   */
+  sides?: number;
 }
 
 export interface AutoscrollOptions {
@@ -113,6 +119,13 @@ const toBox = (rect: DOMRect): Box => ({
   right: rect.right,
   bottom: rect.bottom,
 });
+
+/** Where a zone takes the pointer: its element's box, less its sides if it gives them away. */
+function zoneBox(zone: Zone): Box {
+  const box = toBox(zone.node.getBoundingClientRect());
+  const sides = zone.options.sides;
+  return sides === undefined ? box : withoutSides(box, sides);
+}
 
 /**
  * The drag module of SPEC §8, on pointer events with no library (ADR 0005). Components register through
@@ -359,7 +372,7 @@ export class DragController {
             ? null
             : zone.node.querySelector<HTMLElement>(zone.options.entries)) ??
           zone.node,
-        box: toBox(zone.node.getBoundingClientRect()),
+        box: zoneBox(zone),
         entries: null,
       }));
     const scrollers = scrollersFor(
@@ -454,7 +467,7 @@ export class DragController {
     if (!active.stale) return;
     active.stale = false;
     for (const zone of active.zones) {
-      zone.box = toBox(zone.zone.node.getBoundingClientRect());
+      zone.box = zoneBox(zone.zone);
       zone.entries = null;
     }
     for (const scroller of active.scrollers)

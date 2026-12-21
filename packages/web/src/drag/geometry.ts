@@ -37,12 +37,35 @@ export function pastThreshold(
   return Math.hypot(point.x - start.x, point.y - start.y) >= threshold;
 }
 
-/** The first zone whose box contains the point. The zones of one drag don't overlap, so order is free. */
+const area = (box: Box): number =>
+  (box.right - box.left) * (box.bottom - box.top);
+
+/**
+ * The innermost zone whose box contains the point: the smallest, since a zone either holds another (a
+ * Board holds its Columns) or doesn't touch it, so order is free.
+ */
 export function zoneAt<Z extends { readonly box: Box }>(
   zones: readonly Z[],
   point: Point,
 ): Z | undefined {
-  return zones.find((zone) => contains(zone.box, point));
+  let found: Z | undefined;
+  for (const zone of zones) {
+    if (
+      contains(zone.box, point) &&
+      (found === undefined || area(zone.box) < area(found.box))
+    )
+      found = zone;
+  }
+  return found;
+}
+
+/**
+ * A box without a strip of `edge` along its left and right sides, at most a quarter of its width each, so
+ * that its middle half always stays. A point in a strip falls through to the zone around it (§8.5).
+ */
+export function withoutSides(box: Box, edge: number): Box {
+  const strip = Math.min(edge, (box.right - box.left) / 4);
+  return { ...box, left: box.left + strip, right: box.right - strip };
 }
 
 /**
