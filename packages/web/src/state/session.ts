@@ -414,8 +414,22 @@ export class Session {
       this.#ctx,
     );
     this.#history.replaceState(list.state);
-    this.#write(changesOf(board));
-    this.#write(changesOf(list));
+    // One write for both, so that a failed or interrupted write can't store the Board without its List,
+    // which the next load, no longer empty, would leave so. Both read the final State's records.
+    const touched = changesOf({ state: list.state, inverse: board.inverse });
+    const added = changesOf(list);
+    const keys = new Set([...Object.keys(touched), ...Object.keys(added)]);
+    this.#write(
+      Object.fromEntries(
+        [...keys].map((key) => [
+          key,
+          {
+            ...touched[key as keyof Changes],
+            ...added[key as keyof Changes],
+          },
+        ]),
+      ) as Changes,
+    );
     this.#onChange();
   }
 

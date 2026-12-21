@@ -242,6 +242,14 @@ describe("the starter Board", () => {
     expect(await reload()).toEqual(session.state);
   });
 
+  it("is stored in one write, so its Board is never stored without its List", async () => {
+    const storage = new MemoryStorage();
+    const { session } = await setup(storage);
+    const write = vi.spyOn(storage, "write");
+    session.createStarterBoard();
+    expect(write).toHaveBeenCalledOnce();
+  });
+
   it("is not created when there is data already", async () => {
     const { session } = await setup();
     session.do({ kind: "addItemsFromLines", text: "a" });
