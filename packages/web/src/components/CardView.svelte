@@ -267,10 +267,10 @@
     cursor: grab;
   }
 
-  /* The cue that the Card can be dragged: a darker border, over any Card colour. Links and buttons keep
-     their pointing hand. */
+  /* The cue that the Card can be dragged: a tint over its background, whatever its colour (§8.10).
+     Links and buttons keep their pointing hand. */
   .card:hover {
-    border-color: var(--color-border-draggable-hover);
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */

@@ -208,7 +208,7 @@
 
   /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */
   .item:not(.placed):hover {
-    border-color: var(--color-border-draggable-hover);
+    box-shadow: var(--draggable-hover-shadow);
   }
 
   .image {
