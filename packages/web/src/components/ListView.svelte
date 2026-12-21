@@ -281,7 +281,7 @@
     flex: none;
     flex-direction: column;
     box-sizing: border-box;
-    width: var(--list-width);
+    width: 100%;
     max-height: 100%;
     padding: var(--space-2);
     border: 1px solid var(--color-border);

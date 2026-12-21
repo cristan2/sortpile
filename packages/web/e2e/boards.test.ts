@@ -294,3 +294,49 @@ test("Source support opens from the main menu, below the Boards and Export", asy
   await expect(dialog).toBeHidden();
   await expect(mainMenu(page)).toBeFocused();
 });
+
+test("a Column's edge resizes it by mouse and keyboard, within limits, and a reload keeps it", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await addLists(page, "Backlog", "Done");
+  const handle = page.getByRole("separator", { name: "Resize column Backlog" });
+  const other = page.getByRole("separator", { name: "Resize column Done" });
+  const width = async (name: string) =>
+    (await page.getByRole("region", { name }).boundingBox())!.width;
+  await expect(handle).toHaveAttribute("aria-valuenow", "338");
+
+  await handle.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(handle).toHaveAttribute("aria-valuenow", "354");
+  expect(await width("Backlog")).toBe(354);
+  await page.keyboard.press("End");
+  await expect(handle).toHaveAttribute("aria-valuenow", "800");
+  await page.keyboard.press("Home");
+  await expect(handle).toHaveAttribute("aria-valuenow", "220");
+  expect(await width("Done")).toBe(338);
+
+  await other.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(other).toHaveAttribute("aria-valuenow", "322");
+
+  const box = (await handle.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const left = (await page
+    .getByRole("region", { name: "Backlog" })
+    .boundingBox())!.x;
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(left + 400, y, { steps: 4 });
+  await page.mouse.up();
+  expect(await width("Backlog")).toBe(400);
+
+  await page.reload();
+  expect(await width("Backlog")).toBe(400);
+  expect(await width("Done")).toBe(322);
+  expect(
+    await page.evaluate(() => localStorage.getItem("sortpile.columnWidths")),
+  ).not.toBeNull();
+  await handle.dblclick();
+  expect(await width("Backlog")).toBe(338);
+});
