@@ -12,13 +12,18 @@ import { DEMO_VALUE, demoState } from "./demo.ts";
 /**
  * The large Board of the performance budget (SPEC §14.1), for development builds only: `main.ts` loads
  * this module behind `import.meta.env.DEV`, so a production build has none of it. Open the dev server
- * with `?seed=perf` to get the Board.
+ * with `?seed=perf` to get the Board, or `?seed=perf-stacked` to get it with its Lists stacked in pairs
+ * (§7.12): each even List under the one before it, so five Columns of two.
  */
 
 const SEED_PARAM = "seed";
 const SEED_VALUE = "perf";
+const SEED_STACKED_VALUE = "perf-stacked";
 export const SEED_QUERY = `${SEED_PARAM}=${SEED_VALUE}`;
+export const SEED_STACKED_QUERY = `${SEED_PARAM}=${SEED_STACKED_VALUE}`;
 export const SEED_LIST_COUNT = 10;
+/** How many Lists the stacked seed puts in each Column. */
+export const SEED_STACK_HEIGHT = 2;
 export const SEED_CARD_COUNT = 1000;
 /** Every Nth Card is a Plain-text Item; the rest are URLs. */
 const TEXT_EVERY = 3;
@@ -44,7 +49,7 @@ const SEED_IMAGE_URL =
  * The same data on every call: ids and times come from counters, not from chance or the clock, except the
  * previews' `fetchedAt`, which is `previewsFetchedAt` when given so that the app finds them fresh.
  */
-export function seedState(previewsFetchedAt?: number): State {
+export function seedState(previewsFetchedAt?: number, stacked = false): State {
   let time = Date.UTC(2026, 0, 1);
   const ctx: Context = { newId: sequentialIds("seed"), now: () => time++ };
 
@@ -65,6 +70,15 @@ export function seedState(previewsFetchedAt?: number): State {
       title: `List ${list + 1}`,
     });
     if (listId === undefined) throw new Error("The seed made no List.");
+    const columns = state.boards[boardId]?.columns ?? [];
+    const above = columns.at(-2);
+    if (stacked && list % SEED_STACK_HEIGHT !== 0 && above !== undefined)
+      run({
+        kind: "moveList",
+        listId,
+        toColumnId: above.id,
+        toIndex: above.listIds.length,
+      });
     const lines = Array.from({ length: perList }, (_, index) => {
       const n = list * perList + index + 1;
       return n % TEXT_EVERY === 0
@@ -123,9 +137,11 @@ export async function seedIfAsked(storage: Storage): Promise<void> {
   const query = new URLSearchParams(location.search);
   const seed = query.has(SEED_PARAM, SEED_VALUE)
     ? seedState
-    : query.has(SEED_PARAM, DEMO_VALUE)
-      ? demoState
-      : undefined;
+    : query.has(SEED_PARAM, SEED_STACKED_VALUE)
+      ? (fetchedAt: number) => seedState(fetchedAt, true)
+      : query.has(SEED_PARAM, DEMO_VALUE)
+        ? demoState
+        : undefined;
   if (seed === undefined) return;
   const { boards, items } = await storage.load();
   if (Object.keys(boards).length + Object.keys(items).length > 0) return;

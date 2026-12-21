@@ -198,7 +198,7 @@ test("auto-scrolls a List's Cards near its bottom edge", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 420 });
   const more = Array.from({ length: 12 }, (_, i) => `Card ${i + 1}`);
   await addCards(page, "One", ...more);
-  const scroller = list(page, "One").locator(".cards");
+  const scroller = list(page, "One").locator(".scroller");
   // Adding scrolled the List to its end.
   await scroller.evaluate((el) => (el.scrollTop = 0));
 
