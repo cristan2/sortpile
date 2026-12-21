@@ -206,6 +206,11 @@
     cursor: grab;
   }
 
+  /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */
+  .item:not(.placed):hover {
+    border-color: var(--color-border-draggable-hover);
+  }
+
   .image {
     flex: none;
     width: var(--pile-image-width);

@@ -264,6 +264,13 @@
     /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
     content-visibility: auto;
     contain-intrinsic-size: auto var(--card-estimated-height);
+    cursor: grab;
+  }
+
+  /* The cue that the Card can be dragged: a darker border, over any Card colour. Links and buttons keep
+     their pointing hand. */
+  .card:hover {
+    border-color: var(--color-border-draggable-hover);
   }
 
   /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */

@@ -151,3 +151,9 @@ dialog p {
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* Over everything while a drag lasts, the grab hand of Cards, rows and headers and the pointing hand
+   of links and buttons included: the one `!important`, since nothing may override it then. */
+:root.dragging * {
+  cursor: grabbing !important;
+}
