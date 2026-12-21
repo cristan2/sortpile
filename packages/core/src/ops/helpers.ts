@@ -26,12 +26,12 @@ export function without(ids: readonly Id[], id: Id): Id[] {
 }
 
 export function insertAt<T = Id>(
-  ids: readonly T[],
+  items: readonly T[],
   index: number | undefined,
   ...added: T[]
 ): T[] {
-  const at = clampIndex(index, ids.length);
-  return [...ids.slice(0, at), ...added, ...ids.slice(at)];
+  const at = clampIndex(index, items.length);
+  return [...items.slice(0, at), ...added, ...items.slice(at)];
 }
 
 /** Moves an id already in `ids` so that it ends up at `toIndex`. */

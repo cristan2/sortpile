@@ -164,24 +164,27 @@ describe("Backup", () => {
     expect(restored).toEqual(state);
   });
 
-  it("restores a schema 8 Backup, each List in a Column of its own, in order", () => {
-    const state = fullState();
-    const board = Object.values(state.boards)[0]!;
-    const file = JSON.parse(toBackup(state));
-    file.schemaVersion = 8;
-    const listIds = board.columns.flatMap((c) => c.listIds);
-    delete file.data.boards[board.id].columns;
-    file.data.boards[board.id].listIds = listIds;
-    const restored = fromBackup(JSON.stringify(file));
-    expect(restored.boards[board.id]).toEqual({
-      ...board,
-      columns: listIds.map((id) => ({
-        id: `${id}${COLUMN_ID_SUFFIX}`,
-        listIds: [id],
-      })),
-    });
-    expect(restored.boards[board.id]).not.toHaveProperty("listIds");
-  });
+  it.each([8, 2])(
+    "restores a schema %i Backup, each List in a Column of its own, in order",
+    (schemaVersion) => {
+      const state = fullState();
+      const board = Object.values(state.boards)[0]!;
+      const file = JSON.parse(toBackup(state));
+      file.schemaVersion = schemaVersion;
+      const listIds = board.columns.flatMap((c) => c.listIds);
+      delete file.data.boards[board.id].columns;
+      file.data.boards[board.id].listIds = listIds;
+      const restored = fromBackup(JSON.stringify(file));
+      expect(restored.boards[board.id]).toEqual({
+        ...board,
+        columns: listIds.map((id) => ({
+          id: `${id}${COLUMN_ID_SUFFIX}`,
+          listIds: [id],
+        })),
+      });
+      expect(restored.boards[board.id]).not.toHaveProperty("listIds");
+    },
+  );
 
   it("restores a Backup from before Pile sorts, with every Pile in Pile order", () => {
     const state = fullState();
@@ -412,6 +415,10 @@ describe("Backup", () => {
         f.data.lists.l2 = { ...first(f.data.lists), id: "l2", cardIds: [] };
         board.columns.push({ id: board.columns[0].id, listIds: ["l2"] });
       }),
+    ],
+    [
+      "a Column with an empty id",
+      edited((f) => (first(f.data.boards).columns[0].id = "")),
     ],
     [
       "a Column that isn't an object",

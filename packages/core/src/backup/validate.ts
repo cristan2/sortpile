@@ -83,6 +83,7 @@ const is =
   };
 
 const string = is((v) => typeof v === "string");
+const nonEmptyString = is((v) => typeof v === "string" && v !== "");
 const number = is((v) => typeof v === "number" && Number.isFinite(v));
 const boolean = is((v) => typeof v === "boolean");
 const nothing = is((v) => v === null);
@@ -178,7 +179,7 @@ const storeFacts = object<StoreFacts>({
 const board = object<Board>({
   ...entity,
   name: string,
-  columns: array(object<Column>({ id: string, listIds: ids })),
+  columns: array(object<Column>({ id: nonEmptyString, listIds: ids })),
   compact: boolean,
   showPrices: boolean,
   filter: nothing,
@@ -320,8 +321,8 @@ const state = object<State>({
 
 /**
  * The links between records that the operations rely on: every Board is in `boardOrder`, every List in
- * exactly one Column of its Board, no Column empty and no two with one id, every Card on its List exactly once, every Item referred to exists, and a Board holds an
- * Item at most once (§3.4).
+ * exactly one Column of its Board, no Column empty and no two with one id, every Card on its List exactly
+ * once, every Item referred to exists, and a Board holds an Item at most once (§3.4).
  */
 function checkReferences(state: State): void {
   const { boards, lists, cards, items, sources, settings } = state;

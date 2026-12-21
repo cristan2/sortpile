@@ -16,12 +16,32 @@ type Maps = { -readonly [C in Collection]: Record<Id, RecordOf<C>> };
 type Previous = { [C in Collection]: Record<Id, RecordOf<C> | null> };
 type MutableSettings = { -readonly [K in keyof Settings]: Settings[K] };
 
-/** Equal values, comparing arrays element by element (`cardIds`, `boardOrder`, …) and anything else by identity. */
+/**
+ * Equal values, comparing arrays element by element (`cardIds`, `boardOrder`, …) and the objects in them
+ * (a Board's `columns`) key by key, so a copied but unchanged Column is no change. Anything else by identity.
+ */
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length)
     return false;
-  return a.every((value, index) => value === b[index]);
+  return a.every((value, index) => sameElement(value, b[index]));
+}
+
+function sameElement(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (
+    typeof a !== "object" ||
+    typeof b !== "object" ||
+    a === null ||
+    b === null
+  )
+    return false;
+  if (Array.isArray(a) || Array.isArray(b)) return sameValue(a, b);
+  const left = a as Record<string, unknown>;
+  const right = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  for (const key of keys) if (!sameValue(left[key], right[key])) return false;
+  return true;
 }
 
 /** Whether two versions of a record differ only in `updatedAt`. */

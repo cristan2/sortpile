@@ -191,15 +191,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "moveColumn": {
-      const board = boardOfColumn(tx, op.columnId);
-      const column = board.columns.find((c) => c.id === op.columnId)!;
+      const { board, column } = findColumn(tx, op.columnId);
       tx.update("boards", {
         ...board,
-        columns: insertAt(
-          board.columns.filter((c) => c !== column),
-          op.toIndex,
-          column,
-        ),
+        columns: moveColumnTo(board.columns, column, op.toIndex),
       });
       return;
     }
@@ -452,11 +447,29 @@ function newColumnId(tx: Transaction): Id {
   return id;
 }
 
-/** The Board holding a Column. Throws `unknown-id` when no Board does. */
-function boardOfColumn(tx: Transaction, columnId: Id): Board {
-  for (const board of tx.all("boards"))
-    if (board.columns.some((column) => column.id === columnId)) return board;
+/** A Column and the Board holding it. Throws `unknown-id` when no Board does. */
+function findColumn(
+  tx: Transaction,
+  columnId: Id,
+): { board: Board; column: Column } {
+  for (const board of tx.all("boards")) {
+    const column = board.columns.find((c) => c.id === columnId);
+    if (column !== undefined) return { board, column };
+  }
   throw new OperationError("unknown-id", `No Column has id "${columnId}".`);
+}
+
+/** The Columns with one of them moved, Lists and id unchanged, to an index among the others. */
+function moveColumnTo(
+  columns: readonly Column[],
+  column: Column,
+  index: number,
+): Column[] {
+  return insertAt(
+    columns.filter((c) => c !== column),
+    index,
+    column,
+  );
 }
 
 /** The Columns without a List, and without its Column when that leaves it empty (§3.2). */
@@ -484,11 +497,7 @@ function moveList(tx: Transaction, op: MoveListOperation, created: Id[]): void {
       // Alone in its Column: moving the Column keeps its id, and what this device keeps for it.
       tx.update("boards", {
         ...board,
-        columns: insertAt(
-          board.columns.filter((c) => c !== from),
-          op.newColumnAt,
-          from,
-        ),
+        columns: moveColumnTo(board.columns, from, op.newColumnAt),
       });
       return;
     }
@@ -503,17 +512,25 @@ function moveList(tx: Transaction, op: MoveListOperation, created: Id[]): void {
     created.push(id);
     return;
   }
-  if (!board.columns.some((c) => c.id === op.toColumnId)) {
-    // A Column of another Board is still a known id: say which rule it breaks.
-    boardOfColumn(tx, op.toColumnId);
+  // An unknown Column throws `unknown-id`; a Column of another Board, `other-board`.
+  if (findColumn(tx, op.toColumnId).board.id !== board.id) {
     throw new OperationError(
       "other-board",
       "A List can only move to a Column of its own Board.",
     );
   }
+  // Within its own Column, the List never leaves it, so its Column stays even when it is alone there.
+  const rest =
+    op.toColumnId === from.id
+      ? board.columns.map((column) =>
+          column === from
+            ? { ...column, listIds: without(column.listIds, list.id) }
+            : column,
+        )
+      : withoutList(board.columns, list.id);
   tx.update("boards", {
     ...board,
-    columns: withoutList(board.columns, list.id).map((column) =>
+    columns: rest.map((column) =>
       column.id === op.toColumnId
         ? { ...column, listIds: insertAt(column.listIds, op.toIndex, list.id) }
         : column,

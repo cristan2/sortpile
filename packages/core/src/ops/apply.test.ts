@@ -386,6 +386,14 @@ describe("Lists", () => {
       id: c3,
       listIds: [l4, f.l1],
     });
+    // Where it already is: no change, so no undo step.
+    expect(
+      apply(
+        within.state,
+        { kind: "moveList", listId: f.l1, toColumnId: c3!, toIndex: 1 },
+        ctx,
+      ).changed,
+    ).toBe(false);
   });
 
   it("moveList puts a List into a new Column at a Board index", () => {
@@ -425,6 +433,20 @@ describe("Lists", () => {
     });
     expect(createdIds).toEqual([]);
     expect(columnIds(state, f.board)).toEqual([c2, c1]);
+  });
+
+  it("moveList of a List alone in its Column into that Column changes nothing", () => {
+    const f = fixture();
+    const [c1] = columnIds(f.state, f.board);
+    const result = apply(
+      f.state,
+      { kind: "moveList", listId: f.l1, toColumnId: c1!, toIndex: 0 },
+      ctx,
+    );
+    expect(result.changed).toBe(false);
+    expect(result.state.boards[f.board]!.columns).toEqual(
+      f.state.boards[f.board]!.columns,
+    );
   });
 
   it("moveList refuses a Column of another Board, and unknown Columns", () => {
