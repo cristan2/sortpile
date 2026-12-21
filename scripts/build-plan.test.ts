@@ -4,6 +4,7 @@ import {
   claim,
   finish,
   isReady,
+  milestoneProgress,
   milestoneStatus,
   parseSteps,
   slugOf,
@@ -24,12 +25,12 @@ const PLAN: PlanFiles = {
     "|---|---|",
     "| **Ready** | Can be picked up. |",
     "",
-    "| Milestone | Status |",
-    "|---|---|",
-    "| [Prototype](milestones/prototype.md) | done |",
-    "| [Acceptance test](milestones/acceptance-test.md) | ready |",
-    "| [After the prototype](milestones/after-the-prototype.md) | blocked |",
-    "| [Web version](milestones/web-version.md) | unrefined |",
+    "| Milestone | Status | Steps |",
+    "|---|---|---|",
+    "| [Prototype](milestones/prototype.md) | done | 2/2 |",
+    "| [Acceptance test](milestones/acceptance-test.md) | ready | 0/4 |",
+    "| [After the prototype](milestones/after-the-prototype.md) | blocked | 0/1 |",
+    "| [Web version](milestones/web-version.md) | unrefined | — |",
     "",
   ),
   "milestones/prototype.md": lines(
@@ -159,8 +160,23 @@ describe("milestoneStatus", () => {
     done = finish(done, "Q2").files;
     done = finish(claim(done, "Q3", "step/Q3-x").files, "Q3").files;
     expect(milestoneRow(done, "acceptance-test")).toContain(
-      "| partly refined |",
+      "| partly refined | 4/4* |",
     );
+  });
+});
+
+describe("milestoneProgress", () => {
+  it("counts the Done steps out of all, leaving out moved rows, and marks an outline still to plan", () => {
+    const steps = parseSteps(PLAN);
+    const of = (file: string, partlyRefined = false) =>
+      milestoneProgress(
+        steps.filter((step) => step.file === file),
+        partlyRefined,
+      );
+    expect(of("milestones/prototype.md")).toBe("2/2");
+    expect(of("milestones/acceptance-test.md")).toBe("0/4");
+    expect(of("milestones/acceptance-test.md", true)).toBe("0/4*");
+    expect(of("milestones/web-version.md")).toBe("—");
   });
 });
 
@@ -206,6 +222,7 @@ describe("finish", () => {
 
   it("waits for a whole group before unblocking a step in another file, and updates the milestones", () => {
     let files = finish(PLAN, "Q1").files;
+    expect(milestoneRow(files, "acceptance-test")).toContain("| ready | 1/4 |");
     files = finish(files, "Q2").files;
     expect(statusOf(files, "Q3")).toBe("Ready");
     files = claim(files, "Q3", "step/Q3-x").files;
@@ -216,12 +233,14 @@ describe("finish", () => {
     const last = finish(files, "Q4");
     expect(last.nowReady).toEqual(["P9"]);
     expect(milestoneRow(last.files, "acceptance-test")).toBe(
-      "| [Acceptance test](milestones/acceptance-test.md) | done |",
+      "| [Acceptance test](milestones/acceptance-test.md) | done | 4/4 |",
     );
     expect(milestoneRow(last.files, "after-the-prototype")).toContain(
       "| ready |",
     );
-    expect(milestoneRow(last.files, "web-version")).toContain("| unrefined |");
+    expect(milestoneRow(last.files, "web-version")).toBe(
+      "| [Web version](milestones/web-version.md) | unrefined | — |",
+    );
   });
 
   it("refuses a step that is Blocked or already Done", () => {

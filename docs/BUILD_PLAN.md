@@ -14,22 +14,22 @@ Read a step's file only for the step you are working on, a step it depends on, o
 
 ## Milestones
 
-| Milestone | Status |
-|---|---|
-| [S: Setup](milestones/setup.md) | done |
-| [B: Board slice](milestones/board-slice.md) | done |
-| [T: Server and Steam](milestones/server-and-steam.md) | done |
-| [F: Films](milestones/films.md) | blocked |
-| [I: Files and generic Items](milestones/files-and-generic-items.md) | ready |
-| [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready |
-| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined |
-| [U: Usability](milestones/usability.md) | ready |
-| [X: Debug tools](milestones/debug-tools.md) | done |
-| [D: Deploy and share](milestones/deploy-and-share.md) | ready |
-| [C: Columns](milestones/columns.md) | done |
-| [A: After the prototype](milestones/after-the-prototype.md) | unrefined |
+| Milestone | Status | Steps |
+|---|---|---|
+| [S: Setup](milestones/setup.md) | done | 2/2 |
+| [B: Board slice](milestones/board-slice.md) | done | 11/11 |
+| [T: Server and Steam](milestones/server-and-steam.md) | done | 10/10 |
+| [F: Films](milestones/films.md) | blocked | 17/18 |
+| [I: Files and generic Items](milestones/files-and-generic-items.md) | ready | 17/18 |
+| [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready | 7/8 |
+| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined | 4/4* |
+| [U: Usability](milestones/usability.md) | ready | 9/10 |
+| [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
+| [D: Deploy and share](milestones/deploy-and-share.md) | ready | 5/7* |
+| [C: Columns](milestones/columns.md) | done | 5/5 |
+| [A: After the prototype](milestones/after-the-prototype.md) | unrefined | — |
 
-A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. `npm run step -- done` keeps these up to date.
+A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. **Steps** counts its Done steps out of all its steps (`3/4`), leaving out rows marked "Moved to …"; a `*` (`4/4*`) means its intro says `**Partly refined.**`, so more steps are still to plan, and `—` means it has no steps yet. `npm run step -- done` keeps both columns up to date.
 
 ## How to work a step
 
