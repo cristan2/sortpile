@@ -384,6 +384,11 @@
     background: var(--color-surface);
   }
 
+  /* The cue that the List can be dragged, by its header, the handle: a hovered Card doesn't light it. */
+  .list:has(> header:hover) {
+    border-color: var(--color-border-draggable-hover);
+  }
+
   header {
     display: flex;
     cursor: grab;

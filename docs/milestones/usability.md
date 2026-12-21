@@ -6,7 +6,7 @@ Its steps' IDs start with `U`.
 
 Small UI and UX improvements and additions that stand on their own. Unlike the other milestones, this one is outside the roadmap's order: no other milestone waits on it, and it waits on none, so a step is taken whenever it is Ready. A standalone UI or UX improvement or fix planned from now on gets a U step here, not a step in whichever milestone is open. SPEC: §3.3, §7.4, §7.5, §7.6, §7.7, §7.8, §7.9, §7.11, §11.5, §13.1.
 
-Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits for U2, which changes the same Card model and face. U5, planned later the same day, waits for U3, which changes the same Card markup. U4 waits for U1, U3 and U5, so that the list of shortcuts it ships is whole. U6, from the owner's feedback on U3, waits for U5 too, and can run in parallel with U4. U7, planned on 2026-12-21 from the owner's request, stands alone. U8, planned the same day, waits for U4 and U7, whose Help entry and create-pile style it builds on.
+Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits for U2, which changes the same Card model and face. U5, planned later the same day, waits for U3, which changes the same Card markup. U4 waits for U1, U3 and U5, so that the list of shortcuts it ships is whole. U6, from the owner's feedback on U3, waits for U5 too, and can run in parallel with U4. U7, planned on 2026-12-21 from the owner's request, stands alone. U8, planned the same day, waits for U4 and U7, whose Help entry and create-pile style it builds on. U9 and U10, planned later on 2026-12-21 for changes already made from the owner's requests, stand alone.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -18,3 +18,5 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Ready |
 | U7 | [Improvement - The Piles panel gets a title bar that collapses it](../build-log/U7.md) | Web | Agent | B4b | Done |
 | U8 | [The main menu: renamed, regrouped, and a Source support list](../build-log/U8.md) | Web | Agent | U4, U7 | Done |
+| U9 | [Improvement - Hover cues and a grab cursor show what can be dragged](../build-log/U9.md) | Web | Agent | — | Done |
+| U10 | [Fix - The duplicate marker sits under the Rank badge](../build-log/U10.md) | Web | Agent | — | Done |
