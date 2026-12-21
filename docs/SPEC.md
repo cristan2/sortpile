@@ -49,7 +49,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 ## §3 Boards, Lists, Cards
 
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state.
-2. Lists: add, rename inline, delete, reorder by dragging the List header. A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. From its menu a List can "Stack into column on the left" or "on the right" (to the bottom of that Column), "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+2. Lists: add, rename inline, delete, and move by dragging the List header: above or below a List of any Column, or between Columns as a Column of its own (§8.5). A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. From its menu a List can "Stack into column on the left" or "on the right" (to the bottom of that Column), "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
@@ -290,7 +290,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.12 Columns
 
-A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
+A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A List moves to another Column, or to one of its own, from its menu or with Alt+arrows (§3.2, §7.5), or by dragging its header (§8.5); making room in a full Column is up to the user, by moving its Lists. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
 
 1. Every List shows its header.
 2. An open List gets room for its Cards up to a minimum of about 3 compact Cards, 96 px *(default)*. A List needing less takes only what it needs.

@@ -171,7 +171,9 @@ test("a Card dropped among Cards a search hides lands next to the ones shown", a
 test("auto-scrolls the Board near its edge, and still drops in the right place", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 700, height: 600 });
+  // Wide enough that the last List shows whole once the Board has scrolled to its end: a drop goes only
+  // where a List shows, never on a part scrolled out of view under the Piles panel (§8.7).
+  await page.setViewportSize({ width: 1100, height: 600 });
   for (const title of ["Three", "Four", "Five"]) await addList(page, title);
   await addCards(page, "Five", "Echo");
   const board = page.locator(".board");

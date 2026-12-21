@@ -11,6 +11,7 @@ import {
   TOUCH_HOLD_TOLERANCE_PX,
 } from "./constants.ts";
 import {
+  clip,
   gapAt,
   indicatorBox,
   pastThreshold,
@@ -120,11 +121,20 @@ const toBox = (rect: DOMRect): Box => ({
   bottom: rect.bottom,
 });
 
-/** Where a zone takes the pointer: its element's box, less its sides if it gives them away. */
-function zoneBox(zone: Zone): Box {
+/**
+ * Where a zone takes the pointer: its element's box, less its sides if it gives them away, and only the
+ * part that shows through the scrollers holding it, so that a Column scrolled out of the Board's view, say
+ * under the Piles panel, takes no drop there (§8.7).
+ */
+function zoneBox(zone: Zone, scrollers: readonly MeasuredScroller[]): Box {
   const box = toBox(zone.node.getBoundingClientRect());
   const sides = zone.options.sides;
-  return sides === undefined ? box : withoutSides(box, sides);
+  let shown = sides === undefined ? box : withoutSides(box, sides);
+  for (const scroller of scrollers) {
+    if (scroller.node !== zone.node && scroller.node.contains(zone.node))
+      shown = clip(shown, scroller.box);
+  }
+  return shown;
 }
 
 /**
@@ -372,7 +382,7 @@ export class DragController {
             ? null
             : zone.node.querySelector<HTMLElement>(zone.options.entries)) ??
           zone.node,
-        box: zoneBox(zone),
+        box: toBox(zone.node.getBoundingClientRect()),
         entries: null,
       }));
     const scrollers = scrollersFor(
@@ -384,6 +394,7 @@ export class DragController {
       axis: options.axis,
       box: toBox(node.getBoundingClientRect()),
     }));
+    for (const zone of zones) zone.box = zoneBox(zone.zone, scrollers);
     const shown =
       (options.ghost === undefined
         ? null
@@ -466,12 +477,12 @@ export class DragController {
   #refresh(active: Active): void {
     if (!active.stale) return;
     active.stale = false;
-    for (const zone of active.zones) {
-      zone.box = zoneBox(zone.zone);
-      zone.entries = null;
-    }
     for (const scroller of active.scrollers)
       scroller.box = toBox(scroller.node.getBoundingClientRect());
+    for (const zone of active.zones) {
+      zone.box = zoneBox(zone.zone, active.scrollers);
+      zone.entries = null;
+    }
   }
 
   #entries(zone: ActiveZone): NonNullable<ActiveZone["entries"]> {

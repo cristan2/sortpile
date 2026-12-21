@@ -28,6 +28,19 @@ export function contains(box: Box, point: Point): boolean {
   );
 }
 
+/**
+ * The part of a box inside another: what of a zone shows through a scroller holding it. Empty (right of
+ * left, or below top, reversed) when nothing does, and then it contains no point.
+ */
+export function clip(box: Box, by: Box): Box {
+  return {
+    left: Math.max(box.left, by.left),
+    top: Math.max(box.top, by.top),
+    right: Math.min(box.right, by.right),
+    bottom: Math.min(box.bottom, by.bottom),
+  };
+}
+
 /** Whether the pointer has moved far enough from where it went down to start a drag. */
 export function pastThreshold(
   start: Point,
@@ -59,12 +72,15 @@ export function zoneAt<Z extends { readonly box: Box }>(
   return found;
 }
 
+/** §8.5: the widest a side strip gets, as a share of its box's width, so the box's middle half always stays. */
+export const MAX_SIDE_SHARE = 1 / 4;
+
 /**
- * A box without a strip of `edge` along its left and right sides, at most a quarter of its width each, so
- * that its middle half always stays. A point in a strip falls through to the zone around it (§8.5).
+ * A box without a strip of `edge` along its left and right sides, at most `MAX_SIDE_SHARE` of its width
+ * each. A point in a strip falls through to the zone around it (§8.5).
  */
 export function withoutSides(box: Box, edge: number): Box {
-  const strip = Math.min(edge, (box.right - box.left) / 4);
+  const strip = Math.min(edge, (box.right - box.left) * MAX_SIDE_SHARE);
   return { ...box, left: box.left + strip, right: box.right - strip };
 }
 

@@ -284,3 +284,53 @@ test("a List drag re-renders no List, Esc cancels it, and a drop where it was ch
   await page.keyboard.press("Control+z");
   await expect.poll(() => layout(page)).toEqual(["A", "B", "C"]);
 });
+
+test("a List dropped after the last Column becomes the last Column", async ({
+  page,
+}) => {
+  await open(page);
+  await menuItem(page, "B", "Stack into column on the left");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
+
+  const last = (await columnOf(page, "C").boundingBox())!;
+  const board = (await page.locator(".board").boundingBox())!;
+  const x = last.x + last.width + COLUMN_SIDE_EDGE_PX * 2;
+  expect(x).toBeLessThan(board.x + board.width);
+  await dragHeader(page, "A", { x, y: last.y + 40 });
+  expect(await indicatorRuns(page)).toBe("between");
+  await page.mouse.up();
+  await expect.poll(() => layout(page)).toEqual(["B", "C", "A"]);
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
+});
+
+test("a List dropped over the Piles panel, where a Column is scrolled out of view, changes nothing", async ({
+  page,
+}) => {
+  await open(page);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  const board = page.locator(".board");
+  await board.evaluate((node) => (node.scrollLeft = 200));
+  // A point over the Piles panel that A's Column, scrolled under it, would cover.
+  const boardBox = (await board.boundingBox())!;
+  const a = (await columnOf(page, "A").boundingBox())!;
+  const x = a.x + COLUMN_SIDE_EDGE_PX + 10;
+  expect(x).toBeGreaterThan(0);
+  expect(x).toBeLessThan(boardBox.x - 5);
+
+  // Straight there, so that the pointer never rests by the Board's edge, which would scroll it.
+  const scrolled = await board.evaluate((node) => node.scrollLeft);
+  const from = (await header(page, "B").boundingBox())!;
+  await page.mouse.move(from.x + 12, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 22, from.y + from.height / 2 + 10, {
+    steps: 4,
+  });
+  await page.mouse.move(x, a.y + 40);
+  await expect(ghost(page)).toBeVisible();
+  expect(await board.evaluate((node) => node.scrollLeft)).toBe(scrolled);
+  await expect(indicator(page)).toBeHidden();
+  await page.mouse.up();
+  await expect(ghost(page)).toHaveCount(0);
+  expect(await layout(page)).toEqual(["A", "B", "C"]);
+});

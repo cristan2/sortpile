@@ -74,7 +74,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Alt+↑ / Alt+↓",
-          does: "In a List's header, move the List up or down within its Column",
+          does: "In a List's header, reached with Tab, move the List up or down within its Column",
         },
       ],
     },
