@@ -6,6 +6,7 @@
     type Card,
     type Id,
     type List,
+    type Operation,
   } from "@sortpile/core";
   import { tick } from "svelte";
   import type { Action } from "svelte/action";
@@ -13,6 +14,7 @@
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
+  import { listMoves } from "../state/listMoves.ts";
   import { displayName } from "../names.ts";
   import {
     alreadyPlaced,
@@ -185,19 +187,32 @@
 
   let section: HTMLElement | undefined = $state();
 
-  /** Alt+←/→ in the header moves the List one place, and its title keeps the focus. */
-  async function onheaderkeydown(event: KeyboardEvent): Promise<void> {
-    const step = reorderShortcut(event, "horizontal");
-    if (step === null) return;
-    event.preventDefault();
-    // It moves the List's Column, Lists and all.
-    const columns = store.state.boards[list.boardId]?.columns ?? [];
-    const from = columns.findIndex((c) => c.listIds.includes(list.id));
-    const toIndex = from + step;
-    if (from < 0 || toIndex < 0 || toIndex >= columns.length) return;
-    store.do({ kind: "moveColumn", columnId: columns[from]!.id, toIndex });
+  const moves = $derived(listMoves(store.state.boards[list.boardId], list.id));
+
+  /** Moves the List as one operation, and its title keeps the focus, in view. */
+  async function moveTo(op: Operation | undefined): Promise<void> {
+    if (op === undefined) return;
+    store.do(op);
     await tick();
-    section?.querySelector<HTMLElement>("header .name")?.focus();
+    // Moving to another Column makes a new element for the List, so look it up again.
+    const moved = document.querySelector<HTMLElement>(
+      `section[data-list-id="${CSS.escape(list.id)}"]`,
+    );
+    moved?.querySelector<HTMLElement>("header .name")?.focus();
+    moved?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  /**
+   * Alt+←/→ in the header moves the List a place left or right, a stacked one out into a Column of its
+   * own; Alt+↑/↓ moves it within its Column (§7.5). Its title keeps the focus.
+   */
+  function onheaderkeydown(event: KeyboardEvent): void {
+    const side = reorderShortcut(event, "horizontal");
+    const vertical = reorderShortcut(event, "vertical");
+    if (side === null && vertical === null) return;
+    event.preventDefault();
+    if (side !== null) void moveTo(side < 0 ? moves.left : moves.right);
+    else void moveTo(vertical! < 0 ? moves.up : moves.down);
   }
 
   /**
@@ -230,6 +245,7 @@
 <section
   bind:this={section}
   class="list"
+  data-list-id={list.id}
   class:shrunk
   aria-label={title}
   use:drag.draggable={{
@@ -245,7 +261,7 @@
     ...(open ? { entries: ".cards" } : {}),
   }}
 >
-  <!-- Keys come from the header's buttons (the toggle among them); Alt+←/→ reorders. -->
+  <!-- Keys come from the header's buttons (the toggle among them); Alt+arrows move the List. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <header onkeydown={onheaderkeydown} onclick={onheaderclick} use:observe>
     <button
@@ -262,7 +278,7 @@
         <InlineEdit
           value={list.title}
           label="List title"
-          keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+          keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
           onsave={(title) =>
             store.do({ kind: "renameList", listId: list.id, title })}
         />
@@ -276,6 +292,20 @@
       <Menu label="List menu: {title}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}
+          {#each [{ label: "Stack into column on the left", op: moves.stackLeft }, { label: "Stack into column on the right", op: moves.stackRight }, { label: "Move up", op: moves.up }, { label: "Move down", op: moves.down }, { label: "Move to own column", op: moves.ownColumn }] as entry (entry.label)}
+            {#if entry.op !== undefined}
+              {@const op = entry.op}
+              <button
+                class="plain"
+                onclick={() => {
+                  close();
+                  void moveTo(op);
+                }}
+              >
+                {entry.label}
+              </button>
+            {/if}
+          {/each}
           <button
             class="plain danger"
             onclick={() => {

@@ -70,7 +70,11 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Alt+← / Alt+→",
-          does: "In a List's header, reached with Tab, move the List left or right",
+          does: "In a List's header, reached with Tab, move the List left or right; a List stacked with others moves out into a Column of its own on that side",
+        },
+        {
+          keys: "Alt+↑ / Alt+↓",
+          does: "In a List's header, move the List up or down within its Column",
         },
       ],
     },
