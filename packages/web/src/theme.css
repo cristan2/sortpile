@@ -83,6 +83,8 @@
   --card-title-lines: 2;
   /* SPEC §7.8: how far a Checked Card's text moves from a custom colour towards black or white (default). */
   --card-checked-mix: 50%;
+  /* SPEC §8.10: how far the hover tint of a custom-coloured Card moves towards its black or white text. */
+  --card-hover-tint-mix: 8%;
   --card-image-ratio: 16 / 9;
   /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
      Board's median, a preview Card's. After that the Card keeps its last height. */

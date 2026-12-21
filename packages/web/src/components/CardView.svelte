@@ -313,6 +313,11 @@
     --color-success: var(--card-fg);
     --color-surface: var(--card-bg);
     --color-surface-hover: var(--card-bg);
+    /* The hover tint goes towards the text's black or white: the theme's tint can vanish into a dark
+       custom colour in the light theme, or a pale one in the dark. Set whole, since the theme's shadow
+       took its tint on :root. */
+    --draggable-hover-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--card-fg) var(--card-hover-tint-mix), transparent);
     color: var(--card-fg);
     background: var(--card-bg);
   }

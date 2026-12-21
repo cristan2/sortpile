@@ -315,7 +315,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 7. Esc or a drop outside every target cancels, and nothing changes.
 8. A drag in progress must not re-render the Lists. Only the ghost and the indicator move.
 9. While a List is sorted (§10.5), reordering within it is disabled with a hint, and a Card dropped into it lands where the sort puts it.
-10. What can be dragged says so on hover: a Card, a Pile row that isn't Placed, and a List while its header is hovered get a slightly darker background (lighter in the dark theme), over whatever colour it has, with no transition (§1). Cards, Pile rows and List headers show the grab cursor; links and buttons in them keep the pointing hand. While a drag lasts, the cursor is the grabbing hand everywhere.
+10. What can be dragged says so on hover: a Card, a Pile row that isn't Placed, and a List while its header is hovered get a slightly darker background (lighter in the dark theme; on a custom Card colour, moved towards its text's black or white), over whatever colour it has, with no transition (§1). Cards, Pile rows and List headers show the grab cursor; links and buttons in them keep the pointing hand. While a drag lasts, the cursor is the grabbing hand everywhere.
 
 ## §9 Undo and redo
 
