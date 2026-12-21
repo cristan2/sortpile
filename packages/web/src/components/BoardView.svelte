@@ -96,10 +96,20 @@
 
   /** Measures a Column's Lists and gives each its room by the rule; only the rooms that change are set. */
   function layOut(column: HTMLElement): void {
-    const measures: ListMeasure[] = [];
-    for (const section of column.querySelectorAll<HTMLElement>(
+    const sections = column.querySelectorAll<HTMLElement>(
       ":scope > section.list",
-    )) {
+    );
+    const current = untrack(() => rooms);
+    // A List alone in its Column needs no measuring: its CSS keeps it within the Column, as before Columns
+    // (§7.12). Skipping it keeps the Board's render within its budget (§14.1).
+    if (sections.length <= 1) {
+      const id = sections[0]?.dataset["dragId"];
+      if (id !== undefined && current.has(id))
+        rooms = new Map([...current].filter(([other]) => other !== id));
+      return;
+    }
+    const measures: ListMeasure[] = [];
+    for (const section of sections) {
       const id = section.dataset["dragId"] ?? "";
       const body = section.querySelector(":scope > .body");
       measures.push({
@@ -113,7 +123,6 @@
     const gap = parseFloat(getComputedStyle(column).rowGap) || 0;
     const shown = untrack(() => store.shownList?.listId);
     const next = shareColumnHeight(heightOf(column), gap, measures, shown);
-    const current = untrack(() => rooms);
     const changed = [...next].filter(([id, room]) => {
       const was = current.get(id);
       return was?.cards !== room.cards || was.shrunk !== room.shrunk;
@@ -158,9 +167,16 @@
   const arrangement = $derived(
     board.columns.map((column) => column.listIds.join(",")).join("|"),
   );
+  // Not on its first run: the observer measures every Column in the first frame, after its layout, where
+  // measuring now would force the layout early, into the Board's render time (§14.1).
+  let mounted = false;
   $effect(() => {
     void arrangement;
     void store.shownList;
+    if (!mounted) {
+      mounted = true;
+      return;
+    }
     untrack(() => {
       for (const column of boardElement?.querySelectorAll<HTMLElement>(
         ":scope > .column",
