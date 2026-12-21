@@ -14,6 +14,9 @@
   --color-surface-hover: light-dark(#f2f2f2, #303030);
   --color-text: light-dark(#1a1a1a, #e6e6e6);
   --color-text-muted: light-dark(#575757, #a6a6a6);
+  /* The one exception to AA: the tips in an empty Board's background (§7.1), a faint hint and not content,
+     at about 2.3:1 on the page and a large size. */
+  --color-text-hint: light-dark(#9e9e9e, #555555);
   --color-border: light-dark(#c8c8c8, #444444);
   /* The tint over a hovered Card, Pile row or List header's List: the cue that it can be dragged.
      Translucent, so that it works over every Card colour; light in the dark theme, where darker hardly
@@ -57,6 +60,8 @@
   --font-size: 13px;
   --font-size-small: 12px;
   --font-size-title: 15px;
+  /* The tips in an empty Board's background (§7.1): large, as they are faint. */
+  --font-size-hint: 17px;
   --line-height: 1.35;
   --font-weight-bold: 600;
 
