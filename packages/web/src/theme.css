@@ -22,6 +22,9 @@
   /* Paints that tint over an element's own background, under its content, whatever sets the background. */
   --draggable-hover-shadow: inset 0 0 0 100vmax
     var(--color-draggable-hover-tint);
+  /* The border of a control that shows on hover over that tint (a Card's < or ✕, a Pile row's ✕):
+     its own text colour, faded, so that it follows a custom Card colour or a Checked Card. */
+  --hover-control-border: color-mix(in srgb, currentColor 45%, transparent);
   /* The Piles panel's title bar (SPEC §7.2), and its hover: both apart from --color-surface-hover. */
   --color-title-bar: light-dark(#e2e2e2, #363636);
   --color-title-bar-hover: light-dark(#d4d4d4, #424242);

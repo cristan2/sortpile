@@ -493,8 +493,10 @@
     opacity: 1;
   }
 
-  /* Over the Price it hides, it takes the Card's hover tint too, so that it isn't a patch without it. */
+  /* Over the Price it hides, it takes the Card's hover tint too, so that it isn't a patch without it,
+     and a border, so that it reads as a button. */
   .card:hover .delete {
+    border-color: var(--hover-control-border);
     box-shadow: var(--draggable-hover-shadow);
   }
 
