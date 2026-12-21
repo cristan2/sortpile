@@ -3,6 +3,7 @@ import {
   SEED_CARD_COUNT,
   SEED_LIST_COUNT,
   SEED_QUERY,
+  SEED_STACKED_QUERY,
 } from "../src/dev/seed.ts";
 import { AUTO_SCROLL_EDGE_PX } from "../src/drag/constants.ts";
 import { BOARD_RENDERED_MARK, DATA_LOADED_MARK } from "../src/perfMarks.ts";
@@ -38,8 +39,11 @@ const EDGE_INSET_PX = AUTO_SCROLL_EDGE_PX / 4;
 const board = (page: Page) => page.locator(".board");
 const lists = (page: Page) => board(page).locator("section.list");
 
-async function openSeededBoard(page: Page): Promise<void> {
-  await page.goto(`/?${SEED_QUERY}`);
+async function openSeededBoard(
+  page: Page,
+  query: string = SEED_QUERY,
+): Promise<void> {
+  await page.goto(`/?${query}`);
   await expect(lists(page)).toHaveCount(SEED_LIST_COUNT);
   await expect(board(page).locator(".cards > .card")).toHaveCount(
     SEED_CARD_COUNT,
@@ -111,21 +115,29 @@ const stopRecording = (page: Page) =>
     ).__frameRecorder.stop(),
   );
 
-test(`renders ${SEED_CARD_COUNT} Cards within ${RENDER_BUDGET_MS} ms of loading them`, async ({
-  page,
-}) => {
-  await openSeededBoard(page);
-  const times: number[] = [];
-  for (let run = 0; run < RENDER_RUNS; run++) {
-    await page.reload();
-    times.push(await renderTime(page));
-  }
-  const median = [...times].sort((a, b) => a - b)[Math.floor(RENDER_RUNS / 2)]!;
-  console.log(
-    `render: median ${median.toFixed(1)} ms of ${times.map((t) => t.toFixed(1)).join(", ")} (budget ${RENDER_BUDGET_MS} ms)`,
-  );
-  expect(median).toBeLessThan(RENDER_BUDGET_MS);
-});
+for (const [name, query] of [
+  ["", SEED_QUERY],
+  // The same Board with its Lists stacked in pairs, which share their Columns' height (§7.12).
+  [" in stacked Lists", SEED_STACKED_QUERY],
+] as const) {
+  test(`renders ${SEED_CARD_COUNT} Cards${name} within ${RENDER_BUDGET_MS} ms of loading them`, async ({
+    page,
+  }) => {
+    await openSeededBoard(page, query);
+    const times: number[] = [];
+    for (let run = 0; run < RENDER_RUNS; run++) {
+      await page.reload();
+      times.push(await renderTime(page));
+    }
+    const median = [...times].sort((a, b) => a - b)[
+      Math.floor(RENDER_RUNS / 2)
+    ]!;
+    console.log(
+      `render${name}: median ${median.toFixed(1)} ms of ${times.map((t) => t.toFixed(1)).join(", ")} (budget ${RENDER_BUDGET_MS} ms)`,
+    );
+    expect(median).toBeLessThan(RENDER_BUDGET_MS);
+  });
+}
 
 test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percentile frame under ${FRAME_BUDGET_MS} ms`, async ({
   page,
@@ -163,7 +175,7 @@ test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percent
   await rest();
   // Down to the bottom edge of the cards of a List, which scrolls too.
   const list = lists(page).nth(SEED_LIST_COUNT / 2);
-  const cards = (await list.locator(".cards").boundingBox())!;
+  const cards = (await list.locator(".scroller").boundingBox())!;
   const listBox = (await list.boundingBox())!;
   pointer = await moveFrom(pointer, {
     x: listBox.x + listBox.width / 2,
@@ -182,7 +194,7 @@ test(`drags a Card across the Board with its ${FRAME_PERCENTILE * 100}th-percent
   );
   expect(
     await board(page)
-      .locator(".cards")
+      .locator(".scroller")
       .evaluateAll((all) => all.some((node) => node.scrollTop > 0)),
   ).toBe(true);
   await page.mouse.up();

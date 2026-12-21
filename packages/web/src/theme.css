@@ -59,8 +59,6 @@
 
   /* Layout. */
   --top-bar-height: 36px;
-  /* SPEC §7.1: List width (default). */
-  --list-width: 338px;
   --menu-width: 280px;
   --resize-handle-width: 6px;
   --pile-image-width: 50px;

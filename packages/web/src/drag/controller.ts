@@ -133,6 +133,8 @@ export class DragController {
   readonly #scrollers = new Set<Scroller>();
   #pending: Pending | null = null;
   #active: Active | null = null;
+  /** What waits for the drag to end: work that would move what the drag measured. */
+  #afterDrag: (() => void)[] = [];
 
   constructor(ondrop: (drop: Drop) => void) {
     this.#ondrop = ondrop;
@@ -141,6 +143,15 @@ export class DragController {
   /** Whether a drag is in progress (past the threshold or the hold). */
   get dragging(): boolean {
     return this.#active !== null;
+  }
+
+  /**
+   * Runs `run` once no drag is in progress: now, or when the drag ends, however it ends. For work that
+   * would move the zones a drag measured, such as laying out a Column's Lists again (§8.8).
+   */
+  afterDrag(run: () => void): void {
+    if (this.#active === null) run();
+    else if (!this.#afterDrag.includes(run)) this.#afterDrag.push(run);
   }
 
   readonly draggable = (
@@ -497,6 +508,9 @@ export class DragController {
     window.removeEventListener("contextmenu", this.#oncontextmenu, true);
     document.removeEventListener("scroll", this.#onlayout, { capture: true });
     if (this.#pending === null) this.#removePointerListeners();
+    const waiting = this.#afterDrag;
+    this.#afterDrag = [];
+    for (const run of waiting) run();
   }
 }
 

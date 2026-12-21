@@ -239,7 +239,10 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.6 List header
 
-- Left to right: the List's title with its Card count in parentheses right beside it ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)        35,99 € + 120,00 lei").
+- Left to right: a toggle (▾ / ▸), the List's title with its Card count in parentheses right beside it ("RPGs (10)"), and, right-aligned before the List menu, its **List total**: one amount per currency, joined with " + " ("RPGs (10)        35,99 € + 120,00 lei").
+- **Collapsing.** A click on the header's empty space (anywhere but the title, which renames, and its buttons) collapses the List to its header, and a click there opens it again. The toggle is a focusable button that does the same from the keyboard, labelled "Collapse list" or "Expand list", with `aria-expanded`. A collapsed List shows its header alone, count and total included, and renders none of its Cards, nor its add box. A List shrunk to its header by its Column (§7.12) looks the same, and its toggle and header click open it.
+- Which Lists are collapsed is **device-only**, like a Column's width (§7.1): kept in `localStorage` under `sortpile.collapsedLists`, a list of List ids, never in Settings, a Backup or an Export, and never undone. Ids of Lists that no longer exist are dropped on load.
+- When the app must show a Card in a collapsed or shrunk List (a Placed row's click, §7.2; a Card added by the List's add box), it opens that List first, then scrolls to the Card.
 - The count counts every Card the List shows, priced or not, Checked or not. The total adds exactly the Price each of those Cards shows (§5.7: the Manual price when there is one, a stale or other-country Price too, a zero Price too), and nothing for a Card that shows none (a Plain-text Item, or an Item with no Manual price whose Piles don't include prices) or for a Checked Card (§7.8). When a Checked Card's Price is left out, the total's tooltip says how many ("2 Checked Cards not counted").
 - When every Card with a shown Price is Checked, the total is a single zero amount ("0,00 lei"), with that tooltip. Its currency is the first, in the order below, among the Prices left out.
 - Each amount is formatted as a Card's Price is (§5.7.1), except that a total of zero shows as an amount (`0,00 lei`), not "Free": the total answers "how much would these Cards cost".
@@ -284,11 +287,27 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 - For each Source it marks the actions that apply to it: import a library, a wishlist, a watchlist, lists or a diary, paste a link (preview, Price, catalog match) and import a file. Each is supported, partly supported or not supported, with a short note saying how when it isn't wholly supported, such as an IMDb TV series showing no preview or a Letterboxd film Wikidata doesn't know (§5.5.4).
 - The list says what the code does, and is one data module in `web`, which the dialog renders; a change to a Source's support changes its entry there.
 
+### §7.12 Columns
+
+A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
+
+1. Every List shows its header.
+2. An open List gets room for its Cards up to a minimum of about 3 compact Cards, 96 px *(default)*. A List needing less takes only what it needs.
+3. The height to spare is shared equally among the open Lists that need more, each up to what it needs, and each scrolls past its share.
+4. When the open Lists can't each have their minimum, the lowest shrink first, each down to its header alone; the top List shrinks last. A List left less room than one compact Card, 32 px *(default)*, shrinks to its header rather than show a sliver.
+5. A List shrunk to its header by this rule shows its header as a collapsed one does (§7.6), but it isn't stored as collapsed, and it opens again by itself when there is room.
+6. A List the app had to show a Card in (§7.6), or that its header opened, shrinks after all the others in its Column, the top List included, until the app shows a Card in another List.
+7. A Column of one List works as a lone List always did: as tall as its Cards, at most the Board's height.
+
+A collapsed List takes its header alone, and gives the rest to the others. Should even the headers not fit, the Board scrolls down rather than hide a List.
+
+The Columns are measured only on load, on a resize of the window or of a Column, and when a List's header, Cards, add box or collapsed state change its height; never during a drag (§8.8), when such a change waits for the drag to end.
+
 ## §8 Drag
 
 1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
 2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
-3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point.
+3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point. A collapsed or shrunk List (§7.6, §7.12) is a target too, its header included: a Card dropped on it goes to the end of the List, and the List stays collapsed.
 4. Sources of a drag: Cards in Lists, and the open Pile's rows of Items that aren't Placed (§3.4). Dropping a Pile Item creates a Card.
 5. List headers drag to reorder Lists, with the same module.
 6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.

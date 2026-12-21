@@ -1,5 +1,11 @@
 <script lang="ts">
-  import type { Board } from "@sortpile/core";
+  import type { Board, Id } from "@sortpile/core";
+  import { onDestroy, untrack } from "svelte";
+  import {
+    shareColumnHeight,
+    type ListMeasure,
+    type ListRoom,
+  } from "../columnLayout.ts";
   import {
     clampColumnWidth,
     COLUMN_WIDTH_DEFAULT,
@@ -54,9 +60,8 @@
   const widthOf = (id: string): number => widths[id] ?? COLUMN_WIDTH_DEFAULT;
 
   function setWidth(id: string, width: number | undefined): void {
-    const rest = pruneColumnWidths(
-      widths,
-      new Set(Object.keys(widths).filter((other) => other !== id)),
+    const rest = Object.fromEntries(
+      Object.entries(widths).filter(([other]) => other !== id),
     );
     widths =
       width === undefined ? rest : { ...rest, [id]: clampColumnWidth(width) };
@@ -76,10 +81,127 @@
     const next = keyedWidth(event, widthOf(id), limits, "ArrowRight");
     if (next !== undefined) setWidth(id, next);
   }
+
+  // The Lists of a Column share its height (§7.12). Each Column is measured on load, when it is resized
+  // (with the window, or by its edge), and when a List's header, Cards, add box or collapsed state change
+  // its height: never during a drag, which measured the zones once (§8.8), so a change then waits for it
+  // to end.
+
+  /** Each open List's share of its Column, as last measured. */
+  let rooms: ReadonlyMap<Id, ListRoom> = $state.raw(new Map());
+
+  const heightOf = (element: Element | null): number =>
+    element?.getBoundingClientRect().height ?? 0;
+
+  /** Measures a Column's Lists and gives each its room by the rule; only the rooms that change are set. */
+  function layOut(column: HTMLElement): void {
+    const sections = column.querySelectorAll<HTMLElement>(
+      ":scope > section.list",
+    );
+    const current = untrack(() => rooms);
+    // A List alone in its Column needs no measuring: its CSS keeps it within the Column, as before Columns
+    // (§7.12). Skipping it keeps the Board's render within its budget (§14.1).
+    if (sections.length <= 1) {
+      const id = sections[0]?.dataset["dragId"];
+      if (id !== undefined && current.has(id))
+        rooms = new Map([...current].filter(([other]) => other !== id));
+      return;
+    }
+    const measures: ListMeasure[] = [];
+    for (const section of sections) {
+      const id = section.dataset["dragId"] ?? "";
+      const body = section.querySelector(":scope > .body");
+      measures.push({
+        id,
+        header: heightOf(section) - heightOf(body),
+        foot: heightOf(body?.querySelector(":scope > .foot") ?? null),
+        cards: heightOf(body?.querySelector(".cards") ?? null),
+        collapsed: body === null,
+      });
+    }
+    const gap = parseFloat(getComputedStyle(column).rowGap) || 0;
+    const shown = untrack(() => store.shownList?.listId);
+    const next = shareColumnHeight(heightOf(column), gap, measures, shown);
+    const changed = [...next].filter(([id, room]) => {
+      const was = current.get(id);
+      return was?.cards !== room.cards || was.shrunk !== room.shrunk;
+    });
+    if (changed.length > 0) rooms = new Map([...current, ...changed]);
+  }
+
+  /** The Columns waiting for a drag to end before they are measured. Not reactive: nothing renders it. */
+  let waiting: HTMLElement[] = [];
+
+  function layOutWaiting(): void {
+    const columns = waiting;
+    waiting = [];
+    for (const column of columns) if (column.isConnected) layOut(column);
+  }
+
+  function layOutLater(column: HTMLElement): void {
+    if (!waiting.includes(column)) waiting.push(column);
+    drag.afterDrag(layOutWaiting);
+  }
+
+  // Called after layout and before paint, so a change shows in the same frame.
+  const observer = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const column = target.closest<HTMLElement>(".column");
+      if (column !== null) layOutLater(column);
+    }
+  });
+  onDestroy(() => observer.disconnect());
+
+  /**
+   * Watches what a Column's layout depends on: the Column itself, and each List's header, Cards and foot.
+   * Not the Lists themselves, nor anything else a room resizes: a room applied in the observer's callback
+   * would then resize what it watches, and the browser reports a ResizeObserver loop.
+   */
+  const observe = (node: HTMLElement) => {
+    observer.observe(node);
+    return { destroy: () => observer.unobserve(node) };
+  };
+
+  let boardElement: HTMLElement | undefined = $state();
+
+  // A List added to or taken from a Column, or collapsed or opened, resizes nothing the observer watches,
+  // and a List the app must show a Card in changes the order in which they shrink: all lay the Columns out
+  // again.
+  /**
+   * Which Lists each Column holds, a collapsed one marked: a string, so that an operation that moves or
+   * collapses none lays nothing out.
+   */
+  const arrangement = $derived(
+    board.columns
+      .map((column) =>
+        column.listIds
+          .map((id) => (store.isCollapsed(id) ? `-${id}` : id))
+          .join(","),
+      )
+      .join("|"),
+  );
+  // Not on its first run: the observer measures every Column in the first frame, after its layout, where
+  // measuring now would force the layout early, into the Board's render time (§14.1).
+  let mounted = false;
+  $effect(() => {
+    void arrangement;
+    void store.shownList;
+    if (!mounted) {
+      mounted = true;
+      return;
+    }
+    untrack(() => {
+      for (const column of boardElement?.querySelectorAll<HTMLElement>(
+        ":scope > .column",
+      ) ?? [])
+        layOutLater(column);
+    });
+  });
 </script>
 
 <!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
 <div
+  bind:this={boardElement}
   class="board"
   class:compact={board.compact}
   data-drag-host
@@ -96,9 +218,10 @@
       class="column"
       data-drag-id={column.id}
       style:width="{widthOf(column.id)}px"
+      use:observe
     >
       {#each column.lists as list (list.id)}
-        <ListView {list} />
+        <ListView {list} room={rooms.get(list.id)} {observe} />
       {/each}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
       <div
@@ -117,7 +240,8 @@
       ></div>
     </div>
   {/each}
-  <div class="add-list">
+  <!-- As wide as a new Column: one width, the constant's (§7.1). -->
+  <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
     {#if columns.length === 0 && !adding}
       <p class="empty">This board has no lists yet.</p>
     {/if}
@@ -147,7 +271,10 @@
     overflow-x: auto;
   }
 
-  /* As tall as the Board, so that a List's max-height of 100% is the Board's height, as it was without Columns. */
+  /*
+   * As tall as the Board, which its Lists share (§7.12). It never scrolls: the rule fits its Lists in it.
+   * Only when even their headers don't fit does the Board scroll down, so that none is out of reach.
+   */
   .column {
     display: flex;
     flex: none;
@@ -177,7 +304,6 @@
 
   .add-list {
     flex: none;
-    width: var(--list-width);
   }
 
   .empty {

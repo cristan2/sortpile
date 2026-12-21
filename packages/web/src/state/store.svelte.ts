@@ -14,6 +14,13 @@ import type {
 import { placingCard, storeCountryCode, textMatcher } from "@sortpile/core";
 import { createContext } from "svelte";
 import { fetchAccess, onSessionEnded } from "../access/access.ts";
+import {
+  loadCollapsedLists,
+  NO_COLLAPSED_LISTS,
+  pruneCollapsedLists,
+  saveCollapsedLists,
+  withCollapsed,
+} from "../collapsedLists.ts";
 import { fetchCatalogMatches } from "../catalog/client.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
@@ -60,6 +67,13 @@ export class AppStore {
    * stored, and cleared when another Board opens.
    */
   #foundCardId: Id | null = $state(null);
+  /** The Lists collapsed to their header (§7.6): on this device only, never in Settings, a Backup or undo. */
+  #collapsedLists: ReadonlySet<Id> = $state.raw(NO_COLLAPSED_LISTS);
+  /**
+   * The List the app last had to show a Card in (§7.12): its Column keeps it open longest. A new object
+   * each time, so that showing the same List again lays its Column out again. Never stored.
+   */
+  #shownList: { readonly listId: Id } | null = $state.raw(null);
 
   readonly #session: Session;
   /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
@@ -118,6 +132,14 @@ export class AppStore {
     this.canRedo = $state(session.canRedo);
     this.error = $state(session.error);
     this.refreshing = $state.raw(session.refreshing);
+    // Lists that are gone lose their entry on load, so the key doesn't grow forever.
+    const collapsed = loadCollapsedLists();
+    this.#collapsedLists = pruneCollapsedLists(
+      collapsed,
+      (id) => state.lists[id] !== undefined,
+    );
+    if (this.#collapsedLists !== collapsed)
+      saveCollapsedLists(this.#collapsedLists);
     this.loading = $state.raw(NOT_LOADING);
     this.previewErrors = $state.raw(previews.failures());
     onSessionEnded(() => {
@@ -177,7 +199,34 @@ export class AppStore {
     if (card === undefined || item === undefined) return undefined;
     if (!textMatcher(this.#search)(card, item)) this.clearSearch();
     this.#foundCardId = card.id;
+    this.showList(card.listId);
     return card.id;
+  }
+
+  /** Whether a List is collapsed to its header (§7.6). */
+  isCollapsed(listId: Id): boolean {
+    return this.#collapsedLists.has(listId);
+  }
+
+  /** Collapses a List to its header or opens it again, on this device only (§7.6). */
+  setCollapsed(listId: Id, collapsed: boolean): void {
+    const next = withCollapsed(this.#collapsedLists, listId, collapsed);
+    if (next === this.#collapsedLists) return;
+    this.#collapsedLists = next;
+    saveCollapsedLists(next);
+  }
+
+  get shownList(): { readonly listId: Id } | null {
+    return this.#shownList;
+  }
+
+  /**
+   * Opens a List the app must show a Card in (§7.12): a collapsed one opens, and its Column keeps it open
+   * longest, so that one shrunk for lack of room opens too. The Column lays out again on the next tick.
+   */
+  showList(listId: Id): void {
+    this.setCollapsed(listId, false);
+    this.#shownList = { listId };
   }
 
   clearFoundCard(): void {

@@ -8,6 +8,8 @@
     type List,
   } from "@sortpile/core";
   import { tick } from "svelte";
+  import type { Action } from "svelte/action";
+  import type { ListRoom } from "../columnLayout.ts";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
@@ -29,15 +31,45 @@
   /**
    * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
    * Its header drags it among the Board's Lists (or Alt+←/→ moves it), and Cards drop anywhere on it
-   * (§8.3, §8.5).
+   * (§8.3, §8.5). A click on the header's empty space, or its toggle, collapses it to the header and opens
+   * it again (§7.6); its Column gives it `room` for its Cards, or shrinks it to its header (§7.12).
    */
-  let { list }: { list: List } = $props();
+  let {
+    list,
+    room,
+    observe,
+  }: {
+    list: List;
+    /** Its share of the Column's height, once the Column was measured. */
+    room: ListRoom | undefined;
+    /** Watches an element whose height the Column's layout depends on. */
+    observe: Action<HTMLElement>;
+  } = $props();
 
   const store = getStore();
   const drag = getDrag();
   const title = $derived(displayName(list.title));
 
   const matches = $derived(textMatcher(store.search));
+
+  /** Collapsed by the user (§7.6): its Cards aren't rendered at all. */
+  const collapsed = $derived(store.isCollapsed(list.id));
+  /** Shrunk to its header by its Column for lack of room (§7.12): shown as a collapsed one, but not stored. */
+  const shrunk = $derived(!collapsed && room?.shrunk === true);
+  const open = $derived(!collapsed && !shrunk);
+
+  /** The header's toggle: collapses an open List; opens a collapsed or shrunk one, which its Column then keeps open. */
+  function toggle(): void {
+    if (open) store.setCollapsed(list.id, true);
+    else store.showList(list.id);
+  }
+
+  /** A click on the header's empty space toggles; its title, buttons and menu act for themselves. */
+  function onheaderclick(event: MouseEvent): void {
+    if ((event.target as Element).closest("button, a, input, .menu") !== null)
+      return;
+    toggle();
+  }
 
   /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
   const shown = $derived(
@@ -91,6 +123,8 @@
   }
 
   let cardList: HTMLUListElement | undefined = $state();
+  /** What scrolls the Cards, up to the List's room. */
+  let scroller: HTMLElement | undefined = $state();
   let editingId: Id | null = $state(null);
   // Looked up in the State, not in `shown`: an edit can make the Card stop matching the search.
   const editing = $derived.by(() => {
@@ -130,8 +164,10 @@
       if (cards.length === 1 && items.length === 1)
         editingId = cards[0] ?? null;
     }
+    // Its Column keeps it open, so that the new Card shows (§7.12).
+    store.showList(list.id);
     await tick();
-    cardList?.scrollTo({ top: cardList.scrollHeight });
+    scroller?.scrollTo({ top: scroller.scrollHeight });
     return true;
   }
 
@@ -194,6 +230,7 @@
 <section
   bind:this={section}
   class="list"
+  class:shrunk
   aria-label={title}
   use:drag.draggable={{
     source: { kind: "list", listId: list.id },
@@ -204,12 +241,22 @@
     target: { kind: "list", listId: list.id },
     accepts: ["card", "item"],
     axis: "vertical",
-    entries: ".cards",
+    // A collapsed or shrunk List shows no Cards: one dropped on its header goes to its end (§8.3).
+    ...(open ? { entries: ".cards" } : {}),
   }}
 >
-  <!-- Keys come from the header's buttons; Alt+←/→ reorders. -->
+  <!-- Keys come from the header's buttons (the toggle among them); Alt+←/→ reorders. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header onkeydown={onheaderkeydown}>
+  <header onkeydown={onheaderkeydown} onclick={onheaderclick} use:observe>
+    <button
+      class="plain toggle"
+      aria-expanded={open}
+      aria-label={open ? "Collapse list" : "Expand list"}
+      title={open ? "Collapse list" : "Expand list"}
+      onclick={toggle}
+    >
+      <span aria-hidden="true">{open ? "▾" : "▸"}</span>
+    </button>
     <div class="heading">
       <h2>
         <InlineEdit
@@ -242,28 +289,38 @@
       </Menu>
     </div>
   </header>
-  <ul
-    class="cards"
-    bind:this={cardList}
-    use:drag.autoscroll={{ axis: "vertical" }}
-  >
-    {#each shown as { card, item, rank } (card.id)}
-      <CardView
-        {card}
-        {item}
-        {rank}
-        onedit={() => (editingId = card.id)}
-        ondelete={(scope) => remove(card, scope)}
-      />
-    {/each}
-  </ul>
-  <AddBox label="Add card to {title}" onadd={add} />
-  {#if question !== null}
-    <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
-    <div class="question" data-no-drag>
-      <p role="status">{questionText}</p>
-      <button onclick={() => (question = null)}>Keep it there</button>
-      <button onclick={moveHere}>Move it here</button>
+  <!-- A collapsed List renders no Cards. A shrunk one keeps them, hidden, so its Column can measure them. -->
+  {#if !collapsed}
+    <div class="body">
+      <div
+        class="scroller"
+        bind:this={scroller}
+        style:max-height={room === undefined ? undefined : `${room.cards}px`}
+        use:drag.autoscroll={{ axis: "vertical" }}
+      >
+        <ul class="cards" bind:this={cardList} use:observe>
+          {#each shown as { card, item, rank } (card.id)}
+            <CardView
+              {card}
+              {item}
+              {rank}
+              onedit={() => (editingId = card.id)}
+              ondelete={(scope) => remove(card, scope)}
+            />
+          {/each}
+        </ul>
+      </div>
+      <div class="foot" use:observe>
+        <AddBox label="Add card to {title}" onadd={add} />
+        {#if question !== null}
+          <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
+          <div class="question" data-no-drag>
+            <p role="status">{questionText}</p>
+            <button onclick={() => (question = null)}>Keep it there</button>
+            <button onclick={moveHere}>Move it here</button>
+          </div>
+        {/if}
+      </div>
     </div>
   {/if}
   {#if editing !== undefined}
@@ -327,6 +384,39 @@
     margin-left: auto;
   }
 
+  .toggle {
+    flex: none;
+    padding: 0 var(--space-1);
+  }
+
+  /*
+   * Below the header: the Cards, up to the room the Column gives them, then the add box. Before the
+   * Column is measured, the List is no taller than the Column, as a List alone in one always was.
+   */
+  .body {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* Shrunk for lack of room: its header alone, as a collapsed List, with nothing below it to reach. */
+  .shrunk .body {
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+
+  .scroller {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  /* A flow root, so that its height includes its children's margins, which the Column measures. */
+  .foot {
+    display: flow-root;
+    flex: none;
+  }
+
   .question {
     margin-top: var(--space-2);
   }
@@ -336,10 +426,8 @@
   }
 
   .cards {
-    min-height: 0;
     margin: 0;
     padding: var(--space-1);
-    overflow-y: auto;
     list-style: none;
   }
 </style>
