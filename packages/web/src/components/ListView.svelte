@@ -32,7 +32,7 @@
 
   /**
    * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
-   * Its header drags it among the Board's Lists (or Alt+←/→ moves it), and Cards drop anywhere on it
+   * Its header drags it above or below another List, or between Columns (or Alt+arrows move it), and Cards drop anywhere on it
    * (§8.3, §8.5). A click on the header's empty space, or its toggle, collapses it to the header and opens
    * it again (§7.6); its Column gives it `room` for its Cards, or shrinks it to its header (§7.12).
    */
@@ -185,9 +185,16 @@
     if (question !== null && event.key === "Escape") question = null;
   }
 
-  let section: HTMLElement | undefined = $state();
-
   const moves = $derived(listMoves(store.state.boards[list.boardId], list.id));
+
+  /** The List menu's moves, in order, each shown only when it applies (§3.2). */
+  const menuMoves = $derived([
+    { label: "Stack into column on the left", op: moves.stackLeft },
+    { label: "Stack into column on the right", op: moves.stackRight },
+    { label: "Move up", op: moves.up },
+    { label: "Move down", op: moves.down },
+    { label: "Move to own column", op: moves.ownColumn },
+  ]);
 
   /** Moves the List as one operation, and its title keeps the focus, in view. */
   async function moveTo(op: Operation | undefined): Promise<void> {
@@ -210,6 +217,8 @@
     const side = reorderShortcut(event, "horizontal");
     const vertical = reorderShortcut(event, "vertical");
     if (side === null && vertical === null) return;
+    // Not from the open List menu's entries: the menu would stay open over a List that moved away.
+    if ((event.target as Element).closest(".menu .panel") !== null) return;
     event.preventDefault();
     if (side !== null) void moveTo(side < 0 ? moves.left : moves.right);
     else void moveTo(vertical! < 0 ? moves.up : moves.down);
@@ -243,7 +252,6 @@
 <svelte:window onkeydown={dismissOnEscape} />
 
 <section
-  bind:this={section}
   class="list"
   data-list-id={list.id}
   class:shrunk
@@ -292,7 +300,7 @@
       <Menu label="List menu: {title}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}
-          {#each [{ label: "Stack into column on the left", op: moves.stackLeft }, { label: "Stack into column on the right", op: moves.stackRight }, { label: "Move up", op: moves.up }, { label: "Move down", op: moves.down }, { label: "Move to own column", op: moves.ownColumn }] as entry (entry.label)}
+          {#each menuMoves as entry (entry.label)}
             {#if entry.op !== undefined}
               {@const op = entry.op}
               <button

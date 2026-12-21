@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   autoScrollStep,
+  clip,
   contains,
   indicatorBox,
   gapAt,
   pastThreshold,
+  withoutSides,
   zoneAt,
   type Box,
 } from "./geometry.ts";
@@ -42,6 +44,35 @@ describe("contains and zoneAt", () => {
     ];
     expect(zoneAt(zones, { x: 150, y: 50 })?.name).toBe("two");
     expect(zoneAt(zones, { x: 105, y: 50 })).toBeUndefined();
+  });
+
+  it("finds the innermost of nested zones, whatever their order", () => {
+    const outer = { name: "board", box: box(0, 0, 300, 100) };
+    const inner = { name: "column", box: box(20, 0, 120, 100) };
+    expect(zoneAt([outer, inner], { x: 50, y: 50 })?.name).toBe("column");
+    expect(zoneAt([inner, outer], { x: 50, y: 50 })?.name).toBe("column");
+    expect(zoneAt([inner, outer], { x: 10, y: 50 })?.name).toBe("board");
+  });
+});
+
+describe("withoutSides", () => {
+  it("leaves out a strip along each side, at most a quarter of the width", () => {
+    expect(withoutSides(box(0, 0, 200, 50), 40)).toEqual(box(40, 0, 160, 50));
+    expect(withoutSides(box(0, 0, 100, 50), 40)).toEqual(box(25, 0, 75, 50));
+  });
+});
+
+describe("clip", () => {
+  it("keeps the part of a box inside another", () => {
+    expect(clip(box(0, 0, 200, 100), box(50, 10, 400, 80))).toEqual(
+      box(50, 10, 200, 80),
+    );
+  });
+
+  it("contains no point when the box is wholly outside, as a Column scrolled out of view", () => {
+    const hidden = clip(box(-300, 0, -10, 100), box(0, 0, 800, 100));
+    expect(contains(hidden, { x: -100, y: 50 })).toBe(false);
+    expect(contains(hidden, { x: 0, y: 50 })).toBe(false);
   });
 });
 

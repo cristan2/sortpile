@@ -101,14 +101,14 @@ test("a drop where the Card was makes no operation", async ({ page }) => {
 });
 
 test("reorders Lists by their headers", async ({ page }) => {
-  await dragTo(
-    page,
-    header(page, "Two"),
-    list(page, "One"),
-    "before",
-    "horizontal",
-  );
+  // Near the left side of One's Column: between Columns (§8.5), so Two's Column goes before it.
+  const column = page.locator(".column").filter({ has: list(page, "One") });
+  const box = (await column.boundingBox())!;
+  await startDrag(page, header(page, "Two"));
+  await page.mouse.move(box.x + 8, box.y + 20, { steps: 12 });
+  await page.mouse.up();
   await expect(listTitles(page)).toHaveText(["Two", "One"]);
+  await expect(page.locator(".column")).toHaveCount(2);
   await page.keyboard.press("Control+z");
   await expect(listTitles(page)).toHaveText(["One", "Two"]);
 });
@@ -171,7 +171,9 @@ test("a Card dropped among Cards a search hides lands next to the ones shown", a
 test("auto-scrolls the Board near its edge, and still drops in the right place", async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 700, height: 600 });
+  // Wide enough that the last List shows whole once the Board has scrolled to its end: a drop goes only
+  // where a List shows, never on a part scrolled out of view under the Piles panel (§8.7).
+  await page.setViewportSize({ width: 1100, height: 600 });
   for (const title of ["Three", "Four", "Five"]) await addList(page, title);
   await addCards(page, "Five", "Echo");
   const board = page.locator(".board");

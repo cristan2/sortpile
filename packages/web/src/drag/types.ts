@@ -26,10 +26,14 @@ export function sourceId(source: DragSource): Id {
   }
 }
 
-/** Where it can be dropped: among a List's Cards, among a Board's Lists, or among the Boards. */
+/**
+ * Where it can be dropped: among a List's Cards, among a Board's Columns (a List dropped there becomes a
+ * Column of its own), among a Column's Lists, or among the Boards.
+ */
 export type DropTarget =
   | { readonly kind: "list"; readonly listId: Id }
   | { readonly kind: "board"; readonly boardId: Id }
+  | { readonly kind: "column"; readonly columnId: Id }
   | { readonly kind: "boards" };
 
 /** What the module reports when a drag ends on a drop zone. The app turns it into an operation. */

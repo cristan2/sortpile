@@ -97,13 +97,33 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
           };
     }
     case "list": {
-      // The Board's entries are its Columns (§7.1): a List alone in its Column moves the Column; one
-      // stacked with others moves into a new Column at the gap.
-      if (target.kind !== "board") return null;
-      const board = state.boards[target.boardId];
+      const list = state.lists[source.listId];
+      const board = list === undefined ? undefined : state.boards[list.boardId];
       const column =
         board === undefined ? undefined : columnOfList(board, source.listId);
       if (board === undefined || column === undefined) return null;
+      if (target.kind === "column") {
+        // Above or below a List of a Column, its own included (§8.5).
+        const to = board.columns.find(({ id }) => id === target.columnId);
+        if (to === undefined) return null;
+        const toIndex = gapToIndex(
+          to.listIds,
+          shownIds,
+          gap,
+          to === column ? source.listId : undefined,
+        );
+        return toIndex === null
+          ? null
+          : {
+              kind: "moveList",
+              listId: source.listId,
+              toColumnId: to.id,
+              toIndex,
+            };
+      }
+      // Between Columns: the Board's entries are its Columns (§7.1). A List alone in its Column moves the
+      // Column; one stacked with others moves into a new Column at the gap.
+      if (target.kind !== "board" || target.boardId !== board.id) return null;
       const alone = column.listIds.length === 1;
       const toIndex = gapToIndex(
         board.columns.map(({ id }) => id),

@@ -28,6 +28,19 @@ export function contains(box: Box, point: Point): boolean {
   );
 }
 
+/**
+ * The part of a box inside another: what of a zone shows through a scroller holding it. Empty (right of
+ * left, or below top, reversed) when nothing does, and then it contains no point.
+ */
+export function clip(box: Box, by: Box): Box {
+  return {
+    left: Math.max(box.left, by.left),
+    top: Math.max(box.top, by.top),
+    right: Math.min(box.right, by.right),
+    bottom: Math.min(box.bottom, by.bottom),
+  };
+}
+
 /** Whether the pointer has moved far enough from where it went down to start a drag. */
 export function pastThreshold(
   start: Point,
@@ -37,12 +50,38 @@ export function pastThreshold(
   return Math.hypot(point.x - start.x, point.y - start.y) >= threshold;
 }
 
-/** The first zone whose box contains the point. The zones of one drag don't overlap, so order is free. */
+const area = (box: Box): number =>
+  (box.right - box.left) * (box.bottom - box.top);
+
+/**
+ * The innermost zone whose box contains the point: the smallest, since a zone either holds another (a
+ * Board holds its Columns) or doesn't touch it, so order is free.
+ */
 export function zoneAt<Z extends { readonly box: Box }>(
   zones: readonly Z[],
   point: Point,
 ): Z | undefined {
-  return zones.find((zone) => contains(zone.box, point));
+  let found: Z | undefined;
+  for (const zone of zones) {
+    if (
+      contains(zone.box, point) &&
+      (found === undefined || area(zone.box) < area(found.box))
+    )
+      found = zone;
+  }
+  return found;
+}
+
+/** §8.5: the widest a side strip gets, as a share of its box's width, so the box's middle half always stays. */
+export const MAX_SIDE_SHARE = 1 / 4;
+
+/**
+ * A box without a strip of `edge` along its left and right sides, at most `MAX_SIDE_SHARE` of its width
+ * each. A point in a strip falls through to the zone around it (§8.5).
+ */
+export function withoutSides(box: Box, edge: number): Box {
+  const strip = Math.min(edge, (box.right - box.left) * MAX_SIDE_SHARE);
+  return { ...box, left: box.left + strip, right: box.right - strip };
 }
 
 /**

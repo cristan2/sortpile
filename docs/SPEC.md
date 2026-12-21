@@ -49,7 +49,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 ## §3 Boards, Lists, Cards
 
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state.
-2. Lists: add, rename inline, delete, reorder by dragging the List header. A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. From its menu a List can "Stack into column on the left" or "on the right" (to the bottom of that Column), "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+2. Lists: add, rename inline, delete, and move by dragging the List header: above or below a List of any Column, or between Columns as a Column of its own (§8.5). A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. From its menu a List can "Stack into column on the left" or "on the right" (to the bottom of that Column), "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
@@ -290,7 +290,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.12 Columns
 
-A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
+A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A List moves to another Column, or to one of its own, from its menu or with Alt+arrows (§3.2, §7.5), or by dragging its header (§8.5); making room in a full Column is up to the user, by moving its Lists. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
 
 1. Every List shows its header.
 2. An open List gets room for its Cards up to a minimum of about 3 compact Cards, 96 px *(default)*. A List needing less takes only what it needs.
@@ -310,7 +310,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
 3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point. A collapsed or shrunk List (§7.6, §7.12) is a target too, its header included: a Card dropped on it goes to the end of the List, and the List stays collapsed.
 4. Sources of a drag: Cards in Lists, and the open Pile's rows of Items that aren't Placed (§3.4). Dropping a Pile Item creates a Card.
-5. List headers drag to reorder Lists, with the same module.
+5. List headers drag Lists, with the same module, the ghost being the header. A List drops above or below a List of any Column, its own included, and the drop indicator runs across that Column; or, with the pointer within 40 px *(default)* of a Column's left or right side (at most a quarter of its width), or between Columns, it drops between them as a Column of its own, and the indicator runs between them. A List alone in its Column takes its Column along. Each drop is one `moveList` (or `moveColumn`), undone in one step; a drop where the List already was changes nothing.
 6. Auto-scroll: the Board scrolls horizontally, and a List scrolls vertically, when the pointer is within 40 px *(default)* of an edge.
 7. Esc or a drop outside every target cancels, and nothing changes.
 8. A drag in progress must not re-render the Lists. Only the ghost and the indicator move.

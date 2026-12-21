@@ -16,6 +16,7 @@
     saveColumnWidths,
     type ColumnWidths,
   } from "../columnWidths.ts";
+  import { COLUMN_SIDE_EDGE_PX } from "../drag/constants.ts";
   import { getDrag } from "../drag/context.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { getStore } from "../state/store.svelte.ts";
@@ -212,13 +213,22 @@
   }}
   use:drag.autoscroll={{ axis: "horizontal" }}
 >
-  <!-- A Column is the Board's drop entry for a dragged List (data-drag-id), so it carries its own id. -->
+  <!--
+    A Column is the Board's drop entry for a dragged List (data-drag-id), so it carries its own id: near its
+    sides a List drops between Columns, and anywhere else above or below one of its Lists (§8.5).
+  -->
   {#each columns as column (column.id)}
     <div
       class="column"
       data-drag-id={column.id}
       style:width="{widthOf(column.id)}px"
       use:observe
+      use:drag.dropzone={{
+        target: { kind: "column", columnId: column.id },
+        accepts: ["list"],
+        axis: "vertical",
+        sides: COLUMN_SIDE_EDGE_PX,
+      }}
     >
       {#each column.lists as list (list.id)}
         <ListView {list} room={rooms.get(list.id)} {observe} />
