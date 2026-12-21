@@ -14,6 +14,8 @@
   --color-surface-hover: light-dark(#f2f2f2, #303030);
   --color-text: light-dark(#1a1a1a, #e6e6e6);
   --color-text-muted: light-dark(#575757, #a6a6a6);
+  /* Dimmer than muted, near an input's placeholder, but still AA on the page: a hint, not content. */
+  --color-text-hint: light-dark(#6b6b6b, #858585);
   --color-border: light-dark(#c8c8c8, #444444);
   /* The tint over a hovered Card, Pile row or List header's List: the cue that it can be dragged.
      Translucent, so that it works over every Card colour; light in the dark theme, where darker hardly

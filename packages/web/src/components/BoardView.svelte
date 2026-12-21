@@ -364,7 +364,8 @@
     align-items: center;
     justify-content: center;
     padding: var(--space-4);
-    color: var(--color-text-muted);
+    color: var(--color-text-hint);
+    font-size: var(--font-size-title);
     pointer-events: none;
     user-select: none;
   }
