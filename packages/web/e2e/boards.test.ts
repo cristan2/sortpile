@@ -78,7 +78,8 @@ test("a Board with no Cards shows the tips as its background, until its first Ca
     "Import your Steam wishlist with + Create pile from source",
     "Or paste a game's link into a List's box",
     "Make a few Lists: Strategy games, Games for winter…",
-    "Drag your games onto them",
+    "Drag your games into them. Lists can move too",
+    "Experiment with new lists, new sources, new links",
   ]);
 
   // They are the Board's background: a new List leaves them where they were, and what is at their

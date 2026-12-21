@@ -226,7 +226,8 @@
           </li>
           <li>Or paste a game's link into a List's box</li>
           <li>Make a few Lists: Strategy games, Games for winter…</li>
-          <li>Drag your games onto them</li>
+          <li>Drag your games into them. Lists can move too</li>
+          <li>Experiment with new lists, new sources, new links</li>
         </ul>
       </div>
     </div>
