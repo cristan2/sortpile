@@ -147,7 +147,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 1. **Duplicates** are Items with the same `catalogEntry`, or the same normalized Target URL (§5.2), in different Piles or in the same one: two Items added by hand with one URL are Duplicates too. The relation carries through: when one Item shares a catalog entry with a second, and the second a Target URL with a third, all three are Duplicates. A Plain-text Item has none.
 2. Duplicates are **never merged** (ADR 0006). Every Pile holds exactly what its Source delivers, and each Item keeps its own preview, Price, origins and tags.
 3. Duplicates share their **placement**: an Item is Placed on a Board when it or any of its Duplicates has a Card there (§3.4). Placing the Steam copy of a game takes the GOG copy out of the GOG library's Pile too, on that Board.
-4. A Card whose Item has Duplicates shows a small **duplicate marker**, with an accessible name. Its tooltip names the Piles that hold them ("also in: GOG library, My pile"). Clicking it does nothing. A Card shows its own Item's preview and Price only.
+4. A Card whose Item has Duplicates shows a small **duplicate marker**, with an accessible name, one line under its Rank badge (beside it on the compact face), so that the Card is no taller and its image and title line up with other Cards'. Its tooltip names the Piles that hold them ("also in: GOG library, My pile"). Clicking it does nothing. A Card shows its own Item's preview and Price only.
 
 ### §5.7 Prices
 
