@@ -290,7 +290,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.12 Columns
 
-A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A List moves to another Column, or to one of its own, from its menu or with Alt+arrows (§3.2, §7.5), or by dragging its header (§8.5); making room in a full Column is up to the user, by moving its Lists. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
+A Board's Lists sit in Columns (§3.2), side by side; a Column stacks one or more Lists top to bottom. A List moves into another Column by dragging its header (§8.5), and out of its Column to one of its own by dragging, from its menu or with Alt+arrows (§3.2, §7.5); making room in a full Column is up to the user, by moving its Lists. A Column is as tall as the Board, and its Lists share that height as the Piles panel shares its own: each open List scrolls its own Cards, and the Column itself never scrolls. The rule:
 
 1. Every List shows its header.
 2. An open List gets room for its Cards up to a minimum of about 3 compact Cards, 96 px *(default)*. A List needing less takes only what it needs.

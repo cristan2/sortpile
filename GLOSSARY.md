@@ -121,7 +121,7 @@ A named workspace made of Lists, arranged in Columns. Each Board can hold any It
 _Avoid_: Project, workspace, page
 
 **Column**:
-A vertical slot on a Board that holds one or more Lists, top to bottom. A new List gets a Column of its own. In conversation, "stack" may mean a Column, or two or more Lists in one. As a verb or description it is fine ("Stack into column on the left", "stacked Lists"); as the name of the thing, use Column.
+A vertical slot on a Board that holds one or more Lists, top to bottom. A new List gets a Column of its own. In conversation, "stack" may mean a Column, or two or more Lists in one. As a verb or description it is fine ("stack a List under another", "stacked Lists"); as the name of the thing, use Column.
 _Avoid_: Stack (as a term), lane
 
 **List**:

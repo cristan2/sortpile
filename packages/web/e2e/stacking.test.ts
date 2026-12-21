@@ -111,6 +111,58 @@ test("a List stacks by dragging its header, moves and leaves a Column by its men
   }
 });
 
+test("the List menu offers no stacking, and its entries line up left, even one that wraps", async ({
+  page,
+}) => {
+  await open(page);
+  await stack(page, "B", "A");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
+
+  const trigger = list(page, "A").getByRole("button", {
+    name: "List menu: A",
+  });
+  await trigger.click();
+  const panel = page.locator(
+    `[id="${await trigger.getAttribute("aria-controls")}"]`,
+  );
+  const entries = panel.getByRole("button");
+  await expect(entries).toHaveText([
+    "Move down",
+    "Move to own column",
+    "Delete list",
+  ]);
+
+  // Narrow the panel so that the longest entry wraps, then check where each of its lines starts.
+  await panel.evaluate((node) => {
+    node.style.minWidth = "0";
+    node.style.maxWidth = "7em";
+  });
+  const lines = await entries
+    .filter({ hasText: "Move to own column" })
+    .evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const content =
+        button.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(button).borderLeftWidth) +
+        parseFloat(getComputedStyle(button).paddingLeft);
+      const tops = new Set<number>();
+      const offsets: number[] = [];
+      for (const rect of range.getClientRects()) {
+        if (rect.width === 0 || tops.has(Math.round(rect.top))) continue;
+        tops.add(Math.round(rect.top));
+        offsets.push(Math.round(rect.left - content));
+      }
+      return offsets;
+    });
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.every((offset) => Math.abs(offset) <= 1)).toBe(true);
+  for (const entry of await entries.all())
+    expect(
+      await entry.evaluate((button) => getComputedStyle(button).textAlign),
+    ).toBe("start");
+});
+
 test("Alt+arrows in a List's header move it within its Column and out of it", async ({
   page,
 }) => {
