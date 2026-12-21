@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COLUMN_SIDE_EDGE_PX } from "../src/drag/constants.ts";
 
 /**
- * User flows of C4 and C5: stacking Lists from the List menu, with Alt+arrows and by dragging their headers
+ * User flows of C4 and C5: stacking Lists by dragging their headers, and moving them from the List menu and with Alt+arrows
  * (SPEC §3.2, §7.5, §8.5). Each test restores a Backup of a Board "Games" with the Lists "A", "B" and "C",
  * each alone in its own Column.
  */
@@ -68,18 +68,23 @@ async function menuItem(page: Page, title: string, entry: string) {
   await page.getByRole("button", { name: entry, exact: true }).click();
 }
 
-test("a List stacks, moves and leaves a Column by its menu, each undone in one step", async ({
+/** Stacks a List at the bottom of another's Column by dragging its header there. */
+async function stack(page: Page, title: string, onto: string) {
+  await dragHeader(page, title, await below(list(page, onto)));
+  await page.mouse.up();
+}
+
+test("a List stacks by dragging its header, moves and leaves a Column by its menu, each undone in one step", async ({
   page,
 }) => {
   await open(page);
   expect(await layout(page)).toEqual(["A", "B", "C"]);
 
-  await menuItem(page, "B", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B", "C"]);
-  await expect(nameOf(page, "B")).toBeFocused();
+  await stack(page, "B", "A");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
-  await menuItem(page, "C", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B,C"]);
+  await stack(page, "C", "B");
+  await expect.poll(() => layout(page)).toEqual(["A,B,C"]);
 
   await menuItem(page, "C", "Move up");
   expect(await layout(page)).toEqual(["A,C,B"]);
@@ -90,8 +95,8 @@ test("a List stacks, moves and leaves a Column by its menu, each undone in one s
   expect(await layout(page)).toEqual(["A,C", "B"]);
   await expect(nameOf(page, "B")).toBeFocused();
 
-  await menuItem(page, "A", "Stack into column on the right");
-  expect(await layout(page)).toEqual(["C", "B,A"]);
+  await stack(page, "A", "B");
+  await expect.poll(() => layout(page)).toEqual(["C", "B,A"]);
 
   for (const expected of [
     ["A,C", "B"],
@@ -110,9 +115,9 @@ test("Alt+arrows in a List's header move it within its Column and out of it", as
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
-  await menuItem(page, "C", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B,C"]);
+  await stack(page, "B", "A");
+  await stack(page, "C", "B");
+  await expect.poll(() => layout(page)).toEqual(["A,B,C"]);
 
   await nameOf(page, "C").focus();
   await page.keyboard.press("Alt+ArrowUp");
@@ -258,7 +263,7 @@ test("a List drag re-renders no List, Esc cancels it, and a drop where it was ch
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
+  await stack(page, "B", "A");
   await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
   const renders = await listRenders(page);
@@ -289,7 +294,7 @@ test("a List dropped after the last Column becomes the last Column", async ({
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
+  await stack(page, "B", "A");
   await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
   const last = (await columnOf(page, "C").boundingBox())!;

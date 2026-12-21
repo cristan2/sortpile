@@ -189,8 +189,6 @@
 
   /** The List menu's moves, in order, each shown only when it applies (§3.2). */
   const menuMoves = $derived([
-    { label: "Stack into column on the left", op: moves.stackLeft },
-    { label: "Stack into column on the right", op: moves.stackRight },
     { label: "Move up", op: moves.up },
     { label: "Move down", op: moves.down },
     { label: "Move to own column", op: moves.ownColumn },
