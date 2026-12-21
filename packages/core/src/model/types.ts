@@ -30,10 +30,21 @@ export type Sort = {
   readonly direction: SortDirection;
 } | null;
 
+/**
+ * A vertical slot on a Board that holds one or more Lists, top to bottom (§3.2, §7.1). It is part of its
+ * Board's record, not a record of its own: it has no data beyond its Lists. Never empty. Its id is unique
+ * across all Boards, so what this device keeps per Column (its width) can be keyed by it alone.
+ */
+export interface Column {
+  readonly id: Id;
+  /** Its Lists, top to bottom. */
+  readonly listIds: readonly Id[];
+}
+
 export interface Board extends Entity {
   readonly name: string;
-  /** The Lists in their Initial order. */
-  readonly listIds: readonly Id[];
+  /** The Columns in their Initial order, left to right. `boardListIds` gives the Lists in reading order. */
+  readonly columns: readonly Column[];
   readonly compact: boolean;
   /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
   readonly showPrices: boolean;

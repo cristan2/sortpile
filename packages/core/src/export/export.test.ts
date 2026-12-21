@@ -128,9 +128,30 @@ describe("Export", () => {
     `);
   });
 
+  it("lists the Lists in reading order, Column by Column, top to bottom", () => {
+    const made = board();
+    const { boardId } = made;
+    let { state } = made;
+    const run = (op: Operation) => {
+      const result = apply(state, op, ctx);
+      state = result.state;
+      return result.createdIds;
+    };
+    const [later] = run({ kind: "addList", boardId, title: "Later" });
+    const first = state.boards[boardId]!.columns[0]!;
+    // Next | Never | Later becomes Never | Later over Next.
+    run({ kind: "moveColumn", columnId: first.id, toIndex: 2 });
+    run({ kind: "moveList", listId: later!, toColumnId: first.id, toIndex: 0 });
+    const titles = exportMarkdown(state, boardId)
+      .split("\n")
+      .filter((line) => line.startsWith("## "));
+    expect(titles).toEqual(["## Never", "## Later", "## Next"]);
+  });
+
   it("strikes a Checked Card through in markdown and ticks it in text", () => {
     const { state, boardId } = board();
-    const cardIds = state.lists[state.boards[boardId]!.listIds[0]!]!.cardIds;
+    const cardIds =
+      state.lists[state.boards[boardId]!.columns[0]!.listIds[0]!]!.cardIds;
     let checked = state;
     for (const cardId of [cardIds[1]!, cardIds[2]!]) {
       checked = apply(

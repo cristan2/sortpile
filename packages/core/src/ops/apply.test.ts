@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { boardListIds } from "../model/columns.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { metadataUrl } from "../model/item.ts";
 import { emptyState, type State } from "../model/state.ts";
@@ -24,13 +25,19 @@ function expectConsistent(state: State): void {
   if (settings.activeBoardId !== null)
     expect(boards[settings.activeBoardId]).toBeDefined();
   const listsSeen: Id[] = [];
+  const columnIds = new Set<Id>();
   for (const board of Object.values(boards)) {
-    for (const listId of board.listIds) {
+    for (const column of board.columns) {
+      expect(column.listIds.length).toBeGreaterThan(0);
+      expect(columnIds.has(column.id)).toBe(false);
+      columnIds.add(column.id);
+    }
+    for (const listId of boardListIds(board)) {
       expect(lists[listId]?.boardId).toBe(board.id);
       listsSeen.push(listId);
     }
     // Once per Board (§3.4).
-    const itemIds = board.listIds.flatMap((listId) =>
+    const itemIds = boardListIds(board).flatMap((listId) =>
       lists[listId]!.cardIds.map((cardId) => cards[cardId]!.itemId),
     );
     expect(new Set(itemIds).size).toBe(itemIds.length);
@@ -85,6 +92,9 @@ function fixture() {
   return { state, board, l1, l2, other, l3, step, get: () => state };
 }
 
+const columnIds = (state: State, boardId: Id) =>
+  state.boards[boardId]!.columns.map((column) => column.id);
+
 const cardItems = (state: State, listId: Id) =>
   state.lists[listId]!.cardIds.map((id) => {
     const item = state.items[state.cards[id]!.itemId]!;
@@ -108,7 +118,7 @@ describe("Boards", () => {
     const [id] = first.createdIds as [Id];
     expect(first.state.boards[id]).toMatchObject({
       name: "Games",
-      listIds: [],
+      columns: [],
       compact: false,
       filter: null,
       sort: null,
@@ -268,14 +278,21 @@ describe("Boards", () => {
 });
 
 describe("Lists", () => {
-  it("addList appends a List to its Board", () => {
+  it("addList appends a List to its Board, in a new Column", () => {
     const f = fixture();
+    const before = f.state.boards[f.board]!.columns;
     const { state, createdIds } = run(f.state, {
       kind: "addList",
       boardId: f.board,
       title: "L4",
     });
-    expect(state.boards[f.board]!.listIds).toEqual([f.l1, f.l2, createdIds[0]]);
+    const [listId, columnId] = createdIds as [Id, Id];
+    expect(createdIds).toHaveLength(2);
+    expect(state.boards[f.board]!.columns).toEqual([
+      ...before,
+      { id: columnId, listIds: [listId] },
+    ]);
+    expect(boardListIds(state.boards[f.board]!)).toEqual([f.l1, f.l2, listId]);
     expect(state.lists[createdIds[0]!]).toMatchObject({
       boardId: f.board,
       title: "L4",
@@ -297,7 +314,9 @@ describe("Lists", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
     const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
-    expect(state.boards[f.board]!.listIds).toEqual([f.l2]);
+    expect(state.boards[f.board]!.columns).toEqual([
+      f.state.boards[f.board]!.columns[1],
+    ]);
     expect(state.lists[f.l1]).toBeUndefined();
     expect(Object.keys(state.cards)).toHaveLength(0);
     expect(Object.values(state.items).map((i) => [i.text, i.inMyPile])).toEqual(
@@ -308,14 +327,149 @@ describe("Lists", () => {
     );
   });
 
-  it("reorderLists moves a List within its Board", () => {
+  it("deleteList keeps its Column while other Lists are in it", () => {
     const f = fixture();
+    const [c1] = columnIds(f.state, f.board);
+    f.step({ kind: "moveList", listId: f.l2, toColumnId: c1!, toIndex: 1 });
+    const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
+    expect(state.boards[f.board]!.columns).toEqual([
+      { id: c1, listIds: [f.l2] },
+    ]);
+  });
+
+  it("moveColumn moves a Column, with its Lists, within its Board", () => {
+    const f = fixture();
+    const [c1, c2] = columnIds(f.state, f.board);
     const { state } = run(f.state, {
-      kind: "reorderLists",
-      listId: f.l2,
+      kind: "moveColumn",
+      columnId: c2!,
       toIndex: 0,
     });
-    expect(state.boards[f.board]!.listIds).toEqual([f.l2, f.l1]);
+    expect(state.boards[f.board]!.columns).toEqual([
+      { id: c2, listIds: [f.l2] },
+      { id: c1, listIds: [f.l1] },
+    ]);
+    // Clamped, and a Column moved to where it is changes nothing.
+    expect(
+      apply(state, { kind: "moveColumn", columnId: c1!, toIndex: 9 }, ctx)
+        .changed,
+    ).toBe(false);
+  });
+
+  it("moveList puts a List into another Column, removing the one it leaves empty", () => {
+    const f = fixture();
+    const l4 = f.step({ kind: "addList", boardId: f.board, title: "L4" })[0]!;
+    const [c1, c2, c3] = columnIds(f.get(), f.board);
+    const into = run(f.get(), {
+      kind: "moveList",
+      listId: f.l1,
+      toColumnId: c3!,
+      toIndex: 0,
+    });
+    expect(into.createdIds).toEqual([]);
+    expect(into.state.boards[f.board]!.columns).toEqual([
+      { id: c2, listIds: [f.l2] },
+      { id: c3, listIds: [f.l1, l4] },
+    ]);
+    // Undo brings the removed Column back with its own id.
+    const undone = apply(into.state, into.inverse, ctx).state;
+    expect(columnIds(undone, f.board)).toEqual([c1, c2, c3]);
+
+    // Within its own Column, and clamped.
+    const within = run(into.state, {
+      kind: "moveList",
+      listId: f.l1,
+      toColumnId: c3!,
+      toIndex: 5,
+    });
+    expect(within.state.boards[f.board]!.columns[1]).toEqual({
+      id: c3,
+      listIds: [l4, f.l1],
+    });
+    // Where it already is: no change, so no undo step.
+    expect(
+      apply(
+        within.state,
+        { kind: "moveList", listId: f.l1, toColumnId: c3!, toIndex: 1 },
+        ctx,
+      ).changed,
+    ).toBe(false);
+  });
+
+  it("moveList puts a List into a new Column at a Board index", () => {
+    const f = fixture();
+    const [c1, c2] = columnIds(f.state, f.board);
+    const stacked = run(f.state, {
+      kind: "moveList",
+      listId: f.l2,
+      toColumnId: c1!,
+      toIndex: 0,
+    }).state;
+    const out = run(stacked, {
+      kind: "moveList",
+      listId: f.l1,
+      newColumnAt: 0,
+    });
+    const [created] = out.createdIds as [Id];
+    expect(out.createdIds).toHaveLength(1);
+    expect(out.state.boards[f.board]!.columns).toEqual([
+      { id: created, listIds: [f.l1] },
+      { id: c1, listIds: [f.l2] },
+    ]);
+    // Undo and redo keep the same Column ids.
+    const undone = apply(out.state, out.inverse, ctx);
+    expect(undone.state).toEqual(stacked);
+    expect(apply(undone.state, undone.inverse, ctx).state).toEqual(out.state);
+    expect(c2).not.toBe(created);
+  });
+
+  it("moveList of a List alone in its Column moves that Column, keeping its id", () => {
+    const f = fixture();
+    const [c1, c2] = columnIds(f.state, f.board);
+    const { state, createdIds } = run(f.state, {
+      kind: "moveList",
+      listId: f.l1,
+      newColumnAt: 1,
+    });
+    expect(createdIds).toEqual([]);
+    expect(columnIds(state, f.board)).toEqual([c2, c1]);
+  });
+
+  it("moveList of a List alone in its Column into that Column changes nothing", () => {
+    const f = fixture();
+    const [c1] = columnIds(f.state, f.board);
+    const result = apply(
+      f.state,
+      { kind: "moveList", listId: f.l1, toColumnId: c1!, toIndex: 0 },
+      ctx,
+    );
+    expect(result.changed).toBe(false);
+    expect(result.state.boards[f.board]!.columns).toEqual(
+      f.state.boards[f.board]!.columns,
+    );
+  });
+
+  it("moveList refuses a Column of another Board, and unknown Columns", () => {
+    const f = fixture();
+    const [far] = columnIds(f.state, f.other);
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "moveList", listId: f.l1, toColumnId: far!, toIndex: 0 },
+          ctx,
+        ),
+      "other-board",
+    );
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "moveList", listId: f.l1, toColumnId: "x", toIndex: 0 },
+          ctx,
+        ),
+      "unknown-id",
+    );
   });
 
   it("rejects List titles over the limit and unknown ids", () => {
@@ -1250,7 +1404,8 @@ describe("apply", () => {
       { kind: "reorderBoards", boardId: "x", toIndex: 0 },
       { kind: "setBoardCompact", boardId: "x", compact: true },
       { kind: "renameList", listId: "x", title: "t" },
-      { kind: "reorderLists", listId: "x", toIndex: 0 },
+      { kind: "moveColumn", columnId: "x", toIndex: 0 },
+      { kind: "moveList", listId: "x", newColumnAt: 0 },
       { kind: "addItemsFromLines", text: "a", listId: "x" },
       { kind: "placeItem", itemId: "x", listId: f.l1, index: 0 },
       { kind: "moveCard", cardId: "x", toListId: f.l1, toIndex: 0 },

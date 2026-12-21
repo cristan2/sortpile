@@ -5,8 +5,11 @@ import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
+import { boardListIds, columnOfList } from "../model/columns.ts";
 import type {
+  Board,
   Card,
+  Column,
   Id,
   Item,
   ItemContent,
@@ -27,6 +30,7 @@ import {
 } from "./helpers.ts";
 import type {
   CardMove,
+  MoveListOperation,
   Operation,
   RestoreOperation,
   RestorePatch,
@@ -54,7 +58,10 @@ export interface ApplyResult {
   readonly state: State;
   /** Applying it to `state` gives back the given state (§9.1). */
   readonly inverse: RestoreOperation;
-  /** The ids of the records the operation created, in order: new Boards, Lists, Sources, Items, then Cards. */
+  /**
+   * The ids of the records the operation created, in order: new Boards, Lists, Columns, Sources, Items,
+   * then Cards. A Column is part of its Board's record, but its id is returned like a record's.
+   */
   readonly createdIds: readonly Id[];
   /** False when the operation changed nothing (e.g. a Card dropped where it was), so undo can skip it. */
   readonly changed: boolean;
@@ -88,7 +95,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         createdAt: now,
         updatedAt: now,
         name: op.name,
-        listIds: [],
+        columns: [],
         compact: false,
         showPrices: true,
         filter: null,
@@ -111,7 +118,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     }
     case "deleteBoard": {
       const board = tx.require("boards", op.boardId);
-      for (const listId of board.listIds)
+      for (const listId of boardListIds(board))
         deleteList(tx, tx.require("lists", listId));
       tx.remove("boards", board.id);
       const boardOrder = without(tx.settings.boardOrder, board.id);
@@ -157,8 +164,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         filter: null,
         sort: null,
       });
-      tx.update("boards", { ...board, listIds: [...board.listIds, id] });
-      created.push(id);
+      const columnId = newColumnId(tx);
+      tx.update("boards", {
+        ...board,
+        columns: [...board.columns, { id: columnId, listIds: [id] }],
+      });
+      created.push(id, columnId);
       return;
     }
     case "renameList": {
@@ -174,18 +185,21 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       const board = tx.require("boards", list.boardId);
       tx.update("boards", {
         ...board,
-        listIds: without(board.listIds, list.id),
+        columns: withoutList(board.columns, list.id),
       });
       deleteList(tx, list);
       return;
     }
-    case "reorderLists": {
-      const list = tx.require("lists", op.listId);
-      const board = tx.require("boards", list.boardId);
+    case "moveColumn": {
+      const { board, column } = findColumn(tx, op.columnId);
       tx.update("boards", {
         ...board,
-        listIds: moveTo(board.listIds, list.id, op.toIndex),
+        columns: moveColumnTo(board.columns, column, op.toIndex),
       });
+      return;
+    }
+    case "moveList": {
+      moveList(tx, op, created);
       return;
     }
     case "addItemsFromLines": {
@@ -419,6 +433,111 @@ function newItem(id: Id, now: number, content: ItemContent): Item {
   };
 }
 
+/** A new Column id, unique across every Board's Columns. */
+function newColumnId(tx: Transaction): Id {
+  const id = tx.ctx.newId();
+  for (const board of tx.all("boards")) {
+    if (board.columns.some((column) => column.id === id)) {
+      throw new OperationError(
+        "invalid",
+        `The new Column id "${id}" is in use.`,
+      );
+    }
+  }
+  return id;
+}
+
+/** A Column and the Board holding it. Throws `unknown-id` when no Board does. */
+function findColumn(
+  tx: Transaction,
+  columnId: Id,
+): { board: Board; column: Column } {
+  for (const board of tx.all("boards")) {
+    const column = board.columns.find((c) => c.id === columnId);
+    if (column !== undefined) return { board, column };
+  }
+  throw new OperationError("unknown-id", `No Column has id "${columnId}".`);
+}
+
+/** The Columns with one of them moved, Lists and id unchanged, to an index among the others. */
+function moveColumnTo(
+  columns: readonly Column[],
+  column: Column,
+  index: number,
+): Column[] {
+  return insertAt(
+    columns.filter((c) => c !== column),
+    index,
+    column,
+  );
+}
+
+/** The Columns without a List, and without its Column when that leaves it empty (§3.2). */
+function withoutList(columns: readonly Column[], listId: Id): Column[] {
+  return columns.flatMap((column) => {
+    if (!column.listIds.includes(listId)) return [column];
+    const listIds = without(column.listIds, listId);
+    return listIds.length === 0 ? [] : [{ ...column, listIds }];
+  });
+}
+
+/** The `moveList` operation (see `MoveListOperation`). */
+function moveList(tx: Transaction, op: MoveListOperation, created: Id[]): void {
+  const list = tx.require("lists", op.listId);
+  const board = tx.require("boards", list.boardId);
+  const from = columnOfList(board, list.id);
+  if (from === undefined) {
+    throw new OperationError(
+      "invalid",
+      `The List "${list.id}" is in no Column of its Board.`,
+    );
+  }
+  if ("newColumnAt" in op) {
+    if (from.listIds.length === 1) {
+      // Alone in its Column: moving the Column keeps its id, and what this device keeps for it.
+      tx.update("boards", {
+        ...board,
+        columns: moveColumnTo(board.columns, from, op.newColumnAt),
+      });
+      return;
+    }
+    const id = newColumnId(tx);
+    tx.update("boards", {
+      ...board,
+      columns: insertAt(withoutList(board.columns, list.id), op.newColumnAt, {
+        id,
+        listIds: [list.id],
+      }),
+    });
+    created.push(id);
+    return;
+  }
+  // An unknown Column throws `unknown-id`; a Column of another Board, `other-board`.
+  if (findColumn(tx, op.toColumnId).board.id !== board.id) {
+    throw new OperationError(
+      "other-board",
+      "A List can only move to a Column of its own Board.",
+    );
+  }
+  // Within its own Column, the List never leaves it, so its Column stays even when it is alone there.
+  const rest =
+    op.toColumnId === from.id
+      ? board.columns.map((column) =>
+          column === from
+            ? { ...column, listIds: without(column.listIds, list.id) }
+            : column,
+        )
+      : withoutList(board.columns, list.id);
+  tx.update("boards", {
+    ...board,
+    columns: rest.map((column) =>
+      column.id === op.toColumnId
+        ? { ...column, listIds: insertAt(column.listIds, op.toIndex, list.id) }
+        : column,
+    ),
+  });
+}
+
 /** Deletes a List's Cards and the List. The caller updates the Board. The Items stay in their Piles (§3.2). */
 function deleteList(tx: Transaction, list: List): void {
   for (const cardId of list.cardIds) tx.remove("cards", cardId);
@@ -434,7 +553,7 @@ function placedKeys(tx: Transaction, boardId: Id): Set<string> {
   const index = duplicatesIndex(items);
   const keys = new Set<string>();
   const done = new Set<Id>();
-  for (const listId of tx.require("boards", boardId).listIds) {
+  for (const listId of boardListIds(tx.require("boards", boardId))) {
     for (const cardId of tx.require("lists", listId).cardIds) {
       const itemId = tx.require("cards", cardId).itemId;
       if (done.has(itemId)) continue;

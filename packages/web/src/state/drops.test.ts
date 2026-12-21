@@ -158,15 +158,27 @@ describe("dropOperation", () => {
   });
 
   it("reorders Lists and Boards", () => {
-    const { state, board, other, one, two } = setup();
+    const { state, board, other, one } = setup();
+    const [c1, c2] = state.boards[board]!.columns.map(({ id }) => id) as [
+      Id,
+      Id,
+    ];
     expect(
       dropOperation(state, {
         source: { kind: "list", listId: one },
         target: { kind: "board", boardId: board },
         gap: 2,
-        shownIds: [one, two],
+        shownIds: [c1, c2],
       }),
-    ).toEqual({ kind: "reorderLists", listId: one, toIndex: 1 });
+    ).toEqual({ kind: "moveColumn", columnId: c1, toIndex: 1 });
+    expect(
+      dropOperation(state, {
+        source: { kind: "list", listId: one },
+        target: { kind: "board", boardId: board },
+        gap: 1,
+        shownIds: [c1, c2],
+      }),
+    ).toBeNull();
     expect(
       dropOperation(state, {
         source: { kind: "board", boardId: other },
@@ -175,6 +187,24 @@ describe("dropOperation", () => {
         shownIds: [board, other],
       }),
     ).toEqual({ kind: "reorderBoards", boardId: other, toIndex: 0 });
+  });
+
+  it("takes a stacked List out of its Column into a new one at the gap", () => {
+    const { state: start, board, one, two } = setup();
+    const [c1] = start.boards[board]!.columns.map(({ id }) => id) as [Id];
+    const state = apply(
+      start,
+      { kind: "moveList", listId: two, toColumnId: c1, toIndex: 1 },
+      { newId: sequentialIds("x"), now: () => 1 },
+    ).state;
+    expect(
+      dropOperation(state, {
+        source: { kind: "list", listId: one },
+        target: { kind: "board", boardId: board },
+        gap: 1,
+        shownIds: [c1],
+      }),
+    ).toEqual({ kind: "moveList", listId: one, newColumnAt: 1 });
   });
 
   it("ignores a drop on a target of the wrong kind", () => {

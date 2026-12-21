@@ -14,6 +14,7 @@ import {
   type Board,
   type Card,
   type CatalogEntry,
+  type Column,
   type Item,
   type List,
   type ManualPreview,
@@ -34,6 +35,7 @@ import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
 import { isCardColor } from "../model/card-color.ts";
 import { damaged } from "./errors.ts";
+import { boardListIds } from "../model/columns.ts";
 
 /**
  * Checks that a Backup's data, already migrated to today's schema, really has the shape of `State`.
@@ -81,6 +83,7 @@ const is =
   };
 
 const string = is((v) => typeof v === "string");
+const nonEmptyString = is((v) => typeof v === "string" && v !== "");
 const number = is((v) => typeof v === "number" && Number.isFinite(v));
 const boolean = is((v) => typeof v === "boolean");
 const nothing = is((v) => v === null);
@@ -176,7 +179,7 @@ const storeFacts = object<StoreFacts>({
 const board = object<Board>({
   ...entity,
   name: string,
-  listIds: ids,
+  columns: array(object<Column>({ id: nonEmptyString, listIds: ids })),
   compact: boolean,
   showPrices: boolean,
   filter: nothing,
@@ -317,9 +320,9 @@ const state = object<State>({
 });
 
 /**
- * The links between records that the operations rely on: every Board is in `boardOrder`, every List on
- * its Board and every Card on its List exactly once, every Item referred to exists, and a Board holds an
- * Item at most once (§3.4).
+ * The links between records that the operations rely on: every Board is in `boardOrder`, every List in
+ * exactly one Column of its Board, no Column empty and no two with one id, every Card on its List exactly
+ * once, every Item referred to exists, and a Board holds an Item at most once (§3.4).
  */
 function checkReferences(state: State): void {
   const { boards, lists, cards, items, sources, settings } = state;
@@ -345,10 +348,16 @@ function checkReferences(state: State): void {
 
   const listed: string[] = [];
   const placed: string[] = [];
+  const columnIds = new Set<string>();
   for (const board of Object.values(boards)) {
+    board.columns.forEach((column, index) => {
+      const path = `data.boards.${board.id}.columns[${index}]`;
+      if (column.listIds.length === 0 || columnIds.has(column.id)) fail(path);
+      columnIds.add(column.id);
+    });
     const onBoard = new Set<string>();
-    for (const listId of board.listIds) {
-      const path = `data.boards.${board.id}.listIds`;
+    for (const listId of boardListIds(board)) {
+      const path = `data.boards.${board.id}.columns`;
       const list = get(lists, listId, path);
       if (list.boardId !== board.id) fail(path);
       listed.push(listId);

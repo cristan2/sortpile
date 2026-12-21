@@ -2,11 +2,12 @@
 // Duplicates, has a Card there.
 import { duplicatesIndex } from "./duplicates.ts";
 import type { State } from "./state.ts";
+import { boardListIds } from "./columns.ts";
 import type { Board, Card, Id } from "./types.ts";
 
-/** The Cards of a Board, List by List, each in Rank on list. */
+/** The Cards of a Board, List by List in reading order, each in Rank on list. */
 function* boardCards(state: State, board: Board): Generator<Card> {
-  for (const listId of board.listIds) {
+  for (const listId of boardListIds(board)) {
     for (const cardId of state.lists[listId]?.cardIds ?? []) {
       const card = state.cards[cardId];
       if (card !== undefined) yield card;
@@ -32,7 +33,7 @@ export function placedItemIds(state: State, board: Board | undefined): Set<Id> {
 
 /**
  * The Card that places an Item on a Board (§7.2's "find the Card"): the Item's own Card there when it
- * has one, otherwise the first Card of one of its Duplicates, in the Board's order (Lists in order,
+ * has one, otherwise the first Card of one of its Duplicates, in the Board's order (Lists in reading order,
  * Cards in Rank on list). Undefined when the Item isn't Placed there, or there is no Board.
  */
 export function placingCard(

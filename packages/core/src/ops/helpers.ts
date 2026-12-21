@@ -1,3 +1,4 @@
+import { boardListIds } from "../model/columns.ts";
 import type { Card, Id } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import type { Transaction } from "./transaction.ts";
@@ -24,13 +25,13 @@ export function without(ids: readonly Id[], id: Id): Id[] {
   return ids.filter((other) => other !== id);
 }
 
-export function insertAt(
-  ids: readonly Id[],
+export function insertAt<T = Id>(
+  items: readonly T[],
   index: number | undefined,
-  ...added: Id[]
-): Id[] {
-  const at = clampIndex(index, ids.length);
-  return [...ids.slice(0, at), ...added, ...ids.slice(at)];
+  ...added: T[]
+): T[] {
+  const at = clampIndex(index, items.length);
+  return [...items.slice(0, at), ...added, ...items.slice(at)];
 }
 
 /** Moves an id already in `ids` so that it ends up at `toIndex`. */
@@ -45,7 +46,7 @@ export function cardOnBoard(
   itemId: Id,
 ): Card | undefined {
   const board = tx.require("boards", boardId);
-  for (const listId of board.listIds) {
+  for (const listId of boardListIds(board)) {
     for (const cardId of tx.require("lists", listId).cardIds) {
       const card = tx.require("cards", cardId);
       if (card.itemId === itemId) return card;

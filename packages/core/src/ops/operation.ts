@@ -47,14 +47,25 @@ export type Operation =
       readonly boardId: Id;
       readonly toIndex: number;
     }
-  | { readonly kind: "addList"; readonly boardId: Id; readonly title: string }
-  | { readonly kind: "renameList"; readonly listId: Id; readonly title: string }
-  | { readonly kind: "deleteList"; readonly listId: Id }
   | {
-      readonly kind: "reorderLists";
+      /** Adds the List in a new Column at the end of the Board (§3.2): created ids are the List's, then the Column's. */
+      readonly kind: "addList";
+      readonly boardId: Id;
+      readonly title: string;
+    }
+  | { readonly kind: "renameList"; readonly listId: Id; readonly title: string }
+  | {
+      /** Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). */
+      readonly kind: "deleteList";
       readonly listId: Id;
+    }
+  | {
+      /** Moves a Column, with all its Lists, to an index among its Board's Columns. */
+      readonly kind: "moveColumn";
+      readonly columnId: Id;
       readonly toIndex: number;
     }
+  | MoveListOperation
   | {
       readonly kind: "addItemsFromLines";
       /** The add box's text: one Item per line (§7.4). */
@@ -188,6 +199,25 @@ export type Operation =
       readonly operations: readonly Operation[];
     }
   | RestoreOperation;
+
+/**
+ * Moves a List within its Board: into an existing Column at `toIndex` (top to bottom, the List's own Column
+ * included), or into a new Column at `newColumnAt` among the Board's Columns. Either way, a Column it leaves
+ * empty is removed, and the indexes are positions in the resulting order. A new Column's id is the created id;
+ * a List alone in its Column moved to a new Column moves that Column instead, keeping its id.
+ */
+export type MoveListOperation =
+  | {
+      readonly kind: "moveList";
+      readonly listId: Id;
+      readonly toColumnId: Id;
+      readonly toIndex: number;
+    }
+  | {
+      readonly kind: "moveList";
+      readonly listId: Id;
+      readonly newColumnAt: number;
+    };
 
 /**
  * What the Add Source dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared

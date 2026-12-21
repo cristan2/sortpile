@@ -17,7 +17,7 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 
 Plain data, defined once in `packages/core` and shared by the web app and the server. Every entity has a string `id` (nanoid-style, generated on the client) and `createdAt`/`updatedAt` timestamps.
 
-- **Board**: `name`, `listIds` (ordered = the Initial order of Lists), `compact` (boolean), `showPrices` (boolean, default on), `filter` (§10), `sort` (§10). It holds any Item at most once.
+- **Board**: `name`, `columns` (ordered left to right = the Initial order of Columns), each `{ id, listIds }` with its Lists top to bottom, never empty, and an id unique across Boards (§3.2), `compact` (boolean), `showPrices` (boolean, default on), `filter` (§10), `sort` (§10). It holds any Item at most once.
 - **List**: `boardId`, `title`, `cardIds` (ordered = Rank on list), `filter`, `sort`.
 - **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`, optional `color` (a Card colour: a preset's name or `#rrggbb`, missing for none, §7.7), optional `checked` (`true` when the Card is Checked, missing otherwise, §7.8).
 - **Item**:
@@ -49,7 +49,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 ## §3 Boards, Lists, Cards
 
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state.
-2. Lists: add (at the end), rename inline, delete, reorder by dragging the List header. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+2. Lists: add, rename inline, delete, reorder by dragging the List header. A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
@@ -186,8 +186,8 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A top bar: the **main menu**, then the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - The main menu is a button, "☰ Menu" (its accessible name "Menu"), opening a panel in sections divided by a line: the Boards (switch, rename, delete, reorder), ending with "+ New board" on the dim green of the create-pile button (§7.2); the settings (theme, Store country, Preferred currencies); Backup, Restore and Export; Source support (§7.11), Help (§7.9) and About; and how the person signed in (§7.10). It holds more than the Boards, hence its plain name.
-- Under it: the **Piles panel** on the left, collapsible, and the Board's Lists side by side, scrolling horizontally.
-- List width 338 px *(default)*.
+- Under it: the **Piles panel** on the left, collapsible, and the Board's Columns side by side, scrolling horizontally, each with its Lists top to bottom (§3.2).
+- Column width 338 px *(default)*: a List is as wide as its Column.
 - The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
 - System font stack, plain CSS with custom properties, light and dark themes.
 
@@ -336,10 +336,10 @@ Each level shows its active-filter count and a clear control, and the Board has 
 
 ### §10.4 Sorting
 
-Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, the user's arrangement of Lists). Any sort is a temporary view of that order and is saved with its Pile, List or Board. A Pile's sort is saved in Settings by Pile id (a Source's sort goes when the Source is deleted), and until V it is Title A–Z, Title Z–A, or Pile order (no sort). **Reset** returns to the Initial order.
+Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, the user's arrangement of Columns and their Lists). Any sort is a temporary view of that order and is saved with its Pile, List or Board. A Pile's sort is saved in Settings by Pile id (a Source's sort goes when the Source is deleted), and until V it is Title A–Z, Title Z–A, or Pile order (no sort). **Reset** returns to the Initial order.
 
 - A Pile or a List sorts its Items by any field in §10.1, ascending or descending.
-- **Sorting a Board rearranges its Lists**, not the Cards in them: by title, number of Cards, or dominant Type.
+- **Sorting a Board rearranges its Columns**, not the Cards in them: by their top List's title, number of Cards, or dominant Type. The order of the Lists inside each Column stays.
 
 ### §10.5 Sorting and dragging
 
@@ -354,6 +354,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 3. A `schemaVersion` is stored, and migrations run on load.
 4. **Backup**: download all data as one JSON file (`sortpile-backup-YYYY-MM-DD.json`) with `schemaVersion`. **Restore** replaces all data after a confirmation. It runs migrations when the backup is older and refuses a newer `schemaVersion`.
 5. **Export** of the active Board:
+   - The Lists come in reading order (§3.2). Columns are layout, not content, so an Export doesn't show them.
    - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link), struck through for a Checked Card (`- ~~[Title](target URL) — note~~`);
    - **Text**: the same without markdown syntax, with `✓ ` before a Checked Card's title;
    - **CSV**: after the prototype.

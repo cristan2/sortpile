@@ -4,7 +4,11 @@ import { emptyState, type State } from "../model/state.ts";
 import type { Item, Source } from "../model/types.ts";
 import { apply } from "../ops/apply.ts";
 import type { Operation } from "../ops/operation.ts";
-import { currentSchema, type Schema } from "../storage/schema.ts";
+import {
+  COLUMN_ID_SUFFIX,
+  currentSchema,
+  type Schema,
+} from "../storage/schema.ts";
 import { fromBackup, toBackup } from "./backup.ts";
 import { BackupError } from "./errors.ts";
 
@@ -159,6 +163,28 @@ describe("Backup", () => {
     expect(restored.sources["s"]).not.toHaveProperty("mergeDuplicates");
     expect(restored).toEqual(state);
   });
+
+  it.each([8, 2])(
+    "restores a schema %i Backup, each List in a Column of its own, in order",
+    (schemaVersion) => {
+      const state = fullState();
+      const board = Object.values(state.boards)[0]!;
+      const file = JSON.parse(toBackup(state));
+      file.schemaVersion = schemaVersion;
+      const listIds = board.columns.flatMap((c) => c.listIds);
+      delete file.data.boards[board.id].columns;
+      file.data.boards[board.id].listIds = listIds;
+      const restored = fromBackup(JSON.stringify(file));
+      expect(restored.boards[board.id]).toEqual({
+        ...board,
+        columns: listIds.map((id) => ({
+          id: `${id}${COLUMN_ID_SUFFIX}`,
+          listIds: [id],
+        })),
+      });
+      expect(restored.boards[board.id]).not.toHaveProperty("listIds");
+    },
+  );
 
   it("restores a Backup from before Pile sorts, with every Pile in Pile order", () => {
     const state = fullState();
@@ -368,7 +394,36 @@ describe("Backup", () => {
       "a like of false",
       edited((f) => (first(f.data.items).origins[0].liked = false)),
     ],
-    ["a stray List", edited((f) => (first(f.data.boards).listIds = []))],
+    ["a stray List", edited((f) => (first(f.data.boards).columns = []))],
+    [
+      "an empty Column",
+      edited((f) =>
+        first(f.data.boards).columns.push({ id: "c", listIds: [] }),
+      ),
+    ],
+    [
+      "a List in two Columns",
+      edited((f) => {
+        const { columns } = first(f.data.boards);
+        columns.push({ id: "c", listIds: [...columns[0].listIds] });
+      }),
+    ],
+    [
+      "two Columns with one id",
+      edited((f) => {
+        const board = first(f.data.boards);
+        f.data.lists.l2 = { ...first(f.data.lists), id: "l2", cardIds: [] };
+        board.columns.push({ id: board.columns[0].id, listIds: ["l2"] });
+      }),
+    ],
+    [
+      "a Column with an empty id",
+      edited((f) => (first(f.data.boards).columns[0].id = "")),
+    ],
+    [
+      "a Column that isn't an object",
+      edited((f) => (first(f.data.boards).columns = ["x"])),
+    ],
     ["a Board out of order", edited((f) => (f.data.settings.boardOrder = []))],
     [
       "an Item twice on a Board",
