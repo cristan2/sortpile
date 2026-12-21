@@ -20,4 +20,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U8 | [The main menu: renamed, regrouped, and a Source support list](../build-log/U8.md) | Web | Agent | U4, U7 | Done |
 | U9 | [Improvement - Hover cues and a grab cursor show what can be dragged](../build-log/U9.md) | Web | Agent | — | Done |
 | U10 | [Fix - The duplicate marker sits under the Rank badge](../build-log/U10.md) | Web | Agent | — | Done |
-| U11 | [Improvement - The hover cue darkens the background, not the border](../build-log/U11.md) | Web | Agent | U9 | Ready |
+| U11 | [Improvement - The hover cue darkens the background, not the border](../build-log/U11.md) | Web | Agent | U9 | In progress (step/U11-hover-background) |
