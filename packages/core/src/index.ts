@@ -14,6 +14,7 @@ export * from "./model/card-color.ts";
 export * from "./model/tags.ts";
 export * from "./model/page-type.ts";
 export * from "./model/duplicates.ts";
+export * from "./model/columns.ts";
 export * from "./model/placement.ts";
 export { textMatcher } from "./filter/text.ts";
 export { sortItems } from "./filter/sort.ts";

@@ -57,7 +57,10 @@ describe("History", () => {
     };
     const [board] = run({ kind: "createBoard", name: "B" }) as [Id];
     const [l1] = run({ kind: "addList", boardId: board, title: "1" }) as [Id];
-    const [l2] = run({ kind: "addList", boardId: board, title: "2" }) as [Id];
+    const [l2, c2] = run({ kind: "addList", boardId: board, title: "2" }) as [
+      Id,
+      Id,
+    ];
     const [item, card] = run({
       kind: "addItemsFromLines",
       text: "a",
@@ -67,7 +70,9 @@ describe("History", () => {
     run({ kind: "editCard", cardId: card, note: "n" });
     run({ kind: "editItem", itemId: item, text: "b" });
     run({ kind: "renameList", listId: l2, title: "Two" });
-    run({ kind: "reorderLists", listId: l2, toIndex: 0 });
+    run({ kind: "moveColumn", columnId: c2, toIndex: 0 });
+    run({ kind: "moveList", listId: l1, toColumnId: c2, toIndex: 1 });
+    run({ kind: "moveList", listId: l1, newColumnAt: 0 });
     run({ kind: "deleteList", listId: l2 });
     run({ kind: "deleteItem", itemId: item });
     run({ kind: "deleteBoard", boardId: board });

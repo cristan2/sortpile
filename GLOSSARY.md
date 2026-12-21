@@ -117,12 +117,16 @@ _Avoid_: Label, category
 ## Boards
 
 **Board**:
-A named workspace made of Lists. Each Board can hold any Item at most once.
+A named workspace made of Lists, arranged in Columns. Each Board can hold any Item at most once.
 _Avoid_: Project, workspace, page
 
+**Column**:
+A vertical slot on a Board that holds one or more Lists, top to bottom. A new List gets a Column of its own.
+_Avoid_: Stack, lane
+
 **List**:
-A titled column on a Board that holds Cards in an order the user arranges.
-_Avoid_: Column, lane, group
+A titled run of Cards in a Column of a Board, in an order the user arranges.
+_Avoid_: Column, lane, group, stack
 
 **List total**:
 The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. A Checked Card is counted but its Price is left out. It covers only the Cards the List shows while a search or filter hides some.
@@ -149,7 +153,7 @@ A Card's position in its List as the user arranged it, by adding the Card or dra
 _Avoid_: Priority, Pile order (that is the Source's ranking)
 
 **Initial order**:
-The order a Pile, List or Board returns to when its sort is reset: Pile order for a Pile, Rank on list for a List, the user's arrangement of Lists for a Board.
+The order a Pile, List or Board returns to when its sort is reset: Pile order for a Pile, Rank on list for a List, the user's arrangement of Columns and their Lists for a Board.
 _Avoid_: Default sort, natural order
 
 **Ghost**:

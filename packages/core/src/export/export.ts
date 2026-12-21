@@ -1,3 +1,4 @@
+import { boardListIds } from "../model/columns.ts";
 import { itemPreview } from "../model/item.ts";
 import type { State } from "../model/state.ts";
 import type { Card, Id, Item } from "../model/types.ts";
@@ -80,7 +81,8 @@ function exportBoard(state: State, boardId: Id, format: Format): string {
   const board = state.boards[boardId];
   if (board === undefined) throw new Error(`No Board ${boardId} to export.`);
   const blocks = [format.board(oneLine(board.name))];
-  for (const listId of board.listIds) {
+  // Columns are layout, not content: the Lists come in reading order (§11).
+  for (const listId of boardListIds(board)) {
     const list = state.lists[listId]!;
     blocks.push(format.list(oneLine(list.title)));
     const lines = list.cardIds.map((cardId) => {

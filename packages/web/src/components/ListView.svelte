@@ -154,10 +154,12 @@
     const step = reorderShortcut(event, "horizontal");
     if (step === null) return;
     event.preventDefault();
-    const order = store.state.boards[list.boardId]?.listIds ?? [];
-    const toIndex = order.indexOf(list.id) + step;
-    if (toIndex < 0 || toIndex >= order.length) return;
-    store.do({ kind: "reorderLists", listId: list.id, toIndex });
+    // It moves the List's Column, Lists and all.
+    const columns = store.state.boards[list.boardId]?.columns ?? [];
+    const from = columns.findIndex((c) => c.listIds.includes(list.id));
+    const toIndex = from + step;
+    if (from < 0 || toIndex < 0 || toIndex >= columns.length) return;
+    store.do({ kind: "moveColumn", columnId: columns[from]!.id, toIndex });
     await tick();
     section?.querySelector<HTMLElement>("header .name")?.focus();
   }

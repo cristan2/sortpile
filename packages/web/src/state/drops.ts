@@ -1,4 +1,6 @@
 import {
+  boardListIds,
+  columnOfList,
   placingCard,
   type Id,
   type Operation,
@@ -39,7 +41,8 @@ function cardOfItemOnBoard(
   boardId: Id,
   itemId: Id,
 ): Id | undefined {
-  for (const listId of state.boards[boardId]?.listIds ?? []) {
+  const board = state.boards[boardId];
+  for (const listId of board === undefined ? [] : boardListIds(board)) {
     for (const cardId of state.lists[listId]?.cardIds ?? []) {
       if (state.cards[cardId]?.itemId === itemId) return cardId;
     }
@@ -94,14 +97,24 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
           };
     }
     case "list": {
+      // The Board's entries are its Columns (§7.1): a List alone in its Column moves the Column; one
+      // stacked with others moves into a new Column at the gap.
       if (target.kind !== "board") return null;
       const board = state.boards[target.boardId];
-      if (board === undefined || !board.listIds.includes(source.listId))
-        return null;
-      const toIndex = gapToIndex(board.listIds, shownIds, gap, source.listId);
-      return toIndex === null
-        ? null
-        : { kind: "reorderLists", listId: source.listId, toIndex };
+      const column =
+        board === undefined ? undefined : columnOfList(board, source.listId);
+      if (board === undefined || column === undefined) return null;
+      const alone = column.listIds.length === 1;
+      const toIndex = gapToIndex(
+        board.columns.map(({ id }) => id),
+        shownIds,
+        gap,
+        alone ? column.id : undefined,
+      );
+      if (toIndex === null) return null;
+      return alone
+        ? { kind: "moveColumn", columnId: column.id, toIndex }
+        : { kind: "moveList", listId: source.listId, newColumnAt: toIndex };
     }
     case "board": {
       if (target.kind !== "boards") return null;

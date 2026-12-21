@@ -145,9 +145,39 @@ const showCatalogOfBareReviewLinks: Migration = {
   migrate: showCatalogOfBareFilmLinks.migrate,
 };
 
+/**
+ * Version 9 (C1, §3.2): a Board's `listIds` become its `columns`, one List per Column in the same order,
+ * so every Board looks as before. A migration has no source of ids, so a Column's id is its List's id
+ * with `COLUMN_ID_SUFFIX`: unique across Boards as List ids are, and never equal to a generated id,
+ * which has no `.`.
+ */
+const listsIntoColumns: Migration = {
+  from: 8,
+  to: 9,
+  migrate: (data) => ({
+    ...data,
+    boards: mapRecords(data.boards, (record) => {
+      if (!("listIds" in record)) return record;
+      const { listIds, ...board } = record as { listIds: unknown };
+      return {
+        ...board,
+        columns: Array.isArray(listIds)
+          ? listIds.map((id: unknown) => ({
+              id: `${String(id)}${COLUMN_ID_SUFFIX}`,
+              listIds: [id],
+            }))
+          : listIds,
+      };
+    }),
+  }),
+};
+
+/** What version 9 appends to a List's id to make the id of the Column it migrates into. */
+export const COLUMN_ID_SUFFIX = ".column";
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 8,
+  version: 9,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -156,6 +186,7 @@ export const currentSchema: Schema = {
     dropMergeDuplicates,
     showCatalogOfBareFilmLinks,
     showCatalogOfBareReviewLinks,
+    listsIntoColumns,
   ],
 };
 
