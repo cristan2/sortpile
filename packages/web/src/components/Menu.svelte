@@ -103,6 +103,11 @@
     background: var(--color-surface);
   }
 
+  /* The entries are the callers' buttons, which centre their text: line it up left, even when it wraps. */
+  .panel :global(button) {
+    text-align: start;
+  }
+
   .panel.end {
     right: 0;
     left: auto;

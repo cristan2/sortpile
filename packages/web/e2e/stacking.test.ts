@@ -10,7 +10,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COLUMN_SIDE_EDGE_PX } from "../src/drag/constants.ts";
 
 /**
- * User flows of C4 and C5: stacking Lists from the List menu, with Alt+arrows and by dragging their headers
+ * User flows of C4 and C5: stacking Lists by dragging their headers, and moving them from the List menu and with Alt+arrows
  * (SPEC §3.2, §7.5, §8.5). Each test restores a Backup of a Board "Games" with the Lists "A", "B" and "C",
  * each alone in its own Column.
  */
@@ -68,18 +68,23 @@ async function menuItem(page: Page, title: string, entry: string) {
   await page.getByRole("button", { name: entry, exact: true }).click();
 }
 
-test("a List stacks, moves and leaves a Column by its menu, each undone in one step", async ({
+/** Stacks a List at the bottom of another's Column by dragging its header there. */
+async function stack(page: Page, title: string, onto: string) {
+  await dragHeader(page, title, await below(list(page, onto)));
+  await page.mouse.up();
+}
+
+test("a List stacks by dragging its header, moves and leaves a Column by its menu, each undone in one step", async ({
   page,
 }) => {
   await open(page);
   expect(await layout(page)).toEqual(["A", "B", "C"]);
 
-  await menuItem(page, "B", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B", "C"]);
-  await expect(nameOf(page, "B")).toBeFocused();
+  await stack(page, "B", "A");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
-  await menuItem(page, "C", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B,C"]);
+  await stack(page, "C", "B");
+  await expect.poll(() => layout(page)).toEqual(["A,B,C"]);
 
   await menuItem(page, "C", "Move up");
   expect(await layout(page)).toEqual(["A,C,B"]);
@@ -90,8 +95,8 @@ test("a List stacks, moves and leaves a Column by its menu, each undone in one s
   expect(await layout(page)).toEqual(["A,C", "B"]);
   await expect(nameOf(page, "B")).toBeFocused();
 
-  await menuItem(page, "A", "Stack into column on the right");
-  expect(await layout(page)).toEqual(["C", "B,A"]);
+  await stack(page, "A", "B");
+  await expect.poll(() => layout(page)).toEqual(["C", "B,A"]);
 
   for (const expected of [
     ["A,C", "B"],
@@ -106,13 +111,65 @@ test("a List stacks, moves and leaves a Column by its menu, each undone in one s
   }
 });
 
+test("the List menu offers no stacking, and its entries line up left, even one that wraps", async ({
+  page,
+}) => {
+  await open(page);
+  await stack(page, "B", "A");
+  await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
+
+  const trigger = list(page, "A").getByRole("button", {
+    name: "List menu: A",
+  });
+  await trigger.click();
+  const panel = page.locator(
+    `[id="${await trigger.getAttribute("aria-controls")}"]`,
+  );
+  const entries = panel.getByRole("button");
+  await expect(entries).toHaveText([
+    "Move down",
+    "Move to own column",
+    "Delete list",
+  ]);
+
+  // Narrow the panel so that the longest entry wraps, then check where each of its lines starts.
+  await panel.evaluate((node) => {
+    node.style.minWidth = "0";
+    node.style.maxWidth = "7em";
+  });
+  const lines = await entries
+    .filter({ hasText: "Move to own column" })
+    .evaluate((button) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const content =
+        button.getBoundingClientRect().left +
+        parseFloat(getComputedStyle(button).borderLeftWidth) +
+        parseFloat(getComputedStyle(button).paddingLeft);
+      const tops = new Set<number>();
+      const offsets: number[] = [];
+      for (const rect of range.getClientRects()) {
+        if (rect.width === 0 || tops.has(Math.round(rect.top))) continue;
+        tops.add(Math.round(rect.top));
+        offsets.push(Math.round(rect.left - content));
+      }
+      return offsets;
+    });
+  expect(lines.length).toBeGreaterThan(1);
+  expect(lines.every((offset) => Math.abs(offset) <= 1)).toBe(true);
+  for (const entry of await entries.all())
+    expect(
+      await entry.evaluate((button) => getComputedStyle(button).textAlign),
+    ).toBe("start");
+});
+
 test("Alt+arrows in a List's header move it within its Column and out of it", async ({
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
-  await menuItem(page, "C", "Stack into column on the left");
-  expect(await layout(page)).toEqual(["A,B,C"]);
+  await stack(page, "B", "A");
+  await stack(page, "C", "B");
+  await expect.poll(() => layout(page)).toEqual(["A,B,C"]);
 
   await nameOf(page, "C").focus();
   await page.keyboard.press("Alt+ArrowUp");
@@ -258,7 +315,7 @@ test("a List drag re-renders no List, Esc cancels it, and a drop where it was ch
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
+  await stack(page, "B", "A");
   await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
   const renders = await listRenders(page);
@@ -289,7 +346,7 @@ test("a List dropped after the last Column becomes the last Column", async ({
   page,
 }) => {
   await open(page);
-  await menuItem(page, "B", "Stack into column on the left");
+  await stack(page, "B", "A");
   await expect.poll(() => layout(page)).toEqual(["A,B", "C"]);
 
   const last = (await columnOf(page, "C").boundingBox())!;

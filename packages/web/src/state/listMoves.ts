@@ -7,9 +7,6 @@ type Destination =
 
 /** The ways a List can move among its Board's Columns (§3.2, §7.5), each as the one operation it takes. */
 export interface ListMoves {
-  /** Into the Column on the left / right, at its bottom. Absent when there is no such Column. */
-  readonly stackLeft?: MoveListOperation;
-  readonly stackRight?: MoveListOperation;
   /** One place up / down within its Column. Absent at the top / bottom, and for a List alone. */
   readonly up?: MoveListOperation;
   readonly down?: MoveListOperation;
@@ -35,16 +32,10 @@ export function listMoves(board: Board | undefined, listId: Id): ListMoves {
     listId,
     ...to,
   });
-  const stackInto = (index: number): MoveListOperation => {
-    const target = columns[index]!;
-    return move({ toColumnId: target.id, toIndex: target.listIds.length });
-  };
   const within = (toIndex: number): MoveListOperation =>
     move({ toColumnId: column.id, toIndex });
   const alone = column.listIds.length === 1;
   return {
-    ...(at > 0 ? { stackLeft: stackInto(at - 1) } : {}),
-    ...(at < columns.length - 1 ? { stackRight: stackInto(at + 1) } : {}),
     ...(row > 0 ? { up: within(row - 1) } : {}),
     ...(row < column.listIds.length - 1 ? { down: within(row + 1) } : {}),
     ...(alone ? {} : { ownColumn: move({ newColumnAt: at + 1 }) }),

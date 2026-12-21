@@ -8,20 +8,9 @@ const board = (columns: string[][]): Board =>
   }) as unknown as Board;
 
 describe("listMoves", () => {
-  it("offers a List alone in the middle both stacks and both sides", () => {
+  it("offers a List alone in the middle both sides", () => {
     const m = listMoves(board([["a"], ["b"], ["c"]]), "b");
-    expect(Object.keys(m).sort()).toEqual([
-      "left",
-      "right",
-      "stackLeft",
-      "stackRight",
-    ]);
-    expect(m.stackLeft).toEqual({
-      kind: "moveList",
-      listId: "b",
-      toColumnId: "col0",
-      toIndex: 1,
-    });
+    expect(Object.keys(m).sort()).toEqual(["left", "right"]);
     expect(m.left).toEqual({ kind: "moveList", listId: "b", newColumnAt: 0 });
   });
 
