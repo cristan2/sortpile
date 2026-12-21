@@ -40,6 +40,13 @@
 
   let adding = $state(false);
 
+  /** Whether the Board holds no Card, filtered out or not: then it shows the tips (§7.1). */
+  const noCards = $derived(
+    columns.every((column) =>
+      column.lists.every((list) => list.cardIds.length === 0),
+    ),
+  );
+
   /** The Columns' widths, kept on this device only (§7.1): no Backup, Export or undo has them. */
   let widths: ColumnWidths = $state(loadColumnWidths());
 
@@ -200,78 +207,106 @@
   });
 </script>
 
-<!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
-<div
-  bind:this={boardElement}
-  class="board"
-  class:compact={board.compact}
-  data-drag-host
-  use:drag.dropzone={{
-    target: { kind: "board", boardId: board.id },
-    accepts: ["list"],
-    axis: "horizontal",
-  }}
-  use:drag.autoscroll={{ axis: "horizontal" }}
->
-  <!--
+<!--
+  The tips (§7.1) are the Board's background, not part of it: a layer behind the scrolling Board, centred
+  in the room it shows, which Lists paint over and which neither a new List nor a scroll moves. No heading
+  or control, so no query for the Board's own parts finds them, and no pointer events, so every drag and
+  click goes to the Board above.
+-->
+<div class="board-area">
+  {#if noCards}
+    <div class="tips">
+      <div>
+        <p><strong>Things you can try</strong></p>
+        <ul>
+          <li>
+            Import your Steam wishlist with <strong>
+              + Create pile from source
+            </strong>
+          </li>
+          <li>Or paste a game's link into a List's box</li>
+          <li>Make a few Lists: Strategy games, Games for winter…</li>
+          <li>Drag your games into them. Lists can move too</li>
+          <li>Experiment with new lists, new sources, new links</li>
+        </ul>
+      </div>
+    </div>
+  {/if}
+  <!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
+  <div
+    bind:this={boardElement}
+    class="board"
+    class:compact={board.compact}
+    data-drag-host
+    use:drag.dropzone={{
+      target: { kind: "board", boardId: board.id },
+      accepts: ["list"],
+      axis: "horizontal",
+    }}
+    use:drag.autoscroll={{ axis: "horizontal" }}
+  >
+    <!--
     A Column is the Board's drop entry for a dragged List (data-drag-id), so it carries its own id: near its
     sides a List drops between Columns, and anywhere else above or below one of its Lists (§8.5).
   -->
-  {#each columns as column (column.id)}
-    <div
-      class="column"
-      data-drag-id={column.id}
-      style:width="{widthOf(column.id)}px"
-      use:observe
-      use:drag.dropzone={{
-        target: { kind: "column", columnId: column.id },
-        accepts: ["list"],
-        axis: "vertical",
-        sides: COLUMN_SIDE_EDGE_PX,
-      }}
-    >
-      {#each column.lists as list (list.id)}
-        <ListView {list} room={rooms.get(list.id)} {observe} />
-      {/each}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    {#each columns as column (column.id)}
       <div
-        class="resize"
-        role="separator"
-        tabindex="0"
-        aria-label="Resize column {column.lists[0]?.title ?? ''}"
-        aria-orientation="vertical"
-        aria-valuemin={COLUMN_WIDTH_MIN}
-        aria-valuemax={COLUMN_WIDTH_MAX}
-        aria-valuenow={widthOf(column.id)}
-        title="Drag to resize; double-click to reset"
-        onpointerdown={(e) => startResize(e, column.id)}
-        onkeydown={(e) => resizeByKey(e, column.id)}
-        ondblclick={() => setWidth(column.id, undefined)}
-      ></div>
+        class="column"
+        data-drag-id={column.id}
+        style:width="{widthOf(column.id)}px"
+        use:observe
+        use:drag.dropzone={{
+          target: { kind: "column", columnId: column.id },
+          accepts: ["list"],
+          axis: "vertical",
+          sides: COLUMN_SIDE_EDGE_PX,
+        }}
+      >
+        {#each column.lists as list (list.id)}
+          <ListView {list} room={rooms.get(list.id)} {observe} />
+        {/each}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="resize"
+          role="separator"
+          tabindex="0"
+          aria-label="Resize column {column.lists[0]?.title ?? ''}"
+          aria-orientation="vertical"
+          aria-valuemin={COLUMN_WIDTH_MIN}
+          aria-valuemax={COLUMN_WIDTH_MAX}
+          aria-valuenow={widthOf(column.id)}
+          title="Drag to resize; double-click to reset"
+          onpointerdown={(e) => startResize(e, column.id)}
+          onkeydown={(e) => resizeByKey(e, column.id)}
+          ondblclick={() => setWidth(column.id, undefined)}
+        ></div>
+      </div>
+    {/each}
+    <!-- As wide as a new Column: one width, the constant's (§7.1). -->
+    <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
+      {#if columns.length === 0 && !adding}
+        <p class="empty">This board has no lists yet.</p>
+      {/if}
+      {#if adding}
+        <TextField
+          label="New list title"
+          placeholder="List title"
+          stayOpen
+          onsubmit={(title) =>
+            store.do({ kind: "addList", boardId: board.id, title })}
+          oncancel={() => (adding = false)}
+        />
+      {:else}
+        <button onclick={() => (adding = true)}>+ Add list</button>
+      {/if}
     </div>
-  {/each}
-  <!-- As wide as a new Column: one width, the constant's (§7.1). -->
-  <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
-    {#if columns.length === 0 && !adding}
-      <p class="empty">This board has no lists yet.</p>
-    {/if}
-    {#if adding}
-      <TextField
-        label="New list title"
-        placeholder="List title"
-        stayOpen
-        onsubmit={(title) =>
-          store.do({ kind: "addList", boardId: board.id, title })}
-        oncancel={() => (adding = false)}
-      />
-    {:else}
-      <button onclick={() => (adding = true)}>+ Add list</button>
-    {/if}
   </div>
 </div>
 
 <style>
+  /* Above its background of tips, which shows through where nothing covers it. */
   .board {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
@@ -314,6 +349,35 @@
 
   .add-list {
     flex: none;
+  }
+
+  /* Holds the Board over its background of tips. */
+  .board-area {
+    position: relative;
+    height: 100%;
+  }
+
+  /* The Board's background: centred in the room the Board shows, under everything on it. */
+  .tips {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    color: var(--color-text-hint);
+    font-size: var(--font-size-hint);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .tips p {
+    margin: 0 0 var(--space-3);
+  }
+
+  .tips ul {
+    margin: 0;
+    padding-left: 1.2em;
   }
 
   .empty {

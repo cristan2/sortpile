@@ -69,6 +69,45 @@ test("a first run opens on the starter Board with one empty List, which Undo lea
   await expect(page.locator("li button[aria-current]")).toHaveText(["Games"]);
 });
 
+test("a Board with no Cards shows the tips as its background, until its first Card", async ({
+  page,
+}) => {
+  const tips = page.getByText("Things you can try");
+  await expect(tips).toBeVisible();
+  await expect(page.locator(".tips li")).toHaveText([
+    "Import your Steam wishlist with + Create pile from source",
+    "Or paste a game's link into a List's box",
+    "Make a few Lists: Strategy games, Games for winter…",
+    "Drag your games into them. Lists can move too",
+    "Experiment with new lists, new sources, new links",
+  ]);
+
+  // They are the Board's background: a new List leaves them where they were, and what is at their
+  // centre is the Board, not them, so every click and drag goes to the Board.
+  const before = await page.locator(".tips").boundingBox();
+  await addLists(page, "Second");
+  await expect(tips).toBeVisible();
+  expect(await page.locator(".tips").boundingBox()).toEqual(before);
+  const atCentre = await page.locator(".tips").evaluate((tips) => {
+    const { x, y, width, height } = tips.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    return hit !== null && !tips.contains(hit);
+  });
+  expect(atCentre).toBe(true);
+
+  const box = page.getByRole("textbox", { name: "Add card to Second" });
+  await box.fill("Hades");
+  await box.press("Enter");
+  await expect(tips).toBeHidden();
+  await expect(page.locator(".tips")).toHaveCount(0);
+
+  // The last Card gone, they come back.
+  await page.locator(".card").focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(tips).toBeVisible();
+});
+
 test("creates two Boards, switches, renames and deletes them", async ({
   page,
 }) => {

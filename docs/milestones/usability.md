@@ -22,5 +22,5 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U10 | [Fix - The duplicate marker sits under the Rank badge](../build-log/U10.md) | Web | Agent | — | Done |
 | U11 | [Improvement - The hover cue darkens the background, not the border](../build-log/U11.md) | Web | Agent | U9 | Done |
 | U12 | [First-time onboarding improvements](../build-log/U12.md) | Shared | Agent | — | Done |
-| U13 | [Improvement - An empty Board shows a few things to try](../build-log/U13.md) | Web | Agent | U12 | In progress (step/U13-empty-board-tips) |
+| U13 | [Improvement - An empty Board shows a few things to try](../build-log/U13.md) | Web | Agent | U12 | Done |
 | U14 | [Improvement - The List menu loses its "Stack into column" entries, and its entries line up left](../build-log/U14.md) | Web | Agent | — | Done |
