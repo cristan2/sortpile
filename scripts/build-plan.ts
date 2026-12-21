@@ -32,8 +32,11 @@ export type MilestoneStatus =
 export const PARTLY_REFINED = "**Partly refined.**";
 
 interface Milestone {
+  /** The row's first cell, the milestone's linked name. */
+  readonly name: string;
   readonly file: string;
   readonly status: string;
+  readonly progress: string;
   readonly line: number;
 }
 
@@ -111,8 +114,19 @@ export function milestoneFiles(index: string): string[] {
 
 function milestonesOf(index: string): Milestone[] {
   return rowsOf(index, MILESTONE_TABLE).flatMap(({ cells, line }) => {
-    const file = /\]\(([^)]+)\)/.exec(cells[0] ?? "")?.[1];
-    return file === undefined ? [] : [{ file, status: cells[1] ?? "", line }];
+    const name = cells[0] ?? "";
+    const file = /\]\(([^)]+)\)/.exec(name)?.[1];
+    return file === undefined
+      ? []
+      : [
+          {
+            name,
+            file,
+            status: cells[1] ?? "",
+            progress: cells[2] ?? "",
+            line,
+          },
+        ];
   });
 }
 
@@ -169,6 +183,19 @@ export function milestoneStatus(
   return "blocked";
 }
 
+/**
+ * A milestone's progress cell: its Done steps out of all its steps, `3/4`, with a `*` while
+ * `partlyRefined` says an outline of steps is still to plan (`4/4*`). `—` when it has no steps yet.
+ */
+export function milestoneProgress(
+  steps: readonly Step[],
+  partlyRefined = false,
+): string {
+  if (steps.length === 0) return "—";
+  const done = steps.filter((step) => step.status === "Done").length;
+  return `${done}/${steps.length}${partlyRefined ? "*" : ""}`;
+}
+
 /** The text with the last cell of the row at `line` set to `value`, keeping its line endings. */
 function withLastCell(text: string, line: number, value: string): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
@@ -186,17 +213,29 @@ function withStatus(files: PlanFiles, step: Step, status: string): PlanFiles {
   };
 }
 
-/** The contents table with every milestone's status recomputed from its steps. */
+/** The text with the row at `line` replaced by `cells`, keeping its line endings. */
+function withRow(text: string, line: number, cells: readonly string[]): string {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(/\r?\n/);
+  lines[line] = `| ${cells.join(" | ")} |`;
+  return lines.join(eol);
+}
+
+/** The contents table with every milestone's status and progress recomputed from its steps. */
 function withMilestoneStatuses(files: PlanFiles): PlanFiles {
   let index = files[INDEX] ?? "";
   for (const milestone of milestonesOf(index)) {
     const text = files[milestone.file] ?? "";
-    const status = milestoneStatus(
-      stepsOf(milestone.file, text),
-      text.includes(PARTLY_REFINED),
-    );
-    if (status !== milestone.status)
-      index = withLastCell(index, milestone.line, status);
+    const steps = stepsOf(milestone.file, text);
+    const partlyRefined = text.includes(PARTLY_REFINED);
+    const status = milestoneStatus(steps, partlyRefined);
+    const progress = milestoneProgress(steps, partlyRefined);
+    if (status !== milestone.status || progress !== milestone.progress)
+      index = withRow(index, milestone.line, [
+        milestone.name,
+        status,
+        progress,
+      ]);
   }
   return { ...files, [INDEX]: index };
 }
