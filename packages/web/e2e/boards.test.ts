@@ -69,11 +69,9 @@ test("a first run opens on the starter Board with one empty List, which Undo lea
   await expect(page.locator("li button[aria-current]")).toHaveText(["Games"]);
 });
 
-test("a Board with no Cards shows the tips, which a drag passes over, until its first Card", async ({
+test("a Board with no Cards shows the tips as its background, until its first Card", async ({
   page,
 }) => {
-  // Wide enough that two Columns leave the tips room on screen.
-  await page.setViewportSize({ width: 1600, height: 800 });
   const tips = page.getByText("Things you can try");
   await expect(tips).toBeVisible();
   await expect(page.locator(".tips li")).toHaveText([
@@ -83,17 +81,18 @@ test("a Board with no Cards shows the tips, which a drag passes over, until its 
     "Drag your games onto them",
   ]);
 
-  // A List dropped on the tips goes to the Board's end, as on the bare Board.
+  // They are the Board's background: a new List leaves them where they were, and what is at their
+  // centre is the Board, not them, so every click and drag goes to the Board.
+  const before = await page.locator(".tips").boundingBox();
   await addLists(page, "Second");
   await expect(tips).toBeVisible();
-  await dragTo(
-    page,
-    page
-      .locator("section.list", { hasText: STARTER_LIST_TITLE })
-      .locator("header"),
-    tips,
-  );
-  expect(await listTitles(page)).toEqual(["Second", STARTER_LIST_TITLE]);
+  expect(await page.locator(".tips").boundingBox()).toEqual(before);
+  const atCentre = await page.locator(".tips").evaluate((tips) => {
+    const { x, y, width, height } = tips.getBoundingClientRect();
+    const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+    return hit !== null && !tips.contains(hit);
+  });
+  expect(atCentre).toBe(true);
 
   const box = page.getByRole("textbox", { name: "Add card to Second" });
   await box.fill("Hades");

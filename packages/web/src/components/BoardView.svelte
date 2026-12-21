@@ -207,80 +207,80 @@
   });
 </script>
 
-<!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
-<div
-  bind:this={boardElement}
-  class="board"
-  class:compact={board.compact}
-  data-drag-host
-  use:drag.dropzone={{
-    target: { kind: "board", boardId: board.id },
-    accepts: ["list"],
-    axis: "horizontal",
-  }}
-  use:drag.autoscroll={{ axis: "horizontal" }}
->
-  <!--
+<!--
+  The tips (§7.1) are the Board's background, not part of it: a layer behind the scrolling Board, centred
+  in the room it shows, which Lists paint over and which neither a new List nor a scroll moves. No heading
+  or control, so no query for the Board's own parts finds them, and no pointer events, so every drag and
+  click goes to the Board above.
+-->
+<div class="board-area">
+  {#if noCards}
+    <div class="tips">
+      <div>
+        <p><strong>Things you can try</strong></p>
+        <ul>
+          <li>
+            Import your Steam wishlist with <strong>
+              + Create pile from source
+            </strong>
+          </li>
+          <li>Or paste a game's link into a List's box</li>
+          <li>Make a few Lists: Strategy games, Games for winter…</li>
+          <li>Drag your games onto them</li>
+        </ul>
+      </div>
+    </div>
+  {/if}
+  <!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
+  <div
+    bind:this={boardElement}
+    class="board"
+    class:compact={board.compact}
+    data-drag-host
+    use:drag.dropzone={{
+      target: { kind: "board", boardId: board.id },
+      accepts: ["list"],
+      axis: "horizontal",
+    }}
+    use:drag.autoscroll={{ axis: "horizontal" }}
+  >
+    <!--
     A Column is the Board's drop entry for a dragged List (data-drag-id), so it carries its own id: near its
     sides a List drops between Columns, and anywhere else above or below one of its Lists (§8.5).
   -->
-  {#each columns as column (column.id)}
-    <div
-      class="column"
-      data-drag-id={column.id}
-      style:width="{widthOf(column.id)}px"
-      use:observe
-      use:drag.dropzone={{
-        target: { kind: "column", columnId: column.id },
-        accepts: ["list"],
-        axis: "vertical",
-        sides: COLUMN_SIDE_EDGE_PX,
-      }}
-    >
-      {#each column.lists as list (list.id)}
-        <ListView {list} room={rooms.get(list.id)} {observe} />
-      {/each}
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    {#each columns as column (column.id)}
       <div
-        class="resize"
-        role="separator"
-        tabindex="0"
-        aria-label="Resize column {column.lists[0]?.title ?? ''}"
-        aria-orientation="vertical"
-        aria-valuemin={COLUMN_WIDTH_MIN}
-        aria-valuemax={COLUMN_WIDTH_MAX}
-        aria-valuenow={widthOf(column.id)}
-        title="Drag to resize; double-click to reset"
-        onpointerdown={(e) => startResize(e, column.id)}
-        onkeydown={(e) => resizeByKey(e, column.id)}
-        ondblclick={() => setWidth(column.id, undefined)}
-      ></div>
-    </div>
-  {/each}
-  <!--
-    The Board's end: the add-list column, then the room the Columns leave free, over which the tips sit.
-    A nudge, not content (§7.1): no heading or control, so no query for the Board's own parts finds the
-    tips, and no pointer events, so a drag over them is a drag over the bare Board. No data-drag-id here:
-    never a drop entry.
-  -->
-  <div class="end">
-    {#if noCards}
-      <div class="tips">
-        <div>
-          <p><strong>Things you can try</strong></p>
-          <ul>
-            <li>
-              Import your Steam wishlist with <strong>
-                + Create pile from source
-              </strong>
-            </li>
-            <li>Or paste a game's link into a List's box</li>
-            <li>Make a few Lists: Strategy games, Games for winter…</li>
-            <li>Drag your games onto them</li>
-          </ul>
-        </div>
+        class="column"
+        data-drag-id={column.id}
+        style:width="{widthOf(column.id)}px"
+        use:observe
+        use:drag.dropzone={{
+          target: { kind: "column", columnId: column.id },
+          accepts: ["list"],
+          axis: "vertical",
+          sides: COLUMN_SIDE_EDGE_PX,
+        }}
+      >
+        {#each column.lists as list (list.id)}
+          <ListView {list} room={rooms.get(list.id)} {observe} />
+        {/each}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="resize"
+          role="separator"
+          tabindex="0"
+          aria-label="Resize column {column.lists[0]?.title ?? ''}"
+          aria-orientation="vertical"
+          aria-valuemin={COLUMN_WIDTH_MIN}
+          aria-valuemax={COLUMN_WIDTH_MAX}
+          aria-valuenow={widthOf(column.id)}
+          title="Drag to resize; double-click to reset"
+          onpointerdown={(e) => startResize(e, column.id)}
+          onkeydown={(e) => resizeByKey(e, column.id)}
+          ondblclick={() => setWidth(column.id, undefined)}
+        ></div>
       </div>
-    {/if}
+    {/each}
     <!-- As wide as a new Column: one width, the constant's (§7.1). -->
     <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
       {#if columns.length === 0 && !adding}
@@ -303,7 +303,9 @@
 </div>
 
 <style>
+  /* Above its background of tips, which shows through where nothing covers it. */
   .board {
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: var(--space-3);
@@ -344,19 +346,17 @@
     background: var(--color-border);
   }
 
-  /* Above the tips, so that it stays clickable where they overlap. */
   .add-list {
-    position: relative;
+    flex: none;
   }
 
-  /* Takes the room the Columns leave, at least the add-list column's width. */
-  .end {
-    flex: 1 0 auto;
-    align-self: stretch;
+  /* Holds the Board over its background of tips. */
+  .board-area {
     position: relative;
+    height: 100%;
   }
 
-  /* The tips centred over the Board's end, wrapped to fit it, under the add-list column. */
+  /* The Board's background: centred in the room the Board shows, under everything on it. */
   .tips {
     display: flex;
     position: absolute;
@@ -365,7 +365,7 @@
     justify-content: center;
     padding: var(--space-4);
     color: var(--color-text-hint);
-    font-size: var(--font-size-title);
+    font-size: var(--font-size-hint);
     pointer-events: none;
     user-select: none;
   }
@@ -376,7 +376,7 @@
 
   .tips ul {
     margin: 0;
-    padding-left: var(--space-4);
+    padding-left: 1.2em;
   }
 
   .empty {
