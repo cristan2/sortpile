@@ -40,6 +40,13 @@
 
   let adding = $state(false);
 
+  /** Whether the Board holds no Card, filtered out or not: then it shows the tips (§7.1). */
+  const noCards = $derived(
+    columns.every((column) =>
+      column.lists.every((list) => list.cardIds.length === 0),
+    ),
+  );
+
   /** The Columns' widths, kept on this device only (§7.1): no Backup, Export or undo has them. */
   let widths: ColumnWidths = $state(loadColumnWidths());
 
@@ -250,23 +257,48 @@
       ></div>
     </div>
   {/each}
-  <!-- As wide as a new Column: one width, the constant's (§7.1). -->
-  <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
-    {#if columns.length === 0 && !adding}
-      <p class="empty">This board has no lists yet.</p>
+  <!--
+    The Board's end: the add-list column, then the room the Columns leave free, over which the tips sit.
+    A nudge, not content (§7.1): no heading or control, so no query for the Board's own parts finds the
+    tips, and no pointer events, so a drag over them is a drag over the bare Board. No data-drag-id here:
+    never a drop entry.
+  -->
+  <div class="end">
+    {#if noCards}
+      <div class="tips">
+        <div>
+          <p><strong>Things you can try</strong></p>
+          <ul>
+            <li>
+              Import your Steam wishlist with <strong>
+                + Create pile from source
+              </strong>
+            </li>
+            <li>Or paste a game's link into a List's box</li>
+            <li>Make a few Lists: Strategy games, Games for winter…</li>
+            <li>Drag your games onto them</li>
+          </ul>
+        </div>
+      </div>
     {/if}
-    {#if adding}
-      <TextField
-        label="New list title"
-        placeholder="List title"
-        stayOpen
-        onsubmit={(title) =>
-          store.do({ kind: "addList", boardId: board.id, title })}
-        oncancel={() => (adding = false)}
-      />
-    {:else}
-      <button onclick={() => (adding = true)}>+ Add list</button>
-    {/if}
+    <!-- As wide as a new Column: one width, the constant's (§7.1). -->
+    <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
+      {#if columns.length === 0 && !adding}
+        <p class="empty">This board has no lists yet.</p>
+      {/if}
+      {#if adding}
+        <TextField
+          label="New list title"
+          placeholder="List title"
+          stayOpen
+          onsubmit={(title) =>
+            store.do({ kind: "addList", boardId: board.id, title })}
+          oncancel={() => (adding = false)}
+        />
+      {:else}
+        <button onclick={() => (adding = true)}>+ Add list</button>
+      {/if}
+    </div>
   </div>
 </div>
 
@@ -312,8 +344,38 @@
     background: var(--color-border);
   }
 
+  /* Above the tips, so that it stays clickable where they overlap. */
   .add-list {
-    flex: none;
+    position: relative;
+  }
+
+  /* Takes the room the Columns leave, at least the add-list column's width. */
+  .end {
+    flex: 1 0 auto;
+    align-self: stretch;
+    position: relative;
+  }
+
+  /* The tips centred over the Board's end, wrapped to fit it, under the add-list column. */
+  .tips {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    align-items: center;
+    justify-content: center;
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .tips p {
+    margin: 0 0 var(--space-3);
+  }
+
+  .tips ul {
+    margin: 0;
+    padding-left: var(--space-4);
   }
 
   .empty {

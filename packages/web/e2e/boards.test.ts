@@ -69,6 +69,45 @@ test("a first run opens on the starter Board with one empty List, which Undo lea
   await expect(page.locator("li button[aria-current]")).toHaveText(["Games"]);
 });
 
+test("a Board with no Cards shows the tips, which a drag passes over, until its first Card", async ({
+  page,
+}) => {
+  // Wide enough that two Columns leave the tips room on screen.
+  await page.setViewportSize({ width: 1600, height: 800 });
+  const tips = page.getByText("Things you can try");
+  await expect(tips).toBeVisible();
+  await expect(page.locator(".tips li")).toHaveText([
+    "Import your Steam wishlist with + Create pile from source",
+    "Or paste a game's link into a List's box",
+    "Make a few Lists: Strategy games, Games for winter…",
+    "Drag your games onto them",
+  ]);
+
+  // A List dropped on the tips goes to the Board's end, as on the bare Board.
+  await addLists(page, "Second");
+  await expect(tips).toBeVisible();
+  await dragTo(
+    page,
+    page
+      .locator("section.list", { hasText: STARTER_LIST_TITLE })
+      .locator("header"),
+    tips,
+  );
+  expect(await listTitles(page)).toEqual(["Second", STARTER_LIST_TITLE]);
+
+  const box = page.getByRole("textbox", { name: "Add card to Second" });
+  await box.fill("Hades");
+  await box.press("Enter");
+  await expect(tips).toBeHidden();
+  await expect(page.locator(".tips")).toHaveCount(0);
+
+  // The last Card gone, they come back.
+  await page.locator(".card").focus();
+  await page.keyboard.press("Delete");
+  await expect(page.locator(".card")).toHaveCount(0);
+  await expect(tips).toBeVisible();
+});
+
 test("creates two Boards, switches, renames and deletes them", async ({
   page,
 }) => {
