@@ -16,7 +16,7 @@ The owner's decisions:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| C1 | [Columns of Lists: the model, its migration, Backup and Export](../build-log/C1.md) | Shared | Agent | — | Ready |
+| C1 | [Columns of Lists: the model, its migration, Backup and Export](../build-log/C1.md) | Shared | Agent | — | In progress (step/C1-columns-of-lists-the) |
 | C2 | [Resizable Column widths, kept on this device](../build-log/C2.md) | Web | Agent | C1 | Blocked |
 | C3 | [Collapsible Lists, and stacked Lists sharing a Column's height](../build-log/C3.md) | Web | Agent | C1 | Blocked |
 | C4 | [Stacking Lists from the List menu and Alt+arrows](../build-log/C4.md) | Shared | Agent | C3 | Blocked |
