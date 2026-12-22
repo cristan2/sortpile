@@ -79,8 +79,11 @@ describe("pileIdsInOrder and reorderPiles", () => {
       ...get().settings,
       pilesPanelOrder: ["gone", b, MY_PILE_ID, b],
     };
-    expect(pileIdsInOrder({ ...get(), settings }).toSorted()).toEqual(
-      [MY_PILE_ID, a, b, c].toSorted(),
-    );
+    expect(pileIdsInOrder({ ...get(), settings })).toEqual([
+      MY_PILE_ID,
+      b,
+      a,
+      c,
+    ]);
   });
 });

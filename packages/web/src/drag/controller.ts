@@ -352,7 +352,9 @@ export class DragController {
   readonly #onkeydown = (event: KeyboardEvent): void => {
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (event.key === "Escape") this.cancel();
+    if (event.key !== "Escape") return;
+    this.cancel();
+    suppressReleaseClick();
   };
 
   /** A scroll or a resize moves what the cached rectangles describe. */
@@ -541,6 +543,23 @@ export class DragController {
     this.#afterDrag = [];
     for (const run of waiting) run();
   }
+}
+
+/**
+ * After Esc the button is still down, and letting go over what was pressed would click it: that click must
+ * change nothing either (§8.7). A new press means that the release never reached the page.
+ */
+function suppressReleaseClick(): void {
+  const stop = () => {
+    window.removeEventListener("pointerup", onup, true);
+    window.removeEventListener("pointerdown", stop, true);
+  };
+  const onup = () => {
+    stop();
+    suppressNextClick();
+  };
+  window.addEventListener("pointerup", onup, true);
+  window.addEventListener("pointerdown", stop, true);
 }
 
 /** The click the browser fires after a drag's pointerup must not open a link or a Board. */

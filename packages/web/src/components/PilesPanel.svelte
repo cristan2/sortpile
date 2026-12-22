@@ -73,6 +73,16 @@
       scroller.scrollTop += top - view.top;
   }
 
+  // A Pile that changes places has its element moved, which scrolls its Items back to the top: whatever
+  // moved it (a drag, a key, an undo), the open Pile keeps its scroll position.
+  const order = $derived(all.map((pile) => pile.id).join());
+  $effect.pre(() => {
+    void order;
+    const items = scroller?.querySelector(".items");
+    const top = items?.scrollTop ?? 0;
+    if (items && top > 0) void tick().then(() => (items.scrollTop = top));
+  });
+
   /** Alt+↑/↓ moves a Pile one place, and its name keeps the focus. */
   async function movePile(event: KeyboardEvent, index: number): Promise<void> {
     const step = reorderShortcut(event, "vertical");

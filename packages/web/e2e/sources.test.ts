@@ -230,3 +230,52 @@ test("Esc cancels a Pile's drag, and Alt+arrows move it with its name keeping th
   await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
   await expect(pileHeader(page, "Wishlist")).toBeFocused();
 });
+
+test("Esc during a Pile's drag, then a release over its header, neither opens nor closes it", async ({
+  page,
+}) => {
+  await startDrag(page, pileHeader(page, "Wishlist"));
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(pileHeader(page, "Wishlist")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  // The next click is a click again.
+  await pileHeader(page, "Wishlist").click();
+  await expect(pileHeader(page, "Wishlist")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+});
+
+test("the open Pile keeps its scroll position when the Piles change places", async ({
+  page,
+}) => {
+  const rows = Array.from({ length: 60 }, (_, index) => `Game ${index}`);
+  await setRows(page, "Wishlist", rows.join("\n"));
+  await pileCommand(page, "Wishlist", "Refresh");
+  await expect(rowTitles(page)).toHaveCount(60);
+  const items = pileSection(page, "Wishlist").locator(".items");
+  await items.evaluate((el) => (el.scrollTop = 300));
+
+  // Whichever of the two elements moves, one of these moves the open Pile's.
+  await pileHeader(page, "Wishlist").focus();
+  for (const [key, names] of [
+    ["Alt+ArrowUp", ["Wishlist", "My pile"]],
+    ["Alt+ArrowDown", ["My pile", "Wishlist"]],
+    ["Control+z", ["Wishlist", "My pile"]],
+  ] as const) {
+    await page.keyboard.press(key);
+    await expect(pileNames(page)).toHaveText([...names]);
+    await expect.poll(() => items.evaluate((el) => el.scrollTop)).toBe(300);
+  }
+  await dragTo(
+    page,
+    pileHeader(page, "My pile"),
+    pileHeader(page, "Wishlist"),
+    "before",
+  );
+  await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
+  await expect.poll(() => items.evaluate((el) => el.scrollTop)).toBe(300);
+});
