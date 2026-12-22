@@ -209,7 +209,7 @@ test("stacked Lists share the spare height equally, and each scrolls its own Car
   expect(
     Math.abs(scrollers[0]!.height - scrollers[1]!.height),
   ).toBeLessThanOrEqual(1);
-  const gaps = 2 * 8;
+  const gaps = 2 * 10; // `--list-gap`
   expect(lists.reduce((sum, h) => sum + h, 0) + gaps).toBeLessThanOrEqual(
     height,
   );

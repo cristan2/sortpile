@@ -180,6 +180,15 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       });
       return;
     }
+    case "setListColor": {
+      checkColor(op.color, "A List colour");
+      const rest = omit(tx.require("lists", op.listId), "color");
+      tx.update(
+        "lists",
+        op.color === null ? rest : { ...rest, color: op.color },
+      );
+      return;
+    }
     case "deleteList": {
       const list = tx.require("lists", op.listId);
       const board = tx.require("boards", list.boardId);
@@ -635,6 +644,16 @@ function moveCard(
   tx.update("cards", { ...card, listId: toList.id });
 }
 
+/** `what` names the colour in the message. */
+function checkColor(color: CardColor | null, what: string): void {
+  if (color !== null && !isCardColor(color)) {
+    throw new OperationError(
+      "invalid",
+      `${what} is a preset's name or #rrggbb.`,
+    );
+  }
+}
+
 function editCard(
   card: Card,
   titleOverride: string | null | undefined,
@@ -642,12 +661,7 @@ function editCard(
   color: CardColor | null | undefined,
   checked: boolean | undefined,
 ): Card {
-  if (color != null && !isCardColor(color)) {
-    throw new OperationError(
-      "invalid",
-      "A Card colour is a preset's name or #rrggbb.",
-    );
-  }
+  if (color != null) checkColor(color, "A Card colour");
   const {
     titleOverride: oldTitle,
     note: oldNote,

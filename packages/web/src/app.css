@@ -92,6 +92,11 @@ dialog::backdrop {
   background: var(--color-backdrop);
 }
 
+/* What the dialog changes shows on the Board before it is saved (SPEC §7.7), so nothing dims it. */
+dialog.previewing::backdrop {
+  background: transparent;
+}
+
 dialog p {
   margin: var(--space-3) 0;
 }

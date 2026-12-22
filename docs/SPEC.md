@@ -18,7 +18,7 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 Plain data, defined once in `packages/core` and shared by the web app and the server. Every entity has a string `id` (nanoid-style, generated on the client) and `createdAt`/`updatedAt` timestamps.
 
 - **Board**: `name`, `columns` (ordered left to right = the Initial order of Columns), each `{ id, listIds }` with its Lists top to bottom, never empty, and an id unique across Boards (§3.2), `compact` (boolean), `showPrices` (boolean, default on), `filter` (§10), `sort` (§10). It holds any Item at most once.
-- **List**: `boardId`, `title`, `cardIds` (ordered = Rank on list), `filter`, `sort`.
+- **List**: `boardId`, `title`, optional `color` (a List colour, with a Card colour's values, missing for none, §7.7), `cardIds` (ordered = Rank on list), `filter`, `sort`.
 - **Card**: `listId`, `itemId`, optional `titleOverride`, optional `note`, optional `color` (a Card colour: a preset's name or `#rrggbb`, missing for none, §7.7), optional `checked` (`true` when the Card is Checked, missing otherwise, §7.8).
 - **Item**:
   - `text` (Plain-text Item) **or** `targetUrl`.
@@ -49,7 +49,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 ## §3 Boards, Lists, Cards
 
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state. A first run, with no Boards, Sources or Items, opens instead on a starter Board, "My first board (click to rename me)", holding one empty List, "My first list (click to rename me)"; it is created without an undo step, so Undo has nothing to take back.
-2. Lists: add, rename inline, delete, and move by dragging the List header: above or below a List of any Column, or between Columns as a Column of its own (§8.5). A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. Stacking a List into another Column is done by dragging its header. From its menu a List can "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
+2. Lists: add, rename inline, colour (§7.7), delete, and move by dragging the List header: above or below a List of any Column, or between Columns as a Column of its own (§8.5). A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. Stacking a List into another Column is done by dragging its header. From its menu a List can "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
    - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
    - **Moved** by dragging, within a List or to another List of the same Board.
@@ -189,7 +189,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 
 - A top bar: the **main menu**, then the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
 - The main menu is a button, "☰ Menu" (its accessible name "Menu"), opening a panel in sections divided by a line: the Boards (switch, rename, delete, reorder), ending with "+ New board" on the dim green of the create-pile button (§7.2); the settings (theme, Store country, Preferred currencies); Backup, Restore and Export; Source support (§7.11), Help (§7.9) and About; and how the person signed in (§7.10). It holds more than the Boards, hence its plain name.
-- Under it: the **Piles panel** on the left, collapsible, and the Board's Columns side by side, scrolling horizontally, each with its Lists top to bottom (§3.2).
+- Under it: the **Piles panel** on the left, collapsible, and the Board's Columns side by side, scrolling horizontally, each with its Lists top to bottom (§3.2). Lists are 10 px *(default)* apart, both between Columns and within one.
 - Column width 338 px *(default)*: a List is as wide as its Column. Each Column is resizable like the Piles panel: a focusable separator on its right edge (labelled "Resize column" and its top List's title) widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Between 220 px *(minimum)* and 800 px *(maximum)*. The widths are **device-only**: kept in `localStorage` under `sortpile.columnWidths`, a map from Column id to width, never in Settings, a Backup or an Export, and a resize is never an operation, so undo doesn't touch it. A Column with no entry has the default. Entries of Columns that no Board has any more are dropped, so an undo that brings a Column back gives it the default.
 - A Board with no Cards (whether it has Lists or not) shows a short nudge as its background: centred in the room the Board shows, behind its Lists, which paint over it, and still as the Lists are added or the Board scrolls. It is large (`--font-size-hint`) and faint (`--color-text-hint`, about 2.3:1 on the page, the one theme colour under AA): "Things you can try", then five bullets: "Import your Steam wishlist with **+ Create pile from source**", "Or paste a game's link into a List's box", "Make a few Lists: Strategy games, Games for winter…" "Drag your games into them. Lists can move too" and "Experiment with new lists, new sources, new links". It is a hint, not content: no heading, no ✕ and no setting, it takes no pointer events and lies under the Board, so every click and drag goes to the Board. It goes with the Board's first Card and comes back if its last Card goes.
 - The Piles panel is resizable: a focusable separator on its right edge widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Width 320 px *(default)*, between 200 px *(minimum)* and 640 px *(maximum)*, stored in `Settings.pilesPanelWidth` and never undone; the collapsed panel ignores it.
@@ -256,14 +256,16 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 - No Card with a shown Price, no total. Show/Hide prices (§5.7.7) hides the total and keeps the count. Compact (§7.3) doesn't change the header.
 - Only the title may be cut, with an ellipsis at its end and its full text in a tooltip; the count stays right after the visible title ("A long title that gets… (10)"), and the total is never cut. The title gives way first; when even the count and the total don't fit beside a cut title, the header wraps onto another line, the count staying with the title.
 
-### §7.7 Card colour
+### §7.7 Card colour and List colour
 
 - A Card may have a background colour, the **Card colour**. It belongs to the Card, like its note, so the same Item can have another colour, or none, on another Board. Pile rows never show it.
 - The Card editor's Card section, above the Item's, has a picker: **None**, then seven muted presets as swatches (red, orange, yellow, green, teal, blue, purple), then **Custom**, the browser's own colour input (`<input type="color">`, no UI kit). Each swatch is a radio button with the colour's name as its accessible name. Save applies the colour with the rest, as one operation. Gray isn't a preset, because a grey Card is a Checked one (§7.8); a Card stored with the former gray preset has no colour.
+- A picked colour shows on the Card at once, before it is saved: Save keeps it, and Cancel or Esc brings the old one back. The preview is no operation, so it leaves nothing to undo. While it lasts the page behind the dialog isn't dimmed, and the dialog opens beside the Card's List when it would cover it and there is room. A double-click on a choice (None, a swatch, Custom) picks it, then saves and closes as the Save button does, with the same checks.
 - The presets are named constants in `core` and stored by name. Each has a light and a dark value (a `light-dark()` token pair, §7.1), muted so that a coloured Card doesn't stand out much, and both the text colour and the muted text colour meet WCAG AA on each (§14.4), checked by a test. A custom colour is stored as `#rrggbb` and looks the same in both themes.
 - On a custom colour, every text and icon of the Card (the title, the site label, the rating, the badge, the Price, the discount) is black or white, whichever has the higher contrast with it, because no grey can be guaranteed to read on any colour.
 - The colour fills the whole Card, in the normal and the compact face (§7.3). The drag ghost copies it. The thick outline and tinted background of a Card a Placed row found (§7.2) replace it while they last, and the grey of a Checked Card (§7.8) while it is Checked.
 - A Card with no colour renders as before; a coloured one adds only a class (a preset) or a custom property (a custom colour), so that the performance budget (§14.1) holds.
+- A List may have a colour too, the **List colour**: the same choices, from the same picker, in a dialog that **Colour…** in the List menu opens, with the same preview and double-click. Save is one operation. Its presets are 10% darker than the Card's *(default)*, in both themes and in the picker's swatches, and the text colour meets WCAG AA on each, checked by a test; a custom colour is used as picked. It fills the whole List, its header included, except the add box, which keeps the plain surface as the Cards do, and shows on a dragged List's ghost. It never changes its Cards: one without a Card colour keeps the plain surface. On a custom colour the header's text and icons are black or white, by the same rule.
 
 ### §7.8 Checked
 
@@ -274,7 +276,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.9 Help
 
-- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, double-click on a colour to save it (§7.7), click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
 - The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ### §7.10 Landing page
@@ -282,7 +284,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 1. Someone who hasn't signed in (§12.7) sees the landing page at `/`. Anyone can open it at `/welcome`, and About links to it.
 2. It says in a few words what sortpile does, shows one picture of a Board, and offers **Sign in through Steam**, with Steam's own button, and **I have a password**, a small form. It shows only the ways in that are on (§12.7); with the password alone, the form is open from the start.
 3. It says where the data lives: Boards stay in this browser, signing in again opens them, and signing in elsewhere doesn't bring them along; a Backup does.
-4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3).
+4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3). It links to the project on GitHub, as About does.
 5. It is a static page with no script and its own small stylesheet, so it loads nothing of the app.
 6. In the app, the main menu says how the person signed in and offers **Sign out**. The Steam Sources' profile field starts with the signed-in steamID64, which can be replaced. When the session has ended, the app says so once, with a link to sign in again, and everything that needs no server keeps working.
 
@@ -421,7 +423,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 ## §13 Share links (milestone D)
 
-1. The link carries the Board's name, Lists and Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
+1. The link carries the Board's name, its Lists with their List colours, and its Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
 2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
 3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to My pile, previews are fetched, and nothing stays linked to the sender.
 4. Links over 8,000 characters *(default)* get a warning that some apps cut long links.

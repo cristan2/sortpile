@@ -55,6 +55,8 @@ export interface Board extends Entity {
 export interface List extends Entity {
   readonly boardId: Id;
   readonly title: string;
+  /** The List colour (§7.7), with a Card colour's values, missing for none. */
+  readonly color?: CardColor;
   /** The Cards by Rank on list. */
   readonly cardIds: readonly Id[];
   readonly filter: Filter;

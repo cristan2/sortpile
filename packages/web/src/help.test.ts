@@ -23,6 +23,7 @@ describe("helpGroups", () => {
         "Shift+Enter",
         "Paste several lines",
         "Double-click",
+        "Double-click a colour",
         "Click <",
         "Ctrl+click <",
         "Click the #N badge",

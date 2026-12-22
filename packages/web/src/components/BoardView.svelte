@@ -309,7 +309,7 @@
     position: relative;
     display: flex;
     align-items: flex-start;
-    gap: var(--space-3);
+    gap: var(--list-gap);
     box-sizing: border-box;
     height: 100%;
     padding: var(--space-3);
@@ -324,7 +324,7 @@
     display: flex;
     flex: none;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--list-gap);
     align-self: stretch;
     min-height: 0;
     position: relative;
@@ -334,7 +334,7 @@
   .resize {
     position: absolute;
     top: 0;
-    right: calc(-1 * var(--space-3) / 2 - var(--resize-handle-width) / 2);
+    right: calc(-1 * var(--list-gap) / 2 - var(--resize-handle-width) / 2);
     bottom: 0;
     z-index: 1;
     width: var(--resize-handle-width);

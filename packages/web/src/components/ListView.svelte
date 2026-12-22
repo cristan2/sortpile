@@ -1,9 +1,12 @@
 <script lang="ts">
   import {
     formatListTotal,
+    isCustomCardColor,
     listTotal,
+    textColorOn,
     textMatcher,
     type Card,
+    type CardColor,
     type Id,
     type List,
     type Operation,
@@ -28,6 +31,7 @@
   import CardEditor from "./CardEditor.svelte";
   import CardView from "./CardView.svelte";
   import InlineEdit from "./InlineEdit.svelte";
+  import ListColorDialog from "./ListColorDialog.svelte";
   import Menu from "./Menu.svelte";
 
   /**
@@ -73,16 +77,50 @@
     toggle();
   }
 
+  /**
+   * The colour picked in the open Card editor or List colour dialog, shown on the Card or List before it
+   * is saved (§7.7). It never enters the State, so dropping it is all that Cancel does.
+   */
+  let cardPreview = $state.raw<{ id: Id; color: CardColor | null } | null>(
+    null,
+  );
+  let listPreview = $state.raw<{ color: CardColor | null } | null>(null);
+
+  /** A Card with the colour picked for it, `null` for none, in place of its own. */
+  function withColor(card: Card, color: CardColor | null): Card {
+    const shown: { -readonly [K in keyof Card]: Card[K] } = { ...card };
+    if (color === null) delete shown.color;
+    else shown.color = color;
+    return shown;
+  }
+
+  /** The List colour as it shows, and its custom properties, `undefined` for none. */
+  const color = $derived(
+    listPreview === null ? (list.color ?? null) : listPreview.color,
+  );
+  const custom = $derived(isCustomCardColor(color));
+  const colorStyle = $derived(
+    color === null
+      ? undefined
+      : isCustomCardColor(color)
+        ? `--list-bg:${color};--list-fg:${textColorOn(color)}`
+        : `--list-bg:var(--color-list-${color})`,
+  );
+  let choosingColor = $state(false);
+  let menu: Menu;
+
   /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
-  const shown = $derived(
-    list.cardIds.flatMap((id, index) => {
+  const shown = $derived.by(() => {
+    // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
+    const preview = cardPreview;
+    return list.cardIds.flatMap((id, index) => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
-      return card && item && matches(card, item)
-        ? [{ card, item, rank: index + 1 }]
-        : [];
-    }),
-  );
+      if (!card || !item || !matches(card, item)) return [];
+      const face = preview?.id === id ? withColor(card, preview.color) : card;
+      return [{ card: face, item, rank: index + 1 }];
+    });
+  });
 
   /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
   const count = $derived(
@@ -253,6 +291,9 @@
   class="list"
   data-list-id={list.id}
   class:shrunk
+  class:colored={color !== null}
+  class:custom
+  style={colorStyle}
   aria-label={title}
   use:drag.draggable={{
     source: { kind: "list", listId: list.id },
@@ -269,7 +310,15 @@
 >
   <!-- Keys come from the header's buttons (the toggle among them); Alt+arrows move the List. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <header onkeydown={onheaderkeydown} onclick={onheaderclick} use:observe>
+  <!-- The colour is on the header too, which the drag ghost copies without the List. -->
+  <header
+    class:colored={color !== null}
+    class:custom
+    style={colorStyle}
+    onkeydown={onheaderkeydown}
+    onclick={onheaderclick}
+    use:observe
+  >
     <button
       class="plain toggle"
       aria-expanded={open}
@@ -295,7 +344,7 @@
       {#if total !== ""}
         <span class="total" title={totalTitle}>{total}</span>
       {/if}
-      <Menu label="List menu: {title}" align="end">
+      <Menu bind:this={menu} label="List menu: {title}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}
           {#each menuMoves as entry (entry.label)}
@@ -312,6 +361,17 @@
               </button>
             {/if}
           {/each}
+          <button
+            class="plain"
+            onclick={() => {
+              close();
+              // For the dialog to give the focus back to, once the entry is gone.
+              menu.focus();
+              choosingColor = true;
+            }}
+          >
+            Colour…
+          </button>
           <button
             class="plain danger"
             onclick={() => {
@@ -363,7 +423,21 @@
     <CardEditor
       card={editing.card}
       item={editing.item}
-      onclose={() => (editingId = null)}
+      onpreview={(color) => (cardPreview = { id: editing.card.id, color })}
+      onclose={() => {
+        cardPreview = null;
+        editingId = null;
+      }}
+    />
+  {/if}
+  {#if choosingColor}
+    <ListColorDialog
+      {list}
+      onpreview={(color) => (listPreview = { color })}
+      onclose={() => {
+        listPreview = null;
+        choosingColor = false;
+      }}
     />
   {/if}
 </section>
@@ -385,6 +459,54 @@
   /* The cue that the List can be dragged, by its header, the handle: a hovered Card doesn't light it. */
   .list:has(> header:hover) {
     box-shadow: var(--draggable-hover-shadow);
+  }
+
+  /* The List colour (§7.7): it fills the List behind its Cards, which keep their own. The ghost of a
+     dragged List is a copy of its header alone, so the header brings the colour there. */
+  .list.colored,
+  :global(.drag-ghost > header.colored) {
+    background: var(--list-bg);
+  }
+
+  /*
+   * A custom colour: the header takes its black or white text, as a Card does (see `CardView`). Set on it
+   * and not on the List, whose Cards, add box and dialogs keep the theme's tokens. A
+   * hovered button keeps the List's colour, so a border in its text's colour is its cue.
+   */
+  .custom > header,
+  :global(.drag-ghost > header.custom) {
+    --color-text: var(--list-fg);
+    --color-text-muted: var(--list-fg);
+    --color-accent: var(--list-fg);
+    --color-danger: var(--list-fg);
+    --color-surface: var(--list-bg);
+    --color-surface-hover: var(--list-bg);
+    color: var(--list-fg);
+  }
+
+  /* The question under the add box (§7.4) is on the List's colour; its buttons are on the plain surface. */
+  .custom .question p {
+    color: var(--list-fg);
+  }
+
+  .custom > header :global(button:hover) {
+    border-color: var(--hover-control-border);
+  }
+
+  .custom > header :global(:focus-visible),
+  .custom > .body > .foot :global(:focus-visible) {
+    outline-color: var(--list-fg);
+  }
+
+  /* A focused Card's outline is drawn around it, on the List's colour. A found Card's is inside it. */
+  .custom > .body > .scroller :global(.card:focus-visible:not(.found)) {
+    outline-color: var(--list-fg);
+  }
+
+  /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */
+  .list.custom:has(> header:hover) {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--list-fg) var(--card-hover-tint-mix), transparent);
   }
 
   header {
@@ -423,6 +545,12 @@
     align-items: center;
     gap: var(--space-1);
     margin-left: auto;
+  }
+
+  /* The List menu's entries, one to a line. */
+  .end :global(.panel > button) {
+    display: block;
+    width: 100%;
   }
 
   .toggle {

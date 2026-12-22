@@ -310,6 +310,31 @@ describe("Lists", () => {
     expect(state.lists[f.l2]!.title).toBe("Later");
   });
 
+  it("setListColor sets and clears the colour, and refuses another value (§7.7)", () => {
+    const f = fixture();
+    const { state } = run(f.state, {
+      kind: "setListColor",
+      listId: f.l1,
+      color: "teal",
+    });
+    expect(state.lists[f.l1]!.color).toBe("teal");
+    const cleared = run(state, {
+      kind: "setListColor",
+      listId: f.l1,
+      color: null,
+    });
+    expect("color" in cleared.state.lists[f.l1]!).toBe(false);
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "setListColor", listId: f.l1, color: "wheat" as "teal" },
+          ctx,
+        ),
+      "invalid",
+    );
+  });
+
   it("deleteList deletes its Cards and leaves its Items in My pile", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });

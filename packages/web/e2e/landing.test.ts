@@ -36,6 +36,10 @@ test("shows what sortpile does and both ways in", async ({ page }) => {
     "href",
     "https://nullboard.io/preview",
   );
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/cristan2/sortpile",
+  );
   await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
 
   const board = page.getByRole("img", { name: /A sortpile board/ });
@@ -107,10 +111,16 @@ test("fits a phone's width", async ({ page }) => {
   ).toBeLessThanOrEqual(PHONE.width);
 });
 
-test("About links to it, beside the app at /", async ({ page }) => {
+test("About links to it, beside the app at /, and to GitHub", async ({
+  page,
+}) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "About" }).click();
+  await expect(page.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+    "href",
+    "https://github.com/cristan2/sortpile",
+  );
   const opened = page.waitForEvent("popup");
   await page.getByRole("link", { name: "What sortpile is" }).click();
   await expect(steamButton(await opened)).toBeVisible();

@@ -10,6 +10,8 @@
   const ITAD_URL = "https://isthereanydeal.com/";
   /** Where IGDB's game data comes from, credited with a link (§1.3). */
   const IGDB_URL = "https://www.igdb.com/";
+  /** The project's own page (§7.10), which `landing.html` links to as well. */
+  const GITHUB_URL = "https://github.com/cristan2/sortpile";
 
   let dialog: HTMLDialogElement;
   let refused = $state(false);
@@ -29,6 +31,10 @@
   <p>
     Version {version}.
     <a href={WELCOME_PATH} target="_blank">What sortpile is</a>
+  </p>
+  <p>
+    See the project on
+    <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub</a>.
   </p>
   <div class="attribution">
     <img src={tmdbLogo} alt="TMDB" width="120" />

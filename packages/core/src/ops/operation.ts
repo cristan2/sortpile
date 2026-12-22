@@ -55,6 +55,12 @@ export type Operation =
     }
   | { readonly kind: "renameList"; readonly listId: Id; readonly title: string }
   | {
+      /** The List colour (§7.7): a preset's name or `#rrggbb` sets it, `null` clears it. */
+      readonly kind: "setListColor";
+      readonly listId: Id;
+      readonly color: CardColor | null;
+    }
+  | {
       /** Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). */
       readonly kind: "deleteList";
       readonly listId: Id;
