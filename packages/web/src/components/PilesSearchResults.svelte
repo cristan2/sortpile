@@ -37,6 +37,11 @@
   );
 
   let results: HTMLElement | undefined = $state();
+  // Another search starts at its top, where its count and first Pile's name are.
+  $effect(() => {
+    void query;
+    results?.scrollTo({ top: 0 });
+  });
 
   /** Deletes an Item and its Cards. The row that takes its place takes the focus, or the last one; with
    * none, the results, not the search box, where Ctrl+Z would be the field's own. */

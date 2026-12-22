@@ -64,7 +64,7 @@ export interface PilesSearch {
 }
 
 /** An Item in a Pile matches on its own text: it has no Card there to override or note it. */
-const NO_CARD = {} as Card;
+export const NO_CARD = {} as Card;
 
 /**
  * The Items of every Pile that match `query`, without those in `hidden` (the Placed ones, unless they

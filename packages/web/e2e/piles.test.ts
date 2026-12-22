@@ -610,3 +610,15 @@ test("opening another Pile ends the search of all Piles", async ({ page }) => {
   await expect(searchAll(page)).toHaveValue("");
   await expect(rowTitles(page)).toHaveText(["Go"]);
 });
+
+test("a changed search of all Piles starts at the top of its results", async ({
+  page,
+}) => {
+  const titles = Array.from({ length: 100 }, (_, i) => `Doom ${i + 1}`);
+  await addSource(page, "Wishlist", titles);
+  await searchAll(page).fill("doo");
+  await foundTitles(page, "Wishlist").last().scrollIntoViewIfNeeded();
+  await expect(panel(page).getByRole("status")).not.toBeInViewport();
+  await searchAll(page).fill("doom");
+  await expect(panel(page).getByRole("status")).toBeInViewport();
+});
