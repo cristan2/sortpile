@@ -13,6 +13,7 @@
   import { piles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
+  import PilesSearchResults from "./PilesSearchResults.svelte";
   import PileView from "./PileView.svelte";
   import SourceDialog from "./SourceDialog.svelte";
 
@@ -38,6 +39,13 @@
   /** Not stored: off again on every start (§7.2). */
   let showPlaced = $state(false);
 
+  /** The search of every Pile (§7.2): never stored, and cleared when another Pile opens or closes. */
+  let query = $state("");
+  $effect(() => {
+    void openId;
+    query = "";
+  });
+
   /** The open panel's width (§7.1); a collapsed panel ignores it. */
   const width = $derived(settings.pilesPanelWidth ?? PILES_WIDTH_DEFAULT);
   let aside: HTMLElement | undefined = $state();
@@ -56,6 +64,8 @@
   }
 
   const hasSources = $derived(all.length > 1);
+  /** My pile alone has its own search, so this one shows from the second Pile on. */
+  const searching = $derived(hasSources && query.trim() !== "");
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
 </script>
@@ -91,20 +101,41 @@
         Show placed
       </label>
     </div>
-    {#each all as pile (pile.id)}
-      <PileView
-        {pile}
-        {placed}
-        {showPlaced}
-        open={pile.id === openId}
-        loading={store.loading.get(pile.id)}
-        onopen={() => store.openPile(pile.id)}
-        onclose={() => store.closePile()}
-        onsettings={(source) => sourceDialog.edit(source)}
-        ondeletesource={(source) => deleteDialog.show(source)}
-        onexport={(exp) => sourceDialog.addFromExport(exp)}
+    {#if hasSources}
+      <input
+        bind:value={query}
+        class="search"
+        type="search"
+        aria-label="Search all piles"
+        placeholder="Search all piles…"
+        onkeydown={(event) => {
+          if (event.key !== "Escape" || query === "") return;
+          event.stopPropagation();
+          query = "";
+        }}
       />
-    {/each}
+    {/if}
+    {#if searching}
+      <PilesSearchResults {all} {query} {placed} {showPlaced} />
+    {/if}
+    <!-- Hidden, not removed, by a search, so that the open Pile keeps its own search, its scroll
+         position, a half-typed add and an upload's note. -->
+    <div class="all" class:hidden={searching}>
+      {#each all as pile (pile.id)}
+        <PileView
+          {pile}
+          {placed}
+          {showPlaced}
+          open={pile.id === openId}
+          loading={store.loading.get(pile.id)}
+          onopen={() => store.openPile(pile.id)}
+          onclose={() => store.closePile()}
+          onsettings={(source) => sourceDialog.edit(source)}
+          ondeletesource={(source) => deleteDialog.show(source)}
+          onexport={(exp) => sourceDialog.addFromExport(exp)}
+        />
+      {/each}
+    </div>
     {#if sourceAdapters.length > 0}
       <button
         class="plain create add-source"
@@ -211,6 +242,22 @@
     align-items: center;
     justify-content: space-between;
     color: var(--color-text-muted);
+  }
+
+  .search {
+    box-sizing: border-box;
+    flex: none;
+    width: 100%;
+    margin-block: var(--space-1);
+  }
+
+  /* No box of its own: the Piles are laid out by the panel. */
+  .all {
+    display: contents;
+  }
+
+  .all.hidden {
+    display: none;
   }
 
   .add-source {

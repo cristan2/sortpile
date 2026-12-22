@@ -520,3 +520,105 @@ test("a Target URL added to a Plain-text Item keeps the title override a Card al
     "https://example.com/a",
   );
 });
+
+const searchAll = (page: Page) =>
+  panel(page).getByRole("searchbox", { name: "Search all piles" });
+const foundIn = (page: Page, pile: string) =>
+  panel(page).getByRole("region", { name: `Found in ${pile}` });
+const foundTitles = (page: Page, pile: string) =>
+  foundIn(page, pile).locator(".item .title");
+
+/** Adds a Source of these rows, whose Pile opens. */
+async function addSource(
+  page: Page,
+  name: string,
+  titles: string[],
+): Promise<void> {
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("textbox", { name: "Rows" }).fill(titles.join("\n"));
+  await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test("searches all Piles at once, grouped by Pile, and Esc brings the Piles back as they were", async ({
+  page,
+}) => {
+  // My pile alone has its own search.
+  await expect(searchAll(page)).toHaveCount(0);
+  await addBox(page).fill("Doom 2");
+  await addBox(page).press("Enter");
+  await addSource(page, "Wishlist", ["Doom 3", "Go"]);
+  const pileSearch = panel(page).getByRole("searchbox", {
+    name: "Search Wishlist",
+  });
+  await pileSearch.fill("go");
+
+  await searchAll(page).fill("doom");
+  await expect(foundTitles(page, "My pile")).toHaveText(["Doom 2"]);
+  await expect(foundTitles(page, "Wishlist")).toHaveText(["Doom 3"]);
+  await expect(panel(page).getByRole("status")).toHaveText("2 found");
+  await expect(header(page)).toBeHidden();
+
+  await searchAll(page).fill("alpha");
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha"]);
+  await expect(foundIn(page, "Wishlist")).toHaveCount(0);
+
+  await searchAll(page).press("Escape");
+  await expect(searchAll(page)).toHaveValue("");
+  await expect(header(page)).toBeVisible();
+  await expect(pileSearch).toHaveValue("go");
+  await expect(rowTitles(page)).toHaveText(["Go"]);
+});
+
+test("a row found in a closed Pile drags onto a List, is counted once Placed, and can be deleted", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", ["Doom 3", "Go"]);
+  await searchAll(page).fill("a");
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha", "Bravo"]);
+
+  await dragTo(
+    page,
+    foundIn(page, "My pile").locator(".item", { hasText: "Alpha" }),
+    list(page, "One").getByRole("textbox"),
+  );
+  await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+  await expect(foundTitles(page, "My pile")).toHaveText(["Bravo"]);
+  await expect(panel(page).getByRole("status")).toHaveText(
+    "1 found · 1 placed, hidden",
+  );
+  await showPlaced(page).check();
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha", "Bravo"]);
+
+  const bravo = foundIn(page, "My pile").locator(".item", { hasText: "Bravo" });
+  await bravo.hover();
+  await bravo.getByRole("button", { name: "Delete item" }).click();
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha"]);
+  // The focus is on the row left, not in the search box, so Ctrl+Z is the app's.
+  await page.keyboard.press("Control+z");
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha", "Bravo"]);
+});
+
+test("opening another Pile ends the search of all Piles", async ({ page }) => {
+  await addSource(page, "Wishlist", ["Doom 3"]);
+  await searchAll(page).fill("doom");
+  await expect(foundIn(page, "Wishlist")).toBeVisible();
+  await addSource(page, "Library", ["Go"]);
+  await expect(searchAll(page)).toHaveValue("");
+  await expect(rowTitles(page)).toHaveText(["Go"]);
+});
+
+test("a changed search of all Piles starts at the top of its results", async ({
+  page,
+}) => {
+  const titles = Array.from({ length: 100 }, (_, i) => `Doom ${i + 1}`);
+  await addSource(page, "Wishlist", titles);
+  await searchAll(page).fill("doo");
+  await foundTitles(page, "Wishlist").last().scrollIntoViewIfNeeded();
+  await expect(panel(page).getByRole("status")).not.toBeInViewport();
+  await searchAll(page).fill("doom");
+  await expect(panel(page).getByRole("status")).toBeInViewport();
+});

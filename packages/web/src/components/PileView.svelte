@@ -3,7 +3,6 @@
     MY_PILE_ID,
     sortItems,
     textMatcher,
-    type Card,
     type Id,
     type Source,
     type Sort,
@@ -16,7 +15,7 @@
     isLetterboxdSource,
     newChoices,
   } from "../sources/letterboxd/refresh.ts";
-  import type { Pile } from "../state/piles.ts";
+  import { NO_CARD, type Pile } from "../state/piles.ts";
   import type { PileLoading } from "../state/loading.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
@@ -73,8 +72,6 @@
       renaming = false;
     }
   });
-  /** An Item matches on its own text: a Pile has no Cards to override or note it. */
-  const noCard = {} as Card;
   const sort: Sort = $derived(store.state.settings.pileSorts[pile.id] ?? null);
   const sortChoices: readonly { label: string; sort: Sort }[] = [
     { label: "Pile order", sort: null },
@@ -88,7 +85,7 @@
     const sorted = sortItems(rows, sort);
     if (!searching) return sorted;
     const matches = textMatcher(query);
-    return sorted.filter((item) => matches(noCard, item));
+    return sorted.filter((item) => matches(NO_CARD, item));
   });
 
   const source = $derived(pile.source);

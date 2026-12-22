@@ -45,7 +45,7 @@
       type="search"
       aria-label="Search cards"
       aria-keyshortcuts="/"
-      placeholder="Search ( / )"
+      placeholder="Search in lists ( / )"
       onkeydown={onsearchkeydown}
     />
     <label class="toggle">
