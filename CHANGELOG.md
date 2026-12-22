@@ -2,6 +2,16 @@
 
 What's new in sortpile, newest version first.
 
+## 0.0.2 (2026-12-22)
+
+- Keep the same boards and piles in all your browsers, through your own Dropbox. Choose "Sync with Dropbox…" in the main menu of each browser. It is off until you do, and your boards never go to our server. If two browsers were changed separately, sortpile asks which copy to keep, and saves the other to your downloads as a backup.
+- Search all your piles at once, with the new box at the top of the piles panel. It shows once you have more than one pile. The search box at the top of the page still searches the cards in your lists.
+- Give a list a colour, with "Colour…" in its menu.
+- See a colour on the card or list as you pick it, before you save. Double-click a colour to save and close.
+- Turn a card you typed as text into a link: open the card and fill in its new "Target URL" field. The card keeps your text as its title.
+- Find the project on GitHub, with the new links in About and on the welcome page.
+- Fixed: About always showed version 0.0.0.
+
 ## 0.0.1 (2026-12-21)
 
 The first version. sortpile gathers your games, films and links into piles, and lets you sort them into lists on your own boards.
