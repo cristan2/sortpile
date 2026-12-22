@@ -26,4 +26,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U14 | [Improvement - The List menu loses its "Stack into column" entries, and its entries line up left](../build-log/U14.md) | Web | Agent | — | Done |
 | U15 | [Improvement - List colours, a live colour preview, and links to the project on GitHub](../build-log/U15.md) | Shared | Agent | — | Done |
 | U16 | [Improvement - A Plain-text Item can be given a Target URL](../build-log/U16.md) | Shared | Agent | U15 | Done |
-| U17 | [Improvement - One search box finds Items across all Piles](../build-log/U17.md) | Web | Agent | — | Ready |
+| U17 | [Improvement - One search box finds Items across all Piles](../build-log/U17.md) | Web | Agent | — | In progress (step/U17-search-all-piles) |
