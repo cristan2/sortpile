@@ -8,6 +8,7 @@ import StartupError from "./StartupError.svelte";
 import { AppStore } from "./state/store.svelte.ts";
 import { IndexedDbStorage } from "./storage/indexedDb.ts";
 import { requestPersistence } from "./storage/persistence.ts";
+import { openSyncChannel } from "./sync/browser.ts";
 
 const target = document.getElementById("app");
 if (target === null) throw new Error("index.html has no #app element.");
@@ -40,6 +41,9 @@ async function start(target: HTMLElement): Promise<void> {
       ? await loadInspector(() => store.storeCountry)
       : undefined;
     mount(App, { target, props: { store, inspector } });
+    // After the Board, whose render has a budget (§14.1). A download that another tab took in between is
+    // still noticed: this tab's next write is refused, and the data loaded again.
+    openSyncChannel(store);
     // Not waited for: the first paint shows nothing about signing in. Asked before the rest, which may use
     // up the request limit (§12.8).
     void store.loadAccess();

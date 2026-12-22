@@ -28,11 +28,11 @@ export {
   offersIncludePrices,
   type NewManualPrice,
 } from "./ops/itemOptions.ts";
-export type { Changes, Storage } from "./storage/storage.ts";
+export * from "./storage/storage.ts";
 export { changesOf } from "./storage/changes.ts";
 export * from "./storage/schema.ts";
 export { MemoryStorage } from "./storage/memory.ts";
-export { BackupError } from "./backup/errors.ts";
+export { BackupError, NewerBackupError } from "./backup/errors.ts";
 export { fromBackup, toBackup } from "./backup/backup.ts";
 export { exportMarkdown, exportText } from "./export/export.ts";
 export {

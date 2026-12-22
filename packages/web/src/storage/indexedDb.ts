@@ -3,6 +3,7 @@ import {
   currentSchema,
   defaultSettings,
   migrate,
+  ReplacedDataError,
   type Changes,
   type Collection,
   type Id,
@@ -12,6 +13,10 @@ import {
   type State,
   type Storage,
   type StoredData,
+  type SyncPosition,
+  type SyncSnapshot,
+  type SyncState,
+  type WriteOptions,
 } from "@sortpile/core";
 import { openDB, type IDBPDatabase, type IDBPTransaction } from "idb";
 
@@ -23,7 +28,11 @@ export const DATABASE_NAME = "sortpile";
  */
 const DATABASE_VERSION = 1;
 
-/** Single values under their own keys: `schemaVersion`, `settings`, `persisted`. */
+/**
+ * Single values under their own keys: `schemaVersion`, `settings`, `persisted`, and for Sync `changeCount`,
+ * `syncState` and `replacements` (how many times the synced copy has replaced the data). A database from
+ * before Sync has none of those three: they start at 0, none and 0.
+ */
 const META = "meta";
 
 /** One object store per record type, keyed by id, and `meta`. */
@@ -39,10 +48,32 @@ function queue(request: Promise<unknown>): void {
   request.catch(() => {});
 }
 
+async function replacementsOf(tx: WriteTransaction): Promise<number> {
+  const stored: unknown = await tx.objectStore(META).get("replacements");
+  return (stored as number | undefined) ?? 0;
+}
+
+async function positionOf(tx: WriteTransaction): Promise<SyncPosition> {
+  const meta = tx.objectStore(META);
+  const [changeCount, sync] = await Promise.all([
+    meta.get("changeCount") as Promise<number | undefined>,
+    meta.get("syncState") as Promise<SyncState | null | undefined>,
+  ]);
+  return { changeCount: changeCount ?? 0, sync: sync ?? null };
+}
+
+/** In the transaction of the change it counts, so that a crash can't separate the two (§17.3). */
+async function raiseChangeCount(tx: WriteTransaction): Promise<void> {
+  const { changeCount } = await positionOf(tx);
+  queue(tx.objectStore(META).put(changeCount + 1, "changeCount"));
+}
+
 /** `Storage` on IndexedDB (§11.1). Each write is one transaction. */
 export class IndexedDbStorage implements Storage {
   readonly #db: IDBPDatabase;
   readonly #schema: Schema;
+  /** `replacements` when this storage loaded the data; `undefined` before it has. */
+  #loaded: number | undefined;
 
   private constructor(db: IDBPDatabase, schema: Schema) {
     this.#db = db;
@@ -91,58 +122,76 @@ export class IndexedDbStorage implements Storage {
    * `load` rejects and leaves the data as it is.
    */
   async load(): Promise<State> {
-    return this.#transact(allStores, async (tx) => {
-      const meta = tx.objectStore(META);
-      const readAll = async <C extends Collection>(
-        collection: C,
-      ): Promise<Record<Id, RecordOf<C>>> => {
-        const records: RecordOf<C>[] = await tx
-          .objectStore(collection)
-          .getAll();
-        return Object.fromEntries(records.map((r) => [r.id, r]));
-      };
-      const [version, settings, boards, lists, cards, items, sources] =
-        await Promise.all([
-          meta.get("schemaVersion") as Promise<number | undefined>,
-          meta.get("settings") as Promise<Settings | undefined>,
-          readAll("boards"),
-          readAll("lists"),
-          readAll("cards"),
-          readAll("items"),
-          readAll("sources"),
+    const { state, replacements } = await this.#transact(
+      allStores,
+      async (tx) => {
+        const [state, replacements] = await Promise.all([
+          this.#read(tx),
+          replacementsOf(tx),
         ]);
-      if (version === undefined)
-        throw new Error("The stored data has no schemaVersion.");
-      const data: StoredData = {
-        boards,
-        lists,
-        cards,
-        items,
-        sources,
-        settings: settings ?? defaultSettings,
-      };
-      // The casts are needed: only the version and the migrations say that the data has today's shape.
-      if (version === this.#schema.version) return data as State;
-      const migrated = migrate(data, version, this.#schema) as State;
-      this.#putAll(tx, migrated);
-      return migrated;
-    });
+        return { state, replacements };
+      },
+    );
+    this.#loaded = replacements;
+    return state;
   }
 
-  async write(changes: Changes): Promise<void> {
+  async #read(tx: WriteTransaction): Promise<State> {
+    const meta = tx.objectStore(META);
+    const readAll = async <C extends Collection>(
+      collection: C,
+    ): Promise<Record<Id, RecordOf<C>>> => {
+      const records: RecordOf<C>[] = await tx.objectStore(collection).getAll();
+      return Object.fromEntries(records.map((r) => [r.id, r]));
+    };
+    const [version, settings, boards, lists, cards, items, sources] =
+      await Promise.all([
+        meta.get("schemaVersion") as Promise<number | undefined>,
+        meta.get("settings") as Promise<Settings | undefined>,
+        readAll("boards"),
+        readAll("lists"),
+        readAll("cards"),
+        readAll("items"),
+        readAll("sources"),
+      ]);
+    if (version === undefined)
+      throw new Error("The stored data has no schemaVersion.");
+    const data: StoredData = {
+      boards,
+      lists,
+      cards,
+      items,
+      sources,
+      settings: settings ?? defaultSettings,
+    };
+    // The casts are needed: only the version and the migrations say that the data has today's shape.
+    if (version === this.#schema.version) return data as State;
+    const migrated = migrate(data, version, this.#schema) as State;
+    this.#putAll(tx, migrated);
+    return migrated;
+  }
+
+  async write(
+    changes: Changes,
+    { counts = true }: WriteOptions = {},
+  ): Promise<void> {
     const { settings } = changes;
     const touched: string[] = collections.filter(
       (store) => changes[store] !== undefined,
     );
-    if (settings !== undefined) touched.push(META);
-    if (touched.length === 0) return;
-    await this.#transact(touched, async (tx) => {
+    if (touched.length === 0 && settings === undefined) return;
+    // As it is at the call: the changes were made to the data loaded by then.
+    const loaded = this.#loaded;
+    await this.#transact([...touched, META], async (tx) => {
       for (const store of collections) {
         for (const [id, record] of Object.entries(changes[store] ?? {})) {
           if (record === null) queue(tx.objectStore(store).delete(id));
           else queue(tx.objectStore(store).put(record));
         }
       }
+      if (loaded !== undefined && loaded !== (await replacementsOf(tx)))
+        throw new ReplacedDataError();
+      if (counts) await raiseChangeCount(tx);
       if (settings !== undefined) {
         const meta = tx.objectStore(META);
         const stored = (await meta.get("settings")) as Settings | undefined;
@@ -154,7 +203,45 @@ export class IndexedDbStorage implements Storage {
   }
 
   async replaceAll(state: State): Promise<void> {
-    await this.#transact(allStores, async (tx) => this.#putAll(tx, state));
+    // This tab now has the latest data, even if it had not yet loaded a synced copy taken in another.
+    this.#loaded = await this.#transact(allStores, async (tx) => {
+      this.#putAll(tx, state);
+      await raiseChangeCount(tx);
+      return replacementsOf(tx);
+    });
+  }
+
+  async syncPosition(): Promise<SyncPosition> {
+    return this.#transact([META], positionOf);
+  }
+
+  async snapshot(): Promise<SyncSnapshot> {
+    return this.#transact(allStores, async (tx) => ({
+      state: await this.#read(tx),
+      ...(await positionOf(tx)),
+    }));
+  }
+
+  async setSyncState(sync: SyncState | null): Promise<void> {
+    await this.#transact([META], async (tx) => {
+      queue(tx.objectStore(META).put(sync, "syncState"));
+    });
+  }
+
+  async replaceWithSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
+    const replacements = await this.#transact(allStores, async (tx) => {
+      const { changeCount } = await positionOf(tx);
+      if (changeCount !== sync.changeCount) return undefined;
+      const next = (await replacementsOf(tx)) + 1;
+      this.#putAll(tx, state);
+      const meta = tx.objectStore(META);
+      queue(meta.put(sync, "syncState"));
+      queue(meta.put(next, "replacements"));
+      return next;
+    });
+    if (replacements === undefined) return false;
+    this.#loaded = replacements;
+    return true;
   }
 
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */

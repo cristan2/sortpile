@@ -511,9 +511,9 @@ Sync keeps the same Boards and Piles in every browser where the user turns it on
    | either | deleted | upload |
 
 2. A change is uploaded 5 s *(default)* after the last one, and at most 60 s *(default)* after the first one not yet uploaded. Leaving the tab uploads at once if the browser allows it. A change that didn't get out is uploaded when the app next opens.
-3. An upload names the revision it replaces, and Dropbox refuses it if the synced copy has changed meanwhile. The check then runs again.
+3. An upload names the revision it replaces, and Dropbox refuses it if the synced copy has changed meanwhile. A download likewise replaces nothing if a change was made here meanwhile. The check then runs again.
 4. When the app opens, the stored data shows at once. Automatic refreshes (§4.4) wait until the check has ended, for at most 5 s *(default)*.
-5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again.
+5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again, and a change made in one before it has is refused with a message, since it belongs to the data replaced.
 6. A synced copy with a newer `schemaVersion` is neither read nor overwritten: Sync pauses and asks the user to reload the app.
 
 ### §17.3 What counts as a change
@@ -529,7 +529,7 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 
 1. When both have changed, a dialog asks which to keep: this browser's data or the synced copy. Nothing is merged. The one not kept is first saved to the user's downloads as a Backup.
 2. "Decide later" pauses Sync in this browser, and the main menu offers the choice again.
-3. Two copies with the same data are not a conflict.
+3. Two copies with the same data are not a conflict. Previews, catalog entries, a Source's error and the times of its refreshes, and the device-only settings (§17.4) are left out of the comparison. What an automatic refresh changed in a Pile is not.
 
 ### §17.6 Status
 

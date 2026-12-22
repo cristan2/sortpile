@@ -6,6 +6,7 @@ import {
   emptyState,
   MemoryStorage,
   NewerSchemaError,
+  ReplacedDataError,
   sequentialIds,
   type Context,
   type Operation,
@@ -177,6 +178,121 @@ describe.each(backends)("%s", (_name, backend) => {
   });
 });
 
+describe.each(backends)("%s, for Sync", (_name, backend) => {
+  const board = (name: string) => {
+    const s = session(new MemoryStorage());
+    s.run({ kind: "createBoard", name });
+    return s.state;
+  };
+
+  it("counts the writes that are changes, across a reload", async () => {
+    const open = backend();
+    const storage = await open();
+    expect(await storage.syncPosition()).toEqual({
+      changeCount: 0,
+      sync: null,
+    });
+    // A caller that says nothing counts.
+    await storage.write({ settings: { pileSorts: {} } });
+    await storage.write({ settings: { theme: "dark" } }, { counts: false });
+    await storage.write({});
+    expect((await storage.syncPosition()).changeCount).toBe(1);
+    await storage.replaceAll(board("Films"));
+    expect((await (await open()).syncPosition()).changeCount).toBe(2);
+  });
+
+  it("raises no count for a write that fails", async () => {
+    const storage = await backend()();
+    await expect(
+      storage.write({
+        boards: { bad: { id: "bad", name: () => "" } as never },
+      }),
+    ).rejects.toThrow();
+    expect((await storage.syncPosition()).changeCount).toBe(0);
+  });
+
+  it("reads the data, the count and the sync state together, and keeps them out of the State", async () => {
+    const open = backend();
+    const storage = await open();
+    const s = session(storage);
+    fill(s);
+    await s.flush();
+    await storage.setSyncState({ revision: "r1", changeCount: 2 });
+    expect(await (await open()).snapshot()).toEqual({
+      state: s.state,
+      changeCount: 3,
+      sync: { revision: "r1", changeCount: 2 },
+    });
+    expect(await storage.load()).toEqual(s.state);
+    await storage.setSyncState(null);
+    expect((await storage.syncPosition()).sync).toBeNull();
+  });
+
+  it("takes the synced copy only while the change count is the expected one", async () => {
+    const open = backend();
+    const storage = await open();
+    const s = session(storage);
+    fill(s);
+    await s.flush();
+    const copy = board("Films");
+
+    expect(
+      await storage.replaceWithSyncedCopy(copy, {
+        revision: "r1",
+        changeCount: 2,
+      }),
+    ).toBe(false);
+    expect(await storage.snapshot()).toEqual({
+      state: s.state,
+      changeCount: 3,
+      sync: null,
+    });
+
+    const sync = { revision: "r1", changeCount: 3 };
+    expect(await storage.replaceWithSyncedCopy(copy, sync)).toBe(true);
+    expect(await (await open()).snapshot()).toEqual({
+      state: copy,
+      changeCount: 3,
+      sync,
+    });
+  });
+
+  it("refuses the writes of a tab that has not loaded the synced copy yet", async () => {
+    const open = backend();
+    const [one, other] = [await open(), await open()];
+    await one.load();
+    await other.load();
+    const copy = board("Films");
+    await one.replaceWithSyncedCopy(copy, { revision: "r1", changeCount: 0 });
+
+    await expect(other.write({ settings: { boardOrder: [] } })).rejects.toThrow(
+      ReplacedDataError,
+    );
+    expect(await one.snapshot()).toMatchObject({ state: copy, changeCount: 0 });
+    // The tab that took it goes on, and so does the other once it has loaded it.
+    await one.write({ settings: { theme: "dark" } });
+    await other.load();
+    await other.write({ settings: { theme: "light" } });
+    expect((await one.syncPosition()).changeCount).toBe(2);
+  });
+
+  it("takes the writes that follow a Restore in a tab that had not loaded the synced copy", async () => {
+    const open = backend();
+    const [one, other] = [await open(), await open()];
+    await one.load();
+    await other.load();
+    await one.replaceWithSyncedCopy(board("Films"), {
+      revision: "r1",
+      changeCount: 0,
+    });
+    await other.replaceAll(board("Books"));
+    await other.write({ settings: { theme: "dark" } });
+    const { state, changeCount } = await other.snapshot();
+    expect(Object.values(state.boards).map((b) => b.name)).toEqual(["Books"]);
+    expect(changeCount).toBe(2);
+  });
+});
+
 describe("IndexedDbStorage", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -193,8 +309,9 @@ describe("IndexedDbStorage", () => {
     s.run({ kind: "deleteCard", cardId: cardId! });
     await s.flush();
 
-    expect(put.mock.calls.map(([record]) => record)).toEqual([
-      s.state.lists[listId],
+    expect(put.mock.calls).toEqual([
+      [s.state.lists[listId]],
+      [expect.any(Number), "changeCount"],
     ]);
     expect(remove.mock.calls).toEqual([[cardId]]);
     expect(clear).not.toHaveBeenCalled();

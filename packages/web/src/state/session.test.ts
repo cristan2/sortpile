@@ -1,4 +1,5 @@
 import {
+  emptyState,
   MemoryStorage,
   MAX_NAME_LENGTH,
   sequentialIds,
@@ -761,5 +762,164 @@ describe("Session catalog entries", () => {
     session.redo();
     expect(session.state.items[itemId]!.catalogEntry).toEqual(entry);
     expect(session.state.items[itemId]!.preview?.site).toBe("TMDB");
+  });
+});
+
+describe("what counts as a change (§17.3)", () => {
+  /** A Session with a Board, a Source of one URL Item, and a way to see what a step adds to the count. */
+  async function counting() {
+    const onCounted = vi.fn();
+    const storage = new MemoryStorage();
+    const session = new Session(
+      emptyState(),
+      storage,
+      ctx(),
+      undefined,
+      undefined,
+      undefined,
+      onCounted,
+    );
+    const boardId = session.createBoard("Games")!;
+    const sourceId = session.do({
+      kind: "addSource",
+      source: { kind: "fake", name: "S", config: {} },
+      rows: [{ targetUrl: "https://example.com/a" }],
+    })!.createdIds[0] as Id;
+    /** By how much `step` raises the count; `onCounted` must have run as often. */
+    const added = async (step: () => unknown) => {
+      const before = (await storage.syncPosition()).changeCount;
+      onCounted.mockClear();
+      await step();
+      const count = (await storage.syncPosition()).changeCount - before;
+      expect(onCounted).toHaveBeenCalledTimes(count);
+      return count;
+    };
+    return { session, storage, boardId, sourceId, added };
+  }
+  const rows = (...texts: string[]) => texts.map((text) => ({ text }));
+
+  it("counts operations, undo, redo, a Restore and shared settings", async () => {
+    const { session, boardId, added } = await counting();
+    const steps: (() => unknown)[] = [
+      () => session.do({ kind: "renameBoard", boardId, name: "Played" }),
+      () => session.undo(),
+      () => session.redo(),
+      () => session.restore(session.state),
+      () =>
+        session.setPileSort("my-pile", { field: "title", direction: "asc" }),
+      () => session.setStoreCountry("DE"),
+      () => session.setPreferredCurrencies(["EUR"]),
+    ];
+    for (const step of steps)
+      expect(await added(step), step.toString()).toBe(1);
+  });
+
+  it("doesn't count the device-only settings, a filled-in Store country or the starter Board", async () => {
+    const { session, storage, boardId, added } = await counting();
+    const other = session.createBoard("Films")!;
+    const steps: (() => unknown)[] = [
+      () => session.openBoard(boardId),
+      () => session.setTheme("dark"),
+      () => session.setPilesPanelOpen(false),
+      () => session.setPilesPanelWidth(400),
+      () => session.openPile("my-pile"),
+      () => session.closePile(),
+      () => session.fillStoreCountry(),
+    ];
+    for (const step of steps) {
+      const before = session.state;
+      expect(await added(step), step.toString()).toBe(0);
+      expect(session.state, step.toString()).not.toBe(before);
+    }
+    expect(await storage.load()).toEqual(session.state);
+    expect(session.state.boards[other]).toBeDefined();
+
+    const fresh = new MemoryStorage();
+    new Session(emptyState(), fresh, ctx()).createStarterBoard();
+    expect(Object.keys((await fresh.load()).boards)).toHaveLength(1);
+    expect((await fresh.syncPosition()).changeCount).toBe(0);
+  });
+
+  it("doesn't count previews, catalog entries or a Source's error", async () => {
+    const { session, sourceId, added } = await counting();
+    const url = "https://example.com/a";
+    expect(
+      await added(() =>
+        session.setPreviews(
+          new Map([[url, { title: "A", site: "example.com", fetchedAt: 1 }]]),
+        ),
+      ),
+    ).toBe(0);
+    expect(
+      Object.values(session.state.items).some((i) => i.preview !== undefined),
+    ).toBe(true);
+    expect(await added(() => session.setSourceError(sourceId, "No."))).toBe(0);
+    expect(session.state.sources[sourceId]!.lastError).toBe("No.");
+
+    session.do({
+      kind: "addItemsFromLines",
+      text: "https://www.imdb.com/title/tt0113277/",
+    });
+    const entry = {
+      catalog: "tmdb",
+      id: "949",
+      url: "https://www.themoviedb.org/movie/949",
+    } as const;
+    expect(
+      await added(() =>
+        session.setCatalogEntries(new Map([["imdb:tt0113277", entry]])),
+      ),
+    ).toBe(0);
+    expect(
+      Object.values(session.state.items).some(
+        (i) => i.catalogEntry !== undefined,
+      ),
+    ).toBe(true);
+  });
+
+  it("counts a refresh the user asks for and an uploaded file, not an automatic refresh", async () => {
+    const { session, sourceId, added } = await counting();
+    const automatic = (fetch: () => Promise<{ text: string }[]>) =>
+      session.refresh(sourceId, fetch, undefined, { automatic: true });
+    expect(await added(() => automatic(async () => rows("b")))).toBe(0);
+    expect(
+      await added(() => automatic(() => Promise.reject(new Error("no")))),
+    ).toBe(0);
+    expect(
+      await added(() => session.refresh(sourceId, async () => rows("c"))),
+    ).toBe(1);
+    expect(
+      await added(() =>
+        session.refreshFromFile(sourceId, async () => ({
+          refreshes: [{ sourceId, rows: rows("d") }],
+          errors: [],
+        })),
+      ),
+    ).toBe(1);
+  });
+
+  it("counts an automatic refresh that the user asks for while it runs", async () => {
+    const { session, sourceId, added } = await counting();
+    let finish: (rows: { text: string }[]) => void = () => {};
+    const fetch = () =>
+      new Promise<{ text: string }[]>((resolve) => (finish = resolve));
+    expect(
+      await added(async () => {
+        const running = session.refresh(sourceId, fetch, undefined, {
+          automatic: true,
+        });
+        await session.refresh(sourceId, fetch);
+        finish(rows("b"));
+        await running;
+      }),
+    ).toBe(1);
+    // Only that one: the next automatic refresh is one again.
+    expect(
+      await added(() =>
+        session.refresh(sourceId, async () => rows("c"), undefined, {
+          automatic: true,
+        }),
+      ),
+    ).toBe(0);
   });
 });

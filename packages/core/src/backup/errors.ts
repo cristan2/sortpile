@@ -6,6 +6,9 @@ export class BackupError extends Error {
   }
 }
 
+/** The file was made by a newer version of sortpile: it isn't damaged, but this version can't read it. */
+export class NewerBackupError extends BackupError {}
+
 export const notABackup = () =>
   new BackupError("This file is not a sortpile backup.");
 
