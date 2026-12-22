@@ -12,8 +12,8 @@ Y1 builds the rules against a fake remote file, and the user sees nothing new. Y
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| Y1 | [Sync rules, tested on a fake remote file](../build-log/Y1.md) | Shared | Agent | — | In progress (step/Y1-sync-rules-tested-on) |
-| Y2 | [Sync with Dropbox](../build-log/Y2.md) | Web | Agent | Y1 | Blocked |
+| Y1 | [Sync rules, tested on a fake remote file](../build-log/Y1.md) | Shared | Agent | — | Done |
+| Y2 | [Sync with Dropbox](../build-log/Y2.md) | Web | Agent | Y1 | Ready |
 
 Ideas for later, none of them planned:
 - Another provider behind the same `RemoteFile` interface: a file in a synced folder, or Google Drive.
