@@ -6,6 +6,9 @@
     "build-plan.test.ts",
     "step.ts",
     "install.ts",
-    "dev-debug.ts"
+    "dev-debug.ts",
+    "changelog.ts",
+    "changelog.test.ts",
+    "release.ts"
   ]
 }

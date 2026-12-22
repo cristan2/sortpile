@@ -22,6 +22,7 @@ import {
   type CatalogMatchResponse,
   type PreviewsResponse,
   type SessionResponse,
+  version,
 } from "@sortpile/core";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -161,7 +162,7 @@ export function createApp(
       500,
     );
   });
-  app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/health", (c) => c.json({ ok: true, version }));
   const access = options.access && createAccess(options.access);
   if (access !== undefined) app.route("/", access.routes);
   // A way in that is off, and every other path there, in place of the web app.

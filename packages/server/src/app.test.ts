@@ -1,5 +1,5 @@
 import { createIgdbClient } from "./providers/igdb/client.ts";
-import type { Preview, PreviewsResponse } from "@sortpile/core";
+import { version, type Preview, type PreviewsResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createApp,
@@ -86,10 +86,10 @@ function post(body: string) {
 }
 
 describe("app", () => {
-  it("answers /api/health", async () => {
+  it("answers /api/health with the version", async () => {
     const res = await app().request("/api/health");
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(await res.json()).toEqual({ ok: true, version });
   });
 
   it.each([

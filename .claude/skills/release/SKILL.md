@@ -1,0 +1,26 @@
+---
+name: release
+description: Draft the next version's changelog and open its pull request, for you to review, merge and publish with `npm run release`.
+argument-hint: "[version]"
+disable-model-invocation: true
+---
+
+# Draft a release
+
+Opens a pull request that holds only the version and its changelog entry. The owner's merge approves it, and the owner then publishes with `npm run release` (SPEC §12.9). A release is not a step of the build plan: claim nothing.
+
+1. **Branch.** With a clean working tree, run `git fetch --tags origin main`. The last release is the newest `v*` tag. The new version is the argument, or else the last one with its patch number raised by one. Create `release/<version>` from `origin/main`. When that branch or its pull request exists already, continue it: merge `origin/main` into it and revise the entry.
+
+2. **Collect.** List everything on main since the last release: `git log --first-parent --format='%h %s | %b' v<last>..origin/main`. Read each pull request with `gh pr view <number>`, and each commit made straight on main. Sort every one into *visible* (someone using the app would notice it) or *internal* (plans, docs, refactors, tests, tools). When a pull request doesn't say what the user sees, read its diff or the SPEC section it cites. Done when every line of the log is in one of the two.
+
+3. **Write** the entry at the top of `CHANGELOG.md`, under `## <version> (<today, YYYY-MM-DD>)`, for a *casual reader*: someone who uses sortpile and has never seen its code.
+   - One bullet for each thing the reader can now do or will notice, not for each pull request: several that built one feature make one bullet, and a fix to something new in this version belongs to that feature's bullet.
+   - Start with what matters most to the reader. Put fixes last, each named by the problem the reader saw.
+   - Use the app's own words for things, as its menus and Help do. Say where to find a new feature when it isn't obvious.
+   - Leave out step IDs, pull request numbers, file names and how it was built.
+   - Say when the reader must do something, or when something they relied on changed or went away.
+   - When everything is internal, write one line saying that this version changes nothing visible.
+
+4. **Set the version** in `packages/core/src/index.ts`, and run `npm run check`, which fails when it and the changelog's newest entry differ.
+
+5. **Open the pull request**, titled `Release <version>`, with these two files as its only changes. Its body lists every item of step 2: the visible ones with the bullet each went into, and the internal ones left out. That is how the owner checks that nothing is missing. Give the owner the entry's text and the pull request's link, and say that after merging it, `npm run release` publishes it. The review is the owner's own: start no `/code-review` session.
