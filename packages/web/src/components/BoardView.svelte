@@ -2,6 +2,9 @@
   import type { Board, Id } from "@sortpile/core";
   import { onDestroy, untrack } from "svelte";
   import {
+    COMPACT_CARD_PHONE_SCALE,
+    LIST_MIN_CARDS_HEIGHT_PX,
+    LIST_SHRINK_FLOOR_PX,
     shareColumnHeight,
     type ListMeasure,
     type ListRoom,
@@ -11,6 +14,7 @@
     COLUMN_WIDTH_DEFAULT,
     COLUMN_WIDTH_MAX,
     COLUMN_WIDTH_MIN,
+    COLUMN_WIDTH_PHONE_DEFAULT,
     loadColumnWidths,
     pruneColumnWidths,
     saveColumnWidths,
@@ -19,6 +23,7 @@
   import { COLUMN_SIDE_EDGE_PX } from "../drag/constants.ts";
   import { getDrag } from "../drag/context.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
+  import { phone } from "../phone.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ListView from "./ListView.svelte";
   import TextField from "./TextField.svelte";
@@ -65,7 +70,10 @@
     }
   });
 
-  const widthOf = (id: string): number => widths[id] ?? COLUMN_WIDTH_DEFAULT;
+  const defaultWidth = $derived(
+    phone.current ? COLUMN_WIDTH_PHONE_DEFAULT : COLUMN_WIDTH_DEFAULT,
+  );
+  const widthOf = (id: string): number => widths[id] ?? defaultWidth;
 
   function setWidth(id: string, width: number | undefined): void {
     const rest = Object.fromEntries(
@@ -89,6 +97,9 @@
     const next = keyedWidth(event, widthOf(id), limits, "ArrowRight");
     if (next !== undefined) setWidth(id, next);
   }
+
+  /** How many times its own height a compact Card is made; the room a List keeps for its Cards follows. */
+  const cardScale = $derived(phone.current ? COMPACT_CARD_PHONE_SCALE : 1);
 
   // The Lists of a Column share its height (§7.12). Each Column is measured on load, when it is resized
   // (with the window, or by its edge), and when a List's header, Cards, add box or collapsed state change
@@ -129,7 +140,15 @@
     }
     const gap = parseFloat(getComputedStyle(column).rowGap) || 0;
     const shown = untrack(() => store.shownList?.listId);
-    const next = shareColumnHeight(heightOf(column), gap, measures, shown);
+    const scale = untrack(() => cardScale);
+    const next = shareColumnHeight(
+      heightOf(column),
+      gap,
+      measures,
+      shown,
+      LIST_MIN_CARDS_HEIGHT_PX * scale,
+      LIST_SHRINK_FLOOR_PX * scale,
+    );
     const changed = [...next].filter(([id, room]) => {
       const was = current.get(id);
       return was?.cards !== room.cards || was.shrunk !== room.shrunk;
@@ -173,8 +192,8 @@
   let boardElement: HTMLElement | undefined = $state();
 
   // A List added to or taken from a Column, or collapsed or opened, resizes nothing the observer watches,
-  // and a List the app must show a Card in changes the order in which they shrink: all lay the Columns out
-  // again.
+  // a List the app must show a Card in changes the order in which they shrink, and a phone's Lists keep
+  // more room for their Cards: all lay the Columns out again.
   /**
    * Which Lists each Column holds, a collapsed one marked: a string, so that an operation that moves or
    * collapses none lays nothing out.
@@ -194,6 +213,7 @@
   $effect(() => {
     void arrangement;
     void store.shownList;
+    void cardScale;
     if (!mounted) {
       mounted = true;
       return;
@@ -237,6 +257,7 @@
     bind:this={boardElement}
     class="board"
     class:compact={board.compact}
+    style:--compact-card-scale={cardScale}
     data-drag-host
     use:drag.dropzone={{
       target: { kind: "board", boardId: board.id },
@@ -282,8 +303,8 @@
         ></div>
       </div>
     {/each}
-    <!-- As wide as a new Column: one width, the constant's (§7.1). -->
-    <div class="add-list" style:width="{COLUMN_WIDTH_DEFAULT}px">
+    <!-- As wide as a new Column (§7.1). -->
+    <div class="add-list" style:width="{defaultWidth}px">
       {#if columns.length === 0 && !adding}
         <p class="empty">This board has no lists yet.</p>
       {/if}

@@ -31,7 +31,8 @@
    * refresh button of a Source read from a file asks for a newer file (§4.4). After an upload, a note
    * says how many Piles the export refreshed and, when it holds files that aren't Sources yet, offers
    * them through `onexport`, which opens no dialog by itself. The Letterboxd diary's refresh
-   * button tops it up from its RSS feed, and its menu offers both that and an export upload.
+   * button tops it up from its RSS feed, and its menu offers both that and an export upload. On a phone
+   * its Items don't scroll by themselves: the panel scrolls all the Piles.
    */
   let {
     pile,
@@ -524,5 +525,22 @@
     padding: var(--space-1);
     overflow-y: auto;
     list-style: none;
+  }
+
+  /* On a phone (§7.2) the open Pile is as tall as all its Items, and its header stays at the top while
+     they scroll by, so that a tap closes it from anywhere in it. */
+  :global([data-phone]) .pile.open {
+    flex: none;
+  }
+
+  :global([data-phone]) .items {
+    overflow-y: visible;
+  }
+
+  :global([data-phone]) .pile.open .header-row {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-surface);
   }
 </style>

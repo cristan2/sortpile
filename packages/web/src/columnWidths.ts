@@ -5,10 +5,15 @@
 export const COLUMN_WIDTH_DEFAULT = 338;
 export const COLUMN_WIDTH_MIN = 220;
 export const COLUMN_WIDTH_MAX = 800;
+/** A Column's width on a phone, as a share of the default, so that more of the Board shows (default). */
+export const COLUMN_WIDTH_PHONE_SCALE = 0.66;
+export const COLUMN_WIDTH_PHONE_DEFAULT = Math.round(
+  COLUMN_WIDTH_DEFAULT * COLUMN_WIDTH_PHONE_SCALE,
+);
 
 export const COLUMN_WIDTHS_KEY = "sortpile.columnWidths";
 
-/** Column id → width in pixels; a Column with no entry has the default. */
+/** Column id → width in pixels; a Column with no entry has the default of the desktop or the phone. */
 export type ColumnWidths = Readonly<Record<string, number>>;
 
 /** A whole number of pixels within the limits, or the default for no number at all. */

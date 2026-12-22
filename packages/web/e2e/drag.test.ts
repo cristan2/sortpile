@@ -1,5 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
-import { dragTo, moveTo, pointAt, startDrag } from "./pointer.ts";
+import { expect, test, type Page } from "@playwright/test";
+import { dragTo, moveTo, startDrag, touch } from "./pointer.ts";
 import { startOnBoard } from "./start.ts";
 
 /**
@@ -241,43 +241,6 @@ test("Alt+arrows on a List's header reorder Lists from the keyboard", async ({
 
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true });
-
-  /** Real touch input, which Playwright's own touchscreen offers only as taps. */
-  async function touch(page: Page) {
-    const cdp = await page.context().newCDPSession(page);
-    const send = (
-      type: "touchStart" | "touchMove" | "touchEnd",
-      x = 0,
-      y = 0,
-    ) =>
-      cdp.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
-      });
-    return {
-      /** Puts a finger down on an element, optionally rests it, and slides it onto a spot of another. */
-      async slide(
-        from: Locator,
-        to: Locator,
-        spot: "before" | "after",
-        restMs: number,
-      ): Promise<void> {
-        const start = await pointAt(from);
-        const end = await pointAt(to, spot);
-        await send("touchStart", start.x, start.y);
-        if (restMs > 0) await page.waitForTimeout(restMs);
-        const steps = 12;
-        for (let i = 1; i <= steps; i += 1) {
-          await send(
-            "touchMove",
-            start.x + ((end.x - start.x) * i) / steps,
-            start.y + ((end.y - start.y) * i) / steps,
-          );
-        }
-        await send("touchEnd");
-      },
-    };
-  }
 
   test("a finger that rests on a Card drags it; a quick swipe doesn't", async ({
     page,

@@ -14,6 +14,7 @@
     isHelpShortcut,
     isSearchShortcut,
   } from "./keyboard.ts";
+  import { phone } from "./phone.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
   import type { Inspector } from "./inspector/inspector.svelte.ts";
   import { setSync, type Sync } from "./sync/sync.svelte.ts";
@@ -53,6 +54,10 @@
 
   $effect(() => {
     document.documentElement.dataset["theme"] = settings.theme;
+  });
+
+  $effect(() => {
+    document.documentElement.toggleAttribute("data-phone", phone.current);
   });
 
   /** The next click elsewhere than the found Card ends its highlight (§7.2). */
