@@ -188,7 +188,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "text",
             support: "yes",
-            note: "Type or paste lines into an add box: each line that isn't a link becomes an Item, with no preview, and a Card when typed into a List's box.",
+            note: "Type or paste lines into an add box: each line that isn't a link becomes an Item, with no preview, and a Card when typed into a List's box. Its Card editor can give it a Target URL later.",
           },
         ],
       },

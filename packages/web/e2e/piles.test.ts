@@ -469,3 +469,25 @@ test("Ctrl+Enter in My pile's add box adds the Item and opens no editor", async 
   await expect(row(page, "Charlie")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Edit card" })).toBeHidden();
 });
+
+test("a Target URL added to a Plain-text Item leaves its Cards on every Board titled by the text", async ({
+  page,
+}) => {
+  await placeOnTwoBoards(page);
+  await card(page, "Alpha").dblclick();
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await dialog
+    .getByRole("textbox", { name: "Target URL" })
+    .fill("https://example.com/a");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const link = card(page, "Alpha").getByRole("link");
+  await expect(link).toHaveAttribute("href", "https://example.com/a");
+  await openBoard(page, "Later");
+  await expect(cardTitles(page, "Three")).toHaveText(["Alpha", "Echo"]);
+  await expect(link).toHaveAttribute("href", "https://example.com/a");
+  await openBoard(page, "Games");
+  // One undo step gives every Card its plain text back.
+  await page.keyboard.press("Control+z");
+  await expect(link).toHaveCount(0);
+  await expectAlphaEverywhere(page);
+});

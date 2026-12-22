@@ -172,6 +172,47 @@ test("refuses a Target URL that isn't one", async ({ page }) => {
   await expect(titles(page)).toHaveText(["example.com/b"]);
 });
 
+test("gives a Plain-text Item a Target URL and keeps its text as the title, in one undo step", async ({
+  page,
+}) => {
+  await add(page, "Birthday idea");
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const url = dialog.getByRole("textbox", { name: "Target URL" });
+  const save = dialog.getByRole("button", { name: "Save" });
+
+  await cards(page).dblclick();
+  await url.fill("example.com/gift");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("http://");
+  await url.fill("https://example.com/gift");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(titles(page)).toHaveText(["Birthday idea"]);
+  await expect(cards(page).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.com/gift",
+  );
+
+  // It is a URL Item now, with a URL Item's fields.
+  await cards(page).dblclick();
+  await expect(url).toHaveValue("https://example.com/gift");
+  await expect(dialog.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("textbox", { name: "Title override" }),
+  ).toHaveValue("Birthday idea");
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.keyboard.press("Control+z");
+  await expect(cards(page).getByRole("link")).toHaveCount(0);
+  await expect(titles(page)).toHaveText(["Birthday idea"]);
+  await cards(page).dblclick();
+  await expect(url).toHaveValue("");
+  await expect(
+    dialog.getByRole("textbox", { name: "Title override" }),
+  ).toHaveValue("");
+});
+
 test("deletes with the Delete key and with the < control", async ({ page }) => {
   await add(page, "One\nTwo\nThree");
   await cards(page).nth(1).focus();
