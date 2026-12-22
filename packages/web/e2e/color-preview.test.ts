@@ -9,6 +9,8 @@ import { startOnBoard } from "./start.ts";
 
 const card = (page: Page) => page.locator(".card").first();
 const list = (page: Page) => page.locator("section.list").first();
+const addBox = (page: Page) =>
+  page.getByRole("textbox", { name: "Add card to Next" });
 const cardDialog = (page: Page) =>
   page.getByRole("dialog", { name: "Edit card" });
 const listDialog = (page: Page) =>
@@ -50,7 +52,7 @@ test.beforeEach(async ({ page }) => {
   await title.fill("Next");
   await title.press("Enter");
   await title.press("Escape");
-  const add = page.getByRole("textbox", { name: "Add card to Next" });
+  const add = addBox(page);
   await add.fill("Hades");
   await add.press("Enter");
   await add.blur();
@@ -65,6 +67,7 @@ test("a List takes a preset, its Cards don't, and undo takes it back", async ({
   await expect(dialog).toBeHidden();
   await expect(listMenu(page)).toBeFocused();
   expect(await background(list(page))).toBe(BLUE);
+  expect(await background(addBox(page))).toBe(BLUE);
   expect(await background(card(page))).toBe(WHITE);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await background(list(page))).toBe(BLUE_DARK);
@@ -93,6 +96,14 @@ test("a custom List colour gets readable header text, on its drag ghost too, and
   expect(await css(card(page).locator(".title"), "color")).toBe(
     "rgb(26, 26, 26)",
   );
+
+  expect(await background(addBox(page))).toBe("rgb(26, 43, 60)");
+  expect(await css(addBox(page), "color")).toBe(WHITE);
+
+  // A focused Card's outline is on the List's colour, not on the Card.
+  await page.keyboard.press("Tab");
+  await card(page).focus();
+  expect(await css(card(page), "outline-color")).toBe(WHITE);
 
   // By the count: a press on a button isn't a drag of the header.
   await startDrag(page, header.locator(".count"));

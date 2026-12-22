@@ -467,6 +467,15 @@
     background: var(--list-bg);
   }
 
+  /* The add box is filled too, and its placeholder takes a text colour that reads on every List colour. */
+  .colored > .body > .foot {
+    --color-surface: var(--list-bg);
+  }
+
+  .colored > .body > .foot :global(::placeholder) {
+    color: var(--color-text-muted);
+  }
+
   /*
    * A custom colour: the header and the add box take its black or white text, as a Card does (see
    * `CardView`). Set on them and not on the List, whose Cards and dialogs keep the theme's tokens. A
@@ -484,7 +493,8 @@
     color: var(--list-fg);
   }
 
-  .custom > header :global(button:hover) {
+  .custom > header :global(button:hover),
+  .custom > .body > .foot :global(button:hover) {
     border-color: var(--hover-control-border);
   }
 
@@ -493,8 +503,9 @@
     outline-color: var(--list-fg);
   }
 
-  .custom > .body > .foot :global(::placeholder) {
-    color: var(--list-fg);
+  /* A focused Card's outline is drawn around it, on the List's colour. A found Card's is inside it. */
+  .custom > .body > .scroller :global(.card:focus-visible:not(.found)) {
+    outline-color: var(--list-fg);
   }
 
   /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */
