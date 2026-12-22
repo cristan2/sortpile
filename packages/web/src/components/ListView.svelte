@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    duplicatesIndex,
     formatListTotal,
     isCustomCardColor,
     listTotal,
@@ -17,6 +18,7 @@
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
+  import type { PriceContext } from "../previews/price.ts";
   import { listMoves } from "../state/listMoves.ts";
   import { displayName } from "../names.ts";
   import {
@@ -26,6 +28,7 @@
     stillAsked,
     type AlreadyPlaced,
   } from "../state/alreadyPlaced.ts";
+  import { pileNames } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import CardEditor from "./CardEditor.svelte";
@@ -113,14 +116,34 @@
   const shown = $derived.by(() => {
     // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
     const preview = cardPreview;
+    const duplicates = duplicatesIndex(store.state.items);
     return list.cardIds.flatMap((id, index) => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
       if (!card || !item || !matches(card, item)) return [];
       const face = preview?.id === id ? withColor(card, preview.color) : card;
-      return [{ card: face, item, rank: index + 1 }];
+      const alsoIn = duplicates.hasDuplicates(item.id)
+        ? pileNames(store.state, duplicates.duplicatesOf(item.id))
+        : [];
+      return [
+        {
+          card: face,
+          item,
+          rank: index + 1,
+          alsoIn: alsoIn.length > 0 ? alsoIn.join(", ") : undefined,
+        },
+      ];
     });
   });
+
+  // Apart, so that `prices` stays the same object while none of the three changes.
+  const sources = $derived(store.state.sources);
+  const showPrices = $derived(store.showPrices);
+  const country = $derived(store.storeCountry);
+  /** What the Cards' Prices are worked out from, read once for all of them (§14.1). */
+  const prices: PriceContext | undefined = $derived(
+    showPrices ? { sources, country } : undefined,
+  );
 
   /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
   const count = $derived(
@@ -395,11 +418,13 @@
         use:drag.autoscroll={{ axis: "vertical" }}
       >
         <ul class="cards" bind:this={cardList} use:observe>
-          {#each shown as { card, item, rank } (card.id)}
+          {#each shown as { card, item, rank, alsoIn } (card.id)}
             <CardView
               {card}
               {item}
               {rank}
+              {alsoIn}
+              {prices}
               onedit={() => (editingId = card.id)}
               ondelete={(scope) => remove(card, scope)}
             />

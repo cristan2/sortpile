@@ -25,6 +25,13 @@ export interface PriceFace {
   readonly stale?: string;
 }
 
+/** What the Prices of a List's Cards are worked out from, beside each Item. */
+export interface PriceContext {
+  readonly sources: State["sources"];
+  /** The store country, as its code. */
+  readonly country: string;
+}
+
 /** The minus sign of a discount: `−40%`, not a hyphen. */
 const MINUS = "−";
 
