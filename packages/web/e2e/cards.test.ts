@@ -230,6 +230,35 @@ test("a Plain-text Item whose text is cleared can be saved with a Target URL, an
   await expect(titles(page)).toHaveText(["example.com/gift"]);
 });
 
+test("a Target URL another Card's Item has is saved, and both Cards show the duplicate marker", async ({
+  page,
+}) => {
+  await add(page, "https://example.com/gift\nhttps://example.com/b\nIdea");
+  const marker = page.getByRole("img", { name: "Duplicates also in: My pile" });
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const giveUrl = async (index: number) => {
+    await cards(page).nth(index).dblclick();
+    await dialog
+      .getByRole("textbox", { name: "Target URL" })
+      .fill("https://example.com/gift");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await expect(marker).toHaveCount(0);
+
+  // A Plain-text Item's first link.
+  await giveUrl(2);
+  await expect(cards(page)).toHaveCount(3);
+  await expect(marker).toHaveCount(2);
+  await expect(cards(page).nth(0).locator(marker)).toBeVisible();
+  await expect(cards(page).nth(2).locator(marker)).toBeVisible();
+
+  // A URL Item's new link.
+  await giveUrl(1);
+  await expect(cards(page)).toHaveCount(3);
+  await expect(marker).toHaveCount(3);
+});
+
 test("deletes with the Delete key and with the < control", async ({ page }) => {
   await add(page, "One\nTwo\nThree");
   await cards(page).nth(1).focus();
