@@ -8,6 +8,8 @@
     PILES_WIDTH_MIN,
     placedItemIds,
   } from "@sortpile/core";
+  import { tick } from "svelte";
+  import { phone } from "../phone.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { piles } from "../state/piles.ts";
@@ -45,6 +47,27 @@
     void openId;
     query = "";
   });
+
+  /** What scrolls all the Piles on a phone (§7.2); elsewhere it has no box, and the open Pile scrolls. */
+  let scroller: HTMLElement | undefined = $state();
+
+  // On a phone, a Pile that opens or closes changes the height above it, which can take it out of view.
+  let lastOpenId: Id | null = null;
+  $effect(() => {
+    const changedId = openId ?? lastOpenId;
+    lastOpenId = openId;
+    if (changedId !== null) void showPile(changedId);
+  });
+
+  async function showPile(id: Id): Promise<void> {
+    await tick();
+    const pile = scroller?.children[all.findIndex((p) => p.id === id)];
+    if (!phone.current || scroller === undefined || pile === undefined) return;
+    const view = scroller.getBoundingClientRect();
+    const { top } = pile.getBoundingClientRect();
+    if (top < view.top || top >= view.bottom)
+      scroller.scrollTop += top - view.top;
+  }
 
   /** The open panel's width (§7.1); a collapsed panel ignores it. */
   const width = $derived(settings.pilesPanelWidth ?? PILES_WIDTH_DEFAULT);
@@ -120,7 +143,7 @@
     {/if}
     <!-- Hidden, not removed, by a search, so that the open Pile keeps its own search, its scroll
          position, a half-typed add and an upload's note. -->
-    <div class="all" class:hidden={searching}>
+    <div class="all" class:hidden={searching} bind:this={scroller}>
       {#each all as pile (pile.id)}
         <PileView
           {pile}
@@ -260,7 +283,18 @@
     display: none;
   }
 
+  /* On a phone the Piles scroll as one, between the panel's controls (§7.2). As tall as there is room, so
+     that a Pile's menu isn't cut under a short list of Piles. */
+  :global([data-phone]) .all:not(.hidden) {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
   .add-source {
+    flex: none;
     margin-top: auto;
     text-align: start;
   }

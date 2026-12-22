@@ -509,8 +509,49 @@
     content: "✕";
   }
 
+  /*
+   * The normal face on a phone (§7.3): the badge in a column of its own, and beside it the image, the
+   * title, the details and the Price under each other, so that a narrow List leaves the title its width.
+   */
+  :global([data-phone] .board:not(.compact)) .card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-2);
+    contain-intrinsic-height: auto var(--phone-card-estimated-height);
+  }
+
+  :global([data-phone] .board:not(.compact)) .card > .rank {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  :global([data-phone] .board:not(.compact)) .card > :is(.image, .body),
+  :global([data-phone] .board:not(.compact)) .card > :global(.price) {
+    grid-column: 2;
+  }
+
+  :global([data-phone] .board:not(.compact)) .card > .image {
+    width: 100%;
+    aspect-ratio: var(--phone-image-ratio);
+  }
+
+  /* The control is in the corner: over the image, or else clear of the title. */
+  :global([data-phone] .board:not(.compact)) .card > .body > .title {
+    padding-inline-end: var(--space-4);
+  }
+
+  :global([data-phone] .board:not(.compact)) .card > .image ~ .body > .title {
+    padding-inline-end: 0;
+  }
+
+  /* Its one line of text, padding and border, times the scale the Board sets: 1, or more on a phone,
+     where a finger grabs it (§7.3). */
   :global(.compact) .card {
     align-items: center;
+    box-sizing: border-box;
+    min-height: calc(
+      var(--compact-card-scale) * (1lh + 2 * var(--space-2) + 2px)
+    );
   }
 
   :global(.compact) .rank {

@@ -3,6 +3,8 @@
 
 /** A compact Card's height in pixels, about: one line of title and its padding (default). */
 export const COMPACT_CARD_HEIGHT_PX = 32;
+/** On a phone a compact Card is this many times as tall, so that a finger can grab it (default). */
+export const COMPACT_CARD_PHONE_SCALE = 1.5;
 /** An open List has room for this many compact Cards before any List gets more (default). */
 export const LIST_MIN_CARDS = 3;
 /** The room an open List has for its Cards before any other gets more, if it needs that much. */

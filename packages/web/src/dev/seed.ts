@@ -21,6 +21,7 @@ const SEED_VALUE = "perf";
 const SEED_STACKED_VALUE = "perf-stacked";
 export const SEED_QUERY = `${SEED_PARAM}=${SEED_VALUE}`;
 export const SEED_STACKED_QUERY = `${SEED_PARAM}=${SEED_STACKED_VALUE}`;
+export const SEED_DEMO_QUERY = `${SEED_PARAM}=${DEMO_VALUE}`;
 export const SEED_LIST_COUNT = 10;
 /** How many Lists the stacked seed puts in each Column. */
 export const SEED_STACK_HEIGHT = 2;

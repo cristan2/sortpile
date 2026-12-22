@@ -21,6 +21,7 @@
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
    * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6). A Placed
    * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
+   * On a phone the image, the title and the Price are under each other, so that a finger can grab the row.
    */
   let {
     item,
@@ -43,7 +44,8 @@
     bareLetterboxd && store.isCatalogWaiting(item),
   );
   const unknownPageType = $derived(hasUnknownPageType(item));
-  /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
+  /** An image that failed to load removes itself, leaving what a row without one has: an empty slot, or
+   * nothing on a phone. */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
   /** The row has room for the title only; the rest of the preview shows on hover. */
@@ -131,7 +133,7 @@
   }}
   {onclick}
 >
-  <span class="image">
+  <span class="image" class:none={imageUrl === undefined}>
     {#if imageUrl !== undefined}
       <img
         src={imageUrl}
@@ -276,6 +278,49 @@
 
   .item:not(.placed):hover .delete {
     box-shadow: var(--draggable-hover-shadow);
+  }
+
+  /*
+   * On a phone (§7.2): three rows, each the row's full width. The marks of a missing or unread preview
+   * go before the Price. An Item with no image has no image row, rather than a large empty box.
+   */
+  :global([data-phone]) .item {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+    box-sizing: border-box;
+    min-height: var(--phone-row-min-height);
+    margin-top: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  :global([data-phone]) .image {
+    width: 100%;
+    aspect-ratio: var(--phone-image-ratio);
+  }
+
+  :global([data-phone]) .image.none {
+    display: none;
+  }
+
+  /* A finger resting on an <img> gets the browser's image menu; on the row, it starts a drag. */
+  :global([data-phone]) img {
+    pointer-events: none;
+  }
+
+  :global([data-phone]) .title {
+    display: -webkit-box;
+    flex: 0 0 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--card-title-lines);
+    line-clamp: var(--card-title-lines);
+  }
+
+  /* In the corner, over the image. */
+  :global([data-phone]) .delete {
+    top: var(--space-1);
+    transform: none;
   }
 
   .confirm {
