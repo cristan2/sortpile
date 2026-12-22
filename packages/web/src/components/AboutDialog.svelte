@@ -36,6 +36,10 @@
     See the project on
     <a href={GITHUB_URL} target="_blank" rel="noreferrer">GitHub</a>.
   </p>
+  <p>
+    Your boards stay in this browser, unless you turn on Sync, which copies them
+    to your own Dropbox. They never go to our server.
+  </p>
   <div class="attribution">
     <img src={tmdbLogo} alt="TMDB" width="120" />
     <p>

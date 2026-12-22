@@ -57,6 +57,8 @@ export interface StartSyncOptions {
   readonly isLinked: () => boolean;
   readonly onStatus?: (status: SyncStatus) => void;
   readonly page?: Document;
+  /** Ends the listening, when Sync ends before the page does. */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -72,6 +74,7 @@ export function startSync({
   isLinked,
   onStatus = () => {},
   page = document,
+  signal,
 }: StartSyncOptions): SyncRunner {
   const runner = new SyncRunner({
     remote,
@@ -94,10 +97,14 @@ export function startSync({
     onStatus,
   });
   store.onCountedChange(() => runner.changed());
-  page.addEventListener("visibilitychange", () => {
-    void (page.visibilityState === "hidden"
-      ? runner.leaving()
-      : runner.returned());
-  });
+  page.addEventListener(
+    "visibilitychange",
+    () => {
+      void (page.visibilityState === "hidden"
+        ? runner.leaving()
+        : runner.returned());
+    },
+    signal && { signal },
+  );
   return runner;
 }

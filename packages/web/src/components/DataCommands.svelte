@@ -1,10 +1,11 @@
 <script lang="ts">
   import { exportMarkdown, exportText, toBackup } from "@sortpile/core";
-  import { backupFileName, boardFileName, download } from "../files.ts";
+  import { boardFileName, download, downloadBackup } from "../files.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import SyncCommands from "./SyncCommands.svelte";
 
   /**
-   * The main menu's commands: Backup, Restore, Export of the open Board (§11.4, §11.5), then, past a
+   * The main menu's commands: Backup, Restore, Sync (§17), Export of the open Board (§11.4, §11.5), then, past a
    * line, Source support (§7.11), Help (§7.9) and About.
    */
   let {
@@ -43,17 +44,14 @@
   }
 
   function backup(): void {
-    download(
-      backupFileName(new Date()),
-      toBackup(store.state),
-      "application/json",
-    );
+    downloadBackup(toBackup(store.state));
   }
 </script>
 
 <div class="commands">
   <button class="plain" onclick={() => run(backup)}>Download backup</button>
   <button class="plain" onclick={() => run(onrestore)}>Restore backup…</button>
+  <SyncCommands {run} />
   {#if board !== undefined}
     {#each formats as format (format.label)}
       <button

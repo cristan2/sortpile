@@ -6,6 +6,7 @@
   import { setInspector } from "./debug.ts";
   import { setDrag } from "./drag/context.ts";
   import { DragController } from "./drag/controller.ts";
+  import SyncDialog from "./components/SyncDialog.svelte";
   import TopBar from "./components/TopBar.svelte";
   import {
     deleteScope,
@@ -15,16 +16,25 @@
   } from "./keyboard.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
   import type { Inspector } from "./inspector/inspector.svelte.ts";
+  import { setSync, type Sync } from "./sync/sync.svelte.ts";
   import { onDestroy } from "svelte";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
   let {
     store,
+    sync,
     inspector,
-  }: { store: AppStore; inspector: Inspector | undefined } = $props();
+  }: {
+    store: AppStore;
+    sync: Sync;
+    inspector: Inspector | undefined;
+  } = $props();
   // The store is made once in main.ts and never replaced.
   // svelte-ignore state_referenced_locally
   setStore(store);
+  // Like the store, made once in main.ts.
+  // svelte-ignore state_referenced_locally
+  setSync(sync);
   // Like the store, made once in main.ts.
   // svelte-ignore state_referenced_locally
   setInspector(inspector);
@@ -123,6 +133,15 @@
       <button onclick={() => store.dismissError()}>Dismiss</button>
     </div>
   {/if}
+  {#if sync.notice !== null}
+    <div class="error" role="alert">
+      <span>{sync.notice.message}</span>
+      {#if sync.notice.offersLink}
+        <button onclick={() => sync.turnOn()}>Link to Dropbox</button>
+      {/if}
+      <button onclick={() => sync.dismissNotice()}>Dismiss</button>
+    </div>
+  {/if}
   <div class="main-area">
     <PilesPanel {board} />
     <main>
@@ -137,6 +156,7 @@
     {/if}
   </div>
 </div>
+<SyncDialog />
 <HelpDialog bind:this={helpDialog} />
 
 <style>
