@@ -491,3 +491,32 @@ test("a Target URL added to a Plain-text Item leaves its Cards on every Board ti
   await expect(link).toHaveCount(0);
   await expectAlphaEverywhere(page);
 });
+
+test("a Target URL added to a Plain-text Item keeps the title override a Card already has", async ({
+  page,
+}) => {
+  await placeOnTwoBoards(page);
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const save = dialog.getByRole("button", { name: "Save" });
+  await openBoard(page, "Later");
+  await card(page, "Alpha").dblclick();
+  await dialog.getByRole("textbox", { name: "Title override" }).fill("Mine");
+  await save.click();
+  await openBoard(page, "Games");
+  await card(page, "Alpha").dblclick();
+  await dialog
+    .getByRole("textbox", { name: "Target URL" })
+    .fill("https://example.com/a");
+  await save.click();
+  await expect(cardTitles(page, "One")).toHaveText([
+    "Charlie",
+    "Alpha",
+    "Delta",
+  ]);
+  await openBoard(page, "Later");
+  await expect(cardTitles(page, "Three")).toHaveText(["Mine", "Echo"]);
+  await expect(card(page, "Mine").getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.com/a",
+  );
+});

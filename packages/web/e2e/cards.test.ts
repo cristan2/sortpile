@@ -213,6 +213,23 @@ test("gives a Plain-text Item a Target URL and keeps its text as the title, in o
   ).toHaveValue("");
 });
 
+test("a Plain-text Item whose text is cleared can be saved with a Target URL, and gets no title override", async ({
+  page,
+}) => {
+  await add(page, "Birthday idea");
+  await cards(page).dblclick();
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await dialog.getByRole("textbox", { name: "Text" }).fill("");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("needs some text");
+  await dialog
+    .getByRole("textbox", { name: "Target URL" })
+    .fill("https://example.com/gift");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(titles(page)).toHaveText(["example.com/gift"]);
+});
+
 test("deletes with the Delete key and with the < control", async ({ page }) => {
   await add(page, "One\nTwo\nThree");
   await cards(page).nth(1).focus();

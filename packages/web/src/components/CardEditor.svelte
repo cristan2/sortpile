@@ -392,8 +392,8 @@
           />
         </label>
         <p id="{id}-added-url">
-          With one, the text becomes the Card's title, and clicking it opens the
-          page.
+          With one, clicking the title opens the page, and the text becomes the
+          title override of each of the Item's Cards that has none.
         </p>
       {/if}
       {#if inspectUrl !== undefined}
