@@ -124,10 +124,13 @@ export class IndexedDbStorage implements Storage {
   async load(): Promise<State> {
     const { state, replacements } = await this.#transact(
       allStores,
-      async (tx) => ({
-        state: await this.#read(tx),
-        replacements: await replacementsOf(tx),
-      }),
+      async (tx) => {
+        const [state, replacements] = await Promise.all([
+          this.#read(tx),
+          replacementsOf(tx),
+        ]);
+        return { state, replacements };
+      },
     );
     this.#loaded = replacements;
     return state;

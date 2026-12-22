@@ -34,7 +34,6 @@ async function start(target: HTMLElement): Promise<void> {
     const state = await storage.load();
     if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
-    openSyncChannel(store);
     store.fillStoreCountry();
     store.createStarterBoard();
     // Debug mode only (§16.1): a normal load neither waits for nor fetches anything of the Inspector.
@@ -42,6 +41,9 @@ async function start(target: HTMLElement): Promise<void> {
       ? await loadInspector(() => store.storeCountry)
       : undefined;
     mount(App, { target, props: { store, inspector } });
+    // After the Board, whose render has a budget (§14.1). A download that another tab took in between is
+    // still noticed: this tab's next write is refused, and the data loaded again.
+    openSyncChannel(store);
     // Not waited for: the first paint shows nothing about signing in. Asked before the rest, which may use
     // up the request limit (§12.8).
     void store.loadAccess();
