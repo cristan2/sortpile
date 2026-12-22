@@ -1,7 +1,11 @@
 import {
   MY_PILE_ID,
+  sortItems,
+  textMatcher,
+  type Card,
   type Id,
   type Item,
+  type Sort,
   type Source,
   type State,
 } from "@sortpile/core";
@@ -38,6 +42,57 @@ export function piles(state: State): Pile[] {
       source,
     })),
   ];
+}
+
+/** How many rows the search of every Pile renders at most (§7.2): one letter can match thousands. */
+export const PILES_SEARCH_MAX_ROWS = 200;
+
+/** What a search of every Pile found (§7.2). */
+export interface PilesSearch {
+  /** The Piles with a match to show, in the panel's order. */
+  readonly groups: readonly {
+    readonly pile: Pile;
+    /** How many of the Pile's Items match, which may be more than `rows` holds. */
+    readonly found: number;
+    /** The matches to render, in the Pile's own sort. */
+    readonly rows: readonly Item[];
+  }[];
+  /** The sum of the groups' `found`: an Item in two Piles counts in each. */
+  readonly found: number;
+  /** How many matches are left out because they are Placed. */
+  readonly hiddenPlaced: number;
+}
+
+/** An Item in a Pile matches on its own text: it has no Card there to override or note it. */
+const NO_CARD = {} as Card;
+
+/**
+ * The Items of every Pile that match `query`, without those in `hidden` (the Placed ones, unless they
+ * show), with at most `maxRows` rows over all the Piles.
+ */
+export function searchPiles(
+  all: readonly Pile[],
+  query: string,
+  hidden: ReadonlySet<Id>,
+  sorts: Readonly<Record<Id, Sort>>,
+  maxRows: number = PILES_SEARCH_MAX_ROWS,
+): PilesSearch {
+  const matches = textMatcher(query);
+  const groups: PilesSearch["groups"][number][] = [];
+  let found = 0;
+  let hiddenPlaced = 0;
+  let room = maxRows;
+  for (const pile of all) {
+    const matching = pile.items.filter((item) => matches(NO_CARD, item));
+    const shown = matching.filter((item) => !hidden.has(item.id));
+    hiddenPlaced += matching.length - shown.length;
+    if (shown.length === 0) continue;
+    const rows = sortItems(shown, sorts[pile.id] ?? null).slice(0, room);
+    room -= rows.length;
+    found += shown.length;
+    groups.push({ pile, found: shown.length, rows });
+  }
+  return { groups, found, hiddenPlaced };
 }
 
 /**

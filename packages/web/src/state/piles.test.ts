@@ -9,7 +9,7 @@ import {
   type State,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { cardCount, piles } from "./piles.ts";
+import { cardCount, piles, searchPiles, type Pile } from "./piles.ts";
 
 const ctx: Context = { newId: sequentialIds(), now: () => 1 };
 
@@ -105,5 +105,75 @@ describe("placedItemIds and cardCount", () => {
       index: 0,
     }).state;
     expect(cardCount(state, itemId)).toBe(2);
+  });
+});
+
+describe("searchPiles", () => {
+  /** Two Piles: Doom 10, Doom 2 and Chess in My pile, Doom 3 and Go in Wishlist. */
+  function twoPiles(): { all: Pile[]; id: (title: string) => string } {
+    const { state } = run(emptyState(), {
+      kind: "addItemsFromLines",
+      text: "Doom 10\nDoom 2\nChess\nDoom 3\nGo",
+    });
+    const items = Object.values(state.items);
+    const id = (title: string) => items.find((i) => i.text === title)!.id;
+    const pick = (...titles: string[]) =>
+      titles.map((title) => state.items[id(title)]!);
+    return {
+      all: [
+        {
+          id: MY_PILE_ID,
+          name: "My pile",
+          items: pick("Doom 10", "Doom 2", "Chess"),
+        },
+        { id: "wishlist", name: "Wishlist", items: pick("Doom 3", "Go") },
+      ],
+      id,
+    };
+  }
+  const view = (result: ReturnType<typeof searchPiles>) =>
+    result.groups.map((g) => [g.pile.name, g.found, g.rows.map((i) => i.text)]);
+
+  it("groups the matches by Pile, leaving out the Piles without one", () => {
+    const { all } = twoPiles();
+    const doom = searchPiles(all, " doom ", new Set(), {});
+    expect(view(doom)).toEqual([
+      ["My pile", 2, ["Doom 10", "Doom 2"]],
+      ["Wishlist", 1, ["Doom 3"]],
+    ]);
+    expect(doom.found).toBe(3);
+    expect(view(searchPiles(all, "go", new Set(), {}))).toEqual([
+      ["Wishlist", 1, ["Go"]],
+    ]);
+  });
+
+  it("keeps each Pile's own sort", () => {
+    const { all } = twoPiles();
+    const sorts = {
+      [MY_PILE_ID]: { field: "title", direction: "asc" },
+    } as const;
+    expect(view(searchPiles(all, "doom", new Set(), sorts))[0]).toEqual([
+      "My pile",
+      2,
+      ["Doom 2", "Doom 10"],
+    ]);
+  });
+
+  it("counts the hidden matches apart", () => {
+    const { all, id } = twoPiles();
+    const hidden = new Set([id("Doom 3"), id("Go")]);
+    const result = searchPiles(all, "doom", hidden, {});
+    expect(result).toMatchObject({ found: 2, hiddenPlaced: 1 });
+    expect(result.groups).toHaveLength(1);
+  });
+
+  it("caps the rows over all the Piles, but not the counts", () => {
+    const { all } = twoPiles();
+    const result = searchPiles(all, "doom", new Set(), {}, 1);
+    expect(view(result)).toEqual([
+      ["My pile", 2, ["Doom 10"]],
+      ["Wishlist", 1, []],
+    ]);
+    expect(result.found).toBe(3);
   });
 });
