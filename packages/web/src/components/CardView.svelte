@@ -15,6 +15,7 @@
     type Card,
     type Item,
   } from "@sortpile/core";
+  import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { cssUrl, watchImage } from "../previews/background.ts";
@@ -69,12 +70,14 @@
    * a Card costs about a millisecond over 1,000 Cards, so they are few (§14.1).
    */
   const face = $derived.by(() => {
+    // Development only, for the tests that a change to one Card leaves the others alone (§14.1).
+    countRender("card");
     const preview = itemPreview(item);
     const { targetUrl } = item;
     const { color, note } = card;
     const bareLetterboxd = isBareLetterboxd(item);
     /** Why the Item has no preview, when it has none (§5.4). */
-    const noPreview = noPreviewReason(item, store.previewErrors);
+    const noPreview = noPreviewReason(item, store);
     const unknownPageType = hasUnknownPageType(item);
     return {
       title: cardTitle(card, item),

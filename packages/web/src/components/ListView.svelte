@@ -9,6 +9,7 @@
     type Card,
     type CardColor,
     type Id,
+    type Item,
     type List,
     type Operation,
   } from "@sortpile/core";
@@ -112,28 +113,45 @@
   let choosingColor = $state(false);
   let menu: Menu;
 
-  /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
+  interface Row {
+    readonly card: Card;
+    readonly item: Item;
+    /** The Rank on list, from 1. */
+    readonly rank: number;
+    readonly alsoIn: string | undefined;
+  }
+  /** The last `shown`, by Card id. Not reactive: only `shown` reads and replaces it. */
+  let lastRows: ReadonlyMap<Id, Row> = new Map();
+
+  /**
+   * The Cards to show, each with its Rank on list, which counts the ones the search hides. A row that
+   * didn't change stays the same object, so that a change to one Card doesn't make the others work out
+   * their faces again (§14.1).
+   */
   const shown = $derived.by(() => {
     // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
     const preview = cardPreview;
     const duplicates = duplicatesIndex(store.state.items);
-    return list.cardIds.flatMap((id, index) => {
+    const rows = list.cardIds.flatMap((id, index): Row[] => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
       if (!card || !item || !matches(card, item)) return [];
       const face = preview?.id === id ? withColor(card, preview.color) : card;
-      const alsoIn = duplicates.hasDuplicates(item.id)
+      const piles = duplicates.hasDuplicates(item.id)
         ? pileNames(store.state, duplicates.duplicatesOf(item.id))
         : [];
-      return [
-        {
-          card: face,
-          item,
-          rank: index + 1,
-          alsoIn: alsoIn.length > 0 ? alsoIn.join(", ") : undefined,
-        },
-      ];
+      const alsoIn = piles.length > 0 ? piles.join(", ") : undefined;
+      const rank = index + 1;
+      const last = lastRows.get(id);
+      return last?.card === face &&
+        last.item === item &&
+        last.rank === rank &&
+        last.alsoIn === alsoIn
+        ? [last]
+        : [{ card: face, item, rank, alsoIn }];
     });
+    lastRows = new Map(rows.map((row) => [row.card.id, row]));
+    return rows;
   });
 
   // Apart, so that `prices` stays the same object while none of the three changes.

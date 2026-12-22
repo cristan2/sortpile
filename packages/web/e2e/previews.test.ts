@@ -63,6 +63,13 @@ async function mockServer(page: Page): Promise<string[][]> {
 
 const card = (page: Page, text: string) =>
   page.locator(".cards > .card").filter({ hasText: text });
+/** How many Card faces were worked out so far (`devCounters.ts`). */
+const cardRenders = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as { __sortpileRenders?: Record<string, number> })
+        .__sortpileRenders?.["card"] ?? 0,
+  );
 const addBox = (page: Page) =>
   page.getByRole("textbox", { name: "Add card to Next" });
 
@@ -187,6 +194,17 @@ test("a failed preview shows the no-preview mark with the server's reason, and a
   // The mark opens the Item's editor.
   await mark.click();
   await expect(page.getByRole("dialog", { name: "Edit card" })).toBeVisible();
+});
+
+test("a failed preview re-renders no other Card", async ({ page }) => {
+  await addCards(page, [HADES, CELESTE]);
+  await expect(card(page, "Hades")).toHaveCount(1);
+  await expect(card(page, "Celeste")).toHaveCount(1);
+  const before = await cardRenders(page);
+  await addCards(page, [MISSING]);
+  await expect(card(page, nowhere).locator(".nopreview")).toBeVisible();
+  // The new Card alone: once when it is added, once when its preview fails.
+  expect(await cardRenders(page)).toBe(before + 2);
 });
 
 test("a custom Metadata URL brings a preview while the title still opens the Target URL, in one undoable edit", async ({
