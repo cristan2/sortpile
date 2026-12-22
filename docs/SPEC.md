@@ -494,9 +494,9 @@ Sync keeps the same Boards and Piles in every browser where the user turns it on
 ### §17.1 Turning it on and off
 
 1. "Sync with Dropbox…" in the main menu opens Dropbox, where the user lets sortpile use its own folder, and comes back. It is done once in each browser.
-2. The **synced copy** is one file in that folder, `sortpile.json`, with the content of a Backup (§11.4), so it can also be restored by hand.
+2. The **synced copy** is one file in that folder, `sortpile.json`, with the content of a Backup (§11.4), so it can also be restored by hand. It also holds a random id, made with each new synced copy and kept by every upload that replaces it, so that a copy made again after a deletion can be told from the one before (§17.5.4).
 3. With no synced copy yet, this browser's data becomes it. With one, a browser that has no Items, no Sources and at most one Board takes it without asking. Any other browser asks which to keep, as in a conflict (§17.5).
-4. "Stop syncing" forgets the token and asks Dropbox to revoke it. This browser's data and the synced copy both stay.
+4. "Stop syncing" forgets the token, in every tab of this browser, and asks Dropbox to revoke it. If Dropbox can't be asked, the app says so and where to do it. This browser's data and the synced copy both stay.
 
 ### §17.2 When it syncs
 
@@ -508,13 +508,15 @@ Sync keeps the same Boards and Piles in every browser where the user turns it on
    | changed | unchanged | upload |
    | unchanged | changed | download |
    | changed | changed | conflict (§17.5) |
-   | either | deleted | upload |
+   | either | deleted | upload, as a new synced copy |
+   | either | made again since (§17.5.4) | conflict (§17.5) |
 
 2. A change is uploaded 5 s *(default)* after the last one, and at most 60 s *(default)* after the first one not yet uploaded. Leaving the tab uploads at once if the browser allows it. A change that didn't get out is uploaded when the app next opens.
 3. An upload names the revision it replaces, and Dropbox refuses it if the synced copy has changed meanwhile. A download likewise replaces nothing if a change was made here meanwhile. The check then runs again.
 4. When the app opens, the stored data shows at once. Automatic refreshes (§4.4) wait until the check has ended, for at most 5 s *(default)*.
 5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again, and a change made in one before it has is refused with a message, since it belongs to the data replaced.
 6. A synced copy with a newer `schemaVersion` is neither read nor overwritten: Sync pauses and asks the user to reload the app.
+7. A request to Dropbox is given up after 15 s *(default)*, and an upload or a download of the synced copy after 60 s *(default)*, because the other tabs can't sync meanwhile.
 
 ### §17.3 What counts as a change
 
@@ -528,9 +530,10 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 ### §17.5 Conflicts
 
 1. When both have changed, a dialog asks which to keep: this browser's data or the synced copy. Nothing is merged. The one not kept is first saved to the user's downloads as a Backup.
-2. "Decide later" pauses Sync in this browser, and the main menu offers the choice again.
+2. "Decide later" pauses Sync in this browser, and the main menu offers the choice again. The app also asks again when it is next opened. The dialog opens by itself only once no drag, other dialog or text field is active.
 3. Two copies with the same data are not a conflict. Previews, catalog entries, a Source's error and the times of its refreshes, and the device-only settings (§17.4) are left out of the comparison. What an automatic refresh changed in a Pile is not.
+4. After the synced copy is deleted, the first browser to check makes a new one from its own data, however old. Every other browser finds an id that isn't that of the copy it last synced with, or none, and treats it as a conflict even with no change of its own, so nothing it had synced is replaced unasked. An answer that keeps this browser's data keeps the new copy's id.
 
 ### §17.6 Status
 
-The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, the app says so once, with a way to link again, and everything else keeps working.
+The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. The time is stored, so it shows after a reload without a connection too. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, Sync stops and the app says so once, with a way to link again, which the main menu keeps offering. Everything else keeps working.
