@@ -129,6 +129,7 @@ test("the List menu offers no stacking, and its entries line up left, even one t
   await expect(entries).toHaveText([
     "Move down",
     "Move to own column",
+    "Colour…",
     "Delete list",
   ]);
 

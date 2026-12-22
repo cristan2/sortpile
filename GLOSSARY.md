@@ -128,6 +128,10 @@ _Avoid_: Stack (as a term), lane
 A titled run of Cards in a Column of a Board, in an order the user arranges.
 _Avoid_: Column, lane, group, stack
 
+**List colour**:
+The background colour the user gives a List, from the same choices as a Card colour. It fills the List behind its Cards, which keep their own.
+_Avoid_: Column colour, theme
+
 **List total**:
 The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. A Checked Card is counted but its Price is left out. It covers only the Cards the List shows while a search or filter hides some.
 _Avoid_: Price calculation, sum, subtotal

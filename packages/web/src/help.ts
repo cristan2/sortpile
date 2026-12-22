@@ -38,6 +38,10 @@ export function helpGroups(platform: string): HelpGroup[] {
       rows: [
         { keys: "Double-click", does: "Open the Card editor" },
         {
+          keys: "Double-click a colour",
+          does: "In the Card editor, or a List's Colour… dialog, save and close",
+        },
+        {
           keys: "Enter",
           does: "On a focused Card (click it, or reach it with Tab), open the Card editor",
         },

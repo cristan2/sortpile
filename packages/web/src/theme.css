@@ -76,6 +76,8 @@
   --top-bar-height: 36px;
   --menu-width: 280px;
   --resize-handle-width: 6px;
+  /* Between Lists, side by side and stacked (SPEC §7.1) (default). */
+  --list-gap: 10px;
   --pile-image-width: 50px;
   /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
   --placed-image-opacity: 0.4;

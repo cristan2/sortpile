@@ -24,6 +24,7 @@ function fullState(): State {
   };
   const board = run({ kind: "createBoard", name: "Games" })[0]!;
   const list = run({ kind: "addList", boardId: board, title: "Next" })[0]!;
+  run({ kind: "setListColor", listId: list, color: "teal" });
   const [urlItem, , card] = run({
     kind: "addItemsFromLines",
     text: "https://example.com/a\nbuy milk",
@@ -296,6 +297,10 @@ describe("Backup", () => {
     [
       "a Card colour that is neither a preset nor #rrggbb",
       (f: any) => (first(f.data.cards).color = "wheat"),
+    ],
+    [
+      "a List colour that is neither a preset nor #rrggbb",
+      (f: any) => (first(f.data.lists).color = "wheat"),
     ],
     [
       "a Card checked that isn't true",

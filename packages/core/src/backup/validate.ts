@@ -190,6 +190,7 @@ const list = object<List>({
   ...entity,
   boardId: string,
   title: string,
+  color: optional(is(isCardColor)),
   cardIds: ids,
   filter: nothing,
   sort: nothing,
