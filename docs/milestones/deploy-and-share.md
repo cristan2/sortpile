@@ -17,6 +17,7 @@ sortpile on fly.io, like steam-wishlist-demos, and Share links. SPEC: §7.10, §
 | D5 | [Sign in through Steam, or with the password](../build-log/D5.md) | Server | Agent | D3, D4 | Done |
 | D6 | [The app knows who signed in: profile field, sign out, ended session](../build-log/D6.md) | Web | Agent | D5 | Done |
 | D7 | [Open the app to anyone with a Steam account](../build-log/D7.md) | Shared | Human | D2, D6 | Blocked |
+| D8 | [Releases: a changelog, a tag, a GitHub release and a deploy](../build-log/D8.md) | Shared | Agent | D1 | Ready |
 
 Intended steps, not yet planned:
 - Share links: encode, decode, preview and "Import as a new Board". Someone who hasn't signed in opens one on the landing page, so signing in must not lose the `#share=` fragment (§7.10).
