@@ -509,8 +509,14 @@
     content: "✕";
   }
 
+  /* Its one line of text, padding and border, times the scale the Board sets: 1, or more on a phone,
+     where a finger grabs it (§7.3). */
   :global(.compact) .card {
     align-items: center;
+    box-sizing: border-box;
+    min-height: calc(
+      var(--compact-card-scale) * (1lh + 2 * var(--space-2) + 2px)
+    );
   }
 
   :global(.compact) .rank {

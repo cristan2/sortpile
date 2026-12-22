@@ -89,6 +89,8 @@
   /* Between Lists, side by side and stacked (SPEC §7.1) (default). */
   --list-gap: 10px;
   --pile-image-width: 50px;
+  /* A Pile row's least height on a phone, for one with no image: enough for a finger (SPEC §7.2) (default). */
+  --phone-row-min-height: 44px;
   /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
   --placed-image-opacity: 0.4;
   /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */

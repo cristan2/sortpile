@@ -52,3 +52,35 @@ export async function dragTo(
   await moveTo(page, target, spot, direction);
   await page.mouse.up();
 }
+
+/** Real touch input, which Playwright's own touchscreen offers only as taps. For a page with `hasTouch`. */
+export async function touch(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+    });
+  return {
+    /** Puts a finger down on an element, optionally rests it, and slides it onto a spot of another. */
+    async slide(
+      from: Locator,
+      to: Locator,
+      spot: Spot,
+      restMs: number,
+    ): Promise<void> {
+      const start = await pointAt(from);
+      const end = await pointAt(to, spot);
+      await send("touchStart", start.x, start.y);
+      if (restMs > 0) await page.waitForTimeout(restMs);
+      for (let i = 1; i <= STEPS; i += 1) {
+        await send(
+          "touchMove",
+          start.x + ((end.x - start.x) * i) / STEPS,
+          start.y + ((end.y - start.y) * i) / STEPS,
+        );
+      }
+      await send("touchEnd");
+    },
+  };
+}
