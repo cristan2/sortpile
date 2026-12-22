@@ -468,22 +468,12 @@
     background: var(--list-bg);
   }
 
-  /* The add box is filled too, and its placeholder takes a text colour that reads on every List colour. */
-  .colored > .body > .foot {
-    --color-surface: var(--list-bg);
-  }
-
-  .colored > .body > .foot :global(::placeholder) {
-    color: var(--color-text);
-  }
-
   /*
-   * A custom colour: the header and the add box take its black or white text, as a Card does (see
-   * `CardView`). Set on them and not on the List, whose Cards and dialogs keep the theme's tokens. A
+   * A custom colour: the header takes its black or white text, as a Card does (see `CardView`). Set on it
+   * and not on the List, whose Cards, add box and dialogs keep the theme's tokens. A
    * hovered button keeps the List's colour, so a border in its text's colour is its cue.
    */
   .custom > header,
-  .custom > .body > .foot,
   :global(.drag-ghost > header.custom) {
     --color-text: var(--list-fg);
     --color-text-muted: var(--list-fg);
@@ -494,8 +484,12 @@
     color: var(--list-fg);
   }
 
-  .custom > header :global(button:hover),
-  .custom > .body > .foot :global(button:hover) {
+  /* The question under the add box (§7.4) is on the List's colour; its buttons are on the plain surface. */
+  .custom .question p {
+    color: var(--list-fg);
+  }
+
+  .custom > header :global(button:hover) {
     border-color: var(--hover-control-border);
   }
 

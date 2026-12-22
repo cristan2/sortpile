@@ -20,10 +20,10 @@ const listMenu = (page: Page) =>
 
 /** The presets' values for a Card and a List, light unless they say so, as `theme.css` has them. */
 const BLUE = "rgb(220, 231, 247)";
-const LIST_BLUE = "rgb(176, 185, 198)";
-const LIST_BLUE_DARK = "rgb(30, 42, 63)";
+const LIST_BLUE = "rgb(198, 208, 222)";
+const LIST_BLUE_DARK = "rgb(34, 48, 71)";
 const GREEN = "rgb(223, 240, 220)";
-const LIST_GREEN = "rgb(178, 192, 176)";
+const LIST_GREEN = "rgb(201, 216, 198)";
 const WHITE = "rgb(255, 255, 255)";
 
 const css = (locator: Locator, name: string) =>
@@ -69,7 +69,7 @@ test("a List takes a preset, its Cards don't, and undo takes it back", async ({
   await expect(dialog).toBeHidden();
   await expect(listMenu(page)).toBeFocused();
   expect(await background(list(page))).toBe(LIST_BLUE);
-  expect(await background(addBox(page))).toBe(LIST_BLUE);
+  expect(await background(addBox(page))).toBe(WHITE);
   expect(await background(card(page))).toBe(WHITE);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await background(list(page))).toBe(LIST_BLUE_DARK);
@@ -99,8 +99,8 @@ test("a custom List colour gets readable header text, on its drag ghost too, and
     "rgb(26, 26, 26)",
   );
 
-  expect(await background(addBox(page))).toBe("rgb(26, 43, 60)");
-  expect(await css(addBox(page), "color")).toBe(WHITE);
+  expect(await background(addBox(page))).toBe(WHITE);
+  expect(await css(addBox(page), "color")).toBe("rgb(26, 26, 26)");
 
   // A focused Card's outline is on the List's colour, not on the Card.
   await page.keyboard.press("Tab");

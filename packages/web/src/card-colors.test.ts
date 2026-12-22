@@ -45,7 +45,7 @@ describe("Card colour presets (§7.7)", () => {
 });
 
 /** How bright a List's preset is beside the Card's, per channel (§7.7). */
-const LIST_BRIGHTNESS = 0.8;
+const LIST_BRIGHTNESS = 0.9;
 
 describe("List colour presets (§7.7)", () => {
   const channels = (hex: string) =>
@@ -56,7 +56,7 @@ describe("List colour presets (§7.7)", () => {
     const card = token(`color-card-${preset}`);
     const text = token("color-text");
     it.each(["light", "dark"] as const)(
-      "is 20%% darker than the Card's, and the text meets AA on it, in the %s theme",
+      "is 10%% darker than the Card's, and the text meets AA on it, in the %s theme",
       (theme) => {
         expect(channels(list[theme])).toEqual(
           channels(card[theme]).map((c) => Math.round(c * LIST_BRIGHTNESS)),
