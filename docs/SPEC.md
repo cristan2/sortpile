@@ -529,7 +529,7 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 
 1. When both have changed, a dialog asks which to keep: this browser's data or the synced copy. Nothing is merged. The one not kept is first saved to the user's downloads as a Backup.
 2. "Decide later" pauses Sync in this browser, and the main menu offers the choice again.
-3. Two copies with the same data are not a conflict. Fetched data (§17.3) and the device-only settings (§17.4) are left out of the comparison.
+3. Two copies with the same data are not a conflict. Previews, catalog entries, a Source's error and the times of its refreshes, and the device-only settings (§17.4) are left out of the comparison. What an automatic refresh changed in a Pile is not.
 
 ### §17.6 Status
 

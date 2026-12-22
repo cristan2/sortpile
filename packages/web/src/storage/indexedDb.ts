@@ -203,9 +203,11 @@ export class IndexedDbStorage implements Storage {
   }
 
   async replaceAll(state: State): Promise<void> {
-    await this.#transact(allStores, async (tx) => {
+    // This tab now has the latest data, even if it had not yet loaded a synced copy taken in another.
+    this.#loaded = await this.#transact(allStores, async (tx) => {
       this.#putAll(tx, state);
       await raiseChangeCount(tx);
+      return replacementsOf(tx);
     });
   }
 

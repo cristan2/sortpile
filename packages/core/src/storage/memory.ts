@@ -88,6 +88,7 @@ export class MemoryStorage implements Storage {
   async replaceAll(state: State): Promise<void> {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;
+    this.#loaded = this.#disk.replacements ?? 0;
     this.#count();
   }
 

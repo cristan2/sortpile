@@ -136,13 +136,7 @@ export class SyncRunner {
 
   /** A change was stored (§17.3): it is uploaded in a while (§17.2.2). */
   changed(): void {
-    // The change goes along once the user has chosen, or has loaded the newer version.
-    if (
-      this.#stopped ||
-      this.#status.kind === "conflict" ||
-      this.#status.kind === "newer-schema"
-    )
-      return;
+    if (this.#stopped) return;
     const { timers, now } = this.#options;
     this.#firstChangeAt ??= now();
     const latest = this.#firstChangeAt + UPLOAD_MAX_DELAY_MS;
@@ -151,7 +145,13 @@ export class SyncRunner {
       () => void this.#run(),
       Math.max(0, Math.min(UPLOAD_DELAY_MS, latest - now())),
     );
-    this.#setStatus({ kind: "waiting" });
+    // A conflict or a newer version still shows. The check is due all the same: the user's choice may be
+    // under way, or made in another tab, and otherwise the check costs one request and changes nothing.
+    if (
+      this.#status.kind !== "conflict" &&
+      this.#status.kind !== "newer-schema"
+    )
+      this.#setStatus({ kind: "waiting" });
   }
 
   /**
@@ -200,7 +200,7 @@ export class SyncRunner {
     const { remote, storage } = this.#options;
     const position = await storage.syncPosition();
     const revision = await remote.revision();
-    if (revision === null) return this.#upload(null);
+    if (revision === null) return this.#deleted(position, choice);
     switch (decide(position, revision)) {
       case "nothing":
         return this.#settled();
@@ -211,6 +211,30 @@ export class SyncRunner {
       case "conflict":
         return this.#conflict(position, revision, choice);
     }
+  }
+
+  /**
+   * There is no synced copy: this browser's data becomes it. When the user has just chosen in a conflict
+   * with a copy deleted since, their choice still holds, and so does saving the copy not kept (§17.5.1).
+   */
+  async #deleted(
+    { changeCount }: SyncPosition,
+    choice: Keep | undefined,
+  ): Promise<Outcome> {
+    const { storage, saveBackup } = this.#options;
+    const held = this.#held;
+    if (choice === undefined || held === undefined || held.state === null)
+      return this.#upload(null);
+    if (choice === "this-browser") {
+      await saveBackup(held.text);
+      return this.#upload(null);
+    }
+    const { state } = await storage.snapshot();
+    await saveBackup(toBackup(state));
+    // Refused when a change came after `changeCount` was read, so the one saved is the one replaced.
+    await this.#take(held.state, { revision: held.revision, changeCount });
+    // Taken, it is no longer held, and the next round uploads it.
+    return "again";
   }
 
   async #upload(expected: string | null): Promise<Outcome> {

@@ -238,6 +238,21 @@ describe("a check (§17.2.1)", () => {
   });
 });
 
+describe("the device-only settings stored by another tab (§17.4)", () => {
+  it("survive a download, and each tab goes on showing its own", async () => {
+    const { here, one, two } = await linked();
+    const other = await here.tab();
+    other.session.setTheme("dark");
+    two.add("b");
+    await two.runner.check();
+    await one.runner.check();
+    await here.settle();
+    expect((await one.storage.load()).settings.theme).toBe("dark");
+    expect(other.session.state.settings.theme).toBe("dark");
+    expect(one.session.state.settings.theme).toBe("system");
+  });
+});
+
 describe("the first sync (§17.1.3)", () => {
   it("takes the synced copy unasked only into a browser with nothing in it", async () => {
     const { remote, one } = await linked();
@@ -404,12 +419,65 @@ describe("a conflict (§17.5)", () => {
     expect(remoteTexts(remote)).toEqual(["a", "c"]);
   });
 
+  it("uploads an edit made while the choice is carried out", async () => {
+    const { remote, there, two } = await conflict();
+    remote.during.upload = () => two.add("d");
+    await two.runner.keep("this-browser");
+    expect(remoteTexts(remote)).toEqual(["a", "c"]);
+    expect(two.runner.status).toEqual({ kind: "waiting" });
+    await there.pass(UPLOAD_DELAY_MS);
+    expect(remoteTexts(remote)).toEqual(["a", "c", "d"]);
+    expect(two.runner.status).toEqual({ kind: "idle" });
+  });
+
+  it("uploads the edits of a tab that still shows a conflict settled in another", async () => {
+    const { remote, there, two } = await conflict();
+    const other = await there.tab();
+    await other.runner.check();
+    expect(other.runner.status.kind).toBe("conflict");
+    await two.runner.keep("synced-copy");
+    await there.settle();
+    other.add("d");
+    await there.pass(UPLOAD_DELAY_MS);
+    expect(remoteTexts(remote)).toEqual(["a", "b", "d"]);
+    expect(other.runner.status).toEqual({ kind: "idle" });
+  });
+
+  it.each([
+    { keep: "synced-copy", kept: ["a", "b"], saved: ["a", "c"] },
+    { keep: "this-browser", kept: ["a", "c"], saved: ["a", "b"] },
+  ] as const)(
+    "keeps the $keep and saves the other, though the synced copy was deleted since",
+    async ({ keep, kept, saved }) => {
+      const { remote, two } = await conflict();
+      remote.file = null;
+      await two.runner.keep(keep);
+      expect(two.saved.map((text) => texts(fromBackup(text)))).toEqual([saved]);
+      expect(await storedTexts(two)).toEqual(kept);
+      expect(remoteTexts(remote)).toEqual(kept);
+      expect(two.runner.status).toEqual({ kind: "idle" });
+    },
+  );
+
+  it("saves again what it replaces, when an edit comes while it takes a copy deleted since", async () => {
+    const { remote, two } = await conflict();
+    remote.file = null;
+    const { snapshot } = two.storage;
+    vi.spyOn(two.storage, "snapshot").mockImplementationOnce(() => {
+      two.add("d");
+      return snapshot.call(two.storage);
+    });
+    await two.runner.keep("synced-copy");
+    expect(texts(fromBackup(two.saved.at(-1)!))).toEqual(["a", "c", "d"]);
+    expect(remoteTexts(remote)).toEqual(["a", "b"]);
+  });
+
   it("uploads and downloads nothing after Decide later, until the user chooses", async () => {
     const { remote, there, two } = await conflict();
     two.runner.decideLater();
     two.add("d");
-    expect(there.timers.size).toBe(0);
-    await two.runner.check();
+    await there.pass(UPLOAD_DELAY_MS);
+    // The check asks for the revision only.
     expect(remote.calls).toEqual(["revision"]);
     expect(two.runner.status).toEqual({ kind: "conflict", later: true });
     await two.runner.keep("this-browser");
@@ -434,7 +502,7 @@ describe("a synced copy that can't be read", () => {
       await one.runner.check();
       expect(one.runner.status).toEqual({ kind: "newer-schema" });
       one.add("c");
-      expect(here.timers.size).toBe(0);
+      await here.pass(UPLOAD_DELAY_MS);
       await one.runner.keep("this-browser");
       await one.runner.check();
       expect(one.runner.status).toEqual({ kind: "newer-schema" });

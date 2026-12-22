@@ -275,6 +275,22 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
     await other.write({ settings: { theme: "light" } });
     expect((await one.syncPosition()).changeCount).toBe(2);
   });
+
+  it("takes the writes that follow a Restore in a tab that had not loaded the synced copy", async () => {
+    const open = backend();
+    const [one, other] = [await open(), await open()];
+    await one.load();
+    await other.load();
+    await one.replaceWithSyncedCopy(board("Films"), {
+      revision: "r1",
+      changeCount: 0,
+    });
+    await other.replaceAll(board("Books"));
+    await other.write({ settings: { theme: "dark" } });
+    const { state, changeCount } = await other.snapshot();
+    expect(Object.values(state.boards).map((b) => b.name)).toEqual(["Books"]);
+    expect(changeCount).toBe(2);
+  });
 });
 
 describe("IndexedDbStorage", () => {

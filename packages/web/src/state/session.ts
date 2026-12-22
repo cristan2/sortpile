@@ -483,15 +483,24 @@ export class Session {
   /**
    * Replaces all data with a downloaded synced copy's, except this browser's device-only settings
    * (§17.4), and starts a new History (§17.2.5). Returns `false`, changing nothing, when a change was
-   * stored after `sync.changeCount` was read.
+   * stored after `sync.changeCount` was read. The device-only settings stored stay stored, since another
+   * tab may have changed them, and those this tab shows stay shown.
    */
   async takeSyncedCopy(copy: State, sync: SyncState): Promise<boolean> {
     this.#replacing++;
     try {
-      const state = withDeviceSettings(copy, this.state.settings);
-      if (!(await this.#storage.replaceWithSyncedCopy(state, sync)))
+      const stored = (await this.#storage.snapshot()).state.settings;
+      if (
+        !(await this.#storage.replaceWithSyncedCopy(
+          withDeviceSettings(copy, stored),
+          sync,
+        ))
+      )
         return false;
-      this.#history = new History(state, this.#ctx);
+      this.#history = new History(
+        withDeviceSettings(copy, this.state.settings),
+        this.#ctx,
+      );
       this.#onChange();
       return true;
     } finally {
