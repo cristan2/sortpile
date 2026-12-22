@@ -421,6 +421,10 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - **What is open**: `GET /api/health`, the landing page (§7.10), `/auth/*` and the built files, which hold no secret. Every other `/api/*` path answers 401 with `{ error }`. `/` is the app for a signed-in person and the landing page for anyone else, whom any other path sends to `/`. While access control is off, `/auth/*` answers 404.
    - The steamID64 is never logged or stored by the server.
 8. **Request limits**: each person may make 120 API requests a minute *(default)*, counted in memory by steamID64, or by client address for a password session or while access control is off in production. An IPv6 client counts by its /64 network, all of which one client holds. One more answers 429 with `Retry-After`, which the web app waits out. Attempts to sign in are limited to 10 a minute *(default)* per client address. Outside production nothing is limited.
+9. **Versions and releases**: a version is `MAJOR.MINOR.PATCH` (SemVer), set in one place, `version` in `core`. About shows it, and `GET /api/health` → `{ ok, version }` answers with it.
+   - `CHANGELOG.md` has one entry per version, newest first, written for someone who uses the app and has never seen its code. An agent drafts it (`/release`), and the owner approves it by merging its pull request, which also sets the version.
+   - `npm run release` then releases what `main` sets: it runs the checks, tags the commit that set the version as `v<version>`, deploys that commit to fly.io, waits until the app answers with the version, and publishes the GitHub release with the entry as its text. The GitHub release is last, so that it never announces a version that isn't live. What is already done is skipped, so a release that stopped continues when it is run again.
+   - What is merged after the release's pull request waits for the next version.
 
 ## §13 Share links (milestone D)
 

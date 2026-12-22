@@ -64,9 +64,23 @@ Get-Content .env | Select-String '^(STEAM_API_KEY|TWITCH_CLIENT_ID|TWITCH_CLIENT
 fly secrets list
 ```
 
-### Deploy, every time
+### Release a new version
 
-The first deploy also creates the volume that keeps the preview cache. `--ha=false` keeps the app to one machine, which the single volume needs.
+Each version has an entry in the [changelog](CHANGELOG.md), a tag, a [GitHub release](https://github.com/cristan2/sortpile/releases) and a deploy. It takes `gh` and `flyctl`, both signed in.
+
+1. In Claude Code, run `/release`. It drafts the changelog's entry from what was merged since the last release, and opens a pull request. The next version is the last one with its patch number raised, unless you name another: `/release 0.1.0`.
+2. Edit the entry as you like, and merge the pull request.
+3. Publish it:
+
+```powershell
+npm run release
+```
+
+It shows the version, its changelog and what it will do, and asks before it does anything. It works on the release's own commit in a temporary folder, so your branch and your changes don't matter. If it stops halfway, run it again: it continues where it stopped.
+
+### Deploy by hand
+
+For the first deploy, which also creates the volume that keeps the preview cache, or to repair a deploy without a new version. `--ha=false` keeps the app to one machine, which the single volume needs.
 
 ```powershell
 fly deploy --ha=false

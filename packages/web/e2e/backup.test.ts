@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { version } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
 import { startOnBoard } from "./start.ts";
 import { STARTER_BOARD_NAME } from "../src/names.ts";
@@ -136,7 +137,7 @@ for (const granted of [false, true]) {
       await page.keyboard.press("Escape");
       await mainMenu(page).click();
       await page.getByRole("button", { name: "About" }).click();
-      await expect(about).toContainText("Version");
+      await expect(about).toContainText(`Version ${version}.`);
       if (granted) await expect(notice).toBeHidden();
       else await expect(notice).toBeVisible({ timeout: 1000 });
     }).toPass();

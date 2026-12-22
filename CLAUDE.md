@@ -55,6 +55,8 @@ npm run format         # prettier --write
 npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done
 ```
 
+Releases: the owner types `/release`, which opens a pull request with the changelog's entry and the version, merges it, and runs `npm run release`, which tags, deploys and publishes (SPEC §12.9). Only a release changes `CHANGELOG.md` and the version.
+
 ## Environment
 
 Windows 10. Node 26 runs `.ts` files directly. The e2e tests use Microsoft Edge; set `SORTPILE_E2E_CHANNEL` to use another browser.
