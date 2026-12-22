@@ -28,6 +28,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 5/7* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
 | [M: More Sources](milestones/more-sources.md) | ready | 0/4* |
+| [Y: Sync](milestones/sync.md) | ready | 0/2 |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined | — |
 
 A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. **Steps** counts its Done steps out of all its steps (`3/4`), leaving out rows marked "Moved to …"; a `*` (`4/4*`) means its intro says `**Partly refined.**`, so more steps are still to plan, and `—` means it has no steps yet. `npm run step -- done` keeps both columns up to date.

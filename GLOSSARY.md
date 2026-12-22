@@ -184,6 +184,18 @@ _Avoid_: Login, account, registration, user profile
 A full copy of all the user's data that the app can restore.
 _Avoid_: Export (that is human-readable output)
 
+**Sync**:
+Keeping the same Boards and Piles in every browser where the user turned it on, by uploading and downloading the synced copy.
+_Avoid_: Refresh (that is for Sources), cloud save, account
+
+**Synced copy**:
+The one file, with the content of a Backup, that Sync keeps in the user's own Dropbox. It is replaced whole, never merged.
+_Avoid_: Remote, cloud backup, master copy
+
+**Sync conflict**:
+Changes both in this browser and in the synced copy since they last matched. The user picks which one to keep.
+_Avoid_: Merge, clash
+
 **Export**:
 A human-readable copy of a Board, e.g. as text or markdown. It cannot be restored. Not to be confused with a Letterboxd export, the file a Source reads.
 _Avoid_: Backup, dump

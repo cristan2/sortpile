@@ -7,7 +7,7 @@ The current design and the source of truth for what to build. Steps cite it by �
 sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd watchlist, diary and lists, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
-2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data.
+2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data. Only Sync, when the user turns it on, puts a copy elsewhere: in their own Dropbox (§17).
 3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask, and so is a link to IsThereAnyDeal, whose terms ask an app using its API to link to it or mention it, and a link to IGDB, credited as the source of game data (its API is free for non-commercial use under the Twitch Developer Services Agreement). Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
@@ -188,7 +188,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 ### §7.1 Layout
 
 - A top bar: the **main menu**, then the Board name, the Board's filter bar (§10), the compact toggle and the Show/Hide prices toggle (§5.7).
-- The main menu is a button, "☰ Menu" (its accessible name "Menu"), opening a panel in sections divided by a line: the Boards (switch, rename, delete, reorder), ending with "+ New board" on the dim green of the create-pile button (§7.2); the settings (theme, Store country, Preferred currencies); Backup, Restore and Export; Source support (§7.11), Help (§7.9) and About; and how the person signed in (§7.10). It holds more than the Boards, hence its plain name.
+- The main menu is a button, "☰ Menu" (its accessible name "Menu"), opening a panel in sections divided by a line: the Boards (switch, rename, delete, reorder), ending with "+ New board" on the dim green of the create-pile button (§7.2); the settings (theme, Store country, Preferred currencies); Backup, Restore, Sync (§17) and Export; Source support (§7.11), Help (§7.9) and About; and how the person signed in (§7.10). It holds more than the Boards, hence its plain name.
 - Under it: the **Piles panel** on the left, collapsible, and the Board's Columns side by side, scrolling horizontally, each with its Lists top to bottom (§3.2). Lists are 10 px *(default)* apart, both between Columns and within one.
 - Column width 338 px *(default)*: a List is as wide as its Column. Each Column is resizable like the Piles panel: a focusable separator on its right edge (labelled "Resize column" and its top List's title) widens or narrows it by dragging or with the arrow keys (Home and End jump to the limits), and a double-click returns it to the default. Between 220 px *(minimum)* and 800 px *(maximum)*. The widths are **device-only**: kept in `localStorage` under `sortpile.columnWidths`, a map from Column id to width, never in Settings, a Backup or an Export, and a resize is never an operation, so undo doesn't touch it. A Column with no entry has the default. Entries of Columns that no Board has any more are dropped, so an undo that brings a Column back gives it the default.
 - A Board with no Cards (whether it has Lists or not) shows a short nudge as its background: centred in the room the Board shows, behind its Lists, which paint over it, and still as the Lists are added or the Board scrolls. It is large (`--font-size-hint`) and faint (`--color-text-hint`, about 2.3:1 on the page, the one theme colour under AA): "Things you can try", then five bullets: "Import your Steam wishlist with **+ Create pile from source**", "Or paste a game's link into a List's box", "Make a few Lists: Strategy games, Games for winter…" "Drag your games into them. Lists can move too" and "Experiment with new lists, new sources, new links". It is a hint, not content: no heading, no ✕ and no setting, it takes no pointer events and lies under the Board, so every click and drag goes to the Board. It goes with the Board's first Card and comes back if its last Card goes.
@@ -283,7 +283,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 1. Someone who hasn't signed in (§12.7) sees the landing page at `/`. Anyone can open it at `/welcome`, and About links to it.
 2. It says in a few words what sortpile does, shows one picture of a Board, and offers **Sign in through Steam**, with Steam's own button, and **I have a password**, a small form. It shows only the ways in that are on (§12.7); with the password alone, the form is open from the start.
-3. It says where the data lives: Boards stay in this browser, signing in again opens them, and signing in elsewhere doesn't bring them along; a Backup does.
+3. It says where the data lives: Boards stay in this browser, signing in again opens them, and signing in elsewhere doesn't bring them along; a Backup or Sync (§17) does.
 4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3). It links to the project on GitHub, as About does.
 5. It is a static page with no script and its own small stylesheet, so it loads nothing of the app.
 6. In the app, the main menu says how the person signed in and offers **Sign out**. The Steam Sources' profile field starts with the signed-in steamID64, which can be replaced. When the session has ended, the app says so once, with a link to sign in again, and everything that needs no server keeps working.
@@ -444,9 +444,9 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - books with Open Library
 - named filter views
 - Board groups (word to be decided)
-- user accounts with Postgres or the user's cloud storage
+- user accounts with Postgres, and Sync beyond §17 (milestone Y)
 - short share links
-- a browser extension's "Add this page to sortpile" button, once the user's data is synced
+- a browser extension's "Add this page to sortpile" button, once Sync (§17) is built
 - revisiting "once per Board"
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
 - a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
@@ -486,3 +486,51 @@ A developer tool for the owner: paste a link and see everything the server got f
 3. A link box, the Store country picker and, for a profile, the Source kind. One inspection at a time, and nothing of it is saved or undoable.
 4. Top to bottom: the summary on one line, **Result** and **Metadata** open, then **Routing** and **Requests** collapsed. Each raw block can be collapsed. A Source's parsed rows each have an "Inspect" button that inspects that row's Item link. "Copy as JSON" copies the whole inspection.
 5. In debug mode, the Item editor of an Item with a Metadata URL has an "Inspect" button, and an open Pile's menu has "Inspect Source" for a Source the server fetches; both open the Inspector filled in and run it.
+
+## §17 Sync (milestone Y)
+
+Sync keeps the same Boards and Piles in every browser where the user turns it on, through one file in their own Dropbox (ADR 0008). It is off until then, and nothing is sent to Dropbox while it is off. The browser talks to Dropbox directly: our server never sees the data or the token.
+
+### §17.1 Turning it on and off
+
+1. "Sync with Dropbox…" in the main menu opens Dropbox, where the user lets sortpile use its own folder, and comes back. It is done once in each browser.
+2. The **synced copy** is one file in that folder, `sortpile.json`, with the content of a Backup (§11.4), so it can also be restored by hand.
+3. With no synced copy yet, this browser's data becomes it. With one, a browser that has no Items, no Sources and at most one Board takes it without asking. Any other browser asks which to keep, as in a conflict (§17.5).
+4. "Stop syncing" forgets the token and asks Dropbox to revoke it. This browser's data and the synced copy both stay.
+
+### §17.2 When it syncs
+
+1. A **check** asks Dropbox for the synced copy's revision: when the app opens, when the user returns to its tab (at most once every 30 s *(default)*), and before an upload. What it does depends on what has changed since this browser last synced:
+
+   | This browser | Synced copy | Result |
+   |---|---|---|
+   | unchanged | unchanged | nothing |
+   | changed | unchanged | upload |
+   | unchanged | changed | download |
+   | changed | changed | conflict (§17.5) |
+   | either | deleted | upload |
+
+2. A change is uploaded 5 s *(default)* after the last one, and at most 60 s *(default)* after the first one not yet uploaded. Leaving the tab uploads at once if the browser allows it. A change that didn't get out is uploaded when the app next opens.
+3. An upload names the revision it replaces, and Dropbox refuses it if the synced copy has changed meanwhile. The check then runs again.
+4. When the app opens, the stored data shows at once. Automatic refreshes (§4.4) wait until the check has ended, for at most 5 s *(default)*.
+5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again.
+6. A synced copy with a newer `schemaVersion` is neither read nor overwritten: Sync pauses and asks the user to reload the app.
+
+### §17.3 What counts as a change
+
+1. Every operation, undo and redo, a Restore, and a change to a setting that isn't device-only (§17.4).
+2. Fetched data doesn't count by itself: previews, catalog entries, a Source's error and automatic refreshes. Every browser fetches these for itself, so counting them would make conflicts out of nothing. They go along with the next upload. A refresh the user asks for counts.
+
+### §17.4 What stays on each device
+
+The theme, the Piles panel's state and width, the open Pile and the active Board are device-only for Sync: a download keeps this browser's own. They are still in the file, as in any Backup. Column widths and collapsed Lists are never in it (§7.1, §7.6).
+
+### §17.5 Conflicts
+
+1. When both have changed, a dialog asks which to keep: this browser's data or the synced copy. Nothing is merged. The one not kept is first saved to the user's downloads as a Backup.
+2. "Decide later" pauses Sync in this browser, and the main menu offers the choice again.
+3. Two copies with the same data are not a conflict.
+
+### §17.6 Status
+
+The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, the app says so once, with a way to link again, and everything else keeps working.
