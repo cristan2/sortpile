@@ -294,6 +294,7 @@
 
   :global([data-phone]) .image {
     width: 100%;
+    aspect-ratio: var(--phone-image-ratio);
   }
 
   :global([data-phone]) .image.none {

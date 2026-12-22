@@ -69,6 +69,13 @@
     gap: var(--space-2);
   }
 
+  /* On a phone's Card the Price has a row of its own (§7.3), so its parts go along it. */
+  :global([data-phone] .board:not(.compact)) .price {
+    flex-flow: row wrap;
+    align-items: baseline;
+    column-gap: var(--space-2);
+  }
+
   .icon {
     margin-inline-end: var(--space-1);
   }

@@ -113,6 +113,28 @@ test("Lists are narrower by default, and still resize", async ({ page }) => {
   await expect.poll(width).toBe(COLUMN_WIDTH_PHONE_DEFAULT);
 });
 
+test("a normal Card shows its parts under each other, beside its badge", async ({
+  page,
+}) => {
+  const card = list(page, "Play next").locator(".card").first();
+  const badge = await box(card.locator(".rank"));
+  const parts = [];
+  for (const part of [".image", ".title", ".details", ".price"])
+    parts.push(await box(card.locator(part)));
+  for (const [index, part] of parts.entries()) {
+    expect(part.x).toBeGreaterThanOrEqual(badge.x + badge.width);
+    const above = parts[index - 1];
+    if (above !== undefined)
+      expect(part.y).toBeGreaterThanOrEqual(above.y + above.height);
+  }
+
+  // At a desktop's size, live: the image is beside the title again.
+  await page.setViewportSize(DESKTOP);
+  await expect
+    .poll(async () => (await box(card.locator(".title"))).y)
+    .toBeLessThan(parts[0]!.y + parts[0]!.height);
+});
+
 test("compact Cards are taller than on a desktop", async ({ page }) => {
   const height = async () =>
     (await box(list(page, "Play next").locator(".card").first())).height;
