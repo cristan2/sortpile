@@ -1001,6 +1001,30 @@ describe("Items", () => {
     expect("text" in url.state.items[item]!).toBe(false);
   });
 
+  it("editItem gives a Plain-text Item the Type its new Target URL implies, unless it has one", () => {
+    const f = fixture();
+    const [item] = f.step({ kind: "addItemsFromLines", text: "Portal 2" }) as [
+      Id,
+    ];
+    const linked = (state: State, targetUrl: string) =>
+      run(state, { kind: "editItem", itemId: item, targetUrl }).state.items[
+        item
+      ]!;
+    const steam = "https://store.steampowered.com/app/620/";
+    expect(linked(f.get(), steam).type).toBe("game");
+    expect(linked(f.get(), "https://boxd.it/2bg8")).toMatchObject({
+      type: "film",
+      metadataMode: "catalog",
+    });
+    expect("type" in linked(f.get(), "https://example.com/x")).toBe(false);
+    const typed = run(f.get(), {
+      kind: "editItem",
+      itemId: item,
+      type: "other",
+    }).state;
+    expect(linked(typed, steam).type).toBe("other");
+  });
+
   it("editItem drops what was read from the old content", () => {
     const f = fixture();
     const [item] = f.step({

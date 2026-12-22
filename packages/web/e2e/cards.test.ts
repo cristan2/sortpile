@@ -172,6 +172,93 @@ test("refuses a Target URL that isn't one", async ({ page }) => {
   await expect(titles(page)).toHaveText(["example.com/b"]);
 });
 
+test("gives a Plain-text Item a Target URL and keeps its text as the title, in one undo step", async ({
+  page,
+}) => {
+  await add(page, "Birthday idea");
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const url = dialog.getByRole("textbox", { name: "Target URL" });
+  const save = dialog.getByRole("button", { name: "Save" });
+
+  await cards(page).dblclick();
+  await url.fill("example.com/gift");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toContainText("http://");
+  await url.fill("https://example.com/gift");
+  await save.click();
+  await expect(dialog).toBeHidden();
+  await expect(titles(page)).toHaveText(["Birthday idea"]);
+  await expect(cards(page).getByRole("link")).toHaveAttribute(
+    "href",
+    "https://example.com/gift",
+  );
+
+  // It is a URL Item now, with a URL Item's fields.
+  await cards(page).dblclick();
+  await expect(url).toHaveValue("https://example.com/gift");
+  await expect(dialog.getByRole("textbox", { name: "Text" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("textbox", { name: "Title override" }),
+  ).toHaveValue("Birthday idea");
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  await page.keyboard.press("Control+z");
+  await expect(cards(page).getByRole("link")).toHaveCount(0);
+  await expect(titles(page)).toHaveText(["Birthday idea"]);
+  await cards(page).dblclick();
+  await expect(url).toHaveValue("");
+  await expect(
+    dialog.getByRole("textbox", { name: "Title override" }),
+  ).toHaveValue("");
+});
+
+test("a Plain-text Item whose text is cleared can be saved with a Target URL, and gets no title override", async ({
+  page,
+}) => {
+  await add(page, "Birthday idea");
+  await cards(page).dblclick();
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  await dialog.getByRole("textbox", { name: "Text" }).fill("");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("needs some text");
+  await dialog
+    .getByRole("textbox", { name: "Target URL" })
+    .fill("https://example.com/gift");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(titles(page)).toHaveText(["example.com/gift"]);
+});
+
+test("a Target URL another Card's Item has is saved, and both Cards show the duplicate marker", async ({
+  page,
+}) => {
+  await add(page, "https://example.com/gift\nhttps://example.com/b\nIdea");
+  const marker = page.getByRole("img", { name: "Duplicates also in: My pile" });
+  const dialog = page.getByRole("dialog", { name: "Edit card" });
+  const giveUrl = async (index: number) => {
+    await cards(page).nth(index).dblclick();
+    await dialog
+      .getByRole("textbox", { name: "Target URL" })
+      .fill("https://example.com/gift");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await expect(marker).toHaveCount(0);
+
+  // A Plain-text Item's first link.
+  await giveUrl(2);
+  await expect(cards(page)).toHaveCount(3);
+  await expect(marker).toHaveCount(2);
+  await expect(cards(page).nth(0).locator(marker)).toBeVisible();
+  await expect(cards(page).nth(2).locator(marker)).toBeVisible();
+
+  // A URL Item's new link.
+  await giveUrl(1);
+  await expect(cards(page)).toHaveCount(3);
+  await expect(marker).toHaveCount(3);
+});
+
 test("deletes with the Delete key and with the < control", async ({ page }) => {
   await add(page, "One\nTwo\nThree");
   await cards(page).nth(1).focus();

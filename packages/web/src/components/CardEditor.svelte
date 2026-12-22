@@ -39,13 +39,14 @@
 
   /**
    * The Card editor of §3.3: the Card's title override and note, and in a section of its own the Item's
-   * text or Target URL. A URL Item also has its overrides of the import options (§5.5.3): its Type, and
-   * whether its metadata comes from its catalog entry, its own page or a custom Metadata URL, and its
-   * manual preview, a title and an image typed by hand (§5.4). Any Item has a Manual price, an amount in
-   * major units and a currency (§5.7.4), where a blank amount clears it, and its User tags (§4.3,
-   * `UserTagsField`). The Card's colour is None, a preset or a custom colour (§7.7), which
-   * shows on the Card through `onpreview` before it is saved. Save applies everything changed as one
-   * operation; Esc and Cancel discard.
+   * text or Target URL. A Plain-text Item can be given a Target URL, which makes it a URL Item and its
+   * text the title override of its Cards. A URL Item also has its overrides of the import options
+   * (§5.5.3): its Type, and whether its metadata comes from its catalog entry, its own page or a custom
+   * Metadata URL, and its manual preview, a title and an image typed by hand (§5.4). Any Item has a
+   * Manual price, an amount in major units and a currency (§5.7.4), where a blank amount clears it, and
+   * its User tags (§4.3, `UserTagsField`). The Card's colour is None, a preset or a custom colour
+   * (§7.7), which shows on the Card through `onpreview` before it is saved. Save applies everything
+   * changed as one operation; Esc and Cancel discard.
    */
   let {
     card,
@@ -78,6 +79,8 @@
   /** Whether a colour was picked: the page is no longer dimmed then, so that the Card shows it. */
   let previewing = $state(false);
   let content = $state(before);
+  /** The Target URL to give a Plain-text Item: blank for none. */
+  let addedUrl = $state("");
   /** The Type select's value: `""` for none. */
   let type: ItemType | "" = $state(untrack(() => item.type ?? ""));
   let metadataMode: MetadataMode = $state(untrack(() => item.metadataMode));
@@ -203,7 +206,10 @@
   /** The operations for what changed. A blank title override or note clears it. */
   function changes(next: string): Operation[] {
     const operations: Operation[] = [];
-    const nextTitle = titleOverride.trim() || null;
+    const newUrl = isUrlItem ? "" : addedUrl.trim();
+    // The Item loses its text to a new Target URL, so its Cards keep it as their title.
+    const keptText = newUrl === "" ? null : next || null;
+    const nextTitle = titleOverride.trim() || keptText;
     const nextNote = note.trim() === "" ? null : note;
     if (
       nextTitle !== (card.titleOverride ?? null) ||
@@ -218,7 +224,20 @@
         color,
       });
     }
-    const contentChanged = next !== before;
+    if (keptText !== null) {
+      for (const other of Object.values(store.state.cards))
+        if (
+          other.itemId === item.id &&
+          other.id !== card.id &&
+          other.titleOverride === undefined
+        )
+          operations.push({
+            kind: "editCard",
+            cardId: other.id,
+            titleOverride: keptText,
+          });
+    }
+    const contentChanged = next !== before || newUrl !== "";
     const nextType = type === "" ? null : type;
     const typeChanged = isUrlItem && nextType !== (item.type ?? null);
     // A new Target URL resets the mode (it drops the catalog entry), so a chosen one is sent again. An
@@ -256,7 +275,7 @@
       manualChanged ||
       priceChanged
     ) {
-      // The Item keeps its kind: a Plain-text Item stays one, whatever is typed.
+      // A Plain-text Item stays one, whatever its text, unless it was given a Target URL.
       operations.push({
         kind: "editItem",
         itemId: item.id,
@@ -264,7 +283,9 @@
           ? {}
           : isUrlItem
             ? { targetUrl: next }
-            : { text: next }),
+            : newUrl !== ""
+              ? { targetUrl: newUrl }
+              : { text: next }),
         ...(typeChanged ? { type: nextType } : {}),
         // Before the mode, which needs it.
         ...(customChanged ? { customMetadataUrl: customUrl.trim() } : {}),
@@ -296,7 +317,7 @@
   function save(event: SubmitEvent): void {
     event.preventDefault();
     const next = content.trim();
-    if (!isUrlItem && next === "") {
+    if (!isUrlItem && next === "" && addedUrl.trim() === "") {
       problem = "An Item needs some text.";
       return;
     }
@@ -362,6 +383,20 @@
         {isUrlItem ? "Target URL" : "Text"}
         <input bind:value={content} />
       </label>
+      {#if !isUrlItem}
+        <label>
+          Target URL
+          <input
+            bind:value={addedUrl}
+            placeholder="https://…"
+            aria-describedby="{id}-added-url"
+          />
+        </label>
+        <p id="{id}-added-url">
+          With one, clicking the title opens the page, and the text becomes the
+          title override of each of the Item's Cards that has none.
+        </p>
+      {/if}
       {#if inspectUrl !== undefined}
         <button type="button" onclick={() => inspect(inspectUrl)}>
           Inspect
