@@ -25,7 +25,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined | 4/4* |
 | [U: Usability](milestones/usability.md) | ready | 16/17 |
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
-| [D: Deploy and share](milestones/deploy-and-share.md) | ready | 5/8* |
+| [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
 | [M: More Sources](milestones/more-sources.md) | ready | 0/4* |
 | [Y: Sync](milestones/sync.md) | done | 2/2 |
