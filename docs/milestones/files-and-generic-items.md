@@ -6,7 +6,7 @@ Its steps' IDs start with `I`.
 
 Better previews and Prices for URLs added by hand, for gift lists, plus Steam Prices. It comes before Filtering and sorting (V) because gift lists need generic Items and Prices first; F12 brought V's Pile search and title sort forward. SPEC: §5.3, §5.4, §5.5.1, §5.7, §7.3.
 
-Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added by hand for now, so the text file and CSV Sources and CSV Export moved to [After the prototype](after-the-prototype.md). The name stays so links keep working. The planning session's price measurements are in [measurements/prices.md](../measurements/prices.md).
+Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added by hand for now, so the text file and CSV Sources and CSV Export moved to [After the prototype](after-the-prototype.md); on 2026-12-22 the two Sources moved on to [More Sources](more-sources.md). The name stays so links keep working. The planning session's price measurements are in [measurements/prices.md](../measurements/prices.md).
 
 Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
