@@ -62,7 +62,7 @@
   const price = $derived(itemPriceFace(item, sources, showPrices, country));
 
   /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
-  const noPreview = $derived(noPreviewReason(item, store.previewErrors));
+  const noPreview = $derived(noPreviewReason(item, store));
 
   /**
    * Scrolls the Board to the Card that places the Item, its own or a Duplicate's, and focuses it; the

@@ -8,7 +8,6 @@
 <script lang="ts">
   import {
     cardTitle,
-    duplicatesIndex,
     isCustomCardColor,
     isUrl,
     itemPreview,
@@ -16,6 +15,7 @@
     type Card,
     type Item,
   } from "@sortpile/core";
+  import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { cssUrl, watchImage } from "../previews/background.ts";
@@ -26,8 +26,7 @@
     previewFacts,
     PreviewImage,
   } from "../previews/face.svelte.ts";
-  import { itemPriceFace } from "../previews/price.ts";
-  import { pileNames } from "../state/piles.ts";
+  import { itemPriceFace, type PriceContext } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
   import FetchingPreview from "./FetchingPreview.svelte";
@@ -46,6 +45,8 @@
     card,
     item,
     rank,
+    alsoIn,
+    prices,
     onedit,
     ondelete,
   }: {
@@ -53,6 +54,10 @@
     item: Item;
     /** The Rank on list, from 1. */
     rank: number;
+    /** The names of the Piles that hold the Item's Duplicates, for the duplicate marker (§5.6.4), if any. */
+    alsoIn: string | undefined;
+    /** What a Price is worked out from, or undefined while the Board hides prices (§5.7). */
+    prices: PriceContext | undefined;
     onedit: () => void;
     ondelete: (scope: DeleteScope) => void;
   } = $props();
@@ -60,70 +65,88 @@
   const store = getStore();
   const drag = getDrag();
   const id = $props.id();
-  const title = $derived(cardTitle(card, item));
-  const preview = $derived(itemPreview(item));
-  const bareLetterboxd = $derived(isBareLetterboxd(item));
-  /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
-  const fetchingLetterboxd = $derived(
-    bareLetterboxd && store.isCatalogWaiting(item),
-  );
-  const unknownPageType = $derived(hasUnknownPageType(item));
+  /**
+   * All that the Card shows of its Card and Item, worked out as one. Each `$derived`, `{#if}` and action of
+   * a Card costs about a millisecond over 1,000 Cards, so they are few (§14.1).
+   */
+  const face = $derived.by(() => {
+    // Development only, for the tests that a change to one Card leaves the others alone (§14.1).
+    countRender("card");
+    const preview = itemPreview(item);
+    const { targetUrl } = item;
+    const { color, note } = card;
+    const bareLetterboxd = isBareLetterboxd(item);
+    /** Why the Item has no preview, when it has none (§5.4). */
+    const noPreview = noPreviewReason(item, store);
+    const unknownPageType = hasUnknownPageType(item);
+    return {
+      title: cardTitle(card, item),
+      // Checked again here so that no other scheme can ever become a link.
+      href: targetUrl !== undefined && isUrl(targetUrl) ? targetUrl : undefined,
+      imageUrl: preview.imageUrl,
+      /**
+       * The site label and the rating, as one run of text: a span apiece cost the performance budget
+       * (§14.1) about 8 ms on the 1,000-Card Board.
+       */
+      facts: previewFacts(item, preview),
+      ratingLabel: preview.ratingLabel,
+      noPreview,
+      bareLetterboxd,
+      /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+      fetchingLetterboxd: bareLetterboxd && store.isCatalogWaiting(item),
+      unknownPageType,
+      note,
+      /** Whether the details line has any of the marks most Cards have none of. */
+      marked:
+        noPreview !== undefined ||
+        bareLetterboxd ||
+        unknownPageType ||
+        note !== undefined,
+      /**
+       * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background
+       * and text colours as custom properties. A Card with no colour gets neither.
+       */
+      colorClass:
+        color === undefined
+          ? "card"
+          : isCustomCardColor(color)
+            ? "card custom"
+            : `card color-${color}`,
+      colorStyle: isCustomCardColor(color)
+        ? `--card-bg:${color};--card-fg:${textColorOn(color)}`
+        : undefined,
+    };
+  });
   /**
    * An image that failed to load removes itself, and its slot with it. A background, not an `<img>`:
    * see `previews/background.ts`.
    */
-  const image = new PreviewImage(() => preview.imageUrl);
-  const imageUrl = $derived(image.url);
-  /**
-   * The site label and the rating, as one run of text: a span apiece cost the performance budget (§14.1)
-   * about 8 ms on the 1,000-Card Board.
-   */
-  const facts = $derived(previewFacts(item, preview));
+  const image = new PreviewImage(() => face.imageUrl);
   /** The Price, when the Board shows prices (§5.7). */
-  const sources = $derived(store.state.sources);
-  const showPrices = $derived(store.showPrices);
-  const country = $derived(store.storeCountry);
-  const price = $derived(itemPriceFace(item, sources, showPrices, country));
-  /** The badge, the details line and the Price describe the Card. */
-  const describedBy = $derived(
-    `${id}-rank ${id}-details${price === undefined ? "" : ` ${id}-price`}`,
-  );
-  /**
-   * The Piles that hold the Item's Duplicates, for the duplicate marker (§5.6.4); empty when it has none.
-   * The index is built once per `State.items` and shared by every Card.
-   */
-  const duplicatePiles = $derived.by(() => {
-    const index = duplicatesIndex(store.state.items);
-    return index.hasDuplicates(item.id)
-      ? pileNames(store.state, index.duplicatesOf(item.id))
-      : [];
-  });
-  /**
-   * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background and
-   * text colours as custom properties. A Card with no colour gets neither, so it costs nothing (§14.1).
-   */
-  const colorClass = $derived(
-    card.color === undefined
-      ? "card"
-      : isCustomCardColor(card.color)
-        ? "card custom"
-        : `card color-${card.color}`,
-  );
-  const colorStyle = $derived(
-    isCustomCardColor(card.color)
-      ? `--card-bg:${card.color};--card-fg:${textColorOn(card.color)}`
-      : undefined,
+  const price = $derived(
+    prices && itemPriceFace(item, prices.sources, true, prices.country),
   );
   /** The Card a Placed Pile row found, highlighted until a click elsewhere or Esc (§7.2). */
   const found = $derived(store.foundCardId === card.id);
-  /** Why the Item has no preview, when it has none (§5.4). */
-  const noPreview = $derived(noPreviewReason(item, store.previewErrors));
-  // Checked again here so that no other scheme can ever become a link.
-  const href = $derived(
-    item.targetUrl !== undefined && isUrl(item.targetUrl)
-      ? item.targetUrl
-      : undefined,
-  );
+
+  /**
+   * The Card's two actions as one. Its id never changes: the List keys its Cards by it. So only the image
+   * is passed on when it changes.
+   */
+  function cardActions(node: HTMLElement, url: string | undefined) {
+    const { onbroken } = image;
+    const dragging = drag.draggable(node, {
+      source: { kind: "card", cardId: card.id },
+    });
+    const watching = watchImage(node, { url, onbroken });
+    return {
+      update: (url: string | undefined) => watching.update({ url, onbroken }),
+      destroy: () => {
+        dragging.destroy?.();
+        watching.destroy();
+      },
+    };
+  }
 
   /** Whether an event came from the Card's own link or button, which act for themselves. */
   const fromControl = (event: Event) =>
@@ -164,14 +187,15 @@
 <!-- Cards are focusable (§3.3), for the Delete key. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
 <li
-  class={colorClass}
-  style={colorStyle}
+  class={face.colorClass}
+  style={face.colorStyle}
   tabindex="0"
   data-card-id={card.id}
-  use:drag.draggable={{ source: { kind: "card", cardId: card.id } }}
-  use:watchImage={{ url: preview.imageUrl, onbroken: image.onbroken }}
+  use:cardActions={face.imageUrl}
   aria-labelledby="{id}-title"
-  aria-describedby={describedBy}
+  aria-describedby="{id}-rank {id}-details{price === undefined
+    ? ''
+    : ` ${id}-price`}"
   class:priced={price !== undefined}
   class:found
   class:checked={card.checked}
@@ -187,56 +211,60 @@
     role="checkbox"
     tabindex="-1"
     aria-checked={card.checked === true}
-    aria-label="#{rank} Check off {title}"
+    aria-label="#{rank} Check off {face.title}"
     title="Rank on list. Click or press Space to check off"
     data-no-drag
     onclick={toggleChecked}
   >
     #{rank}
   </span>
-  {#if duplicatePiles.length > 0}
+  {#if alsoIn !== undefined}
     <!-- Under the badge, or beside it on the compact face, so that the Card is no taller (§5.6.4). -->
     <span
       class="duplicate"
       role="img"
-      aria-label="Duplicates also in: {duplicatePiles.join(', ')}"
-      title="also in: {duplicatePiles.join(', ')}"
+      aria-label="Duplicates also in: {alsoIn}"
+      title="also in: {alsoIn}"
     >
       ⧉
     </span>
   {/if}
-  {#if imageUrl !== undefined}
-    <div class="image" style:background-image={cssUrl(imageUrl)}></div>
+  {#if image.url !== undefined}
+    <div class="image" style:background-image={cssUrl(image.url)}></div>
   {/if}
   <div class="body">
-    <div class="title" id="{id}-title" {title}>
-      {#if href !== undefined}
-        <a {href} target="_blank" rel="noopener noreferrer">{title}</a>
+    <div class="title" id="{id}-title" title={face.title}>
+      {#if face.href !== undefined}
+        <a href={face.href} target="_blank" rel="noopener noreferrer">
+          {face.title}
+        </a>
       {:else}
-        {title}
+        {face.title}
       {/if}
     </div>
     <div class="details" id="{id}-details">
-      {#if facts !== ""}
-        <span class="facts" title={preview.ratingLabel}>{facts}</span>
+      {#if face.facts !== ""}
+        <span class="facts" title={face.ratingLabel}>{face.facts}</span>
       {/if}
-      {#if noPreview !== undefined}
-        <button
-          class="plain nopreview"
-          title={noPreview}
-          aria-label="No preview: {noPreview}"
-          onclick={onedit}
-        >
-          no preview
-        </button>
-      {/if}
-      {#if fetchingLetterboxd}<FetchingPreview
-        />{:else if bareLetterboxd}<LetterboxdChip />{/if}
-      {#if unknownPageType}<TypeChip {item} />{/if}
-      {#if card.note !== undefined}
-        <span class="note" aria-hidden="true" title={card.note}>✎</span>
-        <!-- Apart from the icon, so that the compact face still reads it out. -->
-        <span class="visually-hidden">Note: {card.note}</span>
+      {#if face.marked}
+        {#if face.noPreview !== undefined}
+          <button
+            class="plain nopreview"
+            title={face.noPreview}
+            aria-label="No preview: {face.noPreview}"
+            onclick={onedit}
+          >
+            no preview
+          </button>
+        {/if}
+        {#if face.fetchingLetterboxd}<FetchingPreview
+          />{:else if face.bareLetterboxd}<LetterboxdChip />{/if}
+        {#if face.unknownPageType}<TypeChip {item} />{/if}
+        {#if face.note !== undefined}
+          <span class="note" aria-hidden="true" title={face.note}>✎</span>
+          <!-- Apart from the icon, so that the compact face still reads it out. -->
+          <span class="visually-hidden">Note: {face.note}</span>
+        {/if}
       {/if}
     </div>
   </div>

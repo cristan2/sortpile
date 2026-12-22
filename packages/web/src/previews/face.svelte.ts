@@ -55,19 +55,20 @@ export const EMPTY_PREVIEW_REASON =
 /**
  * Why an Item shows no preview (§5.4), for the "no preview" mark: the server's error for its Metadata URL,
  * or that its preview has neither a title nor an image. Undefined when the Item has a preview, is still
- * waiting for one (no answer yet), is a Plain-text Item, or has a manual preview. `errors` is what the
- * server answered with an error this session, by Metadata URL.
+ * waiting for one (no answer yet), is a Plain-text Item, or has a manual preview. `store.previewErrors` is
+ * what the server answered with an error this session, by Metadata URL. It is read only for an Item with no
+ * preview, so that a new error doesn't make every other Card work out its face again (§14.1).
  */
 export function noPreviewReason(
   item: Item,
-  errors: ReadonlyMap<string, string>,
+  store: { readonly previewErrors: ReadonlyMap<string, string> },
 ): string | undefined {
   if (item.text !== undefined || item.manualPreview !== undefined)
     return undefined;
   const { preview } = item;
   if (preview === undefined) {
     const url = metadataUrl(item);
-    return url === undefined ? undefined : errors.get(url);
+    return url === undefined ? undefined : store.previewErrors.get(url);
   }
   return preview.title.trim() === "" && preview.imageUrl === undefined
     ? EMPTY_PREVIEW_REASON

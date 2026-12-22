@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    duplicatesIndex,
     formatListTotal,
     isCustomCardColor,
     listTotal,
@@ -8,6 +9,7 @@
     type Card,
     type CardColor,
     type Id,
+    type Item,
     type List,
     type Operation,
   } from "@sortpile/core";
@@ -17,6 +19,7 @@
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
+  import type { PriceContext } from "../previews/price.ts";
   import { listMoves } from "../state/listMoves.ts";
   import { displayName } from "../names.ts";
   import {
@@ -26,6 +29,7 @@
     stillAsked,
     type AlreadyPlaced,
   } from "../state/alreadyPlaced.ts";
+  import { pileNames } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import CardEditor from "./CardEditor.svelte";
@@ -109,18 +113,55 @@
   let choosingColor = $state(false);
   let menu: Menu;
 
-  /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
+  interface Row {
+    readonly card: Card;
+    readonly item: Item;
+    /** The Rank on list, from 1. */
+    readonly rank: number;
+    readonly alsoIn: string | undefined;
+  }
+  /** The last `shown`, by Card id. Not reactive: only `shown` reads and replaces it. */
+  let lastRows: ReadonlyMap<Id, Row> = new Map();
+
+  /**
+   * The Cards to show, each with its Rank on list, which counts the ones the search hides. A row that
+   * didn't change stays the same object, so that a change to one Card doesn't make the others work out
+   * their faces again (§14.1).
+   */
   const shown = $derived.by(() => {
     // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
     const preview = cardPreview;
-    return list.cardIds.flatMap((id, index) => {
+    const duplicates = duplicatesIndex(store.state.items);
+    const rows = list.cardIds.flatMap((id, index): Row[] => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
       if (!card || !item || !matches(card, item)) return [];
       const face = preview?.id === id ? withColor(card, preview.color) : card;
-      return [{ card: face, item, rank: index + 1 }];
+      const piles = duplicates.hasDuplicates(item.id)
+        ? pileNames(store.state, duplicates.duplicatesOf(item.id))
+        : [];
+      const alsoIn = piles.length > 0 ? piles.join(", ") : undefined;
+      const rank = index + 1;
+      const last = lastRows.get(id);
+      return last?.card === face &&
+        last.item === item &&
+        last.rank === rank &&
+        last.alsoIn === alsoIn
+        ? [last]
+        : [{ card: face, item, rank, alsoIn }];
     });
+    lastRows = new Map(rows.map((row) => [row.card.id, row]));
+    return rows;
   });
+
+  // Apart, so that `prices` stays the same object while none of the three changes.
+  const sources = $derived(store.state.sources);
+  const showPrices = $derived(store.showPrices);
+  const country = $derived(store.storeCountry);
+  /** What the Cards' Prices are worked out from, read once for all of them (§14.1). */
+  const prices: PriceContext | undefined = $derived(
+    showPrices ? { sources, country } : undefined,
+  );
 
   /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
   const count = $derived(
@@ -395,11 +436,13 @@
         use:drag.autoscroll={{ axis: "vertical" }}
       >
         <ul class="cards" bind:this={cardList} use:observe>
-          {#each shown as { card, item, rank } (card.id)}
+          {#each shown as { card, item, rank, alsoIn } (card.id)}
             <CardView
               {card}
               {item}
               {rank}
+              {alsoIn}
+              {prices}
               onedit={() => (editingId = card.id)}
               ondelete={(scope) => remove(card, scope)}
             />

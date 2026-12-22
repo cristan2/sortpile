@@ -28,5 +28,5 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U16 | [Improvement - A Plain-text Item can be given a Target URL](../build-log/U16.md) | Shared | Agent | U15 | Done |
 | U17 | [Improvement - One search box finds Items across all Piles](../build-log/U17.md) | Web | Agent | — | Done |
 | U18 | [Improvement - A phone layout: taller Pile rows and Cards, narrower Lists](../build-log/U18.md) | Web | Agent | — | Done |
-| U19 | [Fix - Win back the render margin of the performance budget again](../build-log/U19.md) | Web | Agent | — | In progress (step/U19-render-margin) |
+| U19 | [Fix - Win back the render margin of the performance budget again](../build-log/U19.md) | Web | Agent | — | Done |
 | U20 | [Improvement - Piles can be reordered by dragging, and Refresh moves into the Pile menu](../build-log/U20.md) | Shared | Agent | — | In progress (step/U20-reorder-piles) |
