@@ -77,6 +77,7 @@ describe("Sync in a page", () => {
       remote,
       channel,
       saveBackup: () => {},
+      isLinked: () => true,
       page: hidden,
     });
     change();
@@ -84,7 +85,7 @@ describe("Sync in a page", () => {
     hidden.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(runner.status.kind).toBe("idle"));
     expect(remote.upload).toHaveBeenCalledOnce();
-    expect((await storage.syncPosition()).sync).toEqual({
+    expect((await storage.syncPosition()).sync).toMatchObject({
       revision: "r1",
       changeCount: 0,
     });

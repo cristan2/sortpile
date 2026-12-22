@@ -54,6 +54,7 @@ export interface StartSyncOptions {
   readonly remote: RemoteFile;
   readonly channel: BroadcastChannel;
   readonly saveBackup: (text: string) => void | Promise<void>;
+  readonly isLinked: () => boolean;
   readonly onStatus?: (status: SyncStatus) => void;
   readonly page?: Document;
 }
@@ -68,6 +69,7 @@ export function startSync({
   remote,
   channel,
   saveBackup,
+  isLinked,
   onStatus = () => {},
   page = document,
 }: StartSyncOptions): SyncRunner {
@@ -87,6 +89,8 @@ export function startSync({
         clearTimeout(timer as ReturnType<typeof setTimeout> | undefined),
     },
     now: () => Date.now(),
+    newCopyId: () => crypto.randomUUID(),
+    isLinked,
     onStatus,
   });
   store.onCountedChange(() => runner.changed());

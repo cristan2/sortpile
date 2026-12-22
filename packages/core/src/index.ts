@@ -33,7 +33,7 @@ export { changesOf } from "./storage/changes.ts";
 export * from "./storage/schema.ts";
 export { MemoryStorage } from "./storage/memory.ts";
 export { BackupError, NewerBackupError } from "./backup/errors.ts";
-export { fromBackup, toBackup } from "./backup/backup.ts";
+export { copyIdOf, fromBackup, toBackup } from "./backup/backup.ts";
 export { exportMarkdown, exportText } from "./export/export.ts";
 export {
   GENERIC_KEY_PREFIX,

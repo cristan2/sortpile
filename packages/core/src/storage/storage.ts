@@ -21,6 +21,10 @@ export interface WriteOptions {
 export interface SyncState {
   /** The synced copy's revision then. */
   readonly revision: string;
+  /** Its id (§17.1.2), which tells it from one made after it was deleted; `null` when it had none. */
+  readonly copyId: string | null;
+  /** When a check last found or made the two the same. */
+  readonly syncedAt: number;
   /** The change count whose data the synced copy holds. */
   readonly changeCount: number;
 }

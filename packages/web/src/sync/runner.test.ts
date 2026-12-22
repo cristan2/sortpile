@@ -1,5 +1,6 @@
 import "fake-indexeddb/auto";
 import {
+  copyIdOf,
   currentSchema,
   fromBackup,
   sequentialIds,
@@ -67,6 +68,7 @@ class FakeRemote implements RemoteFile {
 }
 
 let databases = 0;
+let copies = 0;
 
 /** One browser: its database, its lock, its clock, and the tabs opened in it. */
 function browser(remote: RemoteFile) {
@@ -93,6 +95,7 @@ function browser(remote: RemoteFile) {
     const saved: string[] = [];
     const statuses: SyncStatus[] = [];
     let busy = false;
+    let linked = true;
     const session: Session = new Session(
       await storage.load(),
       storage,
@@ -127,6 +130,8 @@ function browser(remote: RemoteFile) {
         clear: (timer) => void timers.delete(timer as object),
       },
       now: () => now,
+      newCopyId: () => `copy${++copies}`,
+      isLinked: () => linked,
       onStatus: (status) => statuses.push(status),
     });
     return {
@@ -136,6 +141,7 @@ function browser(remote: RemoteFile) {
       saved,
       statuses,
       setBusy: (value: boolean) => (busy = value),
+      unlink: () => (linked = false),
       add: (text: string) => session.do({ kind: "addItemsFromLines", text }),
     };
   }
@@ -346,7 +352,7 @@ describe("an upload whose answer is lost", () => {
     await reopened.runner.check();
     expect(reopened.runner.status).toEqual({ kind: "idle" });
     expect(remote.calls).toEqual(["revision", "download"]);
-    expect((await reopened.storage.syncPosition()).sync).toEqual({
+    expect((await reopened.storage.syncPosition()).sync).toMatchObject({
       revision: remote.file!.revision,
       changeCount: 2,
     });
@@ -485,6 +491,96 @@ describe("a conflict (§17.5)", () => {
   });
 });
 
+describe("a synced copy made again after it was deleted (§17.5)", () => {
+  /** One has synced "b", which two never saw. The copy is deleted, and two uploads its old data. */
+  async function madeAgain() {
+    const env = await linked();
+    env.one.add("b");
+    await env.one.runner.check();
+    env.remote.file = null;
+    await env.two.runner.check();
+    expect(remoteTexts(env.remote)).toEqual(["a"]);
+    return env;
+  }
+
+  it("is not taken unasked by a browser with newer data that has nothing to upload", async () => {
+    const { one } = await madeAgain();
+    await one.runner.check();
+    expect(one.runner.status).toEqual({ kind: "conflict", later: false });
+    expect(await storedTexts(one)).toEqual(["a", "b"]);
+    // Nor when the app is opened again, or after the choice was put off.
+    one.runner.decideLater();
+    await one.runner.check();
+    expect(await storedTexts(one)).toEqual(["a", "b"]);
+  });
+
+  it("can be taken, once this browser's data is saved, even with the dialog open", async () => {
+    const { remote, one, two } = await madeAgain();
+    await one.runner.check();
+    one.setBusy(true);
+    await one.runner.keep("synced-copy");
+    expect(one.saved.map((text) => texts(fromBackup(text)))).toEqual([
+      ["a", "b"],
+    ]);
+    expect(await storedTexts(one)).toEqual(["a"]);
+    // The two browsers then go on without asking.
+    one.setBusy(false);
+    one.add("c");
+    await one.runner.check();
+    await two.runner.check();
+    expect(texts(two.session.state)).toEqual(["a", "c"]);
+    expect(remoteTexts(remote)).toEqual(["a", "c"]);
+  });
+
+  it("can be replaced, once it is saved, and keeps its id, so only this browser was asked", async () => {
+    const { remote, one, two } = await madeAgain();
+    const id = copyIdOf(remote.file!.text);
+    await one.runner.check();
+    await one.runner.keep("this-browser");
+    expect(one.saved.map((text) => texts(fromBackup(text)))).toEqual([["a"]]);
+    expect(copyIdOf(remote.file!.text)).toBe(id);
+    await two.runner.check();
+    expect(texts(two.session.state)).toEqual(["a", "b"]);
+  });
+
+  it("asks nothing when it holds the same data, and goes on from there", async () => {
+    const { remote, one, two } = await linked();
+    remote.file = null;
+    await two.runner.check();
+    await one.runner.check();
+    expect(one.runner.status).toEqual({ kind: "idle" });
+    two.add("b");
+    await two.runner.check();
+    await one.runner.check();
+    expect(texts(one.session.state)).toEqual(["a", "b"]);
+  });
+
+  it("keeps one id through every upload, and a new copy gets another", async () => {
+    const { remote, one, two } = await linked();
+    const id = copyIdOf(remote.file!.text);
+    expect(id).not.toBeNull();
+    one.add("b");
+    await one.runner.check();
+    await two.runner.check();
+    two.add("c");
+    await two.runner.check();
+    expect(copyIdOf(remote.file!.text)).toBe(id);
+    remote.file = null;
+    await two.runner.check();
+    expect(copyIdOf(remote.file!.text)).not.toBe(id);
+  });
+
+  it("asks about a Backup put there by hand, which has no id", async () => {
+    const { remote, one, two } = await linked();
+    one.add("b");
+    await one.runner.check();
+    remote.put(toBackup(two.session.state));
+    await one.runner.check();
+    expect(one.runner.status.kind).toBe("conflict");
+    expect(await storedTexts(one)).toEqual(["a", "b"]);
+  });
+});
+
 describe("a synced copy that can't be read", () => {
   const newer = (text: string) =>
     text.replace(
@@ -566,10 +662,11 @@ describe("two tabs of one browser", () => {
     two.add("b");
     await two.runner.check();
     // The other tab hears of the download only after its edit.
-    const sync = await one.storage.syncPosition();
+    const { sync, changeCount } = await one.storage.syncPosition();
     await one.session.takeSyncedCopy(two.session.state, {
+      ...sync!,
       revision: "r2",
-      changeCount: sync.changeCount,
+      changeCount,
     });
     other.add("lost");
     await vi.waitFor(() =>
@@ -680,5 +777,28 @@ describe("when it syncs (§17.2.2)", () => {
     const again = await here.tab();
     await again.runner.check();
     expect(again.runner.status.kind).toBe("conflict");
+  });
+
+  it("stops by itself when another tab has ended Sync, storing and asking nothing", async () => {
+    const { remote, here, one } = await linked();
+    one.add("b");
+    one.unlink();
+    await one.runner.check();
+    one.add("c");
+    await here.pass(UPLOAD_MAX_DELAY_MS);
+    expect(remote.calls).toEqual([]);
+  });
+
+  it("knows when it last synced, also after a reload without a connection (§17.6)", async () => {
+    const { remote, here, one } = await linked();
+    await here.pass(60_000);
+    await one.runner.check();
+    expect(one.runner.syncedAt).toBe(60_000);
+    remote.offline = true;
+    await here.pass(60_000);
+    const reopened = await here.tab();
+    await reopened.runner.check();
+    expect(reopened.runner.status.kind).toBe("failed");
+    expect(reopened.runner.syncedAt).toBe(60_000);
   });
 });

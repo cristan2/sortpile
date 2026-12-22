@@ -12,7 +12,7 @@ import { decide } from "./decide.ts";
 import { withDeviceSettings } from "./deviceSettings.ts";
 
 describe("decide (§17.2.1)", () => {
-  const sync = { revision: "r1", changeCount: 3 };
+  const sync = { revision: "r1", copyId: "c", syncedAt: 0, changeCount: 3 };
   it.each([
     ["unchanged", "unchanged", 3, "r1", "nothing"],
     ["changed", "unchanged", 4, "r1", "upload"],

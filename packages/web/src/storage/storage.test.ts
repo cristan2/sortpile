@@ -12,6 +12,7 @@ import {
   type Operation,
   type Schema,
   type State,
+  type SyncState,
   type Storage,
 } from "@sortpile/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -178,6 +179,13 @@ describe.each(backends)("%s", (_name, backend) => {
   });
 });
 
+const syncState = (changeCount: number): SyncState => ({
+  revision: "r1",
+  copyId: "copy",
+  syncedAt: 1,
+  changeCount,
+});
+
 describe.each(backends)("%s, for Sync", (_name, backend) => {
   const board = (name: string) => {
     const s = session(new MemoryStorage());
@@ -217,11 +225,11 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
     const s = session(storage);
     fill(s);
     await s.flush();
-    await storage.setSyncState({ revision: "r1", changeCount: 2 });
+    await storage.setSyncState(syncState(2));
     expect(await (await open()).snapshot()).toEqual({
       state: s.state,
       changeCount: 3,
-      sync: { revision: "r1", changeCount: 2 },
+      sync: syncState(2),
     });
     expect(await storage.load()).toEqual(s.state);
     await storage.setSyncState(null);
@@ -236,19 +244,14 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
     await s.flush();
     const copy = board("Films");
 
-    expect(
-      await storage.replaceWithSyncedCopy(copy, {
-        revision: "r1",
-        changeCount: 2,
-      }),
-    ).toBe(false);
+    expect(await storage.replaceWithSyncedCopy(copy, syncState(2))).toBe(false);
     expect(await storage.snapshot()).toEqual({
       state: s.state,
       changeCount: 3,
       sync: null,
     });
 
-    const sync = { revision: "r1", changeCount: 3 };
+    const sync = syncState(3);
     expect(await storage.replaceWithSyncedCopy(copy, sync)).toBe(true);
     expect(await (await open()).snapshot()).toEqual({
       state: copy,
@@ -263,7 +266,7 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
     await one.load();
     await other.load();
     const copy = board("Films");
-    await one.replaceWithSyncedCopy(copy, { revision: "r1", changeCount: 0 });
+    await one.replaceWithSyncedCopy(copy, syncState(0));
 
     await expect(other.write({ settings: { boardOrder: [] } })).rejects.toThrow(
       ReplacedDataError,
@@ -281,10 +284,7 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
     const [one, other] = [await open(), await open()];
     await one.load();
     await other.load();
-    await one.replaceWithSyncedCopy(board("Films"), {
-      revision: "r1",
-      changeCount: 0,
-    });
+    await one.replaceWithSyncedCopy(board("Films"), syncState(0));
     await other.replaceAll(board("Books"));
     await other.write({ settings: { theme: "dark" } });
     const { state, changeCount } = await other.snapshot();

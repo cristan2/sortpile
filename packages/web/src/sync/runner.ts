@@ -1,4 +1,6 @@
 import {
+  copyIdOf,
+  currentSchema,
   fromBackup,
   NewerBackupError,
   toBackup,
@@ -57,6 +59,10 @@ export interface SyncOptions {
   readonly lock: (work: () => Promise<void>) => Promise<void>;
   readonly timers: Timers;
   readonly now: () => number;
+  /** Makes the id of a new synced copy. */
+  readonly newCopyId: () => string;
+  /** Whether this browser is still linked as when the runner was made: another tab may have ended Sync. */
+  readonly isLinked: () => boolean;
   readonly onStatus?: (status: SyncStatus) => void;
 }
 
@@ -64,12 +70,14 @@ export interface SyncOptions {
 interface Copy {
   readonly revision: string;
   readonly text: string;
+  readonly copyId: string | null;
   readonly state: State | null;
 }
 
 /** An upload not answered yet, or whose answer was lost: the synced copy may hold it. */
 interface Attempt {
   readonly text: string;
+  readonly copyId: string;
   readonly changeCount: number;
   /** The revision this browser last synced with then. */
   readonly since: string | undefined;
@@ -93,6 +101,9 @@ function isFresh({ items, sources, boards }: State): boolean {
  *
  * Nothing is replaced unseen, in either direction: an upload names the revision it replaces, and a
  * download names the change count it was decided on. When either has moved on, the check starts over.
+ *
+ * Each new synced copy has an id of its own. After one is deleted, any browser may make the next, from
+ * data however old, so a copy with another id than the one this browser last synced with is a conflict.
  */
 export class SyncRunner {
   readonly #options: SyncOptions;
@@ -107,6 +118,7 @@ export class SyncRunner {
   /** Whether the user has put the choice off, until they make it. */
   #later = false;
   #attempt: Attempt | undefined;
+  #syncedAt: number | undefined;
   #stopped = false;
 
   constructor(options: SyncOptions) {
@@ -115,6 +127,11 @@ export class SyncRunner {
 
   get status(): SyncStatus {
     return this.#status;
+  }
+
+  /** When this browser last synced (§17.6), once the first check has read it. */
+  get syncedAt(): number | undefined {
+    return this.#syncedAt;
   }
 
   /** Runs a check. It never rejects: a failure becomes the status. */
@@ -170,13 +187,25 @@ export class SyncRunner {
     this.#setStatus({ kind: "conflict", later: true });
   }
 
+  /** The user wants to choose after all. */
+  decideNow(): void {
+    if (this.#status.kind !== "conflict") return;
+    this.#later = false;
+    this.#setStatus({ kind: "conflict", later: false });
+  }
+
+  /** Ends Sync in this tab only, after another has ended it for the browser. No status follows. */
+  halt(): void {
+    this.#stopped = true;
+    this.#clearTimers();
+  }
+
   /**
    * Ends Sync in this browser, once a check under way is over, and forgets the sync state: with it, a
    * file linked later that isn't this one could replace this browser's data unasked.
    */
   async stop(): Promise<void> {
-    this.#stopped = true;
-    this.#clearTimers();
+    this.halt();
     await this.#options.lock(() => this.#options.storage.setSyncState(null));
   }
 
@@ -187,6 +216,7 @@ export class SyncRunner {
     try {
       await this.#options.lock(async () => {
         for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+          if (!this.#options.isLinked()) return this.halt();
           if (this.#stopped || (await this.#check(choice)) === "done") return;
         }
         this.changed();
@@ -199,17 +229,22 @@ export class SyncRunner {
   async #check(choice: Keep | undefined): Promise<Outcome> {
     const { remote, storage } = this.#options;
     const position = await storage.syncPosition();
+    this.#syncedAt = position.sync?.syncedAt;
     const revision = await remote.revision();
     if (revision === null) return this.#deleted(position, choice);
     switch (decide(position, revision)) {
       case "nothing":
-        return this.#settled();
+        return this.#matched({ ...position.sync!, revision });
       case "upload":
-        return this.#upload(revision);
+        return this.#upload(revision, position.sync!.copyId);
       case "download":
-        return this.#download(position, revision);
-      case "conflict":
-        return this.#conflict(position, revision, choice);
+        return this.#download(position, revision, choice);
+      case "conflict": {
+        const copy = await this.#copy(revision);
+        return copy === undefined
+          ? "again"
+          : this.#conflict(position, copy, choice);
+      }
     }
   }
 
@@ -232,62 +267,70 @@ export class SyncRunner {
     const { state } = await storage.snapshot();
     await saveBackup(toBackup(state));
     // Refused when a change came after `changeCount` was read, so the one saved is the one replaced.
-    await this.#take(held.state, { revision: held.revision, changeCount });
+    await this.#take(held.state, this.#syncStateOf(held, changeCount));
     // Taken, it is no longer held, and the next round uploads it.
     return "again";
   }
 
-  async #upload(expected: string | null): Promise<Outcome> {
+  /**
+   * Uploads what is stored in place of `expected`, whose id it keeps. A new synced copy gets a new id, and
+   * so does one that had none.
+   */
+  async #upload(
+    expected: string | null,
+    replacedId: string | null = null,
+  ): Promise<Outcome> {
     const { remote, storage } = this.#options;
     const { state, changeCount, sync } = await storage.snapshot();
-    const text = toBackup(state);
-    this.#attempt = { text, changeCount, since: sync?.revision };
+    const copyId = replacedId ?? this.#options.newCopyId();
+    const text = toBackup(state, currentSchema, copyId);
+    this.#attempt = { text, copyId, changeCount, since: sync?.revision };
     const answer = await remote.upload(text, expected);
     if (answer === "changed") return "again";
     // The count uploaded, not the current one: an edit made meanwhile is still to be uploaded.
-    await storage.setSyncState({ revision: answer.revision, changeCount });
-    return this.#settled();
+    const { revision } = answer;
+    return this.#matched(this.#syncStateOf({ revision, copyId }, changeCount));
   }
 
   async #download(
-    { changeCount }: SyncPosition,
+    position: SyncPosition,
     revision: string,
+    choice: Keep | undefined,
   ): Promise<Outcome> {
-    // Asked before the download as well as after it, so that a long wait doesn't download every time.
-    if (this.#options.isBusy()) return this.#hold();
+    // Asked before the download as well as after it, so that a long wait doesn't download every time. Not
+    // for a copy held already: the open dialog may be the one that asks about it.
+    if (this.#held?.revision !== revision && this.#options.isBusy())
+      return this.#hold();
     const copy = await this.#copy(revision);
     if (copy === undefined) return "again";
     if (copy.state === null) return this.#pauseForNewer(copy);
+    if (copy.copyId === null || copy.copyId !== position.sync?.copyId)
+      return this.#conflict(position, copy, choice);
     if (this.#options.isBusy()) return this.#hold();
-    return this.#take(copy.state, { revision: copy.revision, changeCount });
+    return this.#take(
+      copy.state,
+      this.#syncStateOf(copy, position.changeCount),
+    );
   }
 
   async #conflict(
     { sync }: SyncPosition,
-    revision: string,
+    copy: Copy,
     choice: Keep | undefined,
   ): Promise<Outcome> {
     const { storage, saveBackup, isBusy } = this.#options;
-    const asked = this.#held?.revision === revision;
-    const copy = await this.#copy(revision);
-    if (copy === undefined) return "again";
+    const asked = this.#held?.revision === copy.revision;
     if (copy.state === null) return this.#pauseForNewer(copy);
     const attempt = this.#attempt;
     if (attempt?.text === copy.text && attempt.since === sync?.revision) {
       // This tab's own upload, whose answer was lost. What was edited since is still to be uploaded.
       this.#attempt = undefined;
-      await storage.setSyncState({
-        revision: copy.revision,
-        changeCount: attempt.changeCount,
-      });
+      await storage.setSyncState(this.#syncStateOf(copy, attempt.changeCount));
       return "again";
     }
     const { state, changeCount } = await storage.snapshot();
-    const matched: SyncState = { revision: copy.revision, changeCount };
-    if (sameData(state, copy.state)) {
-      await storage.setSyncState(matched);
-      return this.#settled();
-    }
+    const matched = this.#syncStateOf(copy, changeCount);
+    if (sameData(state, copy.state)) return this.#matched(matched);
     if (sync === null && isFresh(state))
       return isBusy() ? this.#hold() : this.#take(copy.state, matched);
     if (choice === undefined || !asked) {
@@ -297,7 +340,7 @@ export class SyncRunner {
     }
     if (choice === "this-browser") {
       await saveBackup(copy.text);
-      return this.#upload(copy.revision);
+      return this.#upload(copy.revision, copy.copyId);
     }
     await saveBackup(toBackup(state));
     // Even while a dialog is open: the user has just asked for it there.
@@ -310,9 +353,11 @@ export class SyncRunner {
     const file = await this.#options.remote.download();
     if (file === null) return undefined;
     try {
-      return { ...file, state: fromBackup(file.text) };
+      const state = fromBackup(file.text);
+      return { ...file, copyId: copyIdOf(file.text), state };
     } catch (error) {
-      if (error instanceof NewerBackupError) return { ...file, state: null };
+      if (error instanceof NewerBackupError)
+        return { ...file, copyId: null, state: null };
       throw error;
     }
   }
@@ -320,6 +365,22 @@ export class SyncRunner {
   async #take(state: State, sync: SyncState): Promise<Outcome> {
     if (!(await this.#options.takeSyncedCopy(state, sync))) return "again";
     this.#options.announceDownload();
+    this.#syncedAt = sync.syncedAt;
+    return this.#settled();
+  }
+
+  #syncStateOf(
+    { revision, copyId }: Pick<Copy, "revision" | "copyId">,
+    changeCount: number,
+  ): SyncState {
+    return { revision, copyId, changeCount, syncedAt: this.#options.now() };
+  }
+
+  /** Stores that this browser's data at `sync.changeCount` is the synced copy's. */
+  async #matched(sync: SyncState): Promise<Outcome> {
+    const syncedAt = this.#options.now();
+    await this.#options.storage.setSyncState({ ...sync, syncedAt });
+    this.#syncedAt = syncedAt;
     return this.#settled();
   }
 
@@ -365,6 +426,7 @@ export class SyncRunner {
   }
 
   #setStatus(status: SyncStatus): void {
+    if (this.#stopped) return;
     this.#status = status;
     this.#options.onStatus?.(status);
   }
