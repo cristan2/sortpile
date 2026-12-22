@@ -9,7 +9,11 @@ disable-model-invocation: true
 
 Opens a pull request that holds only the version and its changelog entry. The owner's merge approves it, and the owner then publishes with `npm run release` (SPEC §12.9). A release is not a step of the build plan: claim nothing.
 
-1. **Branch.** With a clean working tree, run `git fetch --tags origin main`. The last release is the newest `v*` tag. The new version is the argument, or else the last one with its patch number raised by one. Create `release/<version>` from `origin/main`. When that branch or its pull request exists already, continue it: merge `origin/main` into it and revise the entry.
+1. **Branch.** With a clean working tree, run `git fetch --tags origin main`. The last release is the newest `v*` tag that has a GitHub release (`gh release list`).
+
+   Check that the version `origin/main` sets in `packages/core/src/index.ts` is that last release. When it is newer, it was merged but never published: stop, and ask the owner to run `npm run release` first, which also continues a release that stopped halfway. Only when the owner says that version can't be released, draft the one after it instead: its entry replaces the unpublished one, keeping those bullets and adding what was merged since.
+
+   The new version is the argument, or else the version `origin/main` sets with its patch number raised by one. Create `release/<version>` from `origin/main`. When that branch or its pull request exists already, continue it: merge `origin/main` into it and revise the entry.
 
 2. **Collect.** List everything on main since the last release: `git log --first-parent --format='%h %s | %b' v<last>..origin/main`. Read each pull request with `gh pr view <number>`, and each commit made straight on main. Sort every one into *visible* (someone using the app would notice it) or *internal* (plans, docs, refactors, tests, tools). When a pull request doesn't say what the user sees, read its diff or the SPEC section it cites. Done when every line of the log is in one of the two.
 

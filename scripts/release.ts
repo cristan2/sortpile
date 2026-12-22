@@ -1,5 +1,5 @@
 import { execFileSync, execSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -26,6 +26,11 @@ import {
 
 const ROOT = join(import.meta.dirname, "..");
 const VERSION_FILE = "packages/core/src/index.ts";
+/**
+ * The temporary worktree a release works in. Always the same folder, so that each run clears what an
+ * interrupted one left. Only one release can run at a time.
+ */
+const WORKTREE = join(tmpdir(), "sortpile-release");
 const HEALTH_PATH = "/api/health";
 /** How often, and how many times, the deployed app is asked for its version. */
 const LIVE_INTERVAL_MS = 5_000;
@@ -136,23 +141,30 @@ async function confirm(question: string): Promise<boolean> {
   return /^y(es)?$/i.test(answer.trim());
 }
 
+/** Deletes the temporary worktree, from the disk and from git's list, if it is there. */
+function clearWorktree(): void {
+  rmSync(WORKTREE, { recursive: true, force: true, maxRetries: 5 });
+  git("worktree", "prune");
+}
+
 /** Runs `work` in a temporary worktree at `commit`, so that this checkout is left alone. */
 async function inWorktree(
   commit: string,
   work: (folder: string) => Promise<void>,
 ): Promise<void> {
-  const parent = mkdtempSync(join(tmpdir(), "sortpile-release-"));
-  const folder = join(parent, "sortpile");
+  clearWorktree();
   try {
-    git("worktree", "add", "--quiet", "--detach", folder, commit);
-    await work(folder);
+    git("worktree", "add", "--quiet", "--detach", WORKTREE, commit);
+    await work(WORKTREE);
   } finally {
     try {
-      rmSync(parent, { recursive: true, force: true, maxRetries: 5 });
-      git("worktree", "prune");
+      clearWorktree();
     } catch (error) {
       // The release itself is unaffected, and so is an error on its way out.
-      console.warn(`Couldn't delete ${parent}: delete it by hand.`, error);
+      console.warn(
+        `Couldn't delete ${WORKTREE}. The next release tries again.`,
+        error,
+      );
     }
   }
 }
