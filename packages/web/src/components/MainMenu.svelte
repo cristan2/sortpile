@@ -22,7 +22,7 @@
 
   /**
    * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
-   * the theme, Store country and Preferred currencies settings; Backup, Restore and Export; Source
+   * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync and Export; Source
    * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
    * or moves with Alt+↑/↓.
    */

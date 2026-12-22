@@ -15,7 +15,7 @@
     <title>sortpile: sort your games, films and links into lists</title>
     <meta
       name="description"
-      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser. Free, no tracking, no ads."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Free, no tracking, no ads."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="sortpile" />
@@ -25,7 +25,7 @@
     />
     <meta
       property="og:description"
-      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser. Free, no tracking, no ads."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Free, no tracking, no ads."
     />
     <meta property="og:image" content="./src/assets/board-light.png" />
     <meta property="og:image:width" content="1920" />
@@ -45,7 +45,10 @@
           Import your games and films and sort them into lists.
         </p>
         <p>Built for Steam, GOG and Letterboxd. Works for other links too.</p>
-        <p>Your boards stay in your browser. Free, no tracking, no ads.</p>
+        <p>
+          Your boards stay in your browser, unless you turn on Sync, which
+          copies them to your own Dropbox. Free, no tracking, no ads.
+        </p>
       </header>
 
       <div class="tour">
@@ -116,9 +119,11 @@
         <p>
           Signing in only lets you use the server. It looks up the links and
           profiles you add, to fetch titles, pictures and prices, but your
-          boards stay in this browser and don’t follow you to another one: make
-          a backup to move them. Already have boards here? Sign in again and
-          they open. Make sure your Steam or GOG profiles are public. Still in
+          boards stay in this browser and don’t follow you to another one. To
+          have them there too, make a backup and restore it there, or turn on
+          Sync in the menu of both: it copies them to your own Dropbox, and
+          never to our server. Already have boards here? Sign in again and they
+          open. Make sure your Steam or GOG profiles are public. Still in
           development, things might change.
         </p>
       </section>

@@ -9,6 +9,8 @@ import { AppStore } from "./state/store.svelte.ts";
 import { IndexedDbStorage } from "./storage/indexedDb.ts";
 import { requestPersistence } from "./storage/persistence.ts";
 import { openSyncChannel } from "./sync/browser.ts";
+import { takeReturn } from "./sync/dropbox/signIn.ts";
+import { STARTUP_WAIT_MS, Sync } from "./sync/sync.svelte.ts";
 
 const target = document.getElementById("app");
 if (target === null) throw new Error("index.html has no #app element.");
@@ -23,6 +25,8 @@ const ctx: Context = {
 /** Opens the app's one storage, loads the data and shows it; or says why it can't. */
 async function start(target: HTMLElement): Promise<void> {
   try {
+    // Before anything else: a return from Dropbox has a one-time code in the address (§17.1.1).
+    const returned = takeReturn(location, history, sessionStorage);
     const storage = await IndexedDbStorage.open();
     requestPersistence(storage).catch((error: unknown) => {
       console.error("sortpile could not ask to keep its data.", error);
@@ -40,14 +44,20 @@ async function start(target: HTMLElement): Promise<void> {
     const inspector = isDebugMode()
       ? await loadInspector(() => store.storeCountry)
       : undefined;
-    mount(App, { target, props: { store, inspector } });
+    const sync = new Sync(store, storage);
+    mount(App, { target, props: { store, sync, inspector } });
     // After the Board, whose render has a budget (§14.1). A download that another tab took in between is
     // still noticed: this tab's next write is refused, and the data loaded again.
-    openSyncChannel(store);
+    const channel = openSyncChannel(store);
     // Not waited for: the first paint shows nothing about signing in. Asked before the rest, which may use
     // up the request limit (§12.8).
     void store.loadAccess();
-    void store.refreshDue();
+    // The automatic refreshes wait for the first check, whose download would undo them (§17.2.4). With
+    // Sync off there is nothing to wait for.
+    void Promise.race([
+      sync.start(channel, returned),
+      new Promise((resolve) => setTimeout(resolve, STARTUP_WAIT_MS)),
+    ]).then(() => store.refreshDue());
     void store.loadCatalogEntries();
     void store.loadPreviews();
     if (import.meta.env.DEV) markBoardRendered();

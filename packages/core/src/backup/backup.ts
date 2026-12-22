@@ -11,13 +11,28 @@ import { checkState, isObject } from "./validate.ts";
 /** Marks a JSON file as one of ours, so another file is refused with a clear message. */
 const APP = "sortpile";
 
-/** All data as the text of a Backup file (§11.4). */
-export function toBackup(state: State, schema: Schema = currentSchema): string {
+/**
+ * All data as the text of a Backup file (§11.4). The synced copy also has a `copyId` (§17.1.2), which
+ * `fromBackup` ignores.
+ */
+export function toBackup(
+  state: State,
+  schema: Schema = currentSchema,
+  copyId?: string,
+): string {
+  // `JSON.stringify` leaves out a `copyId` that is undefined.
   return JSON.stringify(
-    { app: APP, schemaVersion: schema.version, data: state },
+    { app: APP, schemaVersion: schema.version, copyId, data: state },
     null,
     2,
   );
+}
+
+/** The id in a synced copy's text, or `null` when it has none, as a Backup put there by hand. */
+export function copyIdOf(text: string): string | null {
+  const file: unknown = JSON.parse(text);
+  const id = isObject(file) ? file["copyId"] : undefined;
+  return typeof id === "string" && id !== "" ? id : null;
 }
 
 /**

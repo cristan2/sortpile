@@ -54,8 +54,11 @@ export interface StartSyncOptions {
   readonly remote: RemoteFile;
   readonly channel: BroadcastChannel;
   readonly saveBackup: (text: string) => void | Promise<void>;
+  readonly isLinked: () => boolean;
   readonly onStatus?: (status: SyncStatus) => void;
   readonly page?: Document;
+  /** Ends the listening, when Sync ends before the page does. */
+  readonly signal?: AbortSignal;
 }
 
 /**
@@ -68,8 +71,10 @@ export function startSync({
   remote,
   channel,
   saveBackup,
+  isLinked,
   onStatus = () => {},
   page = document,
+  signal,
 }: StartSyncOptions): SyncRunner {
   const runner = new SyncRunner({
     remote,
@@ -87,13 +92,19 @@ export function startSync({
         clearTimeout(timer as ReturnType<typeof setTimeout> | undefined),
     },
     now: () => Date.now(),
+    newCopyId: () => crypto.randomUUID(),
+    isLinked,
     onStatus,
   });
   store.onCountedChange(() => runner.changed());
-  page.addEventListener("visibilitychange", () => {
-    void (page.visibilityState === "hidden"
-      ? runner.leaving()
-      : runner.returned());
-  });
+  page.addEventListener(
+    "visibilitychange",
+    () => {
+      void (page.visibilityState === "hidden"
+        ? runner.leaving()
+        : runner.returned());
+    },
+    signal && { signal },
+  );
   return runner;
 }

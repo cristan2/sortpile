@@ -17,6 +17,11 @@ export function boardFileName(name: string, extension: string): string {
   return `${safe || "board"}.${extension}`;
 }
 
+/** Saves the text of a Backup in the user's downloads, named after today. */
+export function downloadBackup(text: string): void {
+  download(backupFileName(new Date()), text, "application/json");
+}
+
 /** How long a download's object URL is kept, for the browser to take the file. */
 const REVOKE_DELAY_MS = 10_000;
 
