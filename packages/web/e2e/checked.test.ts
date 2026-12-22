@@ -12,6 +12,14 @@ const header = (page: Page) => page.locator(".list header");
 const mainMenu = (page: Page) =>
   page.getByRole("button", { name: "Menu", exact: true });
 
+/** How many Card faces were worked out so far (`devCounters.ts`). */
+const cardRenders = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as { __sortpileRenders?: Record<string, number> })
+        .__sortpileRenders?.["card"] ?? 0,
+  );
+
 const style = (locator: Locator, property: "color" | "textDecorationLine") =>
   locator.evaluate((element, p) => getComputedStyle(element)[p], property);
 
@@ -51,6 +59,13 @@ test.beforeEach(async ({ page }) => {
   await title.press("Escape");
   await add(page, "Hades");
   await add(page, "Celeste");
+});
+
+test("checking a Card re-renders no other Card", async ({ page }) => {
+  const before = await cardRenders(page);
+  await box(page, "Hades").click();
+  await expect(box(page, "Hades")).toBeChecked();
+  expect(await cardRenders(page)).toBe(before + 1);
 });
 
 test("the badge turns into a box on hover, and checking strikes the Card through and takes its Price off the total", async ({
