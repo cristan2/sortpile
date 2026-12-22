@@ -8,6 +8,7 @@ import type {
   SessionResponse,
   State,
   Storage,
+  SyncState,
   Sort,
   Theme,
 } from "@sortpile/core";
@@ -82,6 +83,8 @@ export class AppStore {
   previewErrors: ReadonlyMap<string, string>;
   /** Counts the changes of what the matcher waits for, so that `isCatalogWaiting` re-reads when waiting ends. */
   #catalogEpoch = $state(0);
+  /** Told after every change that Sync uploads. */
+  #onCounted: () => void = () => {};
   readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
@@ -122,6 +125,7 @@ export class AppStore {
       () => this.#sync(),
       (itemIds) => void previews.load(itemIds),
       (itemIds) => void catalog.load(itemIds),
+      () => this.#onCounted(),
     );
     this.#session = session;
     this.state = $state.raw(session.state);
@@ -266,7 +270,14 @@ export class AppStore {
    * whose fetch holds only its latest entries (the Letterboxd diary's RSS feed).
    */
   refreshSource(sourceId: Id): Promise<void> {
-    return this.#session.refresh(sourceId, fetchRows, fetchOperation);
+    return this.#refresh(sourceId, false);
+  }
+
+  /** An `automatic` refresh isn't a change of the user's (§17.3). */
+  #refresh(sourceId: Id, automatic: boolean): Promise<void> {
+    return this.#session.refresh(sourceId, fetchRows, fetchOperation, {
+      automatic,
+    });
   }
 
   /** Shows a message on a Source's Pile header, as a failed fetch's (§4.7): a new Source's partial first fetch. */
@@ -276,20 +287,23 @@ export class AppStore {
 
   /** "Refresh all" (§4.4): every Source at once, except those that need a file. */
   refreshAll(): Promise<void> {
-    return this.#refreshEach(Object.keys(this.state.sources));
+    return this.#refreshEach(Object.keys(this.state.sources), false);
   }
 
   /** Refreshes the Sources with automatic refresh on that are due (§4.4). Run once, when the app opens. */
   refreshDue(now: number = Date.now()): Promise<void> {
-    return this.#refreshEach(sourcesDueForAutoRefresh(this.state, now));
+    return this.#refreshEach(sourcesDueForAutoRefresh(this.state, now), true);
   }
 
-  async #refreshEach(sourceIds: readonly Id[]): Promise<void> {
+  async #refreshEach(
+    sourceIds: readonly Id[],
+    automatic: boolean,
+  ): Promise<void> {
     const fetchable = sourceIds.filter((id) => {
       const source = this.state.sources[id];
       return source !== undefined && !needsUpload(source);
     });
-    await Promise.all(fetchable.map((id) => this.refreshSource(id)));
+    await Promise.all(fetchable.map((id) => this.#refresh(id, automatic)));
   }
 
   /**
@@ -402,10 +416,34 @@ export class AppStore {
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries and previews its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
-    // A Backup from before I3b has no Store country.
+    this.#completeData();
+  }
+
+  /** Fills in what data from elsewhere may lack: a Backup from before I3b has no Store country. */
+  #completeData(): void {
     this.fillStoreCountry();
     void this.loadCatalogEntries();
     void this.loadPreviews();
+  }
+
+  /**
+   * Replaces all data with a downloaded synced copy's (§17.2.5), as `restore` does but for the
+   * device-only settings. Returns `false` when a change stored meanwhile would be lost.
+   */
+  async takeSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
+    if (!(await this.#session.takeSyncedCopy(state, sync))) return false;
+    this.#completeData();
+    return true;
+  }
+
+  /** Loads the stored data again, after another tab has replaced it with the synced copy (§17.2.5). */
+  reload(): Promise<void> {
+    return this.#session.reload();
+  }
+
+  /** Runs `listener`, the only one, after every change that Sync uploads (§17.3). */
+  onCountedChange(listener: () => void): void {
+    this.#onCounted = listener;
   }
 
   dismissError(): void {

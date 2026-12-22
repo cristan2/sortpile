@@ -8,6 +8,7 @@ import StartupError from "./StartupError.svelte";
 import { AppStore } from "./state/store.svelte.ts";
 import { IndexedDbStorage } from "./storage/indexedDb.ts";
 import { requestPersistence } from "./storage/persistence.ts";
+import { openSyncChannel } from "./sync/browser.ts";
 
 const target = document.getElementById("app");
 if (target === null) throw new Error("index.html has no #app element.");
@@ -33,6 +34,7 @@ async function start(target: HTMLElement): Promise<void> {
     const state = await storage.load();
     if (import.meta.env.DEV) performance.mark(DATA_LOADED_MARK);
     const store = new AppStore(state, storage, ctx, () => storage.persisted());
+    openSyncChannel(store);
     store.fillStoreCountry();
     store.createStarterBoard();
     // Debug mode only (§16.1): a normal load neither waits for nor fetches anything of the Inspector.

@@ -5,7 +5,7 @@ import {
   type Schema,
   type StoredData,
 } from "../storage/schema.ts";
-import { BackupError, damaged, notABackup } from "./errors.ts";
+import { damaged, NewerBackupError, notABackup } from "./errors.ts";
 import { checkState, isObject } from "./validate.ts";
 
 /** Marks a JSON file as one of ours, so another file is refused with a clear message. */
@@ -40,7 +40,7 @@ export function fromBackup(
     throw damaged();
   // Before the data is looked at: a newer shape is unknown here.
   if (schemaVersion > schema.version) {
-    throw new BackupError(
+    throw new NewerBackupError(
       `This backup was made by a newer version of sortpile (schema version ${schemaVersion}; this one reads up to ${schema.version}). Update sortpile to restore it.`,
     );
   }

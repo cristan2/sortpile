@@ -8,7 +8,15 @@ import {
 } from "../model/state.ts";
 import type { Id } from "../model/types.ts";
 import { currentSchema, migrate, type Schema } from "./schema.ts";
-import type { Changes, Storage } from "./storage.ts";
+import {
+  ReplacedDataError,
+  type Changes,
+  type Storage,
+  type SyncPosition,
+  type SyncSnapshot,
+  type SyncState,
+  type WriteOptions,
+} from "./storage.ts";
 
 /** In browsers and Node alike, but in neither's part of the ES library that core is typed against. */
 declare const structuredClone: <T>(value: T) => T;
@@ -17,12 +25,18 @@ declare const structuredClone: <T>(value: T) => T;
 export interface MemoryDisk {
   schemaVersion: number;
   state: State;
+  changeCount?: number;
+  sync?: SyncState | null;
+  /** How many times the synced copy has replaced the data. */
+  replacements?: number;
 }
 
 /** `Storage` in memory, for tests. It copies what goes in and out, as IndexedDB does. */
 export class MemoryStorage implements Storage {
   readonly #schema: Schema;
   readonly #disk: MemoryDisk;
+  /** The disk's `replacements` when this storage loaded the data. */
+  #loaded: number;
 
   constructor(schema: Schema = currentSchema, disk?: MemoryDisk) {
     this.#schema = schema;
@@ -30,6 +44,7 @@ export class MemoryStorage implements Storage {
       schemaVersion: schema.version,
       state: emptyState(),
     };
+    this.#loaded = this.#disk.replacements ?? 0;
   }
 
   get schemaVersion(): number {
@@ -37,6 +52,11 @@ export class MemoryStorage implements Storage {
   }
 
   async load(): Promise<State> {
+    this.#loaded = this.#disk.replacements ?? 0;
+    return this.#read();
+  }
+
+  #read(): State {
     const { schemaVersion, state } = this.#disk;
     if (schemaVersion !== this.#schema.version) {
       // The cast is needed: only the migrations know that their result has today's shape.
@@ -46,7 +66,14 @@ export class MemoryStorage implements Storage {
     return structuredClone(this.#disk.state);
   }
 
-  async write(changes: Changes): Promise<void> {
+  async write(
+    changes: Changes,
+    { counts = true }: WriteOptions = {},
+  ): Promise<void> {
+    if (this.#loaded !== (this.#disk.replacements ?? 0))
+      throw new ReplacedDataError();
+    if (Object.values(changes).every((records) => records === undefined))
+      return;
     // Copied first, so that a value that can't be stored leaves everything as it was.
     const copy = structuredClone(changes);
     const next: CollectionMaps & Pick<State, "settings"> = {
@@ -55,11 +82,41 @@ export class MemoryStorage implements Storage {
     };
     for (const collection of collections) applyTo(next, collection, copy);
     this.#disk.state = next;
+    if (counts) this.#count();
   }
 
   async replaceAll(state: State): Promise<void> {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;
+    this.#count();
+  }
+
+  #count(): void {
+    this.#disk.changeCount = (this.#disk.changeCount ?? 0) + 1;
+  }
+
+  async syncPosition(): Promise<SyncPosition> {
+    const { changeCount = 0, sync = null } = this.#disk;
+    return { changeCount, sync };
+  }
+
+  async snapshot(): Promise<SyncSnapshot> {
+    const { changeCount = 0, sync = null } = this.#disk;
+    return { state: this.#read(), changeCount, sync };
+  }
+
+  async setSyncState(sync: SyncState | null): Promise<void> {
+    this.#disk.sync = sync;
+  }
+
+  async replaceWithSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
+    if ((this.#disk.changeCount ?? 0) !== sync.changeCount) return false;
+    this.#disk.state = structuredClone(state);
+    this.#disk.schemaVersion = this.#schema.version;
+    this.#disk.sync = sync;
+    this.#disk.replacements = (this.#disk.replacements ?? 0) + 1;
+    this.#loaded = this.#disk.replacements;
+    return true;
   }
 }
 
