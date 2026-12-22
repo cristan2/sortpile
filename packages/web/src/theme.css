@@ -50,6 +50,16 @@
   --color-card-teal: light-dark(#d6efec, #1f3e3c);
   --color-card-blue: light-dark(#dce7f7, #26354f);
   --color-card-purple: light-dark(#e9dff5, #3a2d4b);
+  /* SPEC §7.7: the same presets for a List colour, each channel at 80% of the Card's (default), so that a
+     coloured Card still shows on a List of its own colour. The text meets AA on each. */
+  --color-list-gray: light-dark(#bababa, #2b2b2b);
+  --color-list-red: light-dark(#c6b2b2, #3b2222);
+  --color-list-orange: light-dark(#c7b6a6, #3b291c);
+  --color-list-yellow: light-dark(#c5c0a0, #322e16);
+  --color-list-green: light-dark(#b2c0b0, #1f3222);
+  --color-list-teal: light-dark(#abbfbd, #193230);
+  --color-list-blue: light-dark(#b0b9c6, #1e2a3f);
+  --color-list-purple: light-dark(#bab2c4, #2e243c);
   --color-backdrop: light-dark(#00000066, #000000a6);
   --color-focus: light-dark(#0b57d0, #8ab4f8);
 

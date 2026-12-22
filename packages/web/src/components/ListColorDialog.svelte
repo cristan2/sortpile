@@ -57,6 +57,7 @@
   <form onsubmit={save}>
     <h2 id="{id}-heading">List colour</h2>
     <ColorPicker
+      of="list"
       {color}
       onpick={(picked) => {
         color = picked;

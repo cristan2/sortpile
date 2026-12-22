@@ -14,9 +14,12 @@
    * form: the first click has picked it.
    */
   let {
+    of,
     color,
     onpick,
   }: {
+    /** What takes the colour: a List's presets are darker than a Card's. */
+    of: "card" | "list";
     /** The colour picked now, `null` for none. */
     color: CardColor | null;
     onpick: (color: CardColor | null) => void;
@@ -66,7 +69,7 @@
         ondblclick={save}
         aria-label={cardColorNames[preset]}
         title={cardColorNames[preset]}
-        style="background: var(--color-card-{preset})"
+        style="background: var(--color-{of}-{preset})"
       />
     {/each}
     <label ondblclick={save}>

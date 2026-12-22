@@ -86,12 +86,11 @@
   );
   let listPreview = $state.raw<{ color: CardColor | null } | null>(null);
 
-  /** A Card as it shows. Applied here, in `shown`, so that the other Cards don't pay for it (§14.1). */
-  function previewed(card: Card): Card {
-    if (cardPreview?.id !== card.id) return card;
+  /** A Card with the colour picked for it, `null` for none, in place of its own. */
+  function withColor(card: Card, color: CardColor | null): Card {
     const shown: { -readonly [K in keyof Card]: Card[K] } = { ...card };
-    if (cardPreview.color === null) delete shown.color;
-    else shown.color = cardPreview.color;
+    if (color === null) delete shown.color;
+    else shown.color = color;
     return shown;
   }
 
@@ -105,21 +104,23 @@
       ? undefined
       : isCustomCardColor(color)
         ? `--list-bg:${color};--list-fg:${textColorOn(color)}`
-        : `--list-bg:var(--color-card-${color})`,
+        : `--list-bg:var(--color-list-${color})`,
   );
   let choosingColor = $state(false);
   let menu: Menu;
 
   /** The Cards to show, each with its Rank on list, which counts the ones the search hides. */
-  const shown = $derived(
-    list.cardIds.flatMap((id, index) => {
+  const shown = $derived.by(() => {
+    // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
+    const preview = cardPreview;
+    return list.cardIds.flatMap((id, index) => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
-      return card && item && matches(card, item)
-        ? [{ card: previewed(card), item, rank: index + 1 }]
-        : [];
-    }),
-  );
+      if (!card || !item || !matches(card, item)) return [];
+      const face = preview?.id === id ? withColor(card, preview.color) : card;
+      return [{ card: face, item, rank: index + 1 }];
+    });
+  });
 
   /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
   const count = $derived(
@@ -473,7 +474,7 @@
   }
 
   .colored > .body > .foot :global(::placeholder) {
-    color: var(--color-text-muted);
+    color: var(--color-text);
   }
 
   /*

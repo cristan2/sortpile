@@ -129,7 +129,7 @@ A titled run of Cards in a Column of a Board, in an order the user arranges.
 _Avoid_: Column, lane, group, stack
 
 **List colour**:
-The background colour the user gives a List, from the same choices as a Card colour. It fills the List behind its Cards, which keep their own.
+The background colour the user gives a List, from the same choices as a Card colour, the presets a little darker. It fills the List behind its Cards, which keep their own.
 _Avoid_: Column colour, theme
 
 **List total**:

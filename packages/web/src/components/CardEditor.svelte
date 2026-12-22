@@ -347,6 +347,7 @@
       <textarea bind:value={note} rows="4"></textarea>
     </label>
     <ColorPicker
+      of="card"
       {color}
       onpick={(picked) => {
         color = picked;

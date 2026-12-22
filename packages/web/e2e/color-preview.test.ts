@@ -18,10 +18,12 @@ const listDialog = (page: Page) =>
 const listMenu = (page: Page) =>
   page.getByRole("button", { name: "List menu: Next" });
 
-/** The presets' light values, and the blue's dark one, as `theme.css` has them. */
+/** The presets' values for a Card and a List, light unless they say so, as `theme.css` has them. */
 const BLUE = "rgb(220, 231, 247)";
-const BLUE_DARK = "rgb(38, 53, 79)";
+const LIST_BLUE = "rgb(176, 185, 198)";
+const LIST_BLUE_DARK = "rgb(30, 42, 63)";
 const GREEN = "rgb(223, 240, 220)";
+const LIST_GREEN = "rgb(178, 192, 176)";
 const WHITE = "rgb(255, 255, 255)";
 
 const css = (locator: Locator, name: string) =>
@@ -66,19 +68,19 @@ test("a List takes a preset, its Cards don't, and undo takes it back", async ({
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(listMenu(page)).toBeFocused();
-  expect(await background(list(page))).toBe(BLUE);
-  expect(await background(addBox(page))).toBe(BLUE);
+  expect(await background(list(page))).toBe(LIST_BLUE);
+  expect(await background(addBox(page))).toBe(LIST_BLUE);
   expect(await background(card(page))).toBe(WHITE);
   await page.emulateMedia({ colorScheme: "dark" });
-  expect(await background(list(page))).toBe(BLUE_DARK);
+  expect(await background(list(page))).toBe(LIST_BLUE_DARK);
   await page.emulateMedia({ colorScheme: "light" });
 
   await page.reload();
-  await expect(list(page)).toHaveCSS("background-color", BLUE);
+  await expect(list(page)).toHaveCSS("background-color", LIST_BLUE);
   await swatch(await openListColour(page), "None").dblclick();
   await expect(list(page)).toHaveCSS("background-color", WHITE);
   await page.keyboard.press("Control+z");
-  await expect(list(page)).toHaveCSS("background-color", BLUE);
+  await expect(list(page)).toHaveCSS("background-color", LIST_BLUE);
 });
 
 test("a custom List colour gets readable header text, on its drag ghost too, and leaves its Cards alone", async ({
@@ -120,18 +122,18 @@ test("a picked List colour shows at once, and Cancel or Esc takes it back", asyn
 }) => {
   await swatch(await openListColour(page), "Green").dblclick();
   await expect(listDialog(page)).toBeHidden();
-  await expect(list(page)).toHaveCSS("background-color", GREEN);
+  await expect(list(page)).toHaveCSS("background-color", LIST_GREEN);
 
   for (const leave of ["Cancel", "Esc"]) {
     const dialog = await openListColour(page);
     await swatch(dialog, "Blue").click();
-    await expect(list(page)).toHaveCSS("background-color", BLUE);
+    await expect(list(page)).toHaveCSS("background-color", LIST_BLUE);
     await swatch(dialog, "None").click();
     await expect(list(page)).toHaveCSS("background-color", WHITE);
     if (leave === "Esc") await page.keyboard.press("Escape");
     else await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
-    await expect(list(page)).toHaveCSS("background-color", GREEN);
+    await expect(list(page)).toHaveCSS("background-color", LIST_GREEN);
   }
   // Only the saved colour is an undo step.
   await page.keyboard.press("Control+z");
