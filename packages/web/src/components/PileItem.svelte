@@ -44,7 +44,8 @@
     bareLetterboxd && store.isCatalogWaiting(item),
   );
   const unknownPageType = $derived(hasUnknownPageType(item));
-  /** An image that failed to load removes itself, leaving the empty slot rows without one have. */
+  /** An image that failed to load removes itself, leaving what a row without one has: an empty slot, or
+   * nothing on a phone. */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
   /** The row has room for the title only; the rest of the preview shows on hover. */

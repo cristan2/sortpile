@@ -509,8 +509,6 @@
     content: "✕";
   }
 
-  /* Its one line of text, padding and border, times the scale the Board sets: 1, or more on a phone,
-     where a finger grabs it (§7.3). */
   /*
    * The normal face on a phone (§7.3): the badge in a column of its own, and beside it the image, the
    * title, the details and the Price under each other, so that a narrow List leaves the title its width.
@@ -546,6 +544,8 @@
     padding-inline-end: 0;
   }
 
+  /* Its one line of text, padding and border, times the scale the Board sets: 1, or more on a phone,
+     where a finger grabs it (§7.3). */
   :global(.compact) .card {
     align-items: center;
     box-sizing: border-box;
