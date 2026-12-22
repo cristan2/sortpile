@@ -90,6 +90,15 @@ describe("migrate", () => {
     });
   });
 
+  it("adds an empty pilesPanelOrder to schema 9 Settings", () => {
+    const old: Record<string, unknown> = { ...emptyState().settings };
+    delete old["pilesPanelOrder"];
+    const data = { ...emptyState(), settings: old } as StoredData;
+    expect(migrate(data, 9, currentSchema).settings).toMatchObject({
+      pilesPanelOrder: [],
+    });
+  });
+
   it("adds includePrices to schema 3 Sources, showPrices to Boards, and no Store country", () => {
     const data = {
       ...emptyState(),
@@ -121,11 +130,13 @@ describe("migrate", () => {
 describe("the migration to version 5", () => {
   it("gives Settings empty typeMappings, and keeps existing ones", () => {
     const data = { ...emptyState(), settings: {} } as StoredData;
-    expect(migrate(data, 4, currentSchema).settings).toEqual({
+    expect(migrate(data, 4, currentSchema).settings).toMatchObject({
       typeMappings: {},
     });
     const kept = { ...emptyState(), settings: { typeMappings: { A: "game" } } };
-    expect(migrate(kept as StoredData, 4, currentSchema).settings).toEqual({
+    expect(
+      migrate(kept as StoredData, 4, currentSchema).settings,
+    ).toMatchObject({
       typeMappings: { A: "game" },
     });
   });

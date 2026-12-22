@@ -175,9 +175,19 @@ const listsIntoColumns: Migration = {
 /** What version 9 appends to a List's id to make the id of the Column it migrates into. */
 export const COLUMN_ID_SUFFIX = ".column";
 
+/** Version 10 (U20, §4.6): Settings gain `pilesPanelOrder`, empty, so the Piles stay in their old order. */
+const addPilesPanelOrder: Migration = {
+  from: 9,
+  to: 10,
+  migrate: (data) => ({
+    ...data,
+    settings: { pilesPanelOrder: [], ...data.settings },
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 9,
+  version: 10,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -187,6 +197,7 @@ export const currentSchema: Schema = {
     showCatalogOfBareFilmLinks,
     showCatalogOfBareReviewLinks,
     listsIntoColumns,
+    addPilesPanelOrder,
   ],
 };
 

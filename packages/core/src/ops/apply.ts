@@ -6,15 +6,17 @@ import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
-import type {
-  Board,
-  Card,
-  Column,
-  Id,
-  Item,
-  ItemContent,
-  List,
-  Source,
+import { pileIdsInOrder } from "../model/pile-order.ts";
+import {
+  MY_PILE_ID,
+  type Board,
+  type Card,
+  type Column,
+  type Id,
+  type Item,
+  type ItemContent,
+  type List,
+  type Source,
 } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import {
@@ -148,6 +150,19 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.setSettings({
         boardOrder: moveTo(tx.settings.boardOrder, op.boardId, op.toIndex),
       });
+      return;
+    }
+    case "reorderPiles": {
+      if (op.pileId !== MY_PILE_ID) tx.require("sources", op.pileId);
+      const order = pileIdsInOrder({
+        sources: tx.records("sources"),
+        settings: tx.settings,
+      });
+      const pilesPanelOrder = moveTo(order, op.pileId, op.toIndex);
+      // The Pile is where it was: an order not stored yet stays so, since nothing changed.
+      if (pilesPanelOrder.indexOf(op.pileId) === order.indexOf(op.pileId))
+        return;
+      tx.setSettings({ pilesPanelOrder });
       return;
     }
     case "addList": {

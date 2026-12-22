@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { dragTo } from "./pointer.ts";
+import { dragTo, moveTo, startDrag } from "./pointer.ts";
 import { startOnBoard } from "./start.ts";
 
 /**
@@ -27,7 +27,7 @@ const rowsField = (page: Page) =>
 
 async function pileCommand(page: Page, pile: string, command: string) {
   await page.getByRole("button", { name: `Pile menu: ${pile}` }).click();
-  await page.getByRole("button", { name: command }).click();
+  await page.getByRole("button", { name: command, exact: true }).click();
 }
 
 /** Changes a fake Source's rows in its settings. */
@@ -73,7 +73,7 @@ test("refreshing keeps an Item with a Card as an Orphan in My pile, and undo tak
   await expect(pileSection(page, "Wishlist")).toContainText("Refreshed ");
 
   await setRows(page, "Wishlist", "Charlie\nDelta");
-  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await pileCommand(page, "Wishlist", "Refresh");
   await expect(rowTitles(page)).toHaveText(["Charlie", "Delta"]);
   await expect(pileHeader(page, "Wishlist")).toContainText(
     "2 items · 2 unplaced",
@@ -101,7 +101,7 @@ test("a failed refresh shows its error on the Pile and keeps the Pile", async ({
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
 
   await setRows(page, "Wishlist", "Alpha");
-  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await pileCommand(page, "Wishlist", "Refresh");
   await expect(rowTitles(page)).toHaveText(["Alpha"]);
   await expect(pileSection(page, "Wishlist").getByRole("alert")).toHaveCount(0);
 });
@@ -157,17 +157,76 @@ test("a refresh that delivers an Orphan again takes it back from My pile", async
     list(page, "One").getByRole("textbox"),
   );
   await setRows(page, "Wishlist", "Bravo");
-  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await pileCommand(page, "Wishlist", "Refresh");
   // A closed Pile shows only its count (F15): open it to read "N items".
   await pileHeader(page, "My pile").click();
   await expect(pileHeader(page, "My pile")).toContainText("1 item");
   await pileHeader(page, "Wishlist").click();
   await setRows(page, "Wishlist", "Alpha\nBravo");
-  await page.getByRole("button", { name: "Refresh Wishlist" }).click();
+  await pileCommand(page, "Wishlist", "Refresh");
   await expect(pileHeader(page, "Wishlist")).toContainText(
     "2 items · 1 unplaced",
   );
   await pileHeader(page, "My pile").click();
   await expect(pileHeader(page, "My pile")).toContainText("0 items");
   await expect(cardTitles(page, "One")).toHaveText(["Alpha"]);
+});
+
+const pileNames = (page: Page) => panel(page).locator(".pile .name");
+
+test("Piles reorder by dragging their headers, a click still opens them, and undo and a reload keep up", async ({
+  page,
+}) => {
+  await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
+  // The open Pile, by its header, above the closed one: the line shows where, across the panel.
+  await startDrag(page, pileHeader(page, "Wishlist"));
+  await moveTo(page, pileHeader(page, "My pile"), "before");
+  const line = page.locator(".drag-indicator");
+  await expect(line).toBeVisible();
+  expect((await line.boundingBox())!.width).toBeGreaterThan(200);
+  await page.mouse.up();
+  await expect(pileNames(page)).toHaveText(["Wishlist", "My pile"]);
+  await expect(pileHeader(page, "Wishlist")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+
+  await page.reload();
+  await expect(pileNames(page)).toHaveText(["Wishlist", "My pile"]);
+
+  // The closed one above the open one, whose Items are part of what it passes.
+  await dragTo(
+    page,
+    pileHeader(page, "My pile"),
+    pileHeader(page, "Wishlist"),
+    "before",
+  );
+  await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
+  await page.keyboard.press("Control+z");
+  await expect(pileNames(page)).toHaveText(["Wishlist", "My pile"]);
+
+  await pileHeader(page, "My pile").click();
+  await expect(pileHeader(page, "My pile")).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+});
+
+test("Esc cancels a Pile's drag, and Alt+arrows move it with its name keeping the focus", async ({
+  page,
+}) => {
+  await startDrag(page, pileHeader(page, "Wishlist"));
+  await moveTo(page, pileHeader(page, "My pile"), "before");
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
+
+  await pileHeader(page, "Wishlist").focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(pileNames(page)).toHaveText(["Wishlist", "My pile"]);
+  await expect(pileHeader(page, "Wishlist")).toBeFocused();
+  await page.keyboard.press("Alt+ArrowUp");
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
+  await expect(pileHeader(page, "Wishlist")).toBeFocused();
 });

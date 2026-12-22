@@ -159,8 +159,12 @@ test("an ended session is said once, stops the lookups and stores no error", asy
     asked.push(new URL(route.request().url()).pathname);
     return route.fulfill({ status: 401, json: ENDED });
   });
-  const refresh = () =>
-    page.getByRole("button", { name: /^Refresh Steam wishlist/ }).click();
+  const refresh = async () => {
+    await page
+      .getByRole("button", { name: /^Pile menu: Steam wishlist/ })
+      .click();
+    await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  };
   const refused = page.waitForResponse("**/api/steam/wishlist?*");
   await refresh();
   await refused;

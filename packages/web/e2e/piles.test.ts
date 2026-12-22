@@ -408,24 +408,15 @@ test("a closed Source Pile shows only its name and Item count, and opening it sh
 
   const source = panel(page).getByRole("button", { name: /^Wishlist/ });
   await expect(source).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toBeVisible();
   await expect(source).toContainText("3 items · 3 unplaced");
 
   await source.click();
   await expect(source).toHaveText(/^\s*Wishlist\s*\(3\)\s*$/);
   await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toHaveCount(0);
-  await expect(
     panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
   ).toHaveCount(0);
 
   await source.click();
-  await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toBeVisible();
   await expect(
     panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
   ).toBeVisible();

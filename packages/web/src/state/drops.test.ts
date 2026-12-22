@@ -1,6 +1,7 @@
 import {
   apply,
   emptyState,
+  MY_PILE_ID,
   sequentialIds,
   type Context,
   type Id,
@@ -262,6 +263,32 @@ describe("dropOperation", () => {
     });
     expect(drop(0)).toBeNull();
     expect(drop(1)).toBeNull();
+  });
+
+  it("moves a Pile among the Piles, and ignores a drop where it was", () => {
+    const { state } = apply(
+      emptyState(),
+      {
+        kind: "addSource",
+        source: { kind: "fake", name: "Wishlist", config: {} },
+        rows: [],
+      },
+      { newId: () => "wishlist", now: () => 1 },
+    );
+    const drop = (gap: number) =>
+      dropOperation(state, {
+        source: { kind: "pile", pileId: "wishlist" },
+        target: { kind: "piles" },
+        gap,
+        shownIds: [MY_PILE_ID, "wishlist"],
+      });
+    expect(drop(0)).toEqual({
+      kind: "reorderPiles",
+      pileId: "wishlist",
+      toIndex: 0,
+    });
+    expect(drop(1)).toBeNull();
+    expect(drop(2)).toBeNull();
   });
 
   it("ignores a drop on a target of the wrong kind", () => {

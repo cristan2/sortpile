@@ -1,5 +1,6 @@
 import {
   MY_PILE_ID,
+  pileIdsInOrder,
   sortItems,
   textMatcher,
   type Card,
@@ -23,25 +24,24 @@ export interface Pile {
 
 export const MY_PILE_NAME = "My pile";
 
-/** The Piles of the panel: My pile first (§4.6), then one per Source, oldest Source first. */
+/** The Piles of the panel, My pile and one per Source, in the panel's order (§4.6). */
 export function piles(state: State): Pile[] {
   const mine = Object.values(state.items)
     .filter((item) => item.inMyPile)
     // The order they were added in. Items added together share `createdAt`; ids are compared in plain
     // string order, as core's `addItemsFromLines` sorts them.
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-  const sources = Object.values(state.sources).sort(
-    (a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1),
-  );
-  return [
-    { id: MY_PILE_ID, name: MY_PILE_NAME, items: mine },
-    ...sources.map((source) => ({
-      id: source.id,
-      name: source.name,
-      items: source.itemIds.flatMap((id) => state.items[id] ?? []),
-      source,
-    })),
-  ];
+  return pileIdsInOrder(state).map((id) => {
+    const source = state.sources[id];
+    return source === undefined
+      ? { id: MY_PILE_ID, name: MY_PILE_NAME, items: mine }
+      : {
+          id,
+          name: source.name,
+          items: source.itemIds.flatMap((itemId) => state.items[itemId] ?? []),
+          source,
+        };
+  });
 }
 
 /** How many rows the search of every Pile renders at most (§7.2): one letter can match thousands. */
@@ -96,22 +96,20 @@ export function searchPiles(
 }
 
 /**
- * The names of the Piles that hold some of these Items, in the panel's order (My pile first, then the
- * Sources oldest first), each once: what a Card's duplicate marker names (§5.6.4).
+ * The names of the Piles that hold some of these Items, in the panel's order (§4.6), each once: what a
+ * Card's duplicate marker names (§5.6.4).
  */
 export function pileNames(state: State, itemIds: readonly Id[]): string[] {
-  let mine = false;
-  const sourceIds = new Set<Id>();
+  const pileIds = new Set<Id>();
   for (const id of itemIds) {
     const item = state.items[id];
     if (item === undefined) continue;
-    if (item.inMyPile) mine = true;
-    for (const origin of item.origins) sourceIds.add(origin.sourceId);
+    if (item.inMyPile) pileIds.add(MY_PILE_ID);
+    for (const origin of item.origins) pileIds.add(origin.sourceId);
   }
-  const sources = [...sourceIds]
-    .flatMap((id) => state.sources[id] ?? [])
-    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
-  return [...(mine ? [MY_PILE_NAME] : []), ...sources.map((s) => s.name)];
+  return pileIdsInOrder(state)
+    .filter((id) => pileIds.has(id))
+    .map((id) => state.sources[id]?.name ?? MY_PILE_NAME);
 }
 
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */

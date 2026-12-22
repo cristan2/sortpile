@@ -9,6 +9,8 @@
     placedItemIds,
   } from "@sortpile/core";
   import { tick } from "svelte";
+  import { getDrag } from "../drag/context.ts";
+  import { reorderShortcut } from "../keyboard.ts";
   import { phone } from "../phone.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
@@ -21,11 +23,13 @@
 
   /**
    * The Piles panel of §7.2, left of the Board: a header row per Pile, and the Items of the one open
-   * Pile. It collapses to a narrow strip. `board` is the current Board, which decides what is placed.
+   * Pile. A Pile drags by its header row to reorder (§8.5), or moves with Alt+↑/↓. The panel collapses to a
+   * narrow strip. `board` is the current Board, which decides what is placed.
    */
   let { board }: { board: Board | undefined } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const settings = $derived(store.state.settings);
   const all = $derived(piles(store.state));
   const placed = $derived(placedItemIds(store.state, board));
@@ -69,6 +73,21 @@
       scroller.scrollTop += top - view.top;
   }
 
+  /** Alt+↑/↓ moves a Pile one place, and its name keeps the focus. */
+  async function movePile(event: KeyboardEvent, index: number): Promise<void> {
+    const step = reorderShortcut(event, "vertical");
+    if (step === null) return;
+    event.preventDefault();
+    const toIndex = index + step;
+    const pile = all[index];
+    if (pile === undefined || toIndex < 0 || toIndex >= all.length) return;
+    store.do({ kind: "reorderPiles", pileId: pile.id, toIndex });
+    await tick();
+    scroller?.children[toIndex]
+      ?.querySelector<HTMLElement>("button.header")
+      ?.focus();
+  }
+
   /** The open panel's width (§7.1); a collapsed panel ignores it. */
   const width = $derived(settings.pilesPanelWidth ?? PILES_WIDTH_DEFAULT);
   let aside: HTMLElement | undefined = $state();
@@ -99,6 +118,12 @@
   aria-label="Piles"
   style:width={settings.pilesPanelOpen ? `${width}px` : undefined}
   bind:this={aside}
+  use:drag.dropzone={{
+    target: { kind: "piles" },
+    accepts: ["pile"],
+    axis: "vertical",
+    entries: ".all",
+  }}
 >
   {#if settings.pilesPanelOpen}
     <button
@@ -143,16 +168,23 @@
     {/if}
     <!-- Hidden, not removed, by a search, so that the open Pile keeps its own search, its scroll
          position, a half-typed add and an upload's note. -->
-    <div class="all" class:hidden={searching} bind:this={scroller}>
-      {#each all as pile (pile.id)}
+    <div
+      class="all"
+      class:hidden={searching}
+      bind:this={scroller}
+      use:drag.autoscroll={{ axis: "vertical" }}
+    >
+      {#each all as pile, index (pile.id)}
         <PileView
           {pile}
           {placed}
           {showPlaced}
           open={pile.id === openId}
+          movable={hasSources}
           loading={store.loading.get(pile.id)}
           onopen={() => store.openPile(pile.id)}
           onclose={() => store.closePile()}
+          onheaderkeydown={(event) => movePile(event, index)}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
           onexport={(exp) => sourceDialog.addFromExport(exp)}

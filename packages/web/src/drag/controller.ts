@@ -491,8 +491,13 @@ export class DragController {
       (child): child is HTMLElement =>
         child instanceof HTMLElement && child.hasAttribute(ID_ATTRIBUTE),
     );
+    // An element with `display: contents`, as the Piles panel's, has no box: its zone's stands in for it.
+    const measured =
+      zone.container.getClientRects().length > 0
+        ? zone.container
+        : zone.zone.node;
     zone.entries = {
-      container: toBox(zone.container.getBoundingClientRect()),
+      container: toBox(measured.getBoundingClientRect()),
       ids: children.map((child) => child.getAttribute(ID_ATTRIBUTE) ?? ""),
       boxes: children.map((child) => toBox(child.getBoundingClientRect())),
     };

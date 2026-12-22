@@ -95,7 +95,12 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
     .replace("3,The World's End", "1,The World's End");
   const chooser = page.waitForEvent("filechooser");
   await page
-    .getByRole("button", { name: "Refresh Letterboxd list: Cornetto trilogy" })
+    .getByRole("button", {
+      name: "Pile menu: Letterboxd list: Cornetto trilogy",
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Refresh from an export ZIP…" })
     .click();
   await (
     await chooser
@@ -145,7 +150,12 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   // An export without the list: the watchlist refreshes, and the list keeps its Pile and says why.
   const lacking = page.waitForEvent("filechooser");
   await page
-    .getByRole("button", { name: "Refresh Letterboxd watchlist: filmfan_demo" })
+    .getByRole("button", {
+      name: "Pile menu: Letterboxd watchlist: filmfan_demo",
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Refresh from an export ZIP…" })
     .click();
   await (
     await lacking
@@ -227,14 +237,17 @@ async function addDiary(page: Page): Promise<string> {
   return "Letterboxd diary: filmfan_demo";
 }
 
-test("tops the diary up from its RSS feed, by its button and by Refresh all, and an export still refreshes it", async ({
+test("tops the diary up from its RSS feed, by its menu and by Refresh all, and an export still refreshes it", async ({
   page,
 }) => {
   const asked = await replayFeed(page);
   const diary = await addDiary(page);
   await expect(rowTitles(page)).toHaveCount(8);
 
-  await page.getByRole("button", { name: `Refresh ${diary}` }).click();
+  await page.getByRole("button", { name: `Pile menu: ${diary}` }).click();
+  await page
+    .getByRole("button", { name: "Add new films from the RSS feed" })
+    .click();
   // Arrival, watched last, comes first; the films already there stay, Dune paired by title and year.
   await expect(rowTitles(page)).toHaveCount(9);
   await expect(rowTitles(page).first()).toContainText(
