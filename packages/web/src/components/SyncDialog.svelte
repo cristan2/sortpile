@@ -6,8 +6,8 @@
 
   /**
    * Asks which copy to keep, the first time (§17.1.3) and in a conflict (§17.5). It opens by itself once
-   * the user isn't in the middle of something, and closes when the conflict is over, also when another
-   * tab ended it.
+   * the user isn't in the middle of something, and closes when the conflict is over. When another
+   * tab ended it, that is at this tab's next check.
    */
   const sync = getSync();
 

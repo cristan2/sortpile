@@ -789,6 +789,43 @@ describe("when it syncs (§17.2.2)", () => {
     expect(remote.calls).toEqual([]);
   });
 
+  it.each(["stop", "unlink"] as const)(
+    "sends nothing more once Sync has ended during a check (%s)",
+    async (how) => {
+      const { remote, here, one } = await linked();
+      const before = remote.file;
+      one.add("b");
+      remote.during.revision = () =>
+        void (how === "stop" ? one.runner.stop() : one.unlink());
+      await one.runner.check();
+      await here.settle();
+      expect(remote.calls).toEqual(["revision"]);
+      expect(remote.file).toBe(before);
+    },
+  );
+
+  it("replaces nothing once Sync has ended during a download", async () => {
+    const { here, one, two, remote } = await linked();
+    two.add("b");
+    await two.runner.check();
+    remote.during.download = () => void one.runner.stop();
+    await one.runner.check();
+    await here.settle();
+    expect(await storedTexts(one)).toEqual(["a"]);
+  });
+
+  it("shows when it last synced before Dropbox has answered (§17.6)", async () => {
+    const { remote, here } = await linked();
+    const reopened = await here.tab();
+    let shown: number | undefined;
+    remote.during.revision = () => {
+      shown = reopened.statuses.length;
+    };
+    await reopened.runner.check();
+    expect(shown).toBe(1);
+    expect(reopened.runner.syncedAt).toBe(0);
+  });
+
   it("knows when it last synced, also after a reload without a connection (§17.6)", async () => {
     const { remote, here, one } = await linked();
     await here.pass(60_000);

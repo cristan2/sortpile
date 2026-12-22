@@ -180,7 +180,10 @@ export class SyncRunner {
     return this.#run(choice);
   }
 
-  /** The user puts the choice off. Nothing is uploaded or downloaded until they make it. */
+  /**
+   * The user puts the choice off. Nothing is uploaded or downloaded until they make it, unless the synced
+   * copy is deleted, which leaves nothing to choose.
+   */
   decideLater(): void {
     if (this.#status.kind !== "conflict") return;
     this.#later = true;
@@ -201,8 +204,8 @@ export class SyncRunner {
   }
 
   /**
-   * Ends Sync in this browser, once a check under way is over, and forgets the sync state: with it, a
-   * file linked later that isn't this one could replace this browser's data unasked.
+   * Ends Sync in this browser, and forgets the sync state once a check under way is over. That check
+   * neither uploads nor replaces anything any more, but for a request already sent.
    */
   async stop(): Promise<void> {
     this.halt();
@@ -216,8 +219,8 @@ export class SyncRunner {
     try {
       await this.#options.lock(async () => {
         for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-          if (!this.#options.isLinked()) return this.halt();
-          if (this.#stopped || (await this.#check(choice)) === "done") return;
+          if (this.#hasEnded() || (await this.#check(choice)) === "done")
+            return;
         }
         this.changed();
       });
@@ -226,10 +229,20 @@ export class SyncRunner {
     }
   }
 
+  /** Whether Sync has ended, here or in another tab. Asked again after each wait, before data moves. */
+  #hasEnded(): boolean {
+    if (!this.#options.isLinked()) this.halt();
+    return this.#stopped;
+  }
+
   async #check(choice: Keep | undefined): Promise<Outcome> {
     const { remote, storage } = this.#options;
     const position = await storage.syncPosition();
-    this.#syncedAt = position.sync?.syncedAt;
+    if (this.#syncedAt !== position.sync?.syncedAt) {
+      this.#syncedAt = position.sync?.syncedAt;
+      // Shown now: the answer may take long, or never come (§17.6).
+      this.#setStatus(this.#status);
+    }
     const revision = await remote.revision();
     if (revision === null) return this.#deleted(position, choice);
     switch (decide(position, revision)) {
@@ -284,6 +297,7 @@ export class SyncRunner {
     const { state, changeCount, sync } = await storage.snapshot();
     const copyId = replacedId ?? this.#options.newCopyId();
     const text = toBackup(state, currentSchema, copyId);
+    if (this.#hasEnded()) return "done";
     this.#attempt = { text, copyId, changeCount, since: sync?.revision };
     const answer = await remote.upload(text, expected);
     if (answer === "changed") return "again";
@@ -363,6 +377,7 @@ export class SyncRunner {
   }
 
   async #take(state: State, sync: SyncState): Promise<Outcome> {
+    if (this.#hasEnded()) return "done";
     if (!(await this.#options.takeSyncedCopy(state, sync))) return "again";
     this.#options.announceDownload();
     this.#syncedAt = sync.syncedAt;

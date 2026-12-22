@@ -193,7 +193,7 @@ The one file, with the content of a Backup, that Sync keeps in the user's own Dr
 _Avoid_: Remote, cloud backup, master copy
 
 **Sync conflict**:
-Changes both in this browser and in the synced copy since they last matched, or a synced copy made again after it was deleted. The user picks which one to keep.
+Changes both in this browser and in the synced copy since they last matched, a synced copy made again after it was deleted, or different data in the two when a browser first turns Sync on. The user picks which one to keep.
 _Avoid_: Merge, clash
 
 **Export**:

@@ -62,9 +62,12 @@ async function choose(page: Page, command: string): Promise<void> {
 /** Turns Sync on, and waits until the browser is back from Dropbox. */
 async function link(page: Page): Promise<void> {
   await choose(page, "Sync with Dropbox…");
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("sortpile.dropbox")))
-    .toContain("secret-refresh");
+  // Not `poll`: reading the page throws while it leaves or comes back, and only `toPass` tries again.
+  await expect(async () => {
+    expect(
+      await page.evaluate(() => localStorage.getItem("sortpile.dropbox")),
+    ).toContain("secret-refresh");
+  }).toPass({ timeout: 10_000 });
   await expect(page).toHaveURL(`${ORIGIN}/`);
 }
 
