@@ -439,13 +439,12 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 Recorded so nothing is forgotten. None of it is planned yet:
 - Sections and Board links (GLOSSARY)
-- IMDb CSV and Trakt Sources
 - books with Open Library
-- itch.io
 - named filter views
 - Board groups (word to be decided)
 - user accounts with Postgres or the user's cloud storage
 - short share links
+- a browser extension's "Add this page to sortpile" button, once the user's data is synced
 - revisiting "once per Board"
 - a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
 - a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3

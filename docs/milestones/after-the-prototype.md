@@ -8,14 +8,13 @@ Its steps' IDs start with `A`.
 
 - Sections inside Lists, and Board links (GLOSSARY).
 - User tags.
-- IMDb CSV Source; Trakt Source (the first live film Source).
-- Books with Open Library; itch.io.
+- Books with Open Library.
 - Named filter views.
 - Board groups (word to be decided; not "category").
 - User accounts (managed Postgres or the user's cloud storage); short share links.
+- "Add this page to sortpile" (the owner's idea, 2026-12-22): a browser extension's button that adds the page the user is looking at, with its title, image and Price, to My pile or a List. It would read only the page it is clicked on, so it could also give previews of stores that refuse the server's fetch. It waits for the user's data to be synced (user accounts, above): until then what it adds is in one browser only and easily lost. It needs a new ADR beside ADR 0004. An extension that imports from a Source is in [M: More Sources](more-sources.md).
 - Revisiting "once per Board".
 - Full drag mode (a B9 finding): an app-wide setting, stored and never undone like the Piles panel's state. Off, a drag shows the ghost and the drop indicator, as now. On, the Cards or Lists under the ghost move aside to make room for the dragged one, as in Nullboard, and a List's ghost is the whole List, not just its header. Needs a new SPEC §8.8, which today forbids re-rendering the Lists during a drag, and must keep the B8 drag budget.
-- Text file and CSV Sources: planned on 2026-12-22 in milestone [M: More Sources](more-sources.md).
 - CSV Export (§11.5; moved from milestone I on 2026-12-12).
 - User-made Types. Today's five are fixed because a Type picks a Catalog (§5.5.2); the "Type?" chip (I5) maps a page's type onto them.
 - Bundle Prices (Humble, Fanatical) from IsThereAnyDeal's `/bundles/v1`, matched by the store URL inside each bundle's link, and a rule for a bundle's tiers (measurements/I6.md §3.6). Humble and Fanatical's own JSON is behind a bot wall, so no per-store provider.
