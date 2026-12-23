@@ -66,11 +66,15 @@ export function helpGroups(platform: string): HelpGroup[] {
       ],
     },
     {
-      title: "Boards and Lists",
+      title: "Boards, Lists and Piles",
       rows: [
         {
           keys: "Alt+↑ / Alt+↓",
           does: "On a Board's name in the main menu, move the Board up or down",
+        },
+        {
+          keys: "Alt+↑ / Alt+↓",
+          does: "On a Pile's name in the Piles panel, move the Pile up or down",
         },
         {
           keys: "Alt+← / Alt+→",

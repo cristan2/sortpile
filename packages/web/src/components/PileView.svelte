@@ -9,7 +9,8 @@
   } from "@sortpile/core";
   import { tick } from "svelte";
   import { getInspector } from "../debug.ts";
-  import { fetchOperation, needsUpload } from "../sources/adapters.ts";
+  import { getDrag } from "../drag/context.ts";
+  import { needsUpload } from "../sources/adapters.ts";
   import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
   import {
     isLetterboxdSource,
@@ -26,22 +27,24 @@
   /**
    * One Pile of the panel: its header row (name, Item count, unplaced count) and, when it is the open
    * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
-   * its Items get no Card (§4.6, §7.4). A Source's Pile also has a refresh button, the time of its last
-   * refresh or the error of its last fetch (§4.7), and a menu: rename, settings, delete (§7.2). The
-   * refresh button of a Source read from a file asks for a newer file (§4.4). After an upload, a note
-   * says how many Piles the export refreshed and, when it holds files that aren't Sources yet, offers
-   * them through `onexport`, which opens no dialog by itself. The Letterboxd diary's refresh
-   * button tops it up from its RSS feed, and its menu offers both that and an export upload. On a phone
-   * its Items don't scroll by themselves: the panel scrolls all the Piles.
+   * its Items get no Card (§4.6, §7.4). A Source's Pile also has the time of its last refresh or the error
+   * of its last fetch (§4.7), and a menu: rename, refresh, settings, delete (§7.2). A Source read from a
+   * file refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
+   * After an upload, a note says how many Piles the export refreshed and, when it holds files that aren't
+   * Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
+   * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
+   * scrolls all the Piles.
    */
   let {
     pile,
     placed,
     showPlaced,
     open,
+    movable,
     loading,
     onopen,
     onclose,
+    onheaderkeydown,
     onsettings,
     ondeletesource,
     onexport,
@@ -50,15 +53,20 @@
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
     open: boolean;
+    /** Whether there is another Pile to move it above or below. */
+    movable: boolean;
     loading: PileLoading | undefined;
     onopen: () => void;
     onclose: () => void;
+    /** A key pressed on the Pile's name. */
+    onheaderkeydown: (event: KeyboardEvent) => void;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
     onexport: (exp: LetterboxdExport) => void;
   } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const inspector = getInspector();
   const unplacedItems = $derived(
     pile.items.filter((item) => !placed.has(item.id)),
@@ -121,11 +129,6 @@
     note === undefined ? 0 : newChoices(store.state, note.exp).length,
   );
 
-  function refresh(target: Source): void {
-    if (needsUpload(target)) upload?.click();
-    else void store.refreshSource(target.id);
-  }
-
   /** The note's words: how many Piles the export refreshed, and how many of its files aren't Sources yet. */
   function noteMessage(refreshed: number, notAddedCount: number): string {
     const piles = `The export refreshed ${refreshed} ${refreshed === 1 ? "Pile" : "Piles"}`;
@@ -135,14 +138,6 @@
         ? "1 file in it isn't a Source yet"
         : `${notAddedCount} files in it aren't Sources yet`;
     return `${piles} · ${files}`;
-  }
-
-  /** The refresh button's title: what a click on it does. */
-  function refreshTitle(target: Source): string {
-    if (needsUpload(target)) return "Refresh from a newer export ZIP";
-    if (fetchOperation(target) === "topUpSource")
-      return "Add newly logged films from the RSS feed";
-    return "Refresh";
   }
 
   async function uploaded(
@@ -217,13 +212,26 @@
   {/if}
 {/snippet}
 
-<section bind:this={section} class="pile" class:open aria-label={pile.name}>
-  <div class="header-row">
+<section
+  bind:this={section}
+  class="pile"
+  class:open
+  aria-label={pile.name}
+  use:drag.draggable={{
+    source: { kind: "pile", pileId: pile.id },
+    handle: ".header-row",
+    ghost: ".header-row",
+    disabled: !movable,
+  }}
+>
+  <div class="header-row" class:movable>
     <button
       class="plain header"
       aria-expanded={open}
+      aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
       title={pile.name}
       onclick={open ? onclose : onopen}
+      onkeydown={onheaderkeydown}
     >
       {#if open}
         <span class="name">{pile.name}</span>
@@ -238,15 +246,6 @@
       {/if}
     </button>
     {#if open && source !== undefined}
-      <button
-        class="plain"
-        aria-label="Refresh {pile.name}"
-        title={refreshTitle(source)}
-        disabled={refreshing}
-        onclick={() => refresh(source)}
-      >
-        ⟳
-      </button>
       {#if isLetterboxdSource(source)}
         <input
           bind:this={upload}
@@ -272,23 +271,29 @@
             <button class="plain command" onclick={() => (renaming = true)}>
               Rename
             </button>
-            {#if isLetterboxdSource(source) && !needsUpload(source)}
-              <!-- The diary's two refreshes (§4.4): a top-up from the RSS feed, and a full one from an export. -->
+            <!-- §4.4: a file Source refreshes only from an export, and the diary from its RSS feed too. -->
+            {#if !needsUpload(source)}
               <button
                 class="plain command"
                 disabled={refreshing}
                 onclick={() => {
                   close();
+                  menu?.focus();
                   void store.refreshSource(source.id);
                 }}
               >
-                Add new films from the RSS feed
+                {isLetterboxdSource(source)
+                  ? "Add new films from the RSS feed"
+                  : "Refresh"}
               </button>
+            {/if}
+            {#if isLetterboxdSource(source)}
               <button
                 class="plain command"
                 disabled={refreshing}
                 onclick={() => {
                   close();
+                  menu?.focus();
                   upload?.click();
                 }}
               >
@@ -447,6 +452,21 @@
 
   .header-row :global(.menu) {
     flex: none;
+  }
+
+  /* The whole row tints, its menu too, as a List's header does; the name adds no highlight of its own. */
+  .header-row:hover {
+    box-shadow: var(--draggable-hover-shadow);
+  }
+
+  .header-row .header:hover {
+    background: none;
+  }
+
+  /* The row drags the Pile (§8.10): its name, which a click opens and closes, shows it too. */
+  .header-row.movable,
+  .movable .header {
+    cursor: grab;
   }
 
   .header {

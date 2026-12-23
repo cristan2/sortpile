@@ -312,6 +312,11 @@ export interface Settings {
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;
   readonly boardOrder: readonly Id[];
+  /**
+   * The Piles as the user ordered them in the Piles panel (§4.6), by Pile id (a Source id or `MY_PILE_ID`).
+   * Empty until one is moved, and without the Sources added since: `pileIdsInOrder` says where those go.
+   */
+  readonly pilesPanelOrder: readonly Id[];
   /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
   readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
   /**

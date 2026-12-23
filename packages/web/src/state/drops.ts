@@ -1,6 +1,7 @@
 import {
   boardListIds,
   columnOfList,
+  pileIdsInOrder,
   placingCard,
   type Id,
   type Operation,
@@ -144,6 +145,15 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
       return toIndex === null
         ? null
         : { kind: "reorderBoards", boardId: source.boardId, toIndex };
+    }
+    case "pile": {
+      if (target.kind !== "piles") return null;
+      const order = pileIdsInOrder(state);
+      if (!order.includes(source.pileId)) return null;
+      const toIndex = gapToIndex(order, shownIds, gap, source.pileId);
+      return toIndex === null
+        ? null
+        : { kind: "reorderPiles", pileId: source.pileId, toIndex };
     }
   }
 }

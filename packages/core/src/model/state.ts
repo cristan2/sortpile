@@ -38,6 +38,7 @@ export const defaultSettings: Settings = {
   openPileId: null,
   activeBoardId: null,
   boardOrder: [],
+  pilesPanelOrder: [],
   pileSorts: {},
   typeMappings: {},
 };

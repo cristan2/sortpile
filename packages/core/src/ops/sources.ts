@@ -17,7 +17,7 @@ import {
   type SourceRow,
 } from "../sources/rows.ts";
 import { OperationError } from "./errors.ts";
-import { omit, removeItems } from "./helpers.ts";
+import { omit, removeItems, without } from "./helpers.ts";
 import { importedOptions, withImportedOptions } from "./itemOptions.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -492,6 +492,9 @@ export function deleteSource(
     );
     tx.setSettings({ pileSorts });
   }
+  tx.setSettings({
+    pilesPanelOrder: without(tx.settings.pilesPanelOrder, source.id),
+  });
   release(
     tx,
     source.id,

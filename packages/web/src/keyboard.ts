@@ -43,8 +43,9 @@ export function historyShortcut(event: KeyInfo): HistoryShortcut | null {
 }
 
 /**
- * The keyboard's way to reorder what is otherwise dragged (§3.1, §3.2): Alt+↑/↓ moves a Board in the
- * main menu, Alt+←/→ a List by its header. Returns the step, or null for any other key or while typing.
+ * The keyboard's way to reorder what is otherwise dragged (§3.1, §3.2, §4.6): Alt+↑/↓ moves a Board in
+ * the main menu or a Pile in its panel, Alt+←/→ a List by its header. Returns the step, or null for any
+ * other key or while typing.
  */
 export function reorderShortcut(
   event: KeyInfo,

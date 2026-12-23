@@ -39,7 +39,7 @@
    * kind's fields, the import options (§5.5.3) and automatic refresh. Changing the import options in
    * the settings changes only Items added later, unless "Save and apply to all Items" is chosen: then one
    * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
-   * Source, filled. Saving settings doesn't fetch: the Pile's refresh button does.
+   * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
    *
    * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
    * diary and any of its lists, each of which becomes its own Source, named for them, in one step. The

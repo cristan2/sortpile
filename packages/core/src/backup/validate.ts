@@ -300,6 +300,7 @@ const state = object<State>({
     openPileId: nullable(string),
     activeBoardId: nullable(string),
     boardOrder: ids,
+    pilesPanelOrder: ids,
     pileSorts: (value, path) => {
       if (!isObject(value)) fail(path);
       for (const [id, sort] of Object.entries(value))

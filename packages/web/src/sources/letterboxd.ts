@@ -17,7 +17,7 @@ import { getJson } from "./steamProfile.ts";
 
 /** Why a Letterboxd Source can't be fetched: its rows come only from an uploaded export. */
 export const NEEDS_UPLOAD =
-  "Upload a newer Letterboxd export ZIP with this Pile's refresh button.";
+  "Upload a newer Letterboxd export ZIP from this Pile's menu.";
 
 function letterboxdAdapter(kind: SourceKind, label: string): SourceAdapter {
   return {
