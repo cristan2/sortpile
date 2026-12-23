@@ -18,6 +18,7 @@
   import { sourceAdapters } from "../sources/adapters.ts";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import PilesSearchResults from "./PilesSearchResults.svelte";
+  import SearchBox from "./SearchBox.svelte";
   import PileView from "./PileView.svelte";
   import SourceDialog from "./SourceDialog.svelte";
 
@@ -160,18 +161,13 @@
       </label>
     </div>
     {#if hasSources}
-      <input
-        bind:value={query}
-        class="search"
-        type="search"
-        aria-label="Search all piles"
-        placeholder="Search all piles…"
-        onkeydown={(event) => {
-          if (event.key !== "Escape" || query === "") return;
-          event.stopPropagation();
-          query = "";
-        }}
-      />
+      <div class="search">
+        <SearchBox
+          bind:value={query}
+          label="Search all piles"
+          placeholder="Search all piles…"
+        />
+      </div>
     {/if}
     {#if searching}
       <PilesSearchResults {all} {query} {placed} {showPlaced} />

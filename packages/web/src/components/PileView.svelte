@@ -26,6 +26,7 @@
   import ColorDialog from "./ColorDialog.svelte";
   import Menu from "./Menu.svelte";
   import PileItem from "./PileItem.svelte";
+  import SearchBox from "./SearchBox.svelte";
   import TextField from "./TextField.svelte";
 
   /**
@@ -401,18 +402,13 @@
   {/if}
   {#if open}
     <div class="tools">
-      <input
-        bind:value={query}
-        class="find"
-        type="search"
-        aria-label="Search {pile.name}"
-        placeholder="Search this pile…"
-        onkeydown={(event) => {
-          if (event.key !== "Escape" || query === "") return;
-          event.stopPropagation();
-          query = "";
-        }}
-      />
+      <div class="find">
+        <SearchBox
+          bind:value={query}
+          label="Search {pile.name}"
+          placeholder="Search this pile…"
+        />
+      </div>
       {#if searching}
         <span class="counts" role="status">{shown.length} found</span>
       {/if}
