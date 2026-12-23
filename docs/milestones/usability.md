@@ -31,4 +31,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U19 | [Fix - Win back the render margin of the performance budget again](../build-log/U19.md) | Web | Agent | — | Done |
 | U20 | [Improvement - Piles can be reordered by dragging, and Refresh moves into the Pile menu](../build-log/U20.md) | Shared | Agent | — | Done |
 | U21 | [Improvement - An X in every search box clears it](../build-log/U21.md) | Web | Agent | — | In progress (step/U21-clear-search) |
-| U22 | [Improvement - A Pile's header row can have a colour](../build-log/U22.md) | Shared | Agent | — | Ready |
+| U22 | [Improvement - A Pile's header row can have a colour](../build-log/U22.md) | Shared | Agent | — | In progress (step/U22-pile-colors) |
