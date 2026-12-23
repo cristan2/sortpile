@@ -9,16 +9,16 @@
   import { cardColorNames } from "../names.ts";
 
   /**
-   * The colour picker of §7.7, for a Card or a List: None, the presets as swatches, and Custom with the
-   * browser's own colour input. It sits in a dialog's form, and a double-click on a choice submits that
-   * form: the first click has picked it.
+   * The colour picker of §7.7, for a Card, a List or a Pile: None, the presets as swatches, and Custom
+   * with the browser's own colour input. It sits in a dialog's form, and a double-click on a choice submits
+   * that form: the first click has picked it.
    */
   let {
     of,
     color,
     onpick,
   }: {
-    /** What takes the colour: a List's presets are darker than a Card's. */
+    /** Whose presets to show: a List's, which a Pile takes too, are darker than a Card's. */
     of: "card" | "list";
     /** The colour picked now, `null` for none. */
     color: CardColor | null;

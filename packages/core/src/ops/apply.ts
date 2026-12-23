@@ -165,6 +165,18 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.setSettings({ pilesPanelOrder });
       return;
     }
+    case "setPileColor": {
+      checkColor(op.color, "A Pile colour");
+      if (op.pileId !== MY_PILE_ID) tx.require("sources", op.pileId);
+      const { pileColors } = tx.settings;
+      if (op.color === (pileColors[op.pileId] ?? null)) return;
+      const rest = omit(pileColors, op.pileId);
+      tx.setSettings({
+        pileColors:
+          op.color === null ? rest : { ...rest, [op.pileId]: op.color },
+      });
+      return;
+    }
     case "addList": {
       checkName(op.title, "A List title");
       const board = tx.require("boards", op.boardId);

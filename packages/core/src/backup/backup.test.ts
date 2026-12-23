@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds } from "../model/ids.ts";
 import { emptyState, type State } from "../model/state.ts";
-import type { Item, Source } from "../model/types.ts";
+import { MY_PILE_ID, type Item, type Source } from "../model/types.ts";
 import { apply } from "../ops/apply.ts";
 import type { Operation } from "../ops/operation.ts";
 import {
@@ -25,6 +25,7 @@ function fullState(): State {
   const board = run({ kind: "createBoard", name: "Games" })[0]!;
   const list = run({ kind: "addList", boardId: board, title: "Next" })[0]!;
   run({ kind: "setListColor", listId: list, color: "teal" });
+  run({ kind: "setPileColor", pileId: MY_PILE_ID, color: "blue" });
   const [urlItem, , card] = run({
     kind: "addItemsFromLines",
     text: "https://example.com/a\nbuy milk",

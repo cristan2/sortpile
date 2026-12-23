@@ -319,6 +319,8 @@ export interface Settings {
   readonly pilesPanelOrder: readonly Id[];
   /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
   readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
+  /** The Pile colours (§7.7), by Pile id (a Source id or `MY_PILE_ID`). A Pile with none has no entry. */
+  readonly pileColors: Readonly<Record<Id, CardColor>>;
   /**
    * The Store country (§5.7.3): an ISO 3166 two-letter code. Missing until the web app fills it from the
    * browser's locale, which core can't read.

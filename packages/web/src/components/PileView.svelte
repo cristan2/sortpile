@@ -1,13 +1,16 @@
 <script lang="ts">
   import {
+    isCustomCardColor,
     MY_PILE_ID,
     sortItems,
     textMatcher,
+    type CardColor,
     type Id,
     type Source,
     type Sort,
   } from "@sortpile/core";
   import { tick } from "svelte";
+  import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
   import { needsUpload } from "../sources/adapters.ts";
@@ -20,17 +23,19 @@
   import type { PileLoading } from "../state/loading.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
+  import ColorDialog from "./ColorDialog.svelte";
   import Menu from "./Menu.svelte";
   import PileItem from "./PileItem.svelte";
   import SearchBox from "./SearchBox.svelte";
   import TextField from "./TextField.svelte";
 
   /**
-   * One Pile of the panel: its header row (name, Item count, unplaced count) and, when it is the open
-   * one, its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
-   * its Items get no Card (§4.6, §7.4). A Source's Pile also has the time of its last refresh or the error
-   * of its last fetch (§4.7), and a menu: rename, refresh, settings, delete (§7.2). A Source read from a
-   * file refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
+   * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7),
+   * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. My
+   * pile has an add box on top, and its Items get no Card (§4.6, §7.4). A Source's Pile also has the time
+   * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour, rename,
+   * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
+   * the Letterboxd diary from its RSS feed or from an export.
    * After an upload, a note says how many Piles the export refreshed and, when it holds files that aren't
    * Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
    * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
@@ -103,6 +108,15 @@
     source !== undefined && store.refreshing.has(source.id),
   );
   let renaming = $state(false);
+
+  const savedColor = $derived(store.state.settings.pileColors[pile.id] ?? null);
+  let choosingColor = $state(false);
+  /** The colour picked in the open dialog, shown before it is saved, as a List's is (§7.7). */
+  let colorPreview = $state.raw<{ color: CardColor | null } | null>(null);
+  /** The Pile colour as it shows, `null` for none. */
+  const color = $derived(
+    colorPreview === null ? savedColor : colorPreview.color,
+  );
   let upload: HTMLInputElement | undefined = $state();
 
   /**
@@ -217,6 +231,7 @@
   bind:this={section}
   class="pile"
   class:open
+  data-pile-id={pile.id}
   aria-label={pile.name}
   use:drag.draggable={{
     source: { kind: "pile", pileId: pile.id },
@@ -225,7 +240,13 @@
     disabled: !movable,
   }}
 >
-  <div class="header-row" class:movable>
+  <div
+    class="header-row"
+    class:movable
+    class:colored={color !== null}
+    class:custom={isCustomCardColor(color)}
+    style={colorStyle("pile", color)}
+  >
     <button
       class="plain header"
       aria-expanded={open}
@@ -246,8 +267,8 @@
         <span class="counts closed-count">({pile.items.length})</span>
       {/if}
     </button>
-    {#if open && source !== undefined}
-      {#if isLetterboxdSource(source)}
+    {#if open}
+      {#if source !== undefined && isLetterboxdSource(source)}
         <input
           bind:this={upload}
           type="file"
@@ -260,7 +281,7 @@
       <Menu bind:this={menu} label="Pile menu: {pile.name}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}
-          {#if renaming}
+          {#if source !== undefined && renaming}
             <TextField
               value={source.name}
               label="Source name"
@@ -269,67 +290,82 @@
               oncancel={() => (renaming = false)}
             />
           {:else}
-            <button class="plain command" onclick={() => (renaming = true)}>
-              Rename
-            </button>
-            <!-- §4.4: a file Source refreshes only from an export, and the diary from its RSS feed too. -->
-            {#if !needsUpload(source)}
+            {#if source !== undefined}
+              <button class="plain command" onclick={() => (renaming = true)}>
+                Rename
+              </button>
+              <!-- §4.4: a file Source refreshes only from an export, and the diary from its RSS feed too. -->
+              {#if !needsUpload(source)}
+                <button
+                  class="plain command"
+                  disabled={refreshing}
+                  onclick={() => {
+                    close();
+                    menu?.focus();
+                    void store.refreshSource(source.id);
+                  }}
+                >
+                  {isLetterboxdSource(source)
+                    ? "Add new films from the RSS feed"
+                    : "Refresh"}
+                </button>
+              {/if}
+              {#if isLetterboxdSource(source)}
+                <button
+                  class="plain command"
+                  disabled={refreshing}
+                  onclick={() => {
+                    close();
+                    menu?.focus();
+                    upload?.click();
+                  }}
+                >
+                  Refresh from an export ZIP…
+                </button>
+              {/if}
               <button
                 class="plain command"
-                disabled={refreshing}
                 onclick={() => {
                   close();
-                  menu?.focus();
-                  void store.refreshSource(source.id);
+                  onsettings(source);
                 }}
               >
-                {isLetterboxdSource(source)
-                  ? "Add new films from the RSS feed"
-                  : "Refresh"}
+                Settings…
               </button>
-            {/if}
-            {#if isLetterboxdSource(source)}
-              <button
-                class="plain command"
-                disabled={refreshing}
-                onclick={() => {
-                  close();
-                  menu?.focus();
-                  upload?.click();
-                }}
-              >
-                Refresh from an export ZIP…
-              </button>
+              {#if inspector?.linkOf(source) !== undefined}
+                <button
+                  class="plain command"
+                  onclick={() => {
+                    close();
+                    inspector.inspectSource(source);
+                  }}
+                >
+                  Inspect Source
+                </button>
+              {/if}
             {/if}
             <button
               class="plain command"
               onclick={() => {
                 close();
-                onsettings(source);
+                // For the dialog to give the focus back to, once the entry is gone.
+                menu?.focus();
+                choosingColor = true;
               }}
             >
-              Settings…
+              Colour…
             </button>
-            {#if inspector?.linkOf(source) !== undefined}
+            {#if source !== undefined}
               <button
-                class="plain command"
+                class="plain command danger"
                 onclick={() => {
                   close();
-                  inspector.inspectSource(source);
+                  ondeletesource(source);
                 }}
               >
-                Inspect Source
+                Delete source…
               </button>
             {/if}
-            <button
-              class="plain command danger"
-              onclick={() => {
-                close();
-                ondeletesource(source);
-              }}
-            >
-              Delete source…
-            </button>
           {/if}
         {/snippet}
       </Menu>
@@ -409,6 +445,18 @@
       {/each}
     </ul>
   {/if}
+  {#if choosingColor}
+    <ColorDialog
+      heading="Pile colour"
+      saved={savedColor}
+      operation={(color) => ({ kind: "setPileColor", pileId: pile.id, color })}
+      onpreview={(color) => (colorPreview = { color })}
+      onclose={() => {
+        colorPreview = null;
+        choosingColor = false;
+      }}
+    />
+  {/if}
 </section>
 
 <style>
@@ -457,6 +505,39 @@
 
   .header-row .header:hover {
     background: none;
+  }
+
+  /* The Pile colour (§7.7). The drag ghost is a copy of the row, so it has the colour too. */
+  .header-row.colored {
+    background: var(--pile-bg);
+  }
+
+  /* A custom colour: the row, its menu included, takes its black or white text, as a List's header does
+     (see `ListView`). A hovered menu button keeps the colour, so a border is its cue. */
+  .header-row.custom {
+    --color-text: var(--pile-fg);
+    --color-text-muted: var(--pile-fg);
+    --color-accent: var(--pile-fg);
+    --color-danger: var(--pile-fg);
+    --color-surface: var(--pile-bg);
+    --color-surface-hover: var(--pile-bg);
+    color: var(--pile-fg);
+  }
+
+  .header-row.custom :global(.menu button:hover) {
+    border-color: var(--hover-control-border);
+  }
+
+  /* Inside the button: around it, the outline would be on the panel's surface, where white can vanish. */
+  .header-row.custom :global(:focus-visible) {
+    outline-color: var(--pile-fg);
+    outline-offset: -2px;
+  }
+
+  /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */
+  .header-row.custom:hover {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, var(--pile-fg) var(--card-hover-tint-mix), transparent);
   }
 
   /* The row drags the Pile (§8.10): its name, which a click opens and closes, shows it too. */
@@ -557,6 +638,6 @@
     position: sticky;
     top: 0;
     z-index: 1;
-    background: var(--color-surface);
+    background: var(--pile-bg, var(--color-surface));
   }
 </style>

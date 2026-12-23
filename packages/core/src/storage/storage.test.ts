@@ -99,6 +99,15 @@ describe("migrate", () => {
     });
   });
 
+  it("adds an empty pileColors to schema 10 Settings", () => {
+    const old: Record<string, unknown> = { ...emptyState().settings };
+    delete old["pileColors"];
+    const data = { ...emptyState(), settings: old } as StoredData;
+    expect(migrate(data, 10, currentSchema).settings).toMatchObject({
+      pileColors: {},
+    });
+  });
+
   it("adds includePrices to schema 3 Sources, showPrices to Boards, and no Store country", () => {
     const data = {
       ...emptyState(),

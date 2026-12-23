@@ -1,6 +1,6 @@
 /** Where a dialog opens that previews its changes on the Board (SPEC §7.7): never over what it changes. */
 
-/** The least room between such a dialog and its List, or the window's edge, in px (default). */
+/** The least room between such a dialog and its List or Pile, or the window's edge, in px (default). */
 export const DIALOG_GAP_PX = 16;
 
 /**
@@ -27,13 +27,13 @@ export function leftBeside(
   return sides[0];
 }
 
-/** Opens a modal dialog, beside the List it is rendered in when it would cover it. */
+/** Opens a modal dialog, beside the List or Pile it is rendered in when it would cover it. */
 export function showBeside(dialog: HTMLDialogElement): void {
   dialog.showModal();
-  const list = dialog.closest("[data-list-id]");
-  if (list === null) return;
+  const target = dialog.closest("[data-list-id], [data-pile-id]");
+  if (target === null) return;
   const left = leftBeside(
-    list.getBoundingClientRect(),
+    target.getBoundingClientRect(),
     dialog.offsetWidth,
     document.documentElement.clientWidth,
   );

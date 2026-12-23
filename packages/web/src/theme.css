@@ -51,7 +51,8 @@
   --color-card-blue: light-dark(#dce7f7, #26354f);
   --color-card-purple: light-dark(#e9dff5, #3a2d4b);
   /* SPEC §7.7: the same presets for a List colour, each channel at 90% of the Card's (default), so that a
-     coloured Card still shows on a List of its own colour. The text meets AA on each. */
+     coloured Card still shows on a List of its own colour. A Pile colour takes them too. Both the text and
+     the muted text meet AA on each. */
   --color-list-gray: light-dark(#d2d2d2, #313131);
   --color-list-red: light-dark(#dec8c8, #432727);
   --color-list-orange: light-dark(#e0cdbb, #432e20);
