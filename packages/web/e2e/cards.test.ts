@@ -308,6 +308,25 @@ test("a single pasted line only fills the add box", async ({ page }) => {
   await expect(cards(page)).toHaveCount(0);
 });
 
+test("the ✕ of the search box clears it, and shows only while it holds text", async ({
+  page,
+}) => {
+  await paste(page, threeLines);
+  await expect(titles(page)).toHaveText(threeTitles);
+  const clear = page
+    .getByRole("banner")
+    .getByRole("button", { name: "Clear search" });
+  await expect(clear).toHaveCount(0);
+
+  await search(page).fill("hollow");
+  await expect(titles(page)).toHaveText(["Hollow Knight"]);
+  await clear.click();
+  await expect(search(page)).toHaveValue("");
+  await expect(search(page)).toBeFocused();
+  await expect(titles(page)).toHaveText(threeTitles);
+  await expect(clear).toHaveCount(0);
+});
+
 test("an edit that stops a Card matching the search closes the editor for good", async ({
   page,
 }) => {

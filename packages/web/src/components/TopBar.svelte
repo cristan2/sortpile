@@ -4,6 +4,7 @@
   import { getStore } from "../state/store.svelte.ts";
   import MainMenu from "./MainMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
+  import SearchBox from "./SearchBox.svelte";
 
   /** The top bar of §7.1: the main menu, the Board name, the text search, and the compact and Show prices toggles. */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
@@ -11,18 +12,10 @@
 
   const store = getStore();
   const inspector = getInspector();
-  let searchInput: HTMLInputElement | undefined = $state();
+  let searchBox: SearchBox | undefined = $state();
 
   export function focusSearch(): void {
-    searchInput?.focus();
-    searchInput?.select();
-  }
-
-  function onsearchkeydown(event: KeyboardEvent): void {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    store.clearSearch();
-    searchInput?.blur();
+    searchBox?.focus();
   }
 </script>
 
@@ -37,17 +30,16 @@
           store.do({ kind: "renameBoard", boardId: board.id, name })}
       />
     </h1>
-    <input
-      bind:this={searchInput}
-      value={store.search}
-      oninput={(event) => store.setSearch(event.currentTarget.value)}
-      class="search"
-      type="search"
-      aria-label="Search cards"
-      aria-keyshortcuts="/"
-      placeholder="Search in lists ( / )"
-      onkeydown={onsearchkeydown}
-    />
+    <div class="search">
+      <SearchBox
+        bind:this={searchBox}
+        bind:value={() => store.search, (query) => store.setSearch(query)}
+        label="Search cards"
+        keyshortcuts="/"
+        placeholder="Search in lists ( / )"
+        leaveOnEscape
+      />
+    </div>
     <label class="toggle">
       <input
         type="checkbox"

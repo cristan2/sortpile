@@ -99,6 +99,8 @@
   /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */
   --found-outline-width: 3px;
   --search-width: 260px;
+  /* The ✕ that clears a search box (SPEC §7.1). */
+  --search-clear-width: 24px;
   --dialog-width: 28rem;
   --card-image-width: 64px;
   /* A Card colour swatch in the Card editor (SPEC §7.7). */

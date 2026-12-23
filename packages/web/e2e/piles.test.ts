@@ -564,6 +564,34 @@ test("searches all Piles at once, grouped by Pile, and Esc brings the Piles back
   await expect(rowTitles(page)).toHaveText(["Go"]);
 });
 
+test("the ✕ of each of the panel's search boxes clears that box alone", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", ["Doom 3", "Go"]);
+  const pileSearch = panel(page).getByRole("searchbox", {
+    name: "Search Wishlist",
+  });
+  // The open Pile's search is hidden while the panel's holds text, and so is its ✕.
+  const clear = panel(page).getByRole("button", { name: "Clear search" });
+  await expect(clear).toHaveCount(0);
+  await pileSearch.fill("go");
+  await expect(rowTitles(page)).toHaveText(["Go"]);
+  await searchAll(page).fill("alpha");
+  await expect(foundTitles(page, "My pile")).toHaveText(["Alpha"]);
+
+  await clear.click();
+  await expect(searchAll(page)).toHaveValue("");
+  await expect(searchAll(page)).toBeFocused();
+  await expect(pileSearch).toHaveValue("go");
+  await expect(rowTitles(page)).toHaveText(["Go"]);
+
+  await clear.click();
+  await expect(pileSearch).toHaveValue("");
+  await expect(pileSearch).toBeFocused();
+  await expect(rowTitles(page)).toHaveText(["Doom 3", "Go"]);
+  await expect(clear).toHaveCount(0);
+});
+
 test("a row found in a closed Pile drags onto a List, is counted once Placed, and can be deleted", async ({
   page,
 }) => {
