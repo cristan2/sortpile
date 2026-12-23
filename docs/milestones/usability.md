@@ -30,4 +30,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U18 | [Improvement - A phone layout: taller Pile rows and Cards, narrower Lists](../build-log/U18.md) | Web | Agent | — | Done |
 | U19 | [Fix - Win back the render margin of the performance budget again](../build-log/U19.md) | Web | Agent | — | Done |
 | U20 | [Improvement - Piles can be reordered by dragging, and Refresh moves into the Pile menu](../build-log/U20.md) | Shared | Agent | — | In progress (step/U20-reorder-piles) |
-| U21 | [Improvement - An X in every search box clears it](../build-log/U21.md) | Web | Agent | — | Ready |
+| U21 | [Improvement - An X in every search box clears it](../build-log/U21.md) | Web | Agent | — | In progress (step/U21-clear-search) |
