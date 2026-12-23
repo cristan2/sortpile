@@ -1,6 +1,6 @@
-// The Card colour, whose values a List colour and a Pile colour share (§7.7): a preset, stored by name, or a custom
-// `#rrggbb`. The presets' values are the web app's theme tokens; `core` knows only their names and the
-// contrast rule for a custom one.
+// The Card colour, whose values a List colour and a Pile colour share (§7.7): a preset, stored by name,
+// or a custom `#rrggbb`. The presets' values are the web app's theme tokens; `core` knows only their names
+// and the contrast rule for a custom one.
 
 /** The Card colour presets, in the picker's order. */
 export const CARD_COLOR_PRESETS = [

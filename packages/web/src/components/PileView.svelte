@@ -29,11 +29,12 @@
   import TextField from "./TextField.svelte";
 
   /**
-   * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7), and,
-   * when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. My pile has an add box on top, and
-   * its Items get no Card (§4.6, §7.4). A Source's Pile also has the time of its last refresh or the error
-   * of its last fetch (§4.7), and in its menu, besides the colour, rename, refresh, settings and delete (§7.2). A Source read from a
-   * file refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
+   * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7),
+   * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. My
+   * pile has an add box on top, and its Items get no Card (§4.6, §7.4). A Source's Pile also has the time
+   * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour, rename,
+   * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
+   * the Letterboxd diary from its RSS feed or from an export.
    * After an upload, a note says how many Piles the export refreshed and, when it holds files that aren't
    * Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
    * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
@@ -531,8 +532,10 @@
     border-color: var(--hover-control-border);
   }
 
+  /* Inside the button: around it, the outline would be on the panel's surface, where white can vanish. */
   .header-row.custom :global(:focus-visible) {
     outline-color: var(--pile-fg);
+    outline-offset: -2px;
   }
 
   /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */

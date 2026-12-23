@@ -104,6 +104,13 @@ test("My pile takes a custom colour, with readable text, on its drag ghost too",
   await expect(row.locator(".name")).toHaveCSS("color", WHITE);
   await expect(row.locator(".counts")).toHaveCSS("color", WHITE);
 
+  // The white focus outline stays on the colour: around the row it would be on the panel's white.
+  await page.keyboard.press("Shift+Tab");
+  const name = row.getByRole("button", { name: /^My pile/ });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveCSS("outline-color", WHITE);
+  await expect(name).toHaveCSS("outline-offset", "-2px");
+
   await startDrag(page, row.locator(".name"));
   const ghost = page.locator(".drag-ghost .header-row");
   await hasBackground(ghost, "rgb(26, 43, 60)");
