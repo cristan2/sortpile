@@ -2,6 +2,15 @@
 
 What's new in sortpile, newest version first.
 
+## 0.0.3 (2026-12-23)
+
+- Use sortpile more easily on a phone. Pile rows and cards are taller, so they are easier to grab, and lists are narrower, so more of your board fits on the screen. The open pile shows all its items, and you scroll through the piles as one long page.
+- Put your piles in the order you like: drag a pile up or down by its name. My pile can move too.
+- Give a pile a colour, with "Colour…" in its three-dot menu. My pile now has this menu too.
+- Clear a search with one click, on the ✕ that shows in every search box while it holds text.
+- Changed: a pile's refresh button is now "Refresh" in its three-dot menu. Letterboxd piles have their own refresh choices there.
+- If you sync with Dropbox, reload sortpile in each of your browsers. One that still runs the older version pauses its sync until you do.
+
 ## 0.0.2 (2026-12-22)
 
 - Keep the same boards and piles in all your browsers, through your own Dropbox. Choose "Sync with Dropbox…" in the main menu of each browser. It is off until you do, and your boards never go to our server. If two browsers were changed separately, sortpile asks which copy to keep, and saves the other to your downloads as a backup.
