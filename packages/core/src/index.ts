@@ -1,7 +1,7 @@
 /** The domain model and its operations, shared by `web` and `server`. */
 
 /** The app's version, the newest in `CHANGELOG.md`. Only a release changes it (SPEC §12.9). */
-export const version = "0.0.2";
+export const version = "0.0.3";
 
 export * from "./model/types.ts";
 export * from "./model/state.ts";
