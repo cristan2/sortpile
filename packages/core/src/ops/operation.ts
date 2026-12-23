@@ -68,6 +68,12 @@ export type Operation =
       readonly color: CardColor | null;
     }
   | {
+      /** The Pile colour (§7.7), of a Source's Pile or `MY_PILE_ID`, as `setListColor` sets a List's. */
+      readonly kind: "setPileColor";
+      readonly pileId: Id;
+      readonly color: CardColor | null;
+    }
+  | {
       /** Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). */
       readonly kind: "deleteList";
       readonly listId: Id;

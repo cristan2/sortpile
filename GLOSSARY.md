@@ -132,6 +132,10 @@ _Avoid_: Column, lane, group, stack
 The background colour the user gives a List, from the same choices as a Card colour, the presets a little darker. It fills the List behind its Cards, which keep their own.
 _Avoid_: Column colour, theme
 
+**Pile colour**:
+The background colour the user gives a Pile's header row in the Piles panel, from the same choices as a List colour. The Pile's Items stay plain. It belongs to the Pile, so it shows whichever Board is open.
+_Avoid_: Source colour
+
 **List total**:
 The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. A Checked Card is counted but its Price is left out. It covers only the Cards the List shows while a search or filter hides some.
 _Avoid_: Price calculation, sum, subtotal

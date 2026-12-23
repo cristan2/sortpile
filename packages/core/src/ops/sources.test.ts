@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState, type State } from "../model/state.ts";
 import { allUserTags } from "../model/tags.ts";
-import type { Id, Item, TitleYearQuery } from "../model/types.ts";
+import {
+  MY_PILE_ID,
+  type Id,
+  type Item,
+  type TitleYearQuery,
+} from "../model/types.ts";
 import {
   cardsOnlyFromSource,
   contentKey,
@@ -597,6 +602,59 @@ describe("deleteSource", () => {
     expect(run(result.state, result.inverse).state.settings.pileSorts).toEqual({
       [sourceId]: sort,
     });
+  });
+
+  it("setPileColor colours a Source's Pile and My pile, and deleting the Source drops its colour (§7.7)", () => {
+    const { state, sourceId } = placedFixture();
+    const first = run(state(), {
+      kind: "setPileColor",
+      pileId: sourceId,
+      color: "teal",
+    });
+    const both = run(first.state, {
+      kind: "setPileColor",
+      pileId: MY_PILE_ID,
+      color: "#1a2b3c",
+    });
+    expect(both.state.settings.pileColors).toEqual({
+      [sourceId]: "teal",
+      [MY_PILE_ID]: "#1a2b3c",
+    });
+    expect(run(first.state, first.inverse).state.settings.pileColors).toEqual(
+      {},
+    );
+    const cleared = run(both.state, {
+      kind: "setPileColor",
+      pileId: MY_PILE_ID,
+      color: null,
+    });
+    expect(cleared.state.settings.pileColors).toEqual({ [sourceId]: "teal" });
+
+    const deleted = run(both.state, {
+      kind: "deleteSource",
+      sourceId,
+      keepCards: true,
+    });
+    expect(deleted.state.settings.pileColors).toEqual({
+      [MY_PILE_ID]: "#1a2b3c",
+    });
+    expect(
+      run(deleted.state, deleted.inverse).state.settings.pileColors,
+    ).toEqual(both.state.settings.pileColors);
+  });
+
+  it("setPileColor refuses another value and an unknown Pile", () => {
+    const { state, sourceId } = placedFixture();
+    expect(() =>
+      run(state(), {
+        kind: "setPileColor",
+        pileId: sourceId,
+        color: "wheat" as "teal",
+      }),
+    ).toThrow("A Pile colour");
+    expect(() =>
+      run(state(), { kind: "setPileColor", pileId: "gone", color: "teal" }),
+    ).toThrow('No Source has the id "gone"');
   });
 
   it("with Delete Cards, deletes its Items and their Cards", () => {

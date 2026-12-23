@@ -1,0 +1,124 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { startDrag } from "./pointer.ts";
+import { startOnBoard } from "./start.ts";
+
+/**
+ * User flows of U22: the Pile colour (SPEC §7.7). Each test starts with My pile and the Pile "Wishlist"
+ * of a Source, which is open.
+ */
+
+const panel = (page: Page) =>
+  page.getByRole("complementary", { name: "Piles" });
+const headerRow = (page: Page, pile: string) =>
+  panel(page)
+    .getByRole("region", { name: pile, exact: true })
+    .locator(".header-row");
+const dialogOf = (page: Page) =>
+  page.getByRole("dialog", { name: "Pile colour" });
+const swatch = (page: Page, name: string) =>
+  dialogOf(page).getByRole("radio", { name, exact: true });
+
+/** The List presets, which a Pile takes, light unless they say so, as `theme.css` has them. */
+const BLUE = "rgb(198, 208, 222)";
+const BLUE_DARK = "rgb(34, 48, 71)";
+const NONE = "rgba(0, 0, 0, 0)";
+const WHITE = "rgb(255, 255, 255)";
+
+const hasBackground = (locator: Locator, color: string) =>
+  expect(locator).toHaveCSS("background-color", color);
+
+async function openColour(page: Page, pile: string): Promise<void> {
+  await page.getByRole("button", { name: `Pile menu: ${pile}` }).click();
+  await page.getByRole("button", { name: "Colour…" }).click();
+  await expect(dialogOf(page)).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/");
+  await startOnBoard(page, "Games");
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("textbox", { name: "Rows" }).fill("Alpha\nBravo");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("a Pile's colour previews, Cancel and Esc take it back, and a saved one shows open, closed, dark and after a reload", async ({
+  page,
+}) => {
+  const row = headerRow(page, "Wishlist");
+  for (const leave of ["Cancel", "Esc"]) {
+    await openColour(page, "Wishlist");
+    await swatch(page, "Blue").click();
+    await hasBackground(row, BLUE);
+    if (leave === "Esc") await page.keyboard.press("Escape");
+    else await dialogOf(page).getByRole("button", { name: "Cancel" }).click();
+    await expect(dialogOf(page)).toBeHidden();
+    await hasBackground(row, NONE);
+  }
+
+  await openColour(page, "Wishlist");
+  await swatch(page, "Blue").dblclick();
+  await expect(dialogOf(page)).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Pile menu: Wishlist" }),
+  ).toBeFocused();
+  await hasBackground(row, BLUE);
+  await hasBackground(headerRow(page, "My pile"), NONE);
+
+  await row.getByRole("button", { name: /^Wishlist/ }).click();
+  await expect(row).toContainText("(2)");
+  await hasBackground(row, BLUE);
+  await page.reload();
+  await hasBackground(row, BLUE);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await hasBackground(row, BLUE_DARK);
+});
+
+test("only a saved Pile colour is an undo step", async ({ page }) => {
+  const row = headerRow(page, "Wishlist");
+  await openColour(page, "Wishlist");
+  await swatch(page, "Blue").dblclick();
+  await openColour(page, "Wishlist");
+  await swatch(page, "Red").click();
+  await page.keyboard.press("Escape");
+  await expect(dialogOf(page)).toBeHidden();
+  await hasBackground(row, BLUE);
+  await page.keyboard.press("Control+z");
+  await hasBackground(row, NONE);
+  await expect(row).toBeVisible();
+});
+
+test("My pile takes a custom colour, with readable text, on its drag ghost too", async ({
+  page,
+}) => {
+  const row = headerRow(page, "My pile");
+  await row.getByRole("button", { name: /^My pile/ }).click();
+  await openColour(page, "My pile");
+  await dialogOf(page).getByLabel("Custom colour").fill("#1a2b3c");
+  await dialogOf(page).getByRole("button", { name: "Save" }).click();
+  await hasBackground(row, "rgb(26, 43, 60)");
+  await expect(row.locator(".name")).toHaveCSS("color", WHITE);
+  await expect(row.locator(".counts")).toHaveCSS("color", WHITE);
+
+  await startDrag(page, row.locator(".name"));
+  const ghost = page.locator(".drag-ghost .header-row");
+  await hasBackground(ghost, "rgb(26, 43, 60)");
+  await expect(ghost.locator(".counts")).toHaveCSS("color", WHITE);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+});
+
+test("on a phone the open Pile's sticky header row keeps its colour", async ({
+  page,
+}) => {
+  await openColour(page, "Wishlist");
+  await swatch(page, "Blue").dblclick();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const row = headerRow(page, "Wishlist");
+  await expect(row).toHaveCSS("position", "sticky");
+  await hasBackground(row, BLUE);
+});

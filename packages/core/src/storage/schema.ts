@@ -185,9 +185,19 @@ const addPilesPanelOrder: Migration = {
   }),
 };
 
+/** Version 11 (U22, §7.7): Settings gain `pileColors`, empty, so no Pile has a colour. */
+const addPileColors: Migration = {
+  from: 10,
+  to: 11,
+  migrate: (data) => ({
+    ...data,
+    settings: { pileColors: {}, ...data.settings },
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 10,
+  version: 11,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -198,6 +208,7 @@ export const currentSchema: Schema = {
     showCatalogOfBareReviewLinks,
     listsIntoColumns,
     addPilesPanelOrder,
+    addPileColors,
   ],
 };
 

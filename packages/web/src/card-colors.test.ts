@@ -66,5 +66,13 @@ describe("List colour presets (§7.7)", () => {
         );
       },
     );
+    it.each(["light", "dark"] as const)(
+      "the muted text, a Pile's counts, meets AA on it in the %s theme",
+      (theme) => {
+        expect(
+          contrastRatio(token("color-text-muted")[theme], list[theme]),
+        ).toBeGreaterThanOrEqual(AA);
+      },
+    );
   });
 });

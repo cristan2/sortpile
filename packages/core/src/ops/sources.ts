@@ -486,12 +486,11 @@ export function deleteSource(
   keepCards: boolean,
 ): void {
   tx.remove("sources", source.id);
-  if (Object.hasOwn(tx.settings.pileSorts, source.id)) {
-    const pileSorts = Object.fromEntries(
-      Object.entries(tx.settings.pileSorts).filter(([id]) => id !== source.id),
-    );
-    tx.setSettings({ pileSorts });
-  }
+  const { pileSorts, pileColors } = tx.settings;
+  if (Object.hasOwn(pileSorts, source.id))
+    tx.setSettings({ pileSorts: omit(pileSorts, source.id) });
+  if (Object.hasOwn(pileColors, source.id))
+    tx.setSettings({ pileColors: omit(pileColors, source.id) });
   tx.setSettings({
     pilesPanelOrder: without(tx.settings.pilesPanelOrder, source.id),
   });

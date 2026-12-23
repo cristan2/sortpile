@@ -306,6 +306,11 @@ const state = object<State>({
       for (const [id, sort] of Object.entries(value))
         pileSort(sort, `${path}.${id}`);
     },
+    pileColors: (value, path) => {
+      if (!isObject(value)) fail(path);
+      for (const [id, color] of Object.entries(value))
+        is(isCardColor)(color, `${path}.${id}`);
+    },
     storeCountry: optional(is(isCountryCode)),
     preferredCurrencies: optional((value, path) => {
       if (!Array.isArray(value) || new Set(value).size !== value.length)

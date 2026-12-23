@@ -4,7 +4,6 @@
     formatListTotal,
     isCustomCardColor,
     listTotal,
-    textColorOn,
     textMatcher,
     type Card,
     type CardColor,
@@ -15,6 +14,7 @@
   } from "@sortpile/core";
   import { tick } from "svelte";
   import type { Action } from "svelte/action";
+  import { colorStyle } from "../colorStyle.ts";
   import type { ListRoom } from "../columnLayout.ts";
   import { countRender } from "../devCounters.ts";
   import { getDrag } from "../drag/context.ts";
@@ -34,8 +34,8 @@
   import AddBox from "./AddBox.svelte";
   import CardEditor from "./CardEditor.svelte";
   import CardView from "./CardView.svelte";
+  import ColorDialog from "./ColorDialog.svelte";
   import InlineEdit from "./InlineEdit.svelte";
-  import ListColorDialog from "./ListColorDialog.svelte";
   import Menu from "./Menu.svelte";
 
   /**
@@ -98,18 +98,12 @@
     return shown;
   }
 
-  /** The List colour as it shows, and its custom properties, `undefined` for none. */
+  /** The List colour as it shows, `null` for none, and its custom properties. */
   const color = $derived(
     listPreview === null ? (list.color ?? null) : listPreview.color,
   );
   const custom = $derived(isCustomCardColor(color));
-  const colorStyle = $derived(
-    color === null
-      ? undefined
-      : isCustomCardColor(color)
-        ? `--list-bg:${color};--list-fg:${textColorOn(color)}`
-        : `--list-bg:var(--color-list-${color})`,
-  );
+  const style = $derived(colorStyle("list", color));
   let choosingColor = $state(false);
   let menu: Menu;
 
@@ -334,7 +328,7 @@
   class:shrunk
   class:colored={color !== null}
   class:custom
-  style={colorStyle}
+  {style}
   aria-label={title}
   use:drag.draggable={{
     source: { kind: "list", listId: list.id },
@@ -355,7 +349,7 @@
   <header
     class:colored={color !== null}
     class:custom
-    style={colorStyle}
+    {style}
     onkeydown={onheaderkeydown}
     onclick={onheaderclick}
     use:observe
@@ -474,8 +468,10 @@
     />
   {/if}
   {#if choosingColor}
-    <ListColorDialog
-      {list}
+    <ColorDialog
+      heading="List colour"
+      saved={list.color ?? null}
+      operation={(color) => ({ kind: "setListColor", listId: list.id, color })}
       onpreview={(color) => (listPreview = { color })}
       onclose={() => {
         listPreview = null;
