@@ -408,24 +408,15 @@ test("a closed Source Pile shows only its name and Item count, and opening it sh
 
   const source = panel(page).getByRole("button", { name: /^Wishlist/ });
   await expect(source).toHaveAttribute("aria-expanded", "true");
-  await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toBeVisible();
   await expect(source).toContainText("3 items · 3 unplaced");
 
   await source.click();
   await expect(source).toHaveText(/^\s*Wishlist\s*\(3\)\s*$/);
   await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toHaveCount(0);
-  await expect(
     panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
   ).toHaveCount(0);
 
   await source.click();
-  await expect(
-    panel(page).getByRole("button", { name: "Refresh Wishlist" }),
-  ).toBeVisible();
   await expect(
     panel(page).getByRole("button", { name: "Pile menu: Wishlist" }),
   ).toBeVisible();
@@ -628,6 +619,26 @@ test("a row found in a closed Pile drags onto a List, is counted once Placed, an
   // The focus is on the row left, not in the search box, so Ctrl+Z is the app's.
   await page.keyboard.press("Control+z");
   await expect(foundTitles(page, "My pile")).toHaveText(["Alpha", "Bravo"]);
+});
+
+test("a Pile's header row tints as a whole when its name or its menu's button is hovered", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", ["Doom 3"]);
+  const headerRow = panel(page).locator(".header-row", { hasText: "Wishlist" });
+  const name = headerRow.getByRole("button", { name: /^Wishlist/ });
+  const menu = headerRow.getByRole("button", { name: "Pile menu: Wishlist" });
+  const clear = "rgba(0, 0, 0, 0)";
+  await expect(headerRow).toHaveCSS("box-shadow", "none");
+
+  await name.hover();
+  await expect(headerRow).toHaveCSS("box-shadow", /inset/);
+  await expect(name).toHaveCSS("background-color", clear);
+  await expect(menu).toHaveCSS("background-color", clear);
+
+  await menu.hover();
+  await expect(headerRow).toHaveCSS("box-shadow", /inset/);
+  await expect(menu).not.toHaveCSS("background-color", clear);
 });
 
 test("opening another Pile ends the search of all Piles", async ({ page }) => {

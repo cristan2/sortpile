@@ -146,6 +146,21 @@ test("compact Cards are taller than on a desktop", async ({ page }) => {
     .toBeCloseTo(COMPACT_CARD_PHONE_SCALE, 1);
 });
 
+test("a finger that rests on a Pile's name drags the Pile", async ({
+  page,
+}) => {
+  const names = panel(page).locator(".pile .name");
+  await expect(names.first()).toHaveText("My pile");
+  const finger = await touch(page);
+  await finger.slide(
+    header(page, "Steam wishlist"),
+    header(page, "My pile"),
+    "before",
+    600,
+  );
+  await expect(names.first()).toHaveText("Steam wishlist");
+});
+
 test("a finger that rests on a row's picture drags it to a List", async ({
   page,
 }) => {

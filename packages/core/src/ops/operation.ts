@@ -48,6 +48,13 @@ export type Operation =
       readonly toIndex: number;
     }
   | {
+      /** Moves a Pile, My pile included, among the Piles of the Piles panel (§4.6). */
+      readonly kind: "reorderPiles";
+      /** A Source id or `MY_PILE_ID`. */
+      readonly pileId: Id;
+      readonly toIndex: number;
+    }
+  | {
       /** Adds the List in a new Column at the end of the Board (§3.2): created ids are the List's, then the Column's. */
       readonly kind: "addList";
       readonly boardId: Id;

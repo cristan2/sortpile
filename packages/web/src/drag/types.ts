@@ -2,13 +2,14 @@ import type { Id } from "@sortpile/core";
 
 /**
  * What is being dragged (§8.4, §8.5): a Card, an Item row of the open Pile (B6), a List by its header,
- * or a Board in the main menu.
+ * a Board in the main menu, or a Pile by its header row.
  */
 export type DragSource =
   | { readonly kind: "card"; readonly cardId: Id }
   | { readonly kind: "item"; readonly itemId: Id }
   | { readonly kind: "list"; readonly listId: Id }
-  | { readonly kind: "board"; readonly boardId: Id };
+  | { readonly kind: "board"; readonly boardId: Id }
+  | { readonly kind: "pile"; readonly pileId: Id };
 
 export type DragSourceKind = DragSource["kind"];
 
@@ -23,18 +24,21 @@ export function sourceId(source: DragSource): Id {
       return source.listId;
     case "board":
       return source.boardId;
+    case "pile":
+      return source.pileId;
   }
 }
 
 /**
  * Where it can be dropped: among a List's Cards, among a Board's Columns (a List dropped there becomes a
- * Column of its own), among a Column's Lists, or among the Boards.
+ * Column of its own), among a Column's Lists, among the Boards, or among the Piles.
  */
 export type DropTarget =
   | { readonly kind: "list"; readonly listId: Id }
   | { readonly kind: "board"; readonly boardId: Id }
   | { readonly kind: "column"; readonly columnId: Id }
-  | { readonly kind: "boards" };
+  | { readonly kind: "boards" }
+  | { readonly kind: "piles" };
 
 /** What the module reports when a drag ends on a drop zone. The app turns it into an operation. */
 export interface Drop {
