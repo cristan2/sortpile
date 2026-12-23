@@ -454,6 +454,15 @@
     flex: none;
   }
 
+  /* The whole row tints, its menu too, as a List's header does; the name adds no highlight of its own. */
+  .header-row:hover {
+    box-shadow: var(--draggable-hover-shadow);
+  }
+
+  .header-row .header:hover {
+    background: none;
+  }
+
   /* The row drags the Pile (§8.10): its name, which a click opens and closes, shows it too. */
   .header-row.movable,
   .movable .header {

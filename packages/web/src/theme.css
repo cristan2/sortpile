@@ -18,9 +18,9 @@
      at about 2.3:1 on the page and a large size. */
   --color-text-hint: light-dark(#9e9e9e, #555555);
   --color-border: light-dark(#c8c8c8, #444444);
-  /* The tint over a hovered Card, Pile row or List header's List: the cue that it can be dragged.
-     Translucent, so that it works over every Card colour; light in the dark theme, where darker hardly
-     shows. */
+  /* The tint over a hovered Card, Pile row, Pile's header row or List header's List: the cue that it can
+     be dragged. Translucent, so that it works over every Card colour; light in the dark theme, where
+     darker hardly shows. */
   --color-draggable-hover-tint: light-dark(#00000012, #ffffff14);
   /* Paints that tint over an element's own background, under its content, whatever sets the background. */
   --draggable-hover-shadow: inset 0 0 0 100vmax

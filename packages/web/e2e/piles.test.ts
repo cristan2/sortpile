@@ -593,6 +593,26 @@ test("a row found in a closed Pile drags onto a List, is counted once Placed, an
   await expect(foundTitles(page, "My pile")).toHaveText(["Alpha", "Bravo"]);
 });
 
+test("a Pile's header row tints as a whole when its name or its menu's button is hovered", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", ["Doom 3"]);
+  const headerRow = panel(page).locator(".header-row", { hasText: "Wishlist" });
+  const name = headerRow.getByRole("button", { name: /^Wishlist/ });
+  const menu = headerRow.getByRole("button", { name: "Pile menu: Wishlist" });
+  const clear = "rgba(0, 0, 0, 0)";
+  await expect(headerRow).toHaveCSS("box-shadow", "none");
+
+  await name.hover();
+  await expect(headerRow).toHaveCSS("box-shadow", /inset/);
+  await expect(name).toHaveCSS("background-color", clear);
+  await expect(menu).toHaveCSS("background-color", clear);
+
+  await menu.hover();
+  await expect(headerRow).toHaveCSS("box-shadow", /inset/);
+  await expect(menu).not.toHaveCSS("background-color", clear);
+});
+
 test("opening another Pile ends the search of all Piles", async ({ page }) => {
   await addSource(page, "Wishlist", ["Doom 3"]);
   await searchAll(page).fill("doom");
