@@ -102,7 +102,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         { keys: "?", does: "Open Help, outside a text field or dialog" },
         {
           keys: "Esc",
-          does: "Cancel editing or a drag, or close a dialog or menu",
+          does: "Cancel editing or a drag, or close a dialog, a menu or an add box's suggestions",
         },
       ],
     },

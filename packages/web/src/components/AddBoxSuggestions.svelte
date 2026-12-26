@@ -7,7 +7,11 @@
     type Item,
   } from "@sortpile/core";
   import { tick } from "svelte";
-  import { DROPDOWN_GAP_PX, dropdownPlace } from "../dropdownPlace.ts";
+  import {
+    DROPDOWN_GAP_PX,
+    dropdownPlace,
+    dropdownSpan,
+  } from "../dropdownPlace.ts";
   import { displayName } from "../names.ts";
   import {
     ADD_BOX_MAX_SUGGESTIONS,
@@ -105,20 +109,24 @@
   }
 
   let style = $state("");
+  let popover: HTMLElement | undefined = $state();
 
   /** Beside the box, in the part of the window that shows, which a phone's keyboard makes smaller. */
   function place(): void {
     const rect = box.getBoundingClientRect();
-    const { clientHeight } = document.documentElement;
+    const { clientHeight, clientWidth } = document.documentElement;
     const view = window.visualViewport;
     const top = view?.offsetTop ?? 0;
     const bottom = view === null ? clientHeight : top + view.height;
+    const left = view?.offsetLeft ?? 0;
+    const right = view === null ? clientWidth : left + view.width;
+    const span = dropdownSpan(rect, { left, right });
     const { side, maxHeight } = dropdownPlace(rect, { top, bottom });
     const edge =
       side === "below"
         ? `top: ${rect.bottom + DROPDOWN_GAP_PX}px`
         : `bottom: ${clientHeight - rect.top + DROPDOWN_GAP_PX}px`;
-    style = `${edge}; left: ${rect.left}px; width: ${rect.width}px; max-height: ${maxHeight}px`;
+    style = `${edge}; left: ${span.left}px; width: ${span.width}px; max-height: ${maxHeight}px`;
   }
 
   // What is typed can wrap onto another line, which moves the box's edges.
@@ -127,13 +135,22 @@
     place();
   });
 
+  // Another search starts at its top, where its first Pile's name is.
+  $effect(() => {
+    void query;
+    popover?.scrollTo({ top: 0 });
+  });
+
   $effect(() => {
     const view = window.visualViewport;
     view?.addEventListener("resize", place);
+    // A phone moves the part that shows when its keyboard opens, with no scroll of the window.
+    view?.addEventListener("scroll", place);
     // The Board or the List's Column scrolls, not the window, so the event is caught on its way down.
     window.addEventListener("scroll", place, true);
     return () => {
       view?.removeEventListener("resize", place);
+      view?.removeEventListener("scroll", place);
       window.removeEventListener("scroll", place, true);
     };
   });
@@ -151,6 +168,7 @@
     popover="manual"
     data-no-drag
     {style}
+    bind:this={popover}
     onmousedown={(event) => event.preventDefault()}
     {@attach show}
   >
@@ -191,6 +209,8 @@
     margin: 0;
     padding: var(--space-2);
     overflow-y: auto;
+    /* At its end, a swipe doesn't go on to scroll the Board and take the box away. */
+    overscroll-behavior: contain;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);

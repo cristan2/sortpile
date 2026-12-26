@@ -28,3 +28,17 @@ export function dropdownPlace(
     maxHeight: Math.max(0, Math.min(room, DROPDOWN_MAX_HEIGHT_PX)),
   };
 }
+
+/**
+ * As wide as its box and in line with it, but moved sideways to show whole when the box is partly out of
+ * the window, as a List half scrolled out of the Board is.
+ */
+export function dropdownSpan(
+  box: { readonly left: number; readonly width: number },
+  view: { readonly left: number; readonly right: number },
+): { readonly left: number; readonly width: number } {
+  const first = view.left + DROPDOWN_GAP_PX;
+  const last = view.right - DROPDOWN_GAP_PX;
+  const width = Math.min(box.width, last - first);
+  return { left: Math.max(first, Math.min(box.left, last - width)), width };
+}

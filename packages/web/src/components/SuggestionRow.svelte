@@ -116,4 +116,18 @@
   :global([data-phone]) .option {
     min-height: var(--phone-row-min-height);
   }
+
+  /* A phone's List is narrow: the title takes two lines, and the room of a missing picture. */
+  :global([data-phone]) .title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--card-title-lines);
+    line-clamp: var(--card-title-lines);
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  :global([data-phone]) .image:not(:has(img)) {
+    display: none;
+  }
 </style>

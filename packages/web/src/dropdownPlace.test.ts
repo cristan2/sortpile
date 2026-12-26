@@ -3,6 +3,7 @@ import {
   DROPDOWN_GAP_PX,
   DROPDOWN_MAX_HEIGHT_PX,
   dropdownPlace,
+  dropdownSpan,
 } from "./dropdownPlace.ts";
 
 const view = { top: 0, bottom: 800 };
@@ -40,5 +41,32 @@ describe("dropdownPlace", () => {
       { top: 0, bottom: 400 },
     );
     expect(side).toBe("above");
+  });
+});
+
+describe("dropdownSpan", () => {
+  const window = { left: 0, right: 375 };
+
+  it("is in line with a box that shows whole", () => {
+    const box = { left: 50, width: 213 };
+    expect(dropdownSpan(box, window)).toEqual(box);
+  });
+
+  it("moves into the window when its box is partly out of it, on either side", () => {
+    expect(dropdownSpan({ left: 319, width: 213 }, window)).toEqual({
+      left: 375 - DROPDOWN_GAP_PX - 213,
+      width: 213,
+    });
+    expect(dropdownSpan({ left: -100, width: 213 }, window)).toEqual({
+      left: DROPDOWN_GAP_PX,
+      width: 213,
+    });
+  });
+
+  it("is no wider than the window", () => {
+    expect(dropdownSpan({ left: 10, width: 800 }, window)).toEqual({
+      left: DROPDOWN_GAP_PX,
+      width: 375 - 2 * DROPDOWN_GAP_PX,
+    });
   });
 });

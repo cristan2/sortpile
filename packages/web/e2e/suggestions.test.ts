@@ -199,3 +199,42 @@ test("the suggestions of a List at the window's bottom open whole, above its box
   await box.press("ArrowUp");
   await expect(options(page).last()).toBeInViewport();
 });
+
+test("another search starts at the top of its suggestions", async ({
+  page,
+}) => {
+  await addSource(
+    page,
+    "Many",
+    Array.from({ length: 60 }, (_, i) => `Quake ${i + 1}`),
+  );
+  const box = addBox(page, "One");
+  await box.fill("quak");
+  await box.press("ArrowUp");
+  await expect(options(page).last()).toBeInViewport();
+  await box.pressSequentially("e");
+  await expect(options(page)).toHaveCount(50);
+  await expect(options(page).first()).toBeInViewport();
+});
+
+test("on a phone, the suggestions of a List partly out of the window show whole", async ({
+  page,
+}) => {
+  const phone = { width: 390, height: 780 };
+  await page.setViewportSize(phone);
+  // The open Piles panel leaves the Board only a strip.
+  const box = addBox(page, "One");
+  await box.focus();
+  await box.evaluate((element) => {
+    for (let at = element.parentElement; at !== null; at = at.parentElement)
+      at.scrollLeft = 0;
+  });
+  await box.pressSequentially("doom");
+  await expect(options(page)).toHaveCount(2);
+  const boxPlace = (await box.boundingBox())!;
+  expect(boxPlace.x + boxPlace.width).toBeGreaterThan(phone.width);
+  const popover = (await page.locator(".suggestions").boundingBox())!;
+  expect(popover.x).toBeGreaterThanOrEqual(0);
+  expect(popover.x + popover.width).toBeLessThanOrEqual(phone.width);
+  await page.screenshot({});
+});
