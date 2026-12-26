@@ -32,4 +32,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U20 | [Improvement - Piles can be reordered by dragging, and Refresh moves into the Pile menu](../build-log/U20.md) | Shared | Agent | — | Done |
 | U21 | [Improvement - An X in every search box clears it](../build-log/U21.md) | Web | Agent | — | Done |
 | U22 | [Improvement - A Pile's header row can have a colour](../build-log/U22.md) | Shared | Agent | — | Done |
-| U23 | [Improvement - A List's add box suggests Items from the Piles](../build-log/U23.md) | Web | Agent | U17 | In progress (step/U23-add-box-suggestions) |
+| U23 | [Improvement - A List's add box suggests Items from the Piles](../build-log/U23.md) | Web | Agent | U17 | Done |

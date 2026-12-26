@@ -31,6 +31,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           keys: "Paste several lines",
           does: "In an add box, add them at once, one Item per line",
         },
+        {
+          keys: "↓ / ↑",
+          does: "In a List's add box, select one of the Items found in your Piles; Enter or a click puts it on the List",
+        },
       ],
     },
     {

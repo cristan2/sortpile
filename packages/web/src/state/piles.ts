@@ -47,6 +47,9 @@ export function piles(state: State): Pile[] {
 /** How many rows the search of every Pile renders at most (§7.2): one letter can match thousands. */
 export const PILES_SEARCH_MAX_ROWS = 200;
 
+/** How many suggestions a List's add box renders at most (§7.4). */
+export const ADD_BOX_MAX_SUGGESTIONS = 50;
+
 /** What a search of every Pile found (§7.2). */
 export interface PilesSearch {
   /** The Piles with a match to show, in the panel's order. */

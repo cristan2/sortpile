@@ -51,7 +51,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 1. Boards: create, rename, delete (with confirmation), switch, reorder in the main menu (§7.1). Deleting the active Board opens the first remaining one, or an empty "create a board" state. A first run, with no Boards, Sources or Items, opens instead on a starter Board, "My first board (click to rename me)", holding one empty List, "My first list (click to rename me)"; it is created without an undo step, so Undo has nothing to take back.
 2. Lists: add, rename inline, colour (§7.7), delete, and move by dragging the List header: above or below a List of any Column, or between Columns as a Column of its own (§8.5). A Board's Lists live in **Columns**: a Column holds one or more Lists, top to bottom, and the Board shows its Columns side by side (§7.1). Its Lists in **reading order** are Column by Column, left to right, and top to bottom in each. Adding a List makes a new Column at the end holding it. Stacking a List into another Column is done by dragging its header. From its menu a List can "Move up" or "Move down" within its Column, and "Move to own column" (a new Column right after its own), each shown only when it applies; the same moves are on Alt+arrows in its header (§7.5). Each is one undoable operation, and the List's header keeps the focus. Deleting the last List of a Column removes the Column. Deleting a List deletes its Cards. Their Items become unplaced and show up in their Piles again. No confirmation is needed, because no Item is lost and undo exists.
 3. Cards:
-   - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4).
+   - **Created** by dragging an Item from a Pile onto a List, or by the add box (§7.4), which also takes an Item from any Pile by its name.
    - **Moved** by dragging, within a List or to another List of the same Board.
    - **Moved back to its Pile** with a hover control, `<`, named "Move to Pile", or the Delete key on a focused Card. Only the Card is deleted: the Item never left its Pile, and shows there as unplaced again.
    - **Item deleted** with Ctrl+click on the same control, which shows ✕ while Ctrl is held, or Ctrl+Delete on a focused Card: the Item itself is deleted (§2), from every Board and every Pile, as the control's tooltip says, with no confirmation, because undo brings it back. A later refresh of a Source that still delivers the Item adds it again as a new Item.
@@ -221,6 +221,11 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - An "add card" box at the bottom of every List, and one at the top of My pile. Both read "Paste a link or write something…" until typed in.
 - Enter adds. Shift+Enter adds a new line.
 - Ctrl+Enter (Cmd+Enter on macOS) in a List's box adds the same way, then opens the Card editor on the new Card, so that its details can be filled in at once. It opens the editor only when the add made exactly one new Card; for several lines, or a line that is already on this Board (below), it does what Enter does. In My pile's box it does what Enter does, as a Pile row has no editor. The Card stays whether the editor is saved or cancelled, the focus goes back to the box when it closes, and the add and the edit are two operations (§9).
+- **Suggestions.** While a List's box has the focus and holds one line of plain text, a dropdown shows the Items of every Pile that the search of all Piles (§7.2) finds for it, under each Pile's name and count, in the same order. A link or several lines get none, and neither does My pile's box.
+  - Nothing is selected at first, so Enter still adds the text as a new Item. ↓ and ↑ select a suggestion, and past either end none. Enter on the selected one, or a click on any, puts that Item on the List, at its end, as one operation and with no new Item; the box is emptied and keeps the focus. Ctrl+Enter also opens the new Card's editor.
+  - An Item Placed on this Board (§3.4) shows too, dimmed, with the List that holds it ("in Wishlist"), whatever "Show placed" says. Picking it asks the question below, and **Move it here** moves its Card to the List's end.
+  - Esc closes the dropdown and keeps the text, until the text changes; with no dropdown, Esc empties the box.
+  - It opens below the box, or above it when it doesn't fit below and there is more room above, over everything, and is at most 320 px *(default)* tall. At most 50 rows show *(default)*, with a line saying so when more match.
 - Pasting or typing several lines creates one Item per line. Each line is a URL (it starts with `http(s)://`) or plain text.
 - A URL line takes the Type its domain implies (§5.5.1): a Letterboxd link is a film, a Steam link a game. An IMDb or Letterboxd film link shows its TMDB preview once its catalog entry is found (§5.5.3); a Letterboxd link with none gets no title or image, as its page can't be read (§7.3).
 - Items from a List's box go to My pile and get a Card on that List. Items from My pile's box get no Card.
@@ -235,9 +240,10 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 | `/` | Focus the Board's text search |
 | Enter | Submit an add box; on a focused Card, open the Card editor |
 | Ctrl+Enter | In a List's add box, add and open the new Card's editor (§7.4) |
+| ↓ / ↑ | In a List's add box, select one of its suggestions (§7.4) |
 | Space | Check or uncheck the focused Card (§7.8) |
 | `?` | Open Help (§7.9), outside a text field |
-| Esc | Cancel editing, a drag, or a dialog |
+| Esc | Cancel editing, a drag, or a dialog; close an add box's suggestions (§7.4) |
 | Delete | Move the focused Card back to its Pile (§3.3) |
 | Ctrl+Delete | Delete the focused Card's Item from every Board and Pile (§3.3) |
 | Alt+↑ / Alt+↓ | On a Board's name in the main menu, move the Board up / down |
@@ -282,7 +288,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.9 Help
 
-- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines (§7.4), double-click to edit, double-click on a colour to save it (§7.7), click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines, picking a suggestion (§7.4), double-click to edit, double-click on a colour to save it (§7.7), click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
 - The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ### §7.10 Landing page
