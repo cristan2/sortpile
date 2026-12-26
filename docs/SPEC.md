@@ -124,7 +124,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 1. Types: `game`, `film`, `book`, `product`, `other`, a fixed set (user-made Types come after the prototype). A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film) or stays unset.
 
    A hand-added Item with a URL takes the Type its URL implies, by the same rule as a `mixed` Source's Items (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film), when the line is added, and a Plain-text Item with no Type does when it is given a Target URL (§3.3); any other URL, and plain text, has none. An Item with no Type then takes one from its page's JSON-LD type through a table in core (`Product`, `ProductGroup`, `IndividualProduct` → product; `VideoGame`, `VideoGameSeries` → game; `Movie` → film; `Book` → book), then through the user's own mappings (`Settings.typeMappings`). A Type already set, by the user or a Source, is never changed. When the page's type is in neither, the Item's Pile row and Card show a small "Type?" chip, with no dialog; choosing a Type there sets it and remembers the mapping, so later pages of that type need no asking. A page with no JSON-LD type gets no chip.
-2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (after the prototype). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
+2. Catalogs: **IGDB** for games, **TMDB** for films, Open Library for books (milestone K). `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;
    - **use shared metadata**: on means `metadataMode = catalog` when a catalog entry exists, otherwise `target`. On by default for the Letterboxd kinds, off for the others: a game's IGDB preview has no Price and no store facts, so a Steam or GOG game keeps its store page's unless the user chooses the catalog. Catalog entries of games are fetched anyway, for Duplicates (§5.6).
@@ -470,7 +470,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 Recorded so nothing is forgotten. None of it is planned yet:
 - Sections and Board links (GLOSSARY)
-- books with Open Library
+- book Sources and lookups beyond milestone K
 - named filter views
 - Board groups (word to be decided)
 - user accounts with Postgres, and Sync beyond §17 (milestone Y)

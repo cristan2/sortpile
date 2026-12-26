@@ -28,6 +28,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
 | [M: More Sources](milestones/more-sources.md) | ready | 0/4* |
+| [K: Books](milestones/books.md) | ready | 0/5 |
 | [Y: Sync](milestones/sync.md) | done | 2/2 |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined | — |
 

@@ -8,7 +8,11 @@ Its steps' IDs start with `A`.
 
 - Sections inside Lists, and Board links (GLOSSARY).
 - User tags.
-- Books with Open Library.
+- Books beyond milestone [K: Books](books.md), set aside on 2026-12-26:
+  - A local books file made from Open Library's monthly dumps, asked before its API. Trimmed to ISBN, work, title, author, year and cover id it is estimated at 4 GB for every book, or under 1 GB for the 3.4 million works on someone's Open Library shelf. It takes 17.7 GB of downloads to make, on another machine than the server, and the fly.io volume would be extended to hold it (a machine mounts only one). Worth it if the API proves slow or unreliable, or for search over all books.
+  - Searching for a book by title while adding by hand.
+  - LibraryThing and BookWyrm Sources, from their export files. Check first whether M2's CSV Source is enough.
+  - Hardcover, whose API needs the user's sign-in, against SPEC §6's rule on credentials.
 - Named filter views.
 - Board groups (word to be decided; not "category").
 - User accounts (managed Postgres); short share links. Sync through the user's own Dropbox is milestone [Y: Sync](sync.md), which also holds the other ideas for Sync.
