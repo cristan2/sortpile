@@ -22,8 +22,8 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [F: Films](milestones/films.md) | blocked | 17/18 |
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready | 17/18 |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready | 7/8 |
-| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | partly refined | 4/4* |
-| [U: Usability](milestones/usability.md) | ready | 23/24 |
+| [V: Filtering and sorting](milestones/filtering-and-sorting.md) | blocked | 4/5* |
+| [U: Usability](milestones/usability.md) | ready | 23/25 |
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |

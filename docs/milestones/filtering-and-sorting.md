@@ -10,7 +10,7 @@ SPEC: §10, §8.9.
 
 F12 already gives a Pile a search (not saved) and a sort by title, with `Sort`'s first shape in core. Milestone I adds prices, so price becomes a filter and sort field here.
 
-V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, which touches the same Letterboxd and refresh code.
+V1 and V2 can run in parallel (Server and Steam, Letterboxd). V3 waits for V2, which touches the same Letterboxd and refresh code. V5, planned on 2026-12-26 with U25, is Parked until the filters and sorts of the outline below exist.
 
 V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of the rest of the plan. It needs only the Prices of milestone I and the Board's search; V's filters later follow its "what the List shows" rule (§7.6).
 
@@ -20,6 +20,7 @@ V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of t
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Done |
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Done |
 | V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | Done |
+| V5 | [Filter and sort by completion time](../build-log/V5.md) | Shared | Agent | U25 | Parked |
 
 Intended steps, not yet planned:
 - Filter model and evaluation in core (fields of §10.1, three-state chips, OR within a field, AND across fields), with tests.
