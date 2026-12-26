@@ -218,17 +218,19 @@ export function createSteamSources(
       url.searchParams.set("steamid", steamId);
       const { body, ok } = await getAnswer(url);
       const response = responseOf(body);
-      const items = response?.["items"] ?? [];
+      const items = response?.["items"];
       const entries = Array.isArray(items) ? items.flatMap(toEntry) : [];
       // Games, but none with a usable appid: Steam's answer is broken, not the wishlist empty.
-      if (entries.length === 0 && !(Array.isArray(items) && items.length === 0))
+      if (entries.length === 0 && items !== undefined && !isEmptyList(items))
         throw new SteamSourceError(
           "Steam's answer listed games without usable appids. Try again later.",
           STATUS.badGateway,
         );
       // A wishlist that can't be read answers HTTP 200 with `{"response":{}}` too (T2), so only Steam's
-      // own OK makes it an empty one: a refresh with no rows takes every Item out of the Pile (§4).
-      if (entries.length === 0 && !(ok && response !== undefined))
+      // own OK makes it an empty one: a refresh with no rows takes every Item out of the Pile (§4). For
+      // the same reason, an answer that holds anything else instead of `items` isn't an empty one.
+      const isEmpty = ok && (isEmptyList(items) || isEmptyObject(response));
+      if (entries.length === 0 && !isEmpty)
         throw new SteamSourceError(
           "Steam shows no games on this wishlist: it is private or empty. " +
             "To share it, set the profile's Game details to Public in Steam's privacy settings.",
@@ -308,6 +310,20 @@ function toEntry(raw: unknown): SteamWishlistEntry[] {
         : {}),
     },
   ];
+}
+
+function isEmptyList(value: unknown): boolean {
+  return Array.isArray(value) && value.length === 0;
+}
+
+/** Whether `value` is `{}`: an object, not a list, that holds nothing. */
+function isEmptyObject(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
 }
 
 /** The `response` object Steam's Web API wraps every answer in. */

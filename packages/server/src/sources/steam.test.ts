@@ -237,6 +237,12 @@ describe("wishlist", () => {
   it.each([
     ["without Steam's result code", '{"response":{}}', {}],
     ["that isn't Steam's", "{}", { "x-eresult": "1" }],
+    ["with a list for its response", '{"response":[]}', { "x-eresult": "1" }],
+    [
+      "with something else than items",
+      '{"response":{"games":[{"appid":620}]}}',
+      { "x-eresult": "1" },
+    ],
   ])(
     "doesn't take an answer %s for an empty wishlist",
     async (_, body, headers: Record<string, string>) => {
@@ -249,19 +255,23 @@ describe("wishlist", () => {
     },
   );
 
-  it("reports games without usable appids as Steam's failure, not an empty wishlist", async () => {
-    const sources = createSteamSources({
-      fetch: () =>
-        Promise.resolve(
-          new Response('{"response":{"items":[{"appid":"620"}]}}', {
-            headers: { "x-eresult": "1" },
-          }),
-        ),
-      env: {},
-    });
-    const error = await failure(sources.wishlist(STEAM_ID));
-    expect(error.status).toBe(STATUS.badGateway);
-  });
+  it.each([
+    '{"response":{"items":[{"appid":"620"}]}}',
+    '{"response":{"items":null}}',
+  ])(
+    "reports items it can't use as Steam's failure, not an empty wishlist: %s",
+    async (body) => {
+      const sources = createSteamSources({
+        fetch: () =>
+          Promise.resolve(
+            new Response(body, { headers: { "x-eresult": "1" } }),
+          ),
+        env: {},
+      });
+      const error = await failure(sources.wishlist(STEAM_ID));
+      expect(error.status).toBe(STATUS.badGateway);
+    },
+  );
 
   it("refuses anything but a steamID64 without calling Steam", async () => {
     const steam = fakeSteam({});
