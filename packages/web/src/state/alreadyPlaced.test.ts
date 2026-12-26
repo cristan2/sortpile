@@ -12,6 +12,7 @@ import {
   alreadyPlaced,
   alreadyPlacedText,
   moveHereOperation,
+  pickedPlaced,
   stillAsked,
 } from "./alreadyPlaced.ts";
 import { pileNames } from "./piles.ts";
@@ -133,6 +134,36 @@ describe("alreadyPlaced", () => {
     // The state the undo of the add returns to.
     expect(stillAsked(before, question)).toBe(false);
     expect(moveHereOperation(before, question)).toBeNull();
+  });
+});
+
+describe("pickedPlaced", () => {
+  it("asks about a picked Item Placed on this Board, itself or by a Duplicate, and moves its Card to the end", () => {
+    const f = setup();
+    const copy = f.run({ kind: "addItemsFromLines", text: HADES })
+      .createdIds[0]!;
+    const question = pickedPlaced(f.get(), f.next, copy)!;
+    expect(alreadyPlacedText(f.get(), question)).toContain("in Wishlist.");
+    f.run(moveHereOperation(f.get(), question)!);
+    expect(f.titles(f.next)).toEqual(["y", HADES]);
+    expect(f.titles(f.wishlist)).toEqual(["x"]);
+  });
+
+  it("asks nothing about an Item with no Card here, on another Board included", () => {
+    const f = setup();
+    const tunic = Object.values(f.get().items).find(
+      (item) => item.targetUrl === TUNIC,
+    )!;
+    expect(pickedPlaced(f.get(), f.next, tunic.id)).toBe(undefined);
+  });
+
+  it("ends when its Card is gone, though the Item stays", () => {
+    const f = setup();
+    const card = f.get().cards[f.get().lists[f.wishlist]!.cardIds[0]!]!;
+    const question = pickedPlaced(f.get(), f.next, card.itemId)!;
+    expect(stillAsked(f.get(), question)).toBe(true);
+    f.run({ kind: "deleteCard", cardId: card.id });
+    expect(stillAsked(f.get(), question)).toBe(false);
   });
 });
 

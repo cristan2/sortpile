@@ -15,7 +15,7 @@ import { displayName } from "../names.ts";
 export interface AlreadyPlaced {
   /** The List whose add box it was. */
   readonly listId: Id;
-  /** The add's new Items: once none is left (an undo took the add back), the question is gone too. */
+  /** The add's new Items, or the picked one: once none is left (an undo took the add back), the question is gone too. */
   readonly itemIds: readonly Id[];
   /** One Card per line that has one, in line order: the line's new Card, or the Card that placed it. */
   readonly lineCardIds: readonly Id[];
@@ -64,9 +64,37 @@ export function alreadyPlaced(
     : { listId, itemIds, lineCardIds, placedCardIds };
 }
 
-/** Whether the add the question is about is still there: an undo that takes it back ends the question. */
+/**
+ * The same question for an Item picked from the add box's suggestions (§7.4), or undefined when it isn't
+ * Placed on the List's Board and can get its Card.
+ */
+export function pickedPlaced(
+  state: State,
+  listId: Id,
+  itemId: Id,
+): AlreadyPlaced | undefined {
+  const list = state.lists[listId];
+  const placing =
+    list && placingCard(state, state.boards[list.boardId], itemId);
+  return placing === undefined
+    ? undefined
+    : {
+        listId,
+        itemIds: [itemId],
+        lineCardIds: [placing.id],
+        placedCardIds: [placing.id],
+      };
+}
+
+/**
+ * Whether there is still something to ask: an undo that takes the add back ends the question, and so does
+ * the loss of every Card it would move.
+ */
 export function stillAsked(state: State, question: AlreadyPlaced): boolean {
-  return question.itemIds.some((id) => state.items[id] !== undefined);
+  return (
+    question.itemIds.some((id) => state.items[id] !== undefined) &&
+    question.placedCardIds.some((id) => state.cards[id] !== undefined)
+  );
 }
 
 /**

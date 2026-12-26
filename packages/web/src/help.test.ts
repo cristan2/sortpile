@@ -22,6 +22,7 @@ describe("helpGroups", () => {
         "Alt+← / Alt+→",
         "Shift+Enter",
         "Paste several lines",
+        "↓ / ↑",
         "Double-click",
         "Double-click a colour",
         "Click <",

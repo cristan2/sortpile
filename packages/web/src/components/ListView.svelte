@@ -26,6 +26,7 @@
     alreadyPlaced,
     alreadyPlacedText,
     moveHereOperation,
+    pickedPlaced,
     stillAsked,
     type AlreadyPlaced,
   } from "../state/alreadyPlaced.ts";
@@ -209,7 +210,7 @@
   });
 
   /**
-   * Set after an add whose lines were Placed on the Board already (§7.4): the question under the add
+   * Set after an add, or a pick, of what was Placed on the Board already (§7.4): the question under the add
    * box, until Keep it there, Move it here, Esc or the next add.
    */
   let question: AlreadyPlaced | null = $state(null);
@@ -239,11 +240,30 @@
       if (cards.length === 1 && items.length === 1)
         editingId = cards[0] ?? null;
     }
-    // Its Column keeps it open, so that the new Card shows (§7.12).
+    await showEnd();
+    return true;
+  }
+
+  /** Shows the Card just added. Its Column keeps the List open for it (§7.12). */
+  async function showEnd(): Promise<void> {
     store.showList(list.id);
     await tick();
     scroller?.scrollTo({ top: scroller.scrollHeight });
-    return true;
+  }
+
+  /** Puts an Item the add box suggested at the List's end, or asks when it is Placed already (§7.4). */
+  async function pick(itemId: Id, edit: boolean): Promise<void> {
+    question = pickedPlaced(store.state, list.id, itemId) ?? null;
+    if (question !== null) return;
+    const placed = store.do({
+      kind: "placeItem",
+      itemId,
+      listId: list.id,
+      index: list.cardIds.length,
+    });
+    if (placed === undefined) return;
+    if (edit) editingId = placed.createdIds[0] ?? null;
+    await showEnd();
   }
 
   /** Moves the Cards that placed the lines to where the lines would have gone, as one operation. */
@@ -444,7 +464,12 @@
         </ul>
       </div>
       <div class="foot" use:observe>
-        <AddBox label="Add card to {title}" onadd={add} />
+        <AddBox
+          label="Add card to {title}"
+          onadd={add}
+          board={store.state.boards[list.boardId]}
+          onpick={pick}
+        />
         {#if question !== null}
           <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
           <div class="question" data-no-drag>
