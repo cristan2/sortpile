@@ -336,7 +336,7 @@ async function lookUpExternalGames(
 }
 
 /** What a batch's waits are rejected with: a full queue passes, so it isn't cached. */
-function failureOf(error: unknown): Error {
+export function failureOf(error: unknown): Error {
   if (error instanceof QueueFullError) return new UncachedError(PROVIDER_BUSY);
   return error instanceof Error ? error : new Error(String(error));
 }

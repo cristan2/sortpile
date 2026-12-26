@@ -197,6 +197,28 @@ export interface CatalogEntry {
   readonly url: string;
 }
 
+/**
+ * How long a game takes to complete, in seconds, as IGDB's users submitted it (§5.8). Any of the three may be
+ * missing.
+ */
+export interface CompletionTimes {
+  /** Finishing the game without much else. */
+  readonly hastily?: number;
+  /** Finishing it at a normal pace, with some extras. */
+  readonly normally?: number;
+  /** Completing it fully. */
+  readonly completely?: number;
+  /** How many submissions they come from. */
+  readonly count?: number;
+}
+
+/** The completion times fetched for an Item. With none of the three, IGDB had none when asked. */
+export interface FetchedCompletionTimes extends CompletionTimes {
+  /** The IGDB game they are of: the `id` of the catalog entry they were asked with. */
+  readonly gameId: string;
+  readonly fetchedAt: Timestamp;
+}
+
 /** One per Source that currently delivers the Item. */
 export interface Origin {
   readonly sourceId: Id;
@@ -234,6 +256,10 @@ interface ItemFields extends Entity {
   /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
   readonly manualPrice?: Price;
   readonly catalogEntry?: CatalogEntry;
+  /** Its game's completion times (§5.8), apart from `preview`, which is usually its store's and not IGDB's. */
+  readonly completionTimes?: FetchedCompletionTimes;
+  /** A completion time typed by hand (§5.8), in seconds. It wins over `completionTimes`, which stay. */
+  readonly manualCompletionTime?: number;
   /**
    * What its Source row gave, or a GOG page, to look up its catalog entry with (§5.5.4): a film's title
    * and year, or a GOG game's product id.

@@ -63,17 +63,17 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "library",
             support: "yes",
-            note: "From a public profile whose game details are public.",
+            note: "From a public profile whose game details are public. Games get completion times from IGDB, where it has them.",
           },
           {
             action: "wishlist",
             support: "partly",
-            note: "In your wishlist's order, with Prices. Your wishlist's own categories aren't imported.",
+            note: "In your wishlist's order, with Prices, and completion times from IGDB. Your wishlist's own categories aren't imported.",
           },
           {
             action: "link",
             support: "yes",
-            note: "A store page: preview, Price in your Store country, platforms and Steam Deck facts, IGDB match.",
+            note: "A store page: preview, Price in your Store country, platforms and Steam Deck facts, IGDB match with its completion times.",
           },
         ],
       },
@@ -83,17 +83,17 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "library",
             support: "yes",
-            note: "From a public profile. A game sold in a pack shows its own title and cover.",
+            note: "From a public profile. Games get completion times from IGDB, where it has them. A game sold in a pack shows its own title and cover.",
           },
           {
             action: "wishlist",
             support: "yes",
-            note: "From a public profile, with Prices.",
+            note: "From a public profile, with Prices, and completion times from IGDB.",
           },
           {
             action: "link",
             support: "yes",
-            note: "A game page: preview, Price in your Store country, IGDB match.",
+            note: "A game page: preview, Price in your Store country, IGDB match with its completion times.",
           },
         ],
       },
@@ -103,7 +103,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "yes",
-            note: "A game page: cover, rating, release date and genres. No Price.",
+            note: "A game page: cover, rating, release date and genres. No Price and no completion time.",
           },
         ],
       },

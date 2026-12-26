@@ -42,6 +42,7 @@ import {
   defaultIncludePrices,
   offersIncludePrices,
   withCustomMetadataUrl,
+  withManualCompletionTime,
   withManualPrice,
   withManualPreview,
   withMetadataMode,
@@ -368,6 +369,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         next = withManualPreview(next, op.manualPreview ?? undefined);
       if (op.manualPrice !== undefined)
         next = withManualPrice(next, op.manualPrice ?? undefined, now);
+      if (op.manualCompletionTime !== undefined)
+        next = withManualCompletionTime(
+          next,
+          op.manualCompletionTime ?? undefined,
+        );
       if (op.userTags !== undefined)
         next = { ...next, userTags: mergeTags(op.userTags) };
       tx.update("items", next);
@@ -711,8 +717,8 @@ function editCard(
 
 /**
  * The Item with new content. When the content really changes, what was read from the old one goes:
- * the fetched preview and the catalog entry (both belong to the old URL), and for a Plain-text Item
- * also the custom Metadata URL. The hand-typed `manualPreview` and the tags stay.
+ * the fetched preview, the catalog entry and its completion times (all belong to the old URL), and for a
+ * Plain-text Item also the custom Metadata URL. What was typed by hand and the tags stay.
  */
 function withContent(item: Item, content: ItemContent): Item {
   if (item.text === content.text && item.targetUrl === content.targetUrl)
@@ -723,6 +729,7 @@ function withContent(item: Item, content: ItemContent): Item {
     "targetUrl",
     "preview",
     "catalogEntry",
+    "completionTimes",
     "customMetadataUrl",
   );
   if (content.text !== undefined)

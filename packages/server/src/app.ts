@@ -1,12 +1,16 @@
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
   CATALOG_MATCH_PATH,
+  COMPLETION_TIMES_PATH,
   DEBUG_TOKEN_HEADER,
   INSPECT_PATH,
   isCatalogMatchError,
+  isCompletionTimesError,
   isPreviewError,
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
+  MAX_COMPLETION_TIME_GAMES,
+  MAX_IGDB_GAME_ID_DIGITS,
   MAX_PREVIEW_URL_LENGTH,
   MAX_PREVIEW_URLS,
   PREVIEWS_PATH,
@@ -20,6 +24,7 @@ import {
   WELCOME_PATH,
   type ApiErrorResponse,
   type CatalogMatchResponse,
+  type CompletionTimesResponse,
   type PreviewsResponse,
   type SessionResponse,
   version,
@@ -35,6 +40,11 @@ import {
   parseCatalogMatchRequest,
   type CatalogServices,
 } from "./catalog.ts";
+import {
+  lookUpCompletionTimes,
+  parseCompletionTimesRequest,
+  type CompletionTimesServices,
+} from "./completion-times.ts";
 import {
   lookUpPreviews,
   parsePreviewsRequest,
@@ -81,6 +91,15 @@ export const MAX_CATALOG_BODY_BYTES =
     (MAX_CATALOG_TITLE_LENGTH * JSON_ESCAPE_LENGTH + JSON_PER_QUERY_BYTES) +
   JSON_OVERHEAD_BYTES;
 
+/**
+ * Largest completion times request body, in bytes: the most game ids at their longest, every character
+ * escaped, each with its quotes and comma.
+ */
+export const MAX_COMPLETION_TIMES_BODY_BYTES =
+  MAX_COMPLETION_TIME_GAMES *
+    (MAX_IGDB_GAME_ID_DIGITS * JSON_ESCAPE_LENGTH + JSON_PER_URL_BYTES) +
+  JSON_OVERHEAD_BYTES;
+
 /** Largest inspection request body, in bytes: one URL at its longest, every character escaped, and the rest. */
 export const MAX_INSPECT_BODY_BYTES =
   MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_OVERHEAD_BYTES;
@@ -106,7 +125,8 @@ export interface AppOptions {
   readonly webDist?: string;
 }
 
-export interface AppServices extends PreviewServices, CatalogServices {
+export interface AppServices
+  extends PreviewServices, CatalogServices, CompletionTimesServices {
   readonly steam: SteamSources;
   readonly letterboxd: LetterboxdSources;
   readonly gog: GogSources;
@@ -263,6 +283,29 @@ export function createApp(
       }
       const response: CatalogMatchResponse = {
         matches: await matchCatalog(request.queries, services),
+      };
+      return c.json(response);
+    },
+  );
+  app.post(
+    COMPLETION_TIMES_PATH,
+    bodyLimit({
+      maxSize: MAX_COMPLETION_TIMES_BODY_BYTES,
+      onError: (c) => c.json({ error: "The request body is too large" }, 413),
+    }),
+    async (c) => {
+      let body: unknown;
+      try {
+        body = await c.req.json();
+      } catch {
+        return c.json({ error: "The body must be JSON" }, 400);
+      }
+      const request = parseCompletionTimesRequest(body);
+      if (isCompletionTimesError(request)) {
+        return c.json({ error: request.error }, 400);
+      }
+      const response: CompletionTimesResponse = {
+        times: await lookUpCompletionTimes(request.gameIds, services),
       };
       return c.json(response);
     },

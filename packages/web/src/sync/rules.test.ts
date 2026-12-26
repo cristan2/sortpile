@@ -76,6 +76,7 @@ describe("sameData (§17.5.3)", () => {
         withItem(state, {
           preview: { title: "A", site: "example.com", fetchedAt: 1 },
           providerTags: ["x"],
+          completionTimes: { normally: 60, gameId: "1", fetchedAt: 1 },
           updatedAt: 9,
         }),
       ),
@@ -96,6 +97,9 @@ describe("sameData (§17.5.3)", () => {
     const state = sample();
     const [first, second] = state.settings.boardOrder as [string, string];
     expect(sameData(state, withItem(state, { userTags: ["x"] }))).toBe(false);
+    expect(sameData(state, withItem(state, { manualCompletionTime: 60 }))).toBe(
+      false,
+    );
     expect(sameData(state, { ...state, items: {} })).toBe(false);
     expect(
       sameData(state, withSettings(state, { boardOrder: [second, first] })),

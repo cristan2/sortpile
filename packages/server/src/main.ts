@@ -3,6 +3,7 @@ import { serve } from "@hono/node-server";
 import type { FetchedPreview } from "@sortpile/core";
 import { createApp, type AppServices } from "./app.ts";
 import type { CachedMatch } from "./catalog.ts";
+import type { CachedTimes } from "./completion-times.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { clientAddress } from "./client-address.ts";
 import { limitedPerson } from "./access/access.ts";
@@ -83,6 +84,8 @@ const services: AppServices = {
   gog: createGogSources(),
   // Another connection to the same cache file, typed for catalog matches under their `match:` keys.
   matchCache: new MetadataCache<CachedMatch>(),
+  // And one for completion times, under their `times:` keys.
+  timesCache: new MetadataCache<CachedTimes>(),
   // Without TMDB_TOKEN every lookup answers with an error, and the rest still works (§12.6).
   tmdb: createTmdbClient(),
   wikidata: createWikidataClient(),

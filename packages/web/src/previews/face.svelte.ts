@@ -1,22 +1,51 @@
 import {
+  formatCompletionTime,
   itemSite,
   metadataUrl,
   normalizeUrl,
+  shownCompletionTime,
   type Item,
   type Preview,
 } from "@sortpile/core";
+import { completionTimeNote } from "./completionTime.ts";
 
 /** How a preview shows on a Card and a Pile row (§7.2, §7.3). */
 
 /**
- * The site label and the rating, as one run of text, such as "Steam · ★ 93". Empty when there is neither.
- * The site is the one the item's title opens (`itemSite`); the rating is its preview's, whatever its source.
+ * The site label, the rating and the completion time, as one run of text, such as "Steam · ★ 93 · 73 h".
+ * Empty when there is none. The site is the one the item's title opens (`itemSite`); the rating is its
+ * preview's, whatever its source; the completion time is the Item's own (§5.8).
  */
 export function previewFacts(item: Item, preview: Partial<Preview>): string {
   const { rating } = preview;
-  return [itemSite(item), rating === undefined ? undefined : `★ ${rating}`]
+  const time = shownCompletionTime(item);
+  return [
+    itemSite(item),
+    rating === undefined ? undefined : `★ ${rating}`,
+    time && formatCompletionTime(time.seconds),
+  ]
     .filter((part) => part !== undefined && part !== "")
     .join(" · ");
+}
+
+/** What the run of text of `previewFacts` says when pointed at, and to a screen reader. */
+export interface FactsNotes {
+  /** The rating in the provider's words, and where the completion time comes from. */
+  readonly tooltip: string | undefined;
+  /** The facts with their notes, only when there is a completion time, whose figure alone says little. */
+  readonly label: string | undefined;
+}
+
+export function factsNotes(
+  item: Item,
+  preview: Partial<Preview>,
+  facts: string,
+): FactsNotes {
+  const note = completionTimeNote(item);
+  const { ratingLabel } = preview;
+  if (note === undefined) return { tooltip: ratingLabel, label: undefined };
+  const notes = ratingLabel === undefined ? [note] : [ratingLabel, note];
+  return { tooltip: notes.join("\n"), label: [facts, ...notes].join(". ") };
 }
 
 /**
