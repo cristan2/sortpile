@@ -156,6 +156,11 @@ export type Operation =
        */
       readonly manualPrice?: NewManualPrice | null;
       /**
+       * The completion time typed by hand (§5.8), in seconds: a value sets it, `null` clears it, absent
+       * leaves it. The fetched ones stay.
+       */
+      readonly manualCompletionTime?: number | null;
+      /**
        * The User tags the user gives the Item in sortpile, replacing its own (§4.3): trimmed, each once
        * without case. Its Sources' tags stay on its origins. Absent leaves them.
        */

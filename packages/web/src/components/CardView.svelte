@@ -20,6 +20,7 @@
   import { deleteScope, type DeleteScope } from "../keyboard.ts";
   import { cssUrl, watchImage } from "../previews/background.ts";
   import {
+    factsNotes,
     hasUnknownPageType,
     isBareLetterboxd,
     noPreviewReason,
@@ -79,17 +80,20 @@
     /** Why the Item has no preview, when it has none (§5.4). */
     const noPreview = noPreviewReason(item, store);
     const unknownPageType = hasUnknownPageType(item);
+    const facts = previewFacts(item, preview);
+    const notes = factsNotes(item, preview, facts);
     return {
       title: cardTitle(card, item),
       // Checked again here so that no other scheme can ever become a link.
       href: targetUrl !== undefined && isUrl(targetUrl) ? targetUrl : undefined,
       imageUrl: preview.imageUrl,
       /**
-       * The site label and the rating, as one run of text: a span apiece cost the performance budget
+       * The site label, the rating and the completion time, as one run of text: a span apiece cost the performance budget
        * (§14.1) about 8 ms on the 1,000-Card Board.
        */
-      facts: previewFacts(item, preview),
-      ratingLabel: preview.ratingLabel,
+      facts,
+      factsTooltip: notes.tooltip,
+      factsLabel: notes.label,
       noPreview,
       bareLetterboxd,
       /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
@@ -244,7 +248,14 @@
     </div>
     <div class="details" id="{id}-details">
       {#if face.facts !== ""}
-        <span class="facts" title={face.ratingLabel}>{face.facts}</span>
+        <span
+          class="facts"
+          role={face.factsLabel === undefined ? undefined : "img"}
+          aria-label={face.factsLabel}
+          title={face.factsTooltip}
+        >
+          {face.facts}
+        </span>
       {/if}
       {#if face.marked}
         {#if face.noPreview !== undefined}

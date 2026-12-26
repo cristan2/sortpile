@@ -303,7 +303,8 @@ describe("GET /api/letterboxd/diary", () => {
   function app(fetchFn: typeof fetch) {
     const cache = new MetadataCache<never>({ path: ":memory:" });
     const matchCache = new MetadataCache<never>({ path: ":memory:" });
-    caches.push(cache, matchCache);
+    const timesCache = new MetadataCache<never>({ path: ":memory:" });
+    caches.push(cache, matchCache, timesCache);
     return createApp({
       cache,
       queues: new ProviderQueues(),
@@ -312,6 +313,7 @@ describe("GET /api/letterboxd/diary", () => {
       letterboxd: createLetterboxdSources({ fetch: fetchFn }),
       gog: createGogSources({ fetch: fetchFn }),
       matchCache,
+      timesCache,
       igdb: createIgdbClient({ env: {} }),
       ...offlineFilmLinks,
       tmdb: createTmdbClient({

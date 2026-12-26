@@ -395,7 +395,8 @@ describe("the GOG endpoints", () => {
   function app(fetchFn: typeof fetch) {
     const cache = new MetadataCache<never>({ path: ":memory:" });
     const matchCache = new MetadataCache<never>({ path: ":memory:" });
-    caches.push(cache, matchCache);
+    const timesCache = new MetadataCache<never>({ path: ":memory:" });
+    caches.push(cache, matchCache, timesCache);
     const offline = () => Promise.reject(new Error("offline"));
     return createApp({
       cache,
@@ -405,6 +406,7 @@ describe("the GOG endpoints", () => {
       letterboxd: createLetterboxdSources({ fetch: offline }),
       gog: createGogSources({ fetch: fetchFn }),
       matchCache,
+      timesCache,
       igdb: createIgdbClient({ env: {} }),
       ...offlineFilmLinks,
       tmdb: createTmdbClient({ env: {}, fetch: offline }),

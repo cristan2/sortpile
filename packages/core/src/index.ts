@@ -12,6 +12,7 @@ export * from "./model/countries.ts";
 export * from "./model/currencies.ts";
 export * from "./model/price.ts";
 export * from "./model/rating.ts";
+export * from "./model/completion-time.ts";
 export * from "./model/card-color.ts";
 export * from "./model/tags.ts";
 export * from "./model/page-type.ts";
@@ -54,6 +55,7 @@ export {
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";
 export * from "./api/catalog.ts";
+export * from "./api/completion-times.ts";
 export * from "./api/inspect.ts";
 export * from "./api/landing.ts";
 export * from "./api/letterboxd.ts";

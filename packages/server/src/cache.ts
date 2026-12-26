@@ -1,4 +1,5 @@
-// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews and catalog matches (`match:` keys), never user data.
+// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews, catalog matches (`match:` keys) and
+// completion times (`times:` keys), never user data.
 import {
   PREVIEW_MAX_AGE_MS,
   PRICE_MAX_AGE_MS,

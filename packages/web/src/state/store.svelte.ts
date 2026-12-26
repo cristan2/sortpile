@@ -22,7 +22,11 @@ import {
   saveCollapsedLists,
   withCollapsed,
 } from "../collapsedLists.ts";
-import { fetchCatalogMatches } from "../catalog/client.ts";
+import {
+  fetchCatalogMatches,
+  fetchCompletionTimes,
+} from "../catalog/client.ts";
+import { CompletionTimesLoader } from "../catalog/completionTimes.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
@@ -88,6 +92,7 @@ export class AppStore {
   readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
+  readonly #completionTimes: CompletionTimesLoader;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
   readonly persisted: () => Promise<boolean | undefined>;
 
@@ -118,6 +123,12 @@ export class AppStore {
       },
     });
     this.#catalog = catalog;
+    const completionTimes = new CompletionTimesLoader({
+      state: () => this.#session.state,
+      fetch: fetchCompletionTimes,
+      store: (times) => this.#session.setCompletionTimes(times),
+    });
+    this.#completionTimes = completionTimes;
     const session = new Session(
       state,
       storage,
@@ -126,6 +137,7 @@ export class AppStore {
       (itemIds) => void previews.load(itemIds),
       (itemIds) => void catalog.load(itemIds),
       () => this.#onCounted(),
+      (itemIds) => void completionTimes.load(itemIds),
     );
     this.#session = session;
     this.state = $state.raw(session.state);
@@ -147,6 +159,7 @@ export class AppStore {
       this.sessionEnded = true;
       previews.stop();
       catalog.stop();
+      completionTimes.stop();
     });
   }
 
@@ -263,6 +276,14 @@ export class AppStore {
   /** Looks up the catalog entries that Items lack (§5.5.4). Run once, when the app opens. */
   loadCatalogEntries(): Promise<void> {
     return this.#catalog.load();
+  }
+
+  /**
+   * Fetches the completion times that Items lack or that have grown old (§5.8). Run once, when the app
+   * opens. Nothing waits for it.
+   */
+  loadCompletionTimes(): Promise<void> {
+    return this.#completionTimes.load();
   }
 
   /**
@@ -413,7 +434,7 @@ export class AppStore {
     );
   }
 
-  /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries and previews its Items lack. */
+  /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries, previews and completion times its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
     this.#completeData();
@@ -424,6 +445,7 @@ export class AppStore {
     this.fillStoreCountry();
     void this.loadCatalogEntries();
     void this.loadPreviews();
+    void this.loadCompletionTimes();
   }
 
   /**

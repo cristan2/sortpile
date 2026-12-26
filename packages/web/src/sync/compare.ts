@@ -11,6 +11,7 @@ const FETCHED_ITEM_FIELDS: ReadonlySet<string> = new Set([
   "pageType",
   "catalogEntry",
   "catalogQuery",
+  "completionTimes",
   "updatedAt",
 ] satisfies (keyof Item)[]);
 const FETCHED_SOURCE_FIELDS: ReadonlySet<string> = new Set([

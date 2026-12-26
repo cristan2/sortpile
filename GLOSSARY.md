@@ -74,6 +74,14 @@ _Avoid_: Cost, deal
 A Price the user typed for an Item. It wins over the fetched Price, which is kept beside it.
 _Avoid_: Custom price, override price
 
+**Completion time**:
+How long a game takes to complete, as IGDB's users submitted it: one hastily, one normally and one completely. An Item shows the normal one. Any may be missing.
+_Avoid_: Time to beat, playtime (that is how long the user has played), length, duration
+
+**Manual completion time**:
+A completion time the user typed for an Item. It wins over the fetched ones, which are kept beside it.
+_Avoid_: Custom time, override time
+
 **Store country**:
 The country whose Prices the user wants from stores that let sortpile ask for one, such as Steam, or Humble and Fanatical through IsThereAnyDeal. It decides the currency only where the store allows it; other stores price a page for wherever the server is.
 _Avoid_: Region, locale, currency setting

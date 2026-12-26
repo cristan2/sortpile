@@ -2,6 +2,7 @@
   import {
     allUserTags,
     catalogOfType,
+    fetchedCompletionTimes,
     handAddedMetadataMode,
     isUrl,
     itemTitle,
@@ -32,6 +33,12 @@
     FETCHING_PREVIEW,
     LETTERBOXD_ADVICE,
   } from "../previews/face.svelte.ts";
+  import {
+    completionTimesText,
+    howLongToBeatUrl,
+    hoursText,
+    parseHours,
+  } from "../previews/completionTime.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ColorPicker from "./ColorPicker.svelte";
@@ -42,7 +49,8 @@
    * text or Target URL. A Plain-text Item can be given a Target URL, which makes it a URL Item and its
    * text the title override of its Cards. A URL Item also has its overrides of the import options
    * (§5.5.3): its Type, and whether its metadata comes from its catalog entry, its own page or a custom
-   * Metadata URL, and its manual preview, a title and an image typed by hand (§5.4). Any Item has a
+   * Metadata URL, and its manual preview, a title and an image typed by hand (§5.4). A game has its
+   * completion times, IGDB's to read and a Manual completion time in hours (§5.8). Any Item has a
    * Manual price, an amount in major units and a currency (§5.7.4), where a blank amount clears it, and
    * its User tags (§4.3, `UserTagsField`). The Card's colour is None, a preset or a custom colour
    * (§7.7), which shows on the Card through `onpreview` before it is saved. Save applies everything
@@ -103,6 +111,11 @@
         storeCountryOf(store.storeCountry).currency,
     ),
   );
+  /** The Manual completion time in hours, as typed: `""` for none. */
+  const hoursBefore = untrack(() => hoursText(item.manualCompletionTime));
+  let hours = $state(hoursBefore);
+  /** IGDB's completion times, which may come while the editor is open. */
+  const fetchedTimes = $derived(fetchedCompletionTimes(item));
   /** The Item's own User tags as edited, and the tag typed but not added yet, which Save adds. */
   let userTags = $state(untrack(() => [...item.userTags]));
   let pendingTag = $state("");
@@ -203,6 +216,13 @@
       : { amount, currency: priceCurrency };
   }
 
+  /** The Manual completion time the field holds, in seconds, or null for none; undefined when it isn't one. */
+  function typedTime(): number | null | undefined {
+    // Untouched, it stays as it is: the field may show it rounded.
+    if (hours === hoursBefore) return item.manualCompletionTime ?? null;
+    return hours.trim() === "" ? null : parseHours(hours);
+  }
+
   /** The operations for what changed. A blank title override or note clears it. */
   function changes(next: string): Operation[] {
     const operations: Operation[] = [];
@@ -262,6 +282,8 @@
     const priceChanged =
       (price?.amount ?? null) !== (item.manualPrice?.amount ?? null) ||
       (price !== null && price.currency !== item.manualPrice?.currency);
+    const time = typedTime() ?? null;
+    const timeChanged = time !== (item.manualCompletionTime ?? null);
     const nextTags = mergeTags(userTags, splitTags(pendingTag));
     const tagsChanged =
       nextTags.length !== item.userTags.length ||
@@ -273,7 +295,8 @@
       modeChanged ||
       customChanged ||
       manualChanged ||
-      priceChanged
+      priceChanged ||
+      timeChanged
     ) {
       // A Plain-text Item stays one, whatever its text, unless it was given a Target URL.
       operations.push({
@@ -292,6 +315,7 @@
         ...(modeChanged ? { metadataMode } : {}),
         ...(manualChanged ? { manualPreview: manual } : {}),
         ...(priceChanged ? { manualPrice: price } : {}),
+        ...(timeChanged ? { manualCompletionTime: time } : {}),
         ...(tagsChanged ? { userTags: nextTags } : {}),
       });
     }
@@ -305,8 +329,12 @@
 
   /** The Inspector is behind the dialog, so it closes, but never dropping unsaved changes to do so. */
   function inspect(url: string): void {
-    // `changes` leaves out an amount that isn't one, which is unsaved all the same.
-    if (typedPrice() === undefined || changes(content.trim()).length > 0) {
+    // `changes` leaves out an amount or a time that isn't one, which is unsaved all the same.
+    if (
+      typedPrice() === undefined ||
+      typedTime() === undefined ||
+      changes(content.trim()).length > 0
+    ) {
       problem = "Save or cancel your changes before inspecting.";
       return;
     }
@@ -331,6 +359,11 @@
     }
     if (typedPrice() === undefined) {
       problem = `A price is an amount such as 35.99, with no more decimals than ${priceCurrency} has.`;
+      return;
+    }
+    if (typedTime() === undefined) {
+      problem =
+        "A completion time is a number of hours above zero, such as 8.5.";
       return;
     }
     const operations = changes(next);
@@ -482,6 +515,39 @@
         {:else}
           <p>{LETTERBOXD_ADVICE}</p>
         {/if}
+      {/if}
+      {#if type === "game" || item.manualCompletionTime !== undefined}
+        <fieldset class="choice">
+          <legend>Completion time</legend>
+          <p>
+            {#if fetchedTimes !== undefined}
+              {completionTimesText(fetchedTimes) ??
+                "IGDB has no completion times for this game."}
+            {:else if item.catalogEntry === undefined}
+              No IGDB entry, so no completion times from IGDB.
+            {:else}
+              No completion times from IGDB yet.
+            {/if}
+          </p>
+          <label>
+            Your time in hours
+            <input bind:value={hours} inputmode="decimal" />
+          </label>
+          <button
+            type="button"
+            disabled={hours.trim() === ""}
+            onclick={() => (hours = "")}
+          >
+            Clear your time
+          </button>
+          <a
+            href={howLongToBeatUrl(itemTitle(item))}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Search HowLongToBeat
+          </a>
+        </fieldset>
       {/if}
       <fieldset class="choice">
         <legend>Manual price</legend>

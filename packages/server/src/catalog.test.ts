@@ -171,6 +171,7 @@ function app(s: CatalogServices) {
   return createApp({
     ...s,
     cache: cache as MetadataCache<never>,
+    timesCache: cache as MetadataCache<never>,
     providers: [],
     steam: createSteamSources({
       fetch: () => Promise.reject(new Error("offline")),

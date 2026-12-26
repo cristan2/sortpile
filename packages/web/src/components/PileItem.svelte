@@ -1,6 +1,7 @@
 <script lang="ts">
   import { itemPreview, itemTitle, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
+  import { completionTimeNote } from "../previews/completionTime.ts";
   import {
     hasUnknownPageType,
     isBareLetterboxd,
@@ -48,11 +49,14 @@
    * nothing on a phone. */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
+  /** Where its completion time comes from, when it has one (§5.8). */
+  const completionTime = $derived(completionTimeNote(item));
   /** The row has room for the title only; the rest of the preview shows on hover. */
   const tooltip = $derived(
     [title, previewFacts(item, preview)]
       .filter((part) => part !== "")
-      .join(" · "),
+      .join(" · ")
+      .concat(completionTime === undefined ? "" : `\n${completionTime}`),
   );
 
   /** The Price, when the active Board shows prices (§5.7.7). */

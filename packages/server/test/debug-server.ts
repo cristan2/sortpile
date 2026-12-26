@@ -77,6 +77,7 @@ const app = createApp(
     gog: createGogSources({ fetch: replaySource }),
     // Never asked: the fixture page is a generic product, with no Catalog.
     matchCache: new MetadataCache<CachedMatch>({ path: ":memory:" }),
+    timesCache: new MetadataCache<never>({ path: ":memory:" }),
     ...offlineFilmLinks,
     tmdb: createTmdbClient(),
     igdb: createIgdbClient(),

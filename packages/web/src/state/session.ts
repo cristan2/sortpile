@@ -16,6 +16,7 @@ import {
   type CatalogEntry,
   type Changes,
   type Context,
+  type FetchedCompletionTimes,
   type FetchedPreview,
   type Id,
   type ItemType,
@@ -33,6 +34,10 @@ import {
 } from "@sortpile/core";
 import { SessionEndedError } from "../access/access.ts";
 import type { Drop } from "../drag/types.ts";
+import {
+  carriedCompletionTimes,
+  itemsWithCompletionTimes,
+} from "../catalog/completionTimes.ts";
 import { carriedEntries, itemsWithEntries } from "../catalog/items.ts";
 import { reasonOf } from "../errors.ts";
 import { PartialFetchError, type FetchOperation } from "../sources/adapter.ts";
@@ -71,6 +76,7 @@ export class Session {
   readonly #wantPreviews: (itemIds: readonly Id[]) => void;
   readonly #wantCatalogEntries: (itemIds: readonly Id[]) => void;
   readonly #onCounted: () => void;
+  readonly #wantCompletionTimes: (itemIds: readonly Id[]) => void;
   #error: string | null = null;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
@@ -83,7 +89,8 @@ export class Session {
    * added or gave another Metadata URL (a catalog entry stored, too), and a Source's Items after its
    * refresh (§4.3). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
    * (§5.5.4): every Item a change touched, and a Source's Items after its refresh. `onCounted` runs after
-   * every change that Sync uploads (§17.3).
+   * every change that Sync uploads (§17.3). `wantCompletionTimes` is given the Items that may need
+   * completion times fetched (§5.8): those that got a catalog entry, and every Item a change touched.
    */
   constructor(
     state: State,
@@ -93,6 +100,7 @@ export class Session {
     wantPreviews: (itemIds: readonly Id[]) => void = () => {},
     wantCatalogEntries: (itemIds: readonly Id[]) => void = () => {},
     onCounted: () => void = () => {},
+    wantCompletionTimes: (itemIds: readonly Id[]) => void = () => {},
   ) {
     this.#history = new History(state, ctx);
     this.#ctx = ctx;
@@ -101,6 +109,7 @@ export class Session {
     this.#wantPreviews = wantPreviews;
     this.#wantCatalogEntries = wantCatalogEntries;
     this.#onCounted = onCounted;
+    this.#wantCompletionTimes = wantCompletionTimes;
   }
 
   get state(): State {
@@ -292,6 +301,20 @@ export class Session {
       (id) => metadataUrl(before.items[id]!) !== metadataUrl(items[id]!),
     );
     if (moved.length > 0) this.#wantPreviews(moved);
+    this.#wantCompletionTimes(ids);
+  }
+
+  /**
+   * Stores fetched completion times, keyed by IGDB game id, on the Items of those games (§5.8). Fetched data
+   * is not an operation (§9.2), so this isn't undone.
+   */
+  setCompletionTimes(times: ReadonlyMap<string, FetchedCompletionTimes>): void {
+    if (this.#replacing > 0) return;
+    const items = itemsWithCompletionTimes(this.#history.state, times);
+    if (Object.keys(items).length === 0) return;
+    this.#replaceItems(items);
+    this.#write({ items }, { counts: false });
+    this.#onChange();
   }
 
   /** Applies the operation a drag's drop makes (§8), if it makes one. */
@@ -592,7 +615,7 @@ export class Session {
 
   /**
    * Writes an operation's changes. After an undo or a redo, given the State `before` it, the catalog
-   * entries and previews it would take away are kept (§9.2: fetches are not operations).
+   * entries, previews and completion times it would take away are kept (§9.2: fetches are not operations).
    */
   #store(
     result: ApplyResult | undefined,
@@ -617,28 +640,34 @@ export class Session {
       if (touched.length > 0) this.#wantCatalogEntries(touched);
       const wanted = itemsWithNewMetadataUrl(result);
       if (wanted.length > 0) this.#wantPreviews(wanted);
+      if (touched.length > 0) this.#wantCompletionTimes(touched);
     }
     this.#onChange();
   }
 
   /**
    * The Items among `touched` that take back fetched data an undo or redo took away: catalog entries
-   * first, since an entry gives a catalog-mode Item the Metadata URL its preview belongs to.
+   * first, since an entry gives a catalog-mode Item the Metadata URL its preview belongs to, and any Item the
+   * game its completion times are of.
    */
   #carried(
     before: State,
     after: State,
     touched: readonly Id[],
   ): Record<Id, Item> {
-    const entries = carriedEntries(before, after, touched);
-    const withEntries: State =
-      Object.keys(entries).length === 0
-        ? after
-        : { ...after, items: { ...after.items, ...entries } };
-    return {
-      ...entries,
-      ...carriedPreviews(before, withEntries, touched),
-    };
+    const carried: Record<Id, Item> = {};
+    let current = after;
+    for (const carry of [
+      carriedEntries,
+      carriedPreviews,
+      carriedCompletionTimes,
+    ]) {
+      const items = carry(before, current, touched);
+      if (Object.keys(items).length === 0) continue;
+      Object.assign(carried, items);
+      current = { ...current, items: { ...current.items, ...items } };
+    }
+    return carried;
   }
 
   /** Puts `items` into the current State without an operation, for data that isn't undone (§9.2). */

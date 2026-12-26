@@ -765,6 +765,67 @@ describe("Session catalog entries", () => {
   });
 });
 
+describe("Session completion times (§5.8)", () => {
+  /** A Session with one hand-added Steam game that has its IGDB entry, and what it asked times for. */
+  async function withGame() {
+    const wantCompletionTimes = vi.fn();
+    const onCounted = vi.fn();
+    const storage = new MemoryStorage();
+    const session = new Session(
+      emptyState(),
+      storage,
+      ctx(),
+      undefined,
+      undefined,
+      undefined,
+      onCounted,
+      wantCompletionTimes,
+    );
+    const itemId = session.do({
+      kind: "addItemsFromLines",
+      text: "https://store.steampowered.com/app/620/",
+    })!.createdIds[0]!;
+    wantCompletionTimes.mockClear();
+    session.setCatalogEntries(
+      new Map([
+        ["steam:620", { catalog: "igdb", id: "72", url: "https://x.example/" }],
+      ]),
+    );
+    onCounted.mockClear();
+    return { session, storage, itemId, wantCompletionTimes, onCounted };
+  }
+  const times = (fetchedAt: number) =>
+    new Map([["72", { normally: 37309, gameId: "72", fetchedAt }]]);
+
+  it("asks for them when an Item gets its entry, and stores them without an undo step or a change", async () => {
+    const { session, storage, itemId, wantCompletionTimes, onCounted } =
+      await withGame();
+    expect(wantCompletionTimes).toHaveBeenCalledWith([itemId]);
+    session.setCompletionTimes(times(5));
+    expect(session.state.items[itemId]!.completionTimes?.normally).toBe(37309);
+    expect(onCounted).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(await storage.load()).toEqual(session.state);
+    session.undo();
+    expect(session.state.items).toEqual({});
+  });
+
+  it("keeps newer times through undo and redo of a typed one", async () => {
+    const { session, itemId } = await withGame();
+    session.do({ kind: "editItem", itemId, manualCompletionTime: 60 });
+    session.setCompletionTimes(times(5));
+    session.undo();
+    const undone = session.state.items[itemId]!;
+    expect(undone.manualCompletionTime).toBeUndefined();
+    expect(undone.completionTimes?.fetchedAt).toBe(5);
+    session.setCompletionTimes(times(6));
+    session.redo();
+    const redone = session.state.items[itemId]!;
+    expect(redone.manualCompletionTime).toBe(60);
+    expect(redone.completionTimes?.fetchedAt).toBe(6);
+  });
+});
+
 describe("what counts as a change (§17.3)", () => {
   /** A Session with a Board, a Source of one URL Item, and a way to see what a step adds to the count. */
   async function counting() {

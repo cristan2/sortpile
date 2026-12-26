@@ -13,6 +13,7 @@ import type {
   SourceKind,
   Timestamp,
 } from "../model/types.ts";
+import { isCompletionTime } from "../model/completion-time.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { OperationError } from "./errors.ts";
 import { omit } from "./helpers.ts";
@@ -160,6 +161,25 @@ export function withManualPrice(
       fetchedAt: now,
     },
   };
+}
+
+/**
+ * The Item with a Manual completion time in seconds (§5.8), or none. It wins over the fetched ones, which it
+ * leaves alone. Throws for one that isn't a whole number of seconds above zero.
+ */
+export function withManualCompletionTime(
+  item: Item,
+  seconds: number | undefined,
+): Item {
+  if (item.manualCompletionTime === seconds) return item;
+  if (seconds === undefined) return omit(item, "manualCompletionTime") as Item;
+  if (!isCompletionTime(seconds)) {
+    throw new OperationError(
+      "invalid",
+      "A completion time is a whole number of seconds above zero.",
+    );
+  }
+  return { ...item, manualCompletionTime: seconds };
 }
 
 /**

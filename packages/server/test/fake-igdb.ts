@@ -51,6 +51,8 @@ const RECORDED_UIDS = new Set([
   "1145360",
   "99999999",
 ]);
+/** The game ids the recorded `game_time_to_beats` query asked for. The last has no row. */
+const RECORDED_TIMES = new Set(["72", "15894", "293842", "99999999"]);
 const RECORDED_SLUGS = new Set([
   "portal-2",
   "hades",
@@ -68,7 +70,8 @@ function listed(body: string, field: string): Set<string> {
  * Twitch's token endpoint answers `token.json` for `IGDB_TEST_ENV`'s credentials, and the recorded 403
  * for any other secret. IGDB answers 401 (`unauthorized.json`) for any other token than the one given,
  * `external_games` with source 1 the rows of `external-games-steam.json` for the uids asked, and `games`
- * the rows of `games-by-slug.json` for the slugs asked: the recorded answers to those very queries.
+ * the rows of `games-by-slug.json` for the slugs asked, and `game_time_to_beats` the rows of
+ * `game-time-to-beats.json` for the game ids asked: the recorded answers to those very queries.
  */
 export function fakeIgdb(): FakeIgdb {
   const fake: FakeIgdb = {
@@ -143,6 +146,17 @@ export function fakeIgdb(): FakeIgdb {
         }
         const rows = igdbFixture("games-by-slug.json") as { slug: string }[];
         return json(rows.filter((row) => slugs.has(row.slug)));
+      }
+      if (endpoint === "game_time_to_beats") {
+        const ids = new Set(
+          /game_id = \(([\d,]+)\)/.exec(body)?.[1]?.split(",") ?? [],
+        );
+        if (ids.size > 0 && [...ids].every((id) => RECORDED_TIMES.has(id))) {
+          const rows = igdbFixture("game-time-to-beats.json") as {
+            game_id: number;
+          }[];
+          return json(rows.filter((row) => ids.has(String(row.game_id))));
+        }
       }
       fake.unanswered.push(`${endpoint}: ${body}`);
       throw new Error("no fixture");

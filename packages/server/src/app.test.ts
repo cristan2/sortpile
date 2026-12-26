@@ -1,5 +1,10 @@
-import { createIgdbClient } from "./providers/igdb/client.ts";
-import { version, type Preview, type PreviewsResponse } from "@sortpile/core";
+import { createIgdbClient, NO_CREDENTIALS } from "./providers/igdb/client.ts";
+import {
+  COMPLETION_TIMES_PATH,
+  version,
+  type Preview,
+  type PreviewsResponse,
+} from "@sortpile/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createApp,
@@ -9,6 +14,7 @@ import {
 } from "./app.ts";
 import { MetadataCache } from "./cache.ts";
 import type { CachedMatch } from "./catalog.ts";
+import type { CachedTimes } from "./completion-times.ts";
 import { clientAddress, CLIENT_ADDRESS_HEADER } from "./client-address.ts";
 import { MAX_API_REQUESTS, RequestLimiter } from "./limiter.ts";
 import type { Provider } from "./providers/provider.ts";
@@ -51,7 +57,8 @@ const fakeCountryProvider: Provider = {
 function app(options: AppOptions = {}) {
   const cache = new MetadataCache<Preview>({ path: ":memory:" });
   const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
-  caches.push(cache, matchCache);
+  const timesCache = new MetadataCache<CachedTimes>({ path: ":memory:" });
+  caches.push(cache, matchCache, timesCache);
   const services: AppServices = {
     cache,
     queues: new ProviderQueues(),
@@ -67,6 +74,7 @@ function app(options: AppOptions = {}) {
       fetch: () => Promise.reject(new Error("offline")),
     }),
     matchCache,
+    timesCache,
     igdb: createIgdbClient({ env: {} }),
     ...offlineFilmLinks,
     tmdb: createTmdbClient({
@@ -243,5 +251,32 @@ describe("an unexpected error", () => {
     } finally {
       log.mockRestore();
     }
+  });
+});
+
+describe(`POST ${COMPLETION_TIMES_PATH}`, () => {
+  const post = (body: string) =>
+    app().request(COMPLETION_TIMES_PATH, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+
+  it("answers every game, here without the Twitch keys", async () => {
+    const res = await post(JSON.stringify({ gameIds: ["72"] }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      times: [{ error: NO_CREDENTIALS, retryLater: true }],
+    });
+  });
+
+  it.each([
+    ["not JSON", "{", 400],
+    ["a malformed id", JSON.stringify({ gameIds: ["x"] }), 400],
+    ["a body too large", JSON.stringify({ gameIds: ["1".repeat(1e5)] }), 413],
+  ])("refuses %s", async (_name, body, status) => {
+    const res = await post(body);
+    expect(res.status).toBe(status);
+    expect(await res.json()).toHaveProperty("error");
   });
 });

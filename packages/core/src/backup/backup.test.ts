@@ -73,6 +73,15 @@ function fullState(): State {
     manualPreview: { title: "M" },
     manualPrice: { amount: 1000, currency: "RON", fetchedAt: 1 },
     catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
+    completionTimes: {
+      hastily: 60,
+      normally: 120,
+      completely: 180,
+      count: 3,
+      gameId: "1",
+      fetchedAt: 1,
+    },
+    manualCompletionTime: 90,
     catalogQuery: { title: "A", year: 2001 },
     origins: [
       {
@@ -294,6 +303,19 @@ describe("Backup", () => {
         (Object.values<any>(f.data.items).find(
           (i) => i.manualPrice,
         ).manualPrice.currency = "lei"),
+    ],
+    [
+      "a Manual completion time that isn't whole seconds above zero",
+      (f: any) =>
+        (Object.values<any>(f.data.items).find(
+          (i) => i.manualCompletionTime,
+        ).manualCompletionTime = 0),
+    ],
+    [
+      "fetched completion times that name no game",
+      (f: any) =>
+        delete Object.values<any>(f.data.items).find((i) => i.completionTimes)
+          .completionTimes.gameId,
     ],
     [
       "a Card colour that is neither a preset nor #rrggbb",

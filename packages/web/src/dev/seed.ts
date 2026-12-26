@@ -1,8 +1,10 @@
 import {
   apply,
   emptyState,
+  SECONDS_PER_HOUR,
   sequentialIds,
   type Context,
+  type Item,
   type Operation,
   type State,
   type Storage,
@@ -36,6 +38,9 @@ const NO_RATING_EVERY = 3;
 /** Every Nth URL Item has no Price (§5.7), and every Nth one with a Price has a discount. */
 const NO_PRICE_EVERY = 2;
 const DISCOUNT_EVERY = 5;
+/** Every Nth URL Item has no completion time (§5.8); the others' cycle below this many hours. */
+const NO_TIME_EVERY = 3;
+const TIME_HOURS_CYCLE = 90;
 /** A priced URL Item's amount: its whole euros cycle below this, and its cents are always these. */
 const PRICE_EUROS_CYCLE = 60;
 const PRICE_CENTS = 99;
@@ -124,7 +129,25 @@ export function seedState(previewsFetchedAt?: number, stacked = false): State {
             }),
         fetchedAt,
       };
-      return [item.id, { ...item, preview }];
+      if (n % NO_TIME_EVERY === 0) return [item.id, { ...item, preview }];
+      const gameId = String(n);
+      const game: Item = {
+        ...item,
+        preview,
+        type: "game",
+        catalogEntry: {
+          catalog: "igdb",
+          id: gameId,
+          url: `https://www.igdb.com/games/thing-${n}`,
+        },
+        completionTimes: {
+          normally: (1 + (n % TIME_HOURS_CYCLE)) * SECONDS_PER_HOUR,
+          count: n,
+          gameId,
+          fetchedAt,
+        },
+      };
+      return [item.id, game];
     }),
   );
   return { ...state, items };

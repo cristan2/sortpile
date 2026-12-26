@@ -60,6 +60,8 @@ async function start(target: HTMLElement): Promise<void> {
     ]).then(() => store.refreshDue());
     void store.loadCatalogEntries();
     void store.loadPreviews();
+    // Last, so that its request never goes out before those the Cards need more.
+    void store.loadCompletionTimes();
     if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);

@@ -13,11 +13,8 @@ import { describe, expect, it, vi } from "vitest";
 import { catalogQueryKey } from "./items.ts";
 import { SessionEndedError } from "../access/access.ts";
 import { TooManyRequestsError } from "../rateLimit.ts";
-import {
-  CATALOG_RETRY_DELAY_MS,
-  CatalogMatcher,
-  MAX_CATALOG_RETRIES,
-} from "./matcher.ts";
+import { MAX_RETRIES, RETRY_DELAY_MS } from "./batchAsker.ts";
+import { CatalogMatcher } from "./matcher.ts";
 
 const film = (n: number): SourceRow => ({
   targetUrl: `https://boxd.it/${n}`,
@@ -214,7 +211,7 @@ describe("CatalogMatcher", () => {
       await matcher.load();
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(true);
-      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS - 1);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
       expect(fetch).toHaveBeenCalledTimes(1);
       await vi.advanceTimersByTimeAsync(1);
       expect(fetch).toHaveBeenCalledTimes(2);
@@ -237,12 +234,12 @@ describe("CatalogMatcher", () => {
         store: () => {},
       });
       await matcher.load();
-      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
-      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_RETRIES);
       expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
       // Left to the next pass, which asks it again (§12.2).
       await matcher.load();
-      expect(fetch).toHaveBeenCalledTimes(2 + MAX_CATALOG_RETRIES);
+      expect(fetch).toHaveBeenCalledTimes(2 + MAX_RETRIES);
       matcher.stop();
     } finally {
       warn.mockRestore();
@@ -263,12 +260,12 @@ describe("CatalogMatcher", () => {
         store: () => {},
       });
       await matcher.load();
-      for (let retry = 0; retry < MAX_CATALOG_RETRIES; retry++) {
+      for (let retry = 0; retry < MAX_RETRIES; retry++) {
         // Between two tries: nothing under way, a timer waiting.
         expect(matcher.isWaiting(item)).toBe(true);
-        await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS);
+        await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
       }
-      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_RETRIES);
       expect(matcher.isWaiting(item)).toBe(false);
     } finally {
       warn.mockRestore();
@@ -293,7 +290,7 @@ describe("CatalogMatcher", () => {
       });
       await matcher.load();
       expect(matcher.isWaiting(item)).toBe(true);
-      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
       expect(matcher.isWaiting(item)).toBe(false);
     } finally {
       warn.mockRestore();
@@ -314,7 +311,7 @@ describe("CatalogMatcher", () => {
       });
       await matcher.load();
       matcher.stop();
-      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 10);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(vi.getTimerCount()).toBe(0);
     } finally {
@@ -336,11 +333,11 @@ describe("CatalogMatcher", () => {
         store: () => {},
       });
       await matcher.load();
-      await vi.advanceTimersByTimeAsync(CATALOG_RETRY_DELAY_MS * 10);
-      expect(fetch).toHaveBeenCalledTimes(1 + MAX_CATALOG_RETRIES);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 10);
+      expect(fetch).toHaveBeenCalledTimes(1 + MAX_RETRIES);
       expect(matcher.isWaiting(Object.values(state.items)[0]!)).toBe(false);
       await matcher.load();
-      expect(fetch).toHaveBeenCalledTimes(2 + MAX_CATALOG_RETRIES);
+      expect(fetch).toHaveBeenCalledTimes(2 + MAX_RETRIES);
       matcher.stop();
     } finally {
       vi.useRealTimers();

@@ -15,6 +15,7 @@ import {
   type Card,
   type CatalogEntry,
   type Column,
+  type FetchedCompletionTimes,
   type Item,
   type List,
   type ManualPreview,
@@ -31,6 +32,7 @@ import {
 import { GOG_PRODUCT_ID } from "../api/catalog.ts";
 import { isCountryCode } from "../model/countries.ts";
 import { isKnownCurrency } from "../model/currencies.ts";
+import { isCompletionTime } from "../model/completion-time.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
 import { isCardColor } from "../model/card-color.ts";
@@ -235,6 +237,17 @@ const itemFields = object<Item>({
   catalogEntry: optional(
     object<CatalogEntry>({ catalog, id: string, url: string }),
   ),
+  completionTimes: optional(
+    object<FetchedCompletionTimes>({
+      hastily: optional(is(isCompletionTime)),
+      normally: optional(is(isCompletionTime)),
+      completely: optional(is(isCompletionTime)),
+      count: optional(number),
+      gameId: string,
+      fetchedAt: number,
+    }),
+  ),
+  manualCompletionTime: optional(is(isCompletionTime)),
   catalogQuery: optional(catalogQuery),
   pageType: optional(string),
   providerTags: array(string),

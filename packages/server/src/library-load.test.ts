@@ -76,6 +76,7 @@ async function load(limiter: RequestLimiter<Context>) {
     {
       cache: new MetadataCache<FetchedPreview>({ path: ":memory:" }),
       matchCache: new MetadataCache<CachedMatch>({ path: ":memory:" }),
+      timesCache: new MetadataCache<never>({ path: ":memory:" }),
       queues: new ProviderQueues({
         steam: NO_LIMIT,
         igdb: NO_LIMIT,
