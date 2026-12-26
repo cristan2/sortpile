@@ -9,10 +9,11 @@ import {
   type CompletionTimesError,
   type CompletionTimesRequest,
 } from "@sortpile/core";
-import { UncachedError, type CacheEntry, type MetadataCache } from "./cache.ts";
-import { chunks, PROVIDER_BUSY } from "./previews.ts";
+import type { CacheEntry, MetadataCache } from "./cache.ts";
+import { failureOf } from "./catalog.ts";
+import { chunks } from "./previews.ts";
 import { IGDB_MAX_ROWS, type IgdbClient } from "./providers/igdb/client.ts";
-import { QueueFullError, type ProviderQueues } from "./queue.ts";
+import type { ProviderQueues } from "./queue.ts";
 
 /** What the cache holds for a game: its completion times, or `null` when IGDB has none. */
 export type CachedTimes = CompletionTimes | null;
@@ -107,12 +108,7 @@ async function lookUpBatch(
         ),
       );
   } catch (error) {
-    const failure =
-      error instanceof QueueFullError
-        ? new UncachedError(PROVIDER_BUSY)
-        : error instanceof Error
-          ? error
-          : new Error(String(error));
+    const failure = failureOf(error);
     for (const pending of batch.values()) pending.reject(failure);
     return;
   }

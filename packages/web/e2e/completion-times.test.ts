@@ -246,3 +246,18 @@ test("a typed time shows in place of IGDB's, survives a reload, undoes and clear
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(facts(page, "Portal 2")).toHaveText(/10 h$/);
 });
+
+test("a typed time stays in sight when the Type changes, so that one that isn't a time can be corrected", async ({
+  page,
+}) => {
+  await mockServer(page);
+  await open(page);
+  await add(page, PORTAL);
+  const dialog = await edit(page, "Portal 2");
+  const field = dialog.getByRole("textbox", { name: "Your time in hours" });
+  await field.fill("soon");
+  await dialog.getByRole("combobox", { name: "Type" }).selectOption("film");
+  await expect(field).toBeVisible();
+  await field.fill("");
+  await expect(field).toHaveCount(0);
+});

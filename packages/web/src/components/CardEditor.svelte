@@ -516,15 +516,16 @@
           <p>{LETTERBOXD_ADVICE}</p>
         {/if}
       {/if}
-      {#if type === "game" || item.manualCompletionTime !== undefined}
+      <!-- A time typed here is saved whatever the Type, so the field stays while it holds one. -->
+      {#if type === "game" || item.manualCompletionTime !== undefined || hours.trim() !== ""}
         <fieldset class="choice">
           <legend>Completion time</legend>
           <p>
             {#if fetchedTimes !== undefined}
               {completionTimesText(fetchedTimes) ??
                 "IGDB has no completion times for this game."}
-            {:else if item.catalogEntry === undefined}
-              No IGDB entry, so no completion times from IGDB.
+            {:else if item.catalogEntry?.catalog !== "igdb"}
+              No IGDB catalog entry, so no completion times from IGDB.
             {:else}
               No completion times from IGDB yet.
             {/if}

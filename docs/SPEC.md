@@ -174,7 +174,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 3. A time is written in minutes under 1 hour, to the nearest half hour under 10 hours, and in whole hours from there *(defaults)*: `45 min`, `8½ h`, `73 h`.
 4. The web app asks for them in requests of their own (§12.2), in the background: Cards, previews and catalog matches never wait for them, no Pile counts them as loading, and each shows when it arrives. It asks when the app opens and when an Item gets its catalog entry, for the Items that have none, whose times are of another entry, or whose times are older than 7 days *(default)*. That a game has none is kept with its date too, so it isn't asked about on every load. When a request fails, an Item keeps the times it had.
 5. They are fetched data, not an operation: they aren't undone, and undo doesn't take them away (§9.2). They are kept on the Item and not in its `preview`, which is usually its store's.
-6. The editor of a game shows the fetched times, a field for the Manual completion time in hours with "Clear your time", and a link that opens HowLongToBeat's search for the Item's title in a new tab. Typing and clearing the time are part of the editor's one operation.
+6. The editor of a game, or of any Item with a Manual completion time, shows the fetched times, a field for the Manual completion time in hours with "Clear your time", and a link that opens HowLongToBeat's search for the Item's title in a new tab. Typing and clearing the time are part of the editor's one operation.
 
 ## §6 Source kinds
 
