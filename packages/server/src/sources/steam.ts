@@ -39,6 +39,10 @@ const PROFILE_URL =
 const VANITY_URL =
   /steamcommunity\.com\/id\/([^/?#]+)|steampowered\.com\/wishlist\/id\/([^/?#]+)/i;
 
+/** The header with Steam's own result code (an EResult), which HTTP 200 answers carry too. */
+const ERESULT_HEADER = "x-eresult";
+/** The EResult of a request Steam carried out. A wishlist it won't show has 15 (T2). */
+const ERESULT_OK = "1";
 /** ResolveVanityURL's `success` for a name it found. */
 const VANITY_FOUND = 1;
 const MILLISECONDS_PER_SECOND = 1000;
@@ -117,6 +121,11 @@ export function createSteamSources(
   }
 
   async function getJson(url: URL): Promise<unknown> {
+    return (await getAnswer(url)).body;
+  }
+
+  /** A GET to Steam answered in JSON, and whether Steam's own result code says it was carried out. */
+  async function getAnswer(url: URL): Promise<{ body: unknown; ok: boolean }> {
     const response = await get(url);
     if (url.searchParams.has("key") && KEY_REFUSED.has(response.status))
       throw new SteamSourceError(
@@ -129,7 +138,10 @@ export function createSteamSources(
         STATUS.badGateway,
       );
     try {
-      return await response.json();
+      return {
+        body: await response.json(),
+        ok: response.headers.get(ERESULT_HEADER) === ERESULT_OK,
+      };
     } catch {
       throw new SteamSourceError(
         "Steam's answer wasn't JSON. Try again later.",
@@ -204,10 +216,19 @@ export function createSteamSources(
       requireSteamId(steamId, "wishlist");
       const url = new URL(GET_WISHLIST_URL);
       url.searchParams.set("steamid", steamId);
-      // A wishlist that can't be read answers HTTP 200 with `{"response":{}}` (T2).
-      const items = responseOf(await getJson(url))?.["items"];
+      const { body, ok } = await getAnswer(url);
+      const response = responseOf(body);
+      const items = response?.["items"] ?? [];
       const entries = Array.isArray(items) ? items.flatMap(toEntry) : [];
-      if (entries.length === 0)
+      // Games, but none with a usable appid: Steam's answer is broken, not the wishlist empty.
+      if (entries.length === 0 && !(Array.isArray(items) && items.length === 0))
+        throw new SteamSourceError(
+          "Steam's answer listed games without usable appids. Try again later.",
+          STATUS.badGateway,
+        );
+      // A wishlist that can't be read answers HTTP 200 with `{"response":{}}` too (T2), so only Steam's
+      // own OK makes it an empty one: a refresh with no rows takes every Item out of the Pile (§4).
+      if (entries.length === 0 && !(ok && response !== undefined))
         throw new SteamSourceError(
           "Steam shows no games on this wishlist: it is private or empty. " +
             "To share it, set the profile's Game details to Public in Steam's privacy settings.",
