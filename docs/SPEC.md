@@ -406,7 +406,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 2. **Endpoints** (shapes in `core/api`):
    - `GET /api/session` → `{ access: "open" | "steam" | "password", steamId? }`: how the person got in (§12.7), `open` while access control is off. Never cached
    - `GET /api/steam/resolve?profile=` → `{ steamId, personaName? }` (`personaName` only with `STEAM_API_KEY`)
-   - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`
+   - `GET /api/steam/wishlist?steamId=` → `{ items: [{ appid, priority, addedAt }] }`. An empty public wishlist gives no items, so a refresh empties its Pile; Steam tells it from a private one only by its `x-eresult: 1` header. A private one answers 404, and the Pile is left as it was.
    - Failures of the Source endpoints answer `{ error }`, a message the web app shows as is (§4.7)
    - `GET /api/steam/library?steamId=` → `{ items: [{ appid }] }`
    - `POST /api/previews` `{ urls: string[], country? }` (at most 500 *(default)* URLs; `country` is the Store country, §5.7) → `{ previews: Record<url, Preview | { error, retryLater? }> }`. `retryLater` marks a URL the server was too busy to fetch this time; it isn't cached.

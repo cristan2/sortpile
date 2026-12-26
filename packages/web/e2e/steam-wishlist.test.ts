@@ -99,3 +99,28 @@ test("a private wishlist keeps the dialog open with Steam's reason", async ({
     panel(page).getByRole("button", { name: /^Steam wishlist/ }),
   ).toHaveCount(0);
 });
+
+test("a refresh of an emptied wishlist empties its Pile; one that fails leaves it", async ({
+  page,
+}) => {
+  let answer: { body: unknown; status: number } = {
+    body: { items: [{ appid: 620, priority: 1 }] },
+    status: 200,
+  };
+  await page.route("**/api/steam/wishlist?*", (route) =>
+    json(route, answer.body, answer.status),
+  );
+  await expect(await addWishlist(page, STEAM_ID)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(1);
+  const refresh = page.getByRole("button", { name: "Refresh all" });
+
+  answer = { body: { error: "It is private or empty." }, status: 404 };
+  await refresh.click();
+  await expect(panel(page)).toContainText("It is private or empty.");
+  await expect(rows(page)).toHaveCount(1);
+
+  answer = { body: { items: [] }, status: 200 };
+  await refresh.click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(panel(page)).not.toContainText("It is private or empty.");
+});
