@@ -47,6 +47,7 @@
     item,
     rank,
     alsoIn,
+    alsoOnBoard,
     prices,
     onedit,
     ondelete,
@@ -57,6 +58,8 @@
     rank: number;
     /** The names of the Piles that hold the Item's Duplicates, for the duplicate marker (§5.6.4), if any. */
     alsoIn: string | undefined;
+    /** The titles of the Lists with the Item's other Cards on this Board, for the same marker, if any. */
+    alsoOnBoard: string | undefined;
     /** What a Price is worked out from, or undefined while the Board hides prices (§5.7). */
     prices: PriceContext | undefined;
     onedit: () => void;
@@ -186,6 +189,14 @@
       store.clearSearch();
     }
   }
+
+  /** The duplicate marker's text (§5.6.4): the Piles after `piles`, then the Lists after `lists`. */
+  function markerText(piles: string, lists: string): string {
+    return [
+      ...(alsoIn === undefined ? [] : [`${piles}: ${alsoIn}`]),
+      ...(alsoOnBoard === undefined ? [] : [`${lists}: ${alsoOnBoard}`]),
+    ].join("; ");
+  }
 </script>
 
 <!-- Cards are focusable (§3.3), for the Delete key. -->
@@ -222,13 +233,13 @@
   >
     #{rank}
   </span>
-  {#if alsoIn !== undefined}
+  {#if alsoIn !== undefined || alsoOnBoard !== undefined}
     <!-- Under the badge, or beside it on the compact face, so that the Card is no taller (§5.6.4). -->
     <span
       class="duplicate"
       role="img"
-      aria-label="Duplicates also in: {alsoIn}"
-      title="also in: {alsoIn}"
+      aria-label={markerText("Duplicates also in", "Also on this Board, in")}
+      title={markerText("also in", "also on this Board, in")}
     >
       ⧉
     </span>
@@ -468,6 +479,11 @@
     cursor: default;
   }
 
+  /* With no image, the Card may have one line of text, such as a Plain-text Item's: room for the marker. */
+  .duplicate + .body {
+    min-height: 2lh;
+  }
+
   .image {
     flex: none;
     align-self: flex-start;
@@ -601,6 +617,10 @@
   :global(.compact) .duplicate {
     position: static;
     margin-inline-start: calc(var(--space-1) - var(--space-3));
+  }
+
+  :global(.compact) .duplicate + .body {
+    min-height: 0;
   }
 
   :global(.compact) .image,

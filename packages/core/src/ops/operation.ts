@@ -93,6 +93,16 @@ export type Operation =
     }
   | MoveListOperation
   | {
+      /**
+       * Moves a List, with all its Cards, to another Board, into a Column of its own at the end (§3.2). A
+       * List alone in its Column takes the Column along, with its id; otherwise the new Column's id is the
+       * created id. A Card stays a Card even when its Item is Placed there already (§3.4).
+       */
+      readonly kind: "moveListToBoard";
+      readonly listId: Id;
+      readonly toBoardId: Id;
+    }
+  | {
       readonly kind: "addItemsFromLines";
       /** The add box's text: one Item per line (§7.4). */
       readonly text: string;

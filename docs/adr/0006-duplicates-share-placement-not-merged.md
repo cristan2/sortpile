@@ -11,3 +11,4 @@ The same game or film often reaches sortpile from several Piles: the Steam wishl
 
 - Finding Duplicates (by catalog entry and normalized Target URL) is on the path of every Pile render, so it must be an index kept with the state, within the B8 budgets.
 - A Card shows its own Item's preview and Price. Comparing Prices across Duplicates is a separate feature (after the prototype).
+- A Board can hold the same game twice after all in two cases, and both Cards then stay, with the duplicate marker: an edited Target URL makes two Items Duplicates, or a List is moved there from another Board (L1, 2026-12-27). The owner chose this for a moved List because dropping a Card would lose its note, colour or tick.

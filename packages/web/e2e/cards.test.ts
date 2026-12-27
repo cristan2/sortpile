@@ -409,6 +409,6 @@ test("Ctrl+Enter on several lines, or on a line already on the Board, acts as En
   await addBox(page).press("Enter");
   await addBox(page).fill("https://example.org/celeste/");
   await addBox(page).press("Control+Enter");
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator(".question").getByRole("status")).toBeVisible();
   await expect(dialog).toBeHidden();
 });

@@ -36,7 +36,7 @@ export function gapToIndex(
   return moving !== undefined && order.indexOf(moving) === index ? null : index;
 }
 
-/** The id of the Card an Item has on a Board, if any (§3.4: at most one). */
+/** The id of the first Card an Item has on a Board, in reading order, if any: the one `placeItem` moves (§3.4). */
 function cardOfItemOnBoard(
   state: State,
   boardId: Id,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Board, Id } from "@sortpile/core";
+  import { repeatedCards, type Board, type Id } from "@sortpile/core";
   import { onDestroy, untrack } from "svelte";
   import {
     COMPACT_CARD_PHONE_SCALE,
@@ -42,6 +42,9 @@
       lists: column.listIds.flatMap((id) => store.state.lists[id] ?? []),
     })),
   );
+
+  /** The Items with several Cards here, found once for all the Lists (§5.6.4). */
+  const repeated = $derived(repeatedCards(store.state, board));
 
   let adding = $state(false);
 
@@ -284,7 +287,7 @@
         }}
       >
         {#each column.lists as list (list.id)}
-          <ListView {list} room={rooms.get(list.id)} {observe} />
+          <ListView {list} {repeated} room={rooms.get(list.id)} {observe} />
         {/each}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div

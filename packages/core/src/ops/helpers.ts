@@ -39,7 +39,7 @@ export function moveTo(ids: readonly Id[], id: Id, toIndex: number): Id[] {
   return insertAt(without(ids, id), toIndex, id);
 }
 
-/** The Card an Item has on a Board, if any (§3.4: at most one). */
+/** The first Card an Item has on a Board, in reading order, if any. Only a List moved there gives it several (§3.4). */
 export function cardOnBoard(
   tx: Transaction,
   boardId: Id,

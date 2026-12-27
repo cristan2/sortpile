@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { boardListIds } from "../model/columns.ts";
+import { fromBackup, toBackup } from "../backup/backup.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { metadataUrl } from "../model/item.ts";
+import { boardItems, repeatedCards } from "../model/placement.ts";
 import { emptyState, type State } from "../model/state.ts";
 import type { Filter, Id, Item, Source } from "../model/types.ts";
 import { apply } from "./apply.ts";
@@ -18,8 +20,8 @@ function testContext(): Context {
 /** One context for the whole file, so ids and timestamps never repeat. */
 const ctx = testContext();
 
-/** Checks the cross-references every State must keep. */
-function expectConsistent(state: State): void {
+/** Checks the cross-references every State must keep. `repeated` allows several Cards of an Item on a Board. */
+function expectConsistent(state: State, repeated = false): void {
   const { boards, lists, cards, items, sources, settings } = state;
   expect([...settings.boardOrder].sort()).toEqual(Object.keys(boards).sort());
   if (settings.activeBoardId !== null)
@@ -40,7 +42,7 @@ function expectConsistent(state: State): void {
     const itemIds = boardListIds(board).flatMap((listId) =>
       lists[listId]!.cardIds.map((cardId) => cards[cardId]!.itemId),
     );
-    expect(new Set(itemIds).size).toBe(itemIds.length);
+    if (!repeated) expect(new Set(itemIds).size).toBe(itemIds.length);
   }
   expect(listsSeen.sort()).toEqual(Object.keys(lists).sort());
   const cardsSeen: Id[] = [];
@@ -63,11 +65,11 @@ function expectConsistent(state: State): void {
  * Applies an operation and checks the result: consistent, the old state untouched, the inverse
  * restoring it exactly (also after a JSON round trip), and the inverse of the inverse redoing it.
  */
-function run(state: State, op: Operation) {
+function run(state: State, op: Operation, repeated = false) {
   const before = structuredClone(state);
   const result = apply(state, op, ctx);
   expect(state).toEqual(before);
-  expectConsistent(result.state);
+  expectConsistent(result.state, repeated);
   const inverse = JSON.parse(JSON.stringify(result.inverse)) as Operation;
   const undone = apply(result.state, inverse, ctx);
   expect(undone.state).toEqual(state);
@@ -514,6 +516,93 @@ describe("Lists", () => {
         ),
       "unknown-id",
     );
+  });
+
+  it("moveListToBoard takes a List alone in its Column along with that Column, to the end", () => {
+    const f = fixture();
+    f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
+    f.step({ kind: "setListColor", listId: f.l1, color: "red" });
+    const before = f.get();
+    const [c1, c2] = columnIds(before, f.board);
+    const [c3] = columnIds(before, f.other);
+    const { state, createdIds } = run(before, {
+      kind: "moveListToBoard",
+      listId: f.l1,
+      toBoardId: f.other,
+    });
+    expect(createdIds).toEqual([]);
+    expect(columnIds(state, f.board)).toEqual([c2]);
+    expect(state.boards[f.other]!.columns).toEqual([
+      { id: c3, listIds: [f.l3] },
+      { id: c1, listIds: [f.l1] },
+    ]);
+    const { boardId, updatedAt, ...kept } = state.lists[f.l1]!;
+    expect(boardId).toBe(f.other);
+    expect(updatedAt).toBeGreaterThan(before.lists[f.l1]!.updatedAt);
+    expect(before.lists[f.l1]).toMatchObject(kept);
+    expect(state.cards).toBe(before.cards);
+    expect(state.settings.activeBoardId).toBe(f.board);
+  });
+
+  it("moveListToBoard gives a stacked List a new Column, and can empty a Board", () => {
+    const f = fixture();
+    const [c1] = columnIds(f.state, f.board);
+    f.step({ kind: "moveList", listId: f.l2, toColumnId: c1!, toIndex: 0 });
+    const first = run(f.get(), {
+      kind: "moveListToBoard",
+      listId: f.l2,
+      toBoardId: f.other,
+    });
+    expect(first.createdIds).toHaveLength(1);
+    expect(first.state.boards[f.board]!.columns).toEqual([
+      { id: c1, listIds: [f.l1] },
+    ]);
+    expect(first.state.boards[f.other]!.columns[1]).toEqual({
+      id: first.createdIds[0],
+      listIds: [f.l2],
+    });
+    const second = run(first.state, {
+      kind: "moveListToBoard",
+      listId: f.l1,
+      toBoardId: f.other,
+    });
+    expect(second.state.boards[f.board]!.columns).toEqual([]);
+  });
+
+  it("moveListToBoard keeps both Cards of an Item that is on the target Board (§3.4)", () => {
+    const f = fixture();
+    const [itemId] = f.step({
+      kind: "addItemsFromLines",
+      text: "a",
+      listId: f.l1,
+    }) as [Id];
+    f.step({ kind: "placeItem", itemId, listId: f.l3, index: 0 });
+    const { state } = run(
+      f.get(),
+      { kind: "moveListToBoard", listId: f.l1, toBoardId: f.other },
+      true,
+    );
+    const board = state.boards[f.other]!;
+    const both = [...state.lists[f.l3]!.cardIds, ...state.lists[f.l1]!.cardIds];
+    expect(both).toHaveLength(2);
+    expect(
+      repeatedCards(state, board)
+        .get(itemId)
+        ?.map((card) => card.id),
+    ).toEqual(both);
+    expect(boardItems(state, board).map((item) => item.id)).toEqual([itemId]);
+    expect(repeatedCards(state, state.boards[f.board]!).size).toBe(0);
+    // A Backup of such a Board restores.
+    expect(fromBackup(toBackup(state))).toEqual(state);
+  });
+
+  it("moveListToBoard refuses the List's own Board and unknown ids", () => {
+    const f = fixture();
+    const move = (listId: Id, toBoardId: Id) => () =>
+      apply(f.state, { kind: "moveListToBoard", listId, toBoardId }, ctx);
+    expectError(move(f.l1, f.board), "invalid");
+    expectError(move("x", f.other), "unknown-id");
+    expectError(move(f.l1, "x"), "unknown-id");
   });
 
   it("rejects List titles over the limit and unknown ids", () => {

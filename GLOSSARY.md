@@ -133,7 +133,7 @@ _Avoid_: Label, category
 ## Boards
 
 **Board**:
-A named workspace made of Lists, arranged in Columns. Each Board can hold any Item at most once.
+A named workspace made of Lists, arranged in Columns. A Board takes any Item once; only a List moved from another Board can bring a second Card of one.
 _Avoid_: Project, workspace, page
 
 **Column**:

@@ -383,7 +383,7 @@ const state = object<State>({
 /**
  * The links between records that the operations rely on: every Board is in `boardOrder`, every List in
  * exactly one Column of its Board, no Column empty and no two with one id, every Card on its List exactly
- * once, every Item referred to exists, and a Board holds an Item at most once (§3.4).
+ * once, and every Item referred to exists. An Item may have several Cards on a Board (§3.4).
  */
 function checkReferences(state: State): void {
   const { boards, lists, cards, items, sources, settings } = state;
@@ -416,7 +416,6 @@ function checkReferences(state: State): void {
       if (column.listIds.length === 0 || columnIds.has(column.id)) fail(path);
       columnIds.add(column.id);
     });
-    const onBoard = new Set<string>();
     for (const listId of boardListIds(board)) {
       const path = `data.boards.${board.id}.columns`;
       const list = get(lists, listId, path);
@@ -425,9 +424,8 @@ function checkReferences(state: State): void {
       for (const cardId of list.cardIds) {
         const path = `data.lists.${listId}.cardIds`;
         const card = get(cards, cardId, path);
-        if (card.listId !== listId || onBoard.has(card.itemId)) fail(path);
+        if (card.listId !== listId) fail(path);
         get(items, card.itemId, `data.cards.${cardId}.itemId`);
-        onBoard.add(card.itemId);
         placed.push(cardId);
       }
     }

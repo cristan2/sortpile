@@ -48,6 +48,7 @@ import {
   fetchRows,
   needsUpload,
 } from "../sources/adapters.ts";
+import { movedToBoardText } from "./listToBoard.ts";
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
 import { Session } from "./session.ts";
@@ -96,6 +97,13 @@ export class AppStore {
    * each time, so that showing the same List again lays its Column out again. Never stored.
    */
   #shownList: { readonly listId: Id } | null = $state.raw(null);
+
+  /**
+   * What the last command did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
+   * user's next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
+   * refresh leaves it. Never stored.
+   */
+  #notice: string | null = $state(null);
 
   readonly #session: Session;
   /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
@@ -269,18 +277,42 @@ export class AppStore {
 
   /** Applies an operation. Those given the same `step`, one after the other, are undone as one. */
   do(op: Operation, step?: object): ApplyResult | undefined {
+    this.#notice = null;
     return this.#session.do(op, step);
   }
 
+  get notice(): string | null {
+    return this.#notice;
+  }
+
+  dismissNotice(): void {
+    this.#notice = null;
+  }
+
+  /** Moves a List to another Board (§3.2) and says so, as the open Board stays. Returns whether it moved. */
+  moveListToBoard(listId: Id, toBoardId: Id): boolean {
+    const before = this.state;
+    const moved = this.do({ kind: "moveListToBoard", listId, toBoardId });
+    const list = before.lists[listId];
+    const board = before.boards[toBoardId];
+    if (moved === undefined || list === undefined || board === undefined)
+      return false;
+    this.#notice = movedToBoardText(before, list, board);
+    return true;
+  }
+
   drop(drop: Drop): void {
-    this.#session.drop(drop);
+    // One that changes nothing is no operation, so the notice stays.
+    if (this.#session.drop(drop) !== undefined) this.#notice = null;
   }
 
   undo(): void {
+    this.#notice = null;
     this.#session.undo();
   }
 
   redo(): void {
+    this.#notice = null;
     this.#session.redo();
   }
 
@@ -312,6 +344,7 @@ export class AppStore {
    * whose fetch holds only its latest entries (the Letterboxd diary's RSS feed).
    */
   refreshSource(sourceId: Id): Promise<void> {
+    this.#notice = null;
     return this.#refresh(sourceId, false);
   }
 
@@ -329,6 +362,7 @@ export class AppStore {
 
   /** "Refresh all" (§4.4): every Source at once, except those that need a file. */
   refreshAll(): Promise<void> {
+    this.#notice = null;
     return this.#refreshEach(Object.keys(this.state.sources), false);
   }
 
@@ -365,6 +399,7 @@ export class AppStore {
     const reader =
       source === undefined ? undefined : adapterFor(source.kind)?.file;
     if (reader === undefined) return undefined;
+    this.#notice = null;
     let done: ExportUpload | undefined;
     const applied = await this.#session.refreshFromFile(sourceId, async () => {
       let file: SourceFile;
@@ -446,6 +481,7 @@ export class AppStore {
 
   /** Types the Item a "Type?" chip is on, and its kin, and remembers the mapping (§5.5.1). */
   assignPageType(itemId: Id, type: ItemType): void {
+    this.#notice = null;
     this.#session.assignPageType(itemId, type);
   }
 
@@ -497,6 +533,7 @@ export class AppStore {
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries, previews and completion times its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
+    this.#notice = null;
     this.#completeData();
   }
 
@@ -514,6 +551,7 @@ export class AppStore {
    */
   async takeSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
     if (!(await this.#session.takeSyncedCopy(state, sync))) return false;
+    this.#notice = null;
     this.#completeData();
     return true;
   }
@@ -537,6 +575,7 @@ export class AppStore {
     if (activeBoardId !== this.state.settings.activeBoardId) {
       this.clearSearch();
       this.clearFoundCard();
+      this.#notice = null;
     }
     this.state = this.#session.state;
     this.canUndo = this.#session.canUndo;
