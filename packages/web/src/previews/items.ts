@@ -42,7 +42,8 @@ export interface PriceCheck {
 
 /**
  * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
- * `maxAge` (for a book's at Open Library `BOOK_PREVIEW_MAX_AGE_MS`, as long as the server keeps it), or one
+ * `maxAge` (for a book's at Open Library `BOOK_PREVIEW_MAX_AGE_MS`, as long as the server keeps it, unless it
+ * names no authors, as one the generic provider made before Open Library had its own), or one
  * from before a store fact was kept (`lacksStoreFacts`), or, when `prices` says its Prices are included, a
  * Price older than the price age or fetched for another Store country, or a preview answered for one
  * (§5.7.6). Never for a Letterboxd page: its preview came with its Source row (§6), and fetching the page
@@ -77,7 +78,12 @@ export function needsPreview(
     return false;
   if (item.preview === undefined || lacksStoreFacts(item.preview)) return true;
   const age = now - item.preview.fetchedAt;
-  if (age > maxAge && (age > BOOK_PREVIEW_MAX_AGE_MS || !isBookPreviewUrl(url)))
+  if (
+    age > maxAge &&
+    (age > BOOK_PREVIEW_MAX_AGE_MS ||
+      item.preview.authors === undefined ||
+      !isBookPreviewUrl(url))
+  )
     return true;
   if (prices?.included !== true) return false;
   const { price } = item.preview;

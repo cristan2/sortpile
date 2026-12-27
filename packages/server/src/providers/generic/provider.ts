@@ -2,6 +2,7 @@
 import {
   isGenericKey,
   isGogSlugKey,
+  siteOfHost,
   urlOfGogSlugKey,
   urlOfGenericKey,
   type FetchedPreview,
@@ -44,10 +45,11 @@ function isGogGamePage(url: URL): boolean {
 
 /**
  * Whether a page is Goodreads', which refuses the server with a bot check (docs/measurements/K1.md §9), so
- * none is ever fetched (ADR 0004). A book's page has a key of its own, which no provider handles.
+ * none is ever fetched, not even when another site redirects to it (ADR 0004). A book's page has a key of
+ * its own, which no provider handles.
  */
-function isGoodreads(url: string): boolean {
-  return /(^|\.)goodreads\.com$/i.test(new URL(url).hostname);
+function isGoodreads(url: URL): boolean {
+  return `.${siteOfHost(url.hostname)}`.endsWith(".goodreads.com");
 }
 
 /** Used when the page names no charset, or one the runtime doesn't know. */
@@ -55,7 +57,7 @@ const DEFAULT_CHARSET = "utf-8";
 
 export interface GenericProviderOptions {
   /** Replaceable in tests, which use a local server and a fake resolver. */
-  readonly fetch?: Omit<SafeFetchOptions, "accept">;
+  readonly fetch?: Omit<SafeFetchOptions, "accept" | "refusal">;
   /** Replaceable in tests, to stand in for https or for a filtered port. */
   readonly fetchPage?: (
     url: string,
@@ -98,6 +100,7 @@ export function createGenericProvider(
   const fetchPage = options.fetchPage ?? safeFetch;
   const fetchOptions: SafeFetchOptions = {
     ...options.fetch,
+    refusal: (url) => (isGoodreads(url) ? BLOCKED_MESSAGE : undefined),
     accept: (mediaType) => HTML_TYPES.has(mediaType),
   };
 
@@ -108,9 +111,6 @@ export function createGenericProvider(
    * cached for the key never depends on a fallback.
    */
   async function fetchOne(key: string): Promise<FetchedPreview> {
-    const page = urlOfGenericKey(key);
-    if (page !== undefined && isGoodreads(page))
-      throw new Error(BLOCKED_MESSAGE);
     let canonicalError: unknown;
     let skipHost: string | undefined;
     for (const url of urlsToTry(key)) {

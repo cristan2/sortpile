@@ -59,6 +59,8 @@ export interface SafeFetchOptions {
   readonly timeoutMs?: number;
   readonly maxBytes?: number;
   readonly maxRedirects?: number;
+  /** Why a URL is never to be fetched, or undefined when it may be. Asked before every hop, the first included. */
+  readonly refusal?: (url: URL) => string | undefined;
   /** Whether to read a body of this media type (lower-case, without parameters). Others are refused unread. */
   readonly accept?: (mediaType: string) => boolean;
 }
@@ -119,6 +121,7 @@ interface Settings {
   readonly allowedPorts: ReadonlySet<number>;
   readonly maxBytes: number;
   readonly maxRedirects: number;
+  readonly refusal: (url: URL) => string | undefined;
   readonly accept: (mediaType: string) => boolean;
 }
 
@@ -126,7 +129,8 @@ interface Settings {
  * GETs `url` following at most `maxRedirects` redirects, and reads at most `maxBytes` of the body.
  *
  * Every hop is checked before connecting: the scheme is http or https, the port is allowed, the URL
- * has no user name or password, and every address the hostname resolves to is public. The connection
+ * has no user name or password, the caller has no `refusal` for it, and every address the hostname
+ * resolves to is public. The connection
  * then goes to the address that was checked, never to a second DNS answer, so a hostname can't resolve
  * to a public address for the check and a private one for the connection (DNS rebinding).
  */
@@ -141,6 +145,7 @@ export async function safeFetch(
     allowedPorts: options.allowedPorts ?? ALLOWED_PORTS,
     maxBytes: options.maxBytes ?? MAX_BODY_BYTES,
     maxRedirects: options.maxRedirects ?? MAX_REDIRECTS,
+    refusal: options.refusal ?? (() => undefined),
     accept: options.accept ?? (() => true),
   };
   const deadline = new AbortController();
@@ -329,6 +334,8 @@ function allowedUrl(href: string, settings: Settings): URL {
       "URLs with a user name or password are not fetched",
     );
   }
+  const refusal = settings.refusal(url);
+  if (refusal !== undefined) throw new RefusedUrlError(refusal);
   const port =
     url.port !== "" ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
   if (!settings.allowedPorts.has(port)) {

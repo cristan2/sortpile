@@ -103,7 +103,7 @@
       /** Whether the details line has any of the marks most Cards have none of. */
       marked:
         noPreview !== undefined ||
-        bareSite ||
+        bareSite !== undefined ||
         unknownPageType ||
         note !== undefined,
       /**

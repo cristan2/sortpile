@@ -1,5 +1,6 @@
-// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews, catalog matches (`match:` keys) and
-// completion times (`times:` keys), never user data.
+// The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews, catalog matches (`match:` keys),
+// completion times (`times:` keys) and what Open Library's edition pages said (`edition:` keys), never user
+// data.
 import {
   BOOK_PREVIEW_MAX_AGE_MS,
   isOpenLibraryKey,
@@ -30,7 +31,7 @@ export const PRICE_FAILED_FRESH_MS = 0;
  * Open Library key, stays fresh far longer, 90 days *(default, §12.3)*. For the previews cache's
  * `freshMsOf`.
  */
-export function previewFreshMs(preview: FetchedPreview, key = ""): number {
+export function previewFreshMs(preview: FetchedPreview, key: string): number {
   if (isOpenLibraryKey(key)) return BOOK_PREVIEW_MAX_AGE_MS;
   if (preview.priceFailed === true) return PRICE_FAILED_FRESH_MS;
   if (lacksStoreFacts(preview)) return 0;

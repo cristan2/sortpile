@@ -12,6 +12,7 @@ import {
   FetchError,
   HOST_REFUSED,
   RefusedUrlError,
+  safeFetch,
   type FetchedPage,
   type FetchFailure,
 } from "../../net/safe-fetch.ts";
@@ -53,22 +54,33 @@ function key(path: string): string {
   return `url:public.test:${server.port}${path}`;
 }
 
-it("never fetches a Goodreads page", async () => {
-  const fetched: string[] = [];
+it("never fetches a Goodreads page, not even through a redirect", async () => {
+  const fetch = testFetchOptions(server);
   const generic = createGenericProvider({
-    fetchPage: (url) => {
-      fetched.push(url);
-      return Promise.reject(new Error("Fetched"));
-    },
+    fetch,
+    // The test server speaks only http.
+    fetchPage: (url, options) =>
+      safeFetch(
+        url.replace("https://public.test", "http://public.test"),
+        options,
+      ),
   });
+  for (const [path, location] of [
+    ["/book", "https://www.goodreads.com/book/show/104"],
+    ["/dot", "http://goodreads.com./book/show/104"],
+  ] as const)
+    routes[path] = (response) => response.writeHead(302, { location }).end();
   const keys = [
     "url:goodreads.com/author/show/58",
     "url:m.goodreads.com/book/show/104",
+    key("/book"),
+    key("/dot"),
   ];
   const previews = await generic.fetchMany(keys);
   for (const key of keys)
-    expect(previews.get(key)).toEqual(new Error(BLOCKED_MESSAGE));
-  expect(fetched).toEqual([]);
+    expect(previews.get(key)).toMatchObject({ message: BLOCKED_MESSAGE });
+  // Only the test server's own host was ever looked up, so nothing was sent to Goodreads.
+  expect(new Set(fetch.resolve.calls)).toEqual(new Set(["public.test"]));
 });
 
 describe("urlsToTry", () => {

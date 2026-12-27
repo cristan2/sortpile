@@ -106,7 +106,7 @@ function memoryCache<P>(): MetadataCache<P> {
   const cache = new MetadataCache<P>({
     path: ":memory:",
     now: () => NOW,
-    freshMsOf: previewFreshMs as (value: P) => number,
+    freshMsOf: previewFreshMs as (value: P, key: string) => number,
   });
   closers.push(() => cache.close());
   return cache;

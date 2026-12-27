@@ -193,7 +193,14 @@ describe("needsPreview for books", () => {
       targetUrl,
       ...(fetchedAt === undefined
         ? {}
-        : { preview: { title: "Dune", site: "Open Library", fetchedAt } }),
+        : {
+            preview: {
+              title: "Dune",
+              site: "Open Library",
+              authors: ["Frank Herbert"],
+              fetchedAt,
+            },
+          }),
     });
 
   it("never fetches a Goodreads page", () => {
@@ -209,5 +216,19 @@ describe("needsPreview for books", () => {
     expect(needs(work, BOOK_PREVIEW_MAX_AGE_MS)).toBe(false);
     expect(needs(work, BOOK_PREVIEW_MAX_AGE_MS + 1)).toBe(true);
     expect(needs("https://example.com/", PREVIEW_MAX_AGE_MS + 1)).toBe(true);
+  });
+
+  it("asks at the usual age for one with no authors, from before Open Library had a provider", () => {
+    const old = item({
+      type: "book",
+      targetUrl: "https://openlibrary.org/works/OL893414W",
+      preview: { title: "Dune", site: "Open Library", fetchedAt: 0 },
+    });
+    expect(needsPreview(old, PREVIEW_MAX_AGE_MS, PREVIEW_MAX_AGE_MS)).toBe(
+      false,
+    );
+    expect(needsPreview(old, PREVIEW_MAX_AGE_MS + 1, PREVIEW_MAX_AGE_MS)).toBe(
+      true,
+    );
   });
 });

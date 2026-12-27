@@ -264,6 +264,12 @@ describe("the migration to version 13", () => {
       c: book("c", { type: "film" }),
       d: book("d", { type: "book", preview: { title: "Dune" } }),
       e: book("e", { type: "book", targetUrl: "https://example.com/dune" }),
+      f: book("f", { manualPreview: { title: "Dune" } }),
+      g: book("g", {
+        metadataMode: "custom",
+        customMetadataUrl: "https://example.com/dune",
+      }),
+      h: book("h", { origins: [{ sourceId: "s" }] }),
     };
     const data = { ...emptyState(), items } as unknown as StoredData;
     expect(migrate(data, 12, currentSchema).items).toEqual({
