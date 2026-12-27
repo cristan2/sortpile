@@ -337,6 +337,18 @@ test("a filter is undone, and one the arrow keys chose in one step", async ({
   await expect(titles(page, "Next")).toHaveText(["Alpha", "Bravo", "Delta"]);
 });
 
+test("in a narrow window the button doesn't make the top bar taller", async ({
+  page,
+}) => {
+  await filterDemos(page);
+  const height = async () => (await topBar(page).boundingBox())!.height;
+  const wide = await height();
+  // Just over the phone layout's width.
+  await page.setViewportSize({ width: 660, height: 800 });
+  await expect(filterButton(page)).toBeInViewport({ ratio: 1 });
+  expect(await height()).toBe(wide);
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 780 }, hasTouch: true });
 

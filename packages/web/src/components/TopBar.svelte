@@ -6,6 +6,7 @@
     type Filter,
   } from "@sortpile/core";
   import { getInspector } from "../debug.ts";
+  import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
@@ -77,7 +78,7 @@
     {#key board.id}
       <FilterButton
         bind:this={filterButton}
-        of={board.name}
+        of={displayName(board.name)}
         {filter}
         known={knownFields}
         onchange={setFilter}
@@ -141,6 +142,15 @@
     padding-inline: var(--space-3);
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface);
+  }
+
+  /*
+   * Only the Board name and the search box give way in a narrow window: the rest would wrap its words. Named
+   * one by one, since a `:not()` would be tested on every element of the Board (§14.1).
+   */
+  .top-bar > :global(:is(.menu, button)),
+  .toggle {
+    flex: none;
   }
 
   .board-name {

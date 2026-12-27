@@ -64,7 +64,7 @@
 
   const sources = $derived(store.state.sources);
   const matches = $derived(textMatcher(store.search));
-  /** The Board's filter (§10.3). Apart, so that no other change to the Board makes the Cards be tested again. */
+  /** The Board's filter (§10.3). */
   const filter = $derived(store.state.boards[list.boardId]?.filter ?? null);
   const passes = $derived(filterMatcher(filter, sources));
 
