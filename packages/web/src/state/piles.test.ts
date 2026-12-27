@@ -10,7 +10,15 @@ import {
   type State,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { cardCount, piles, searchPiles, type Pile } from "./piles.ts";
+import {
+  cardCount,
+  piles,
+  PILES_SEARCH_FIRST_ROWS,
+  PILES_SEARCH_SHOW_ALL_MAX,
+  searchPiles,
+  searchRowLimit,
+  type Pile,
+} from "./piles.ts";
 
 const ctx: Context = { newId: sequentialIds(), now: () => 1 };
 
@@ -210,5 +218,18 @@ describe("searchPiles", () => {
       found: 2,
       hiddenPlaced: 1,
     });
+  });
+});
+
+describe("searchRowLimit", () => {
+  it("shows every match up to the maximum, and each Pile's first rows above it", () => {
+    expect(searchRowLimit(PILES_SEARCH_SHOW_ALL_MAX, false)).toBe(Infinity);
+    expect(searchRowLimit(PILES_SEARCH_SHOW_ALL_MAX + 1, false)).toBe(
+      PILES_SEARCH_FIRST_ROWS,
+    );
+  });
+
+  it("shows every match of a Pile shown in full", () => {
+    expect(searchRowLimit(PILES_SEARCH_SHOW_ALL_MAX + 1, true)).toBe(Infinity);
   });
 });

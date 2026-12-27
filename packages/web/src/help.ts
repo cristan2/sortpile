@@ -81,6 +81,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "On a Pile's name in the Piles panel, move the Pile up or down",
         },
         {
+          keys: "Click a Pile's name",
+          does: "Open or close the Pile; in the results of the search of all Piles, collapse or expand what was found there",
+        },
+        {
           keys: "Filter",
           does: "Beside the open Pile's search, the search of all Piles or the Board's search, filter the Items or Cards there by facts such as Has demo: Include shows only those known to have it, Exclude hides those",
         },
