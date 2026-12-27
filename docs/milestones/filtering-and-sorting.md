@@ -21,7 +21,7 @@ V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of t
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Done |
 | V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | Done |
 | V5 | [Filter and sort by completion time](../build-log/V5.md) | Shared | Agent | U25 | Parked |
-| V6 | [Steam store facts: has a demo, supports VR](../build-log/V6.md) | Shared | Agent | V1 | Ready |
+| V6 | [Steam store facts: has a demo, supports VR](../build-log/V6.md) | Shared | Agent | V1 | In progress (step/V6-steam-store-facts-has) |
 | V7 | [Filter a Pile's games](../build-log/V7.md) | Shared | Agent | V6 | Blocked |
 | V8 | [Filter the search of all Piles](../build-log/V8.md) | Web | Agent | V7 | Blocked |
 | V9 | [Filter a Board](../build-log/V9.md) | Shared | Agent | V7 | Blocked |
