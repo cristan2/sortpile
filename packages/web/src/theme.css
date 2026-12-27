@@ -37,6 +37,10 @@
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
   --color-success: light-dark(#1b6e2e, #8fd19e);
+  /* The time of a Pile's last refresh once it is old, then very old (SPEC §7.2): a muted orange and red,
+     on the panel's surface. */
+  --color-refresh-old: light-dark(#94581a, #d6a067);
+  --color-refresh-very-old: light-dark(#a03e3a, #de8f89);
   --color-error-bg: light-dark(#fce8e6, #4a1c1a);
   /* The Card a Placed Pile row found (SPEC §7.2): its tinted background. */
   --color-found-bg: light-dark(#e3ecfb, #263449);
