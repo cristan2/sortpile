@@ -12,7 +12,7 @@ The owner's decisions:
 - **Open Library's API answers every lookup**, with the server's metadata cache in front. Open Library's monthly dumps are set aside for now (After the prototype).
 - **Goodreads and StoryGraph are read from the CSV file the user exports**, as Letterboxd is from its ZIP (ADR 0004). Goodreads has given out no API keys since 2020 and retired its RSS feeds in October 2026, and StoryGraph has no API.
 
-Planned defaults, which K1 confirmed:
+Defaults, as K1 left them:
 - Editions of one Open Library work share a catalog entry, so they are Duplicates (§5.6).
 - A book with no match is still imported, with the title and author from its row.
 - The file is parsed in the browser. Only ISBNs and Goodreads book ids go to the server for a lookup. Reviews and private notes are not imported.

@@ -4,46 +4,45 @@
   "reading_log_entries": [
     {
       "work": {
-        "title": "The Picture of Dorian Gray",
-        "key": "/works/OL8193416W",
+        "title": "Dune",
+        "key": "/works/OL893414W",
         "author_keys": [
-          "/authors/OL20646A"
+          "/authors/OL79034A"
         ],
         "author_names": [
-          "Oscar Wilde"
+          "Frank Herbert"
         ],
-        "first_publish_year": 1890,
-        "lending_edition_s": "OL59768704M",
+        "first_publish_year": 1965,
+        "lending_edition_s": "OL23126473M",
         "edition_key": [
-          "OL63988908M",
-          "OL62694670M"
+          "OL23126473M",
+          "OL17952222M"
         ],
-        "cover_id": 14314858,
+        "cover_id": 11481354,
         "cover_edition_key": null
       },
-      "logged_edition": "/books/OL46984115M",
+      "logged_edition": "/books/OL23126473M",
       "logged_date": "2026/03/02, 10:00:00"
     },
     {
       "work": {
-        "title": "Tools for Conviviality",
-        "key": "/works/OL2848898W",
+        "title": "Fahrenheit 451",
+        "key": "/works/OL103123W",
         "author_keys": [
-          "/authors/OL428194A"
+          "/authors/OL24137A"
         ],
         "author_names": [
-          "Ivan Illich"
+          "Ray Bradbury"
         ],
-        "first_publish_year": 1973,
-        "lending_edition_s": "OL5289380M",
+        "first_publish_year": 1953,
+        "lending_edition_s": "OL26437043M",
         "edition_key": [
-          "OL19519308M",
-          "OL35614926M"
+          "OL26437043M"
         ],
-        "cover_id": 8341881,
-        "cover_edition_key": "OL5289380M"
+        "cover_id": 12993656,
+        "cover_edition_key": "OL26437043M"
       },
-      "logged_edition": "/books/OL5289380M",
+      "logged_edition": "/books/OL26437043M",
       "logged_date": "2026/01/05, 09:30:00"
     }
   ]
