@@ -16,6 +16,7 @@
   import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
+  import { pileCount } from "../names.ts";
   import { newParts, type RefreshChoice } from "../sources/adapter.ts";
   import { adapterFor, needsUpload } from "../sources/adapters.ts";
   import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
@@ -40,8 +41,8 @@
    * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
    * the Letterboxd diary from its RSS feed or from an export.
    * After an upload of an export of several Sources, a note says how many Piles it refreshed, emptied and left
-   * as they were and, when it holds files that aren't Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
-   * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
+   * as they were and, when it holds files that aren't Sources yet, offers them through `onexport`, which opens
+   * no dialog by itself. When it is `movable`, the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
    * scrolls all the Piles.
    */
   let {
@@ -175,15 +176,13 @@
     { pilesRefreshed, pilesEmptied, pilesLeft, file }: ExportUpload,
     notAddedCount: number,
   ): string {
-    const pilesOf = (count: number) =>
-      `${count} ${count === 1 ? "Pile" : "Piles"}`;
     const did = [
       ...(pilesRefreshed > 0 || pilesEmptied === 0
-        ? [`refreshed ${pilesOf(pilesRefreshed)}`]
+        ? [`refreshed ${pileCount(pilesRefreshed)}`]
         : []),
       ...(pilesEmptied > 0
         ? [
-            `emptied ${pilesRefreshed > 0 ? pilesEmptied : pilesOf(pilesEmptied)}`,
+            `emptied ${pilesRefreshed > 0 ? pilesEmptied : pileCount(pilesEmptied)}`,
           ]
         : []),
       ...(pilesLeft > 0

@@ -344,6 +344,7 @@ test("a Pile whose shelf the export lacks is emptied once ticked, and its Card s
   const dialog = refreshDialog(page);
   await dialog.getByRole("checkbox", { name: "Want to Read" }).uncheck();
   const box = dialog.getByRole("checkbox", { name });
+  const emptied = dialog.getByRole("listitem").getByRole("status");
   await box.check();
   await expect(
     dialog.getByRole("button", { name: "Empty 1 Pile", exact: true }),
@@ -354,7 +355,7 @@ test("a Pile whose shelf the export lacks is emptied once ticked, and its Card s
     exact: true,
   });
   await expect(button).toBeEnabled();
-  await expect(dialog.getByRole("status")).toHaveText(
+  await expect(emptied).toHaveText(
     "Removes all 2 Items; the 1 with a Card moves to My pile.",
   );
 
@@ -372,9 +373,9 @@ test("a Pile whose shelf the export lacks is emptied once ticked, and its Card s
       key,
     );
   await behind("z");
-  await expect(dialog.getByRole("status")).toHaveText("Removes all 2 Items.");
+  await expect(emptied).toHaveText("Removes all 2 Items.");
   await behind("y");
-  await expect(dialog.getByRole("status")).toContainText("the 1 with a Card");
+  await expect(emptied).toContainText("the 1 with a Card");
 
   await button.click();
   await expect(rows(page)).toHaveCount(0);

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Id } from "@sortpile/core";
   import { flushSync } from "svelte";
+  import { pileCount } from "../names.ts";
   import type { RefreshChoice } from "../sources/adapter.ts";
   import {
     emptiesPile,
@@ -26,8 +27,10 @@
   // As the data is now, which a synced copy may change meanwhile: a Source deleted since isn't listed.
   const piles = $derived.by(() => {
     const { state } = store;
-    const chosen = choices.filter(({ sourceId }) => ticked.has(sourceId));
-    const together = refreshChanges(state, chosen);
+    const together = refreshChanges(
+      state,
+      choices.filter(({ sourceId }) => ticked.has(sourceId)),
+    );
     return choices.flatMap((choice) => {
       const source = state.sources[choice.sourceId];
       const change =
@@ -53,6 +56,8 @@
   export function ask(
     next: readonly RefreshChoice[],
   ): Promise<ReadonlySet<Id>> {
+    // A file for another Pile, read meanwhile, takes the dialog over: the first one changes nothing.
+    answer?.(new Set());
     choices = next;
     ticked = new Set(
       next
@@ -107,11 +112,9 @@
   const buttonText = $derived.by(() => {
     const emptied = chosen.filter((pile) => pile.empties).length;
     const refreshed = chosen.length - emptied;
-    const pilesOf = (count: number) =>
-      `${count} ${count === 1 ? "Pile" : "Piles"}`;
     if (chosen.length === 0) return "Refresh";
-    if (refreshed === 0) return `Empty ${pilesOf(emptied)}`;
-    return `Refresh ${pilesOf(refreshed)}${emptied === 0 ? "" : `, empty ${emptied}`}`;
+    if (refreshed === 0) return `Empty ${pileCount(emptied)}`;
+    return `Refresh ${pileCount(refreshed)}${emptied === 0 ? "" : `, empty ${emptied}`}`;
   });
 </script>
 
@@ -150,9 +153,11 @@
       </li>
     {/each}
   </ul>
-  {#if chosen.some((pile) => pile.missing === undefined && pile.change.orphaned > 0)}
-    <p>Removed Items that have a Card move to My pile.</p>
-  {/if}
+  <p role="status">
+    {#if chosen.some((pile) => pile.missing === undefined && pile.change.orphaned > 0)}
+      Removed Items that have a Card move to My pile.
+    {/if}
+  </p>
   <div class="dialog-buttons">
     <button onclick={() => dialog.close()}>Cancel</button>
     <button

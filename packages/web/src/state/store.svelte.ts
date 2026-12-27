@@ -366,7 +366,7 @@ export class AppStore {
       source === undefined ? undefined : adapterFor(source.kind)?.file;
     if (reader === undefined) return undefined;
     let done: ExportUpload | undefined;
-    await this.#session.refreshFromFile(sourceId, async () => {
+    const applied = await this.#session.refreshFromFile(sourceId, async () => {
       let file: SourceFile;
       try {
         file = await reader.read(upload);
@@ -409,7 +409,7 @@ export class AppStore {
       }
       return { refreshes, errors: [] };
     });
-    return done;
+    return applied ? done : undefined;
   }
 
   createBoard(name: string): Id | undefined {

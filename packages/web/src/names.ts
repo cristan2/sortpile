@@ -5,6 +5,11 @@ export function displayName(name: string): string {
   return name.trim() === "" ? "Untitled" : name;
 }
 
+/** "1 Pile", "2 Piles". */
+export function pileCount(count: number): string {
+  return `${count} ${count === 1 ? "Pile" : "Piles"}`;
+}
+
 /** The name of the Board a first run starts on (§3.1). */
 export const STARTER_BOARD_NAME = "My first board (click to rename me)";
 

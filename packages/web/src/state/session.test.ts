@@ -415,9 +415,9 @@ describe("Session refresh", () => {
     const running = session.refreshFromFile(sourceId, read);
     expect(session.refreshing.has(sourceId)).toBe(true);
     // A second upload to the same Pile while one is read is ignored.
-    await session.refreshFromFile(sourceId, read);
+    expect(await session.refreshFromFile(sourceId, read)).toBe(false);
     finish();
-    await running;
+    expect(await running).toBe(true);
     expect(read).toHaveBeenCalledTimes(1);
     expect(session.refreshing.size).toBe(0);
     expect(texts(session, sourceId)).toEqual(["c"]);
@@ -428,6 +428,23 @@ describe("Session refresh", () => {
     session.undo();
     expect(texts(session, sourceId)).toEqual(["a", "b"]);
     expect(texts(session, otherId)).toEqual(["x"]);
+  });
+
+  it("says that an uploaded file was not applied when the data is being replaced", async () => {
+    const { session, storage, sourceId } = await withSource();
+    let stored: () => void = () => {};
+    vi.spyOn(storage, "replaceAll").mockReturnValue(
+      new Promise((resolve) => (stored = resolve)),
+    );
+    let restoring: Promise<void> | undefined;
+    const applied = await session.refreshFromFile(sourceId, async () => {
+      restoring = session.restore(session.state);
+      return { refreshes: [{ sourceId, rows: [] }], errors: [] };
+    });
+    stored();
+    await restoring;
+    expect(applied).toBe(false);
+    expect(texts(session, sourceId)).toEqual(["a", "b"]);
   });
 
   it("does nothing for a Source deleted while its fetch ran", async () => {

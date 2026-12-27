@@ -130,8 +130,7 @@
   }
 
   /**
-   * Opens on an export uploaded to refresh a Pile, to offer its files that aren't Sources yet
-   * (§4.4). It says the Piles are already refreshed, so Cancel plainly leaves them so.
+   * Opens on an export uploaded to refresh a Pile, to offer its parts (§4.4, §4.8). It says the Piles are already refreshed, so Cancel plainly leaves them so.
    */
   export function addFromExport(upload: ExportUpload): void {
     editing = null;
