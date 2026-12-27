@@ -29,7 +29,7 @@ The ZIP of CSV files that Letterboxd gives a member from its settings. Letterbox
 _Avoid_: Archive, backup, Letterboxd data
 
 **Goodreads export**:
-The CSV file of a member's whole library that Goodreads gives them. Each of its shelves can become a Source, and uploading a newer one refreshes them all. A **shelf** is always Goodreads' own grouping of books, never a Pile.
+The CSV file of a member's whole library that Goodreads gives them. Each of its shelves can become a Source, and uploading a newer one refreshes those the user chooses. A **shelf** is always Goodreads' own grouping of books, never a Pile.
 _Avoid_: Goodreads data, library, feed
 
 **Pile order**:

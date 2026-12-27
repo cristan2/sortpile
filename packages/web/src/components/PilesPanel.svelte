@@ -233,8 +233,8 @@
           onheaderkeydown={(event) => movePile(event, index)}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
-          onexport={(file) => sourceDialog.addFromExport(file)}
-          onconfirmrefresh={(plan) => refreshDialog.ask(plan)}
+          onexport={(upload) => sourceDialog.addFromExport(upload)}
+          onchooserefresh={(choices) => refreshDialog.ask(choices)}
         />
       {/each}
     </div>

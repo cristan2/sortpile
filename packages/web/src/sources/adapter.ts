@@ -6,7 +6,7 @@ import type {
   SourceRow,
   State,
 } from "@sortpile/core";
-import type { FileRefresh } from "../state/session.ts";
+import type { FileRefresh, SourceRefresh } from "../state/session.ts";
 
 /** A kind-specific field of the Add Source dialog (§4.1), stored under `key` in the Source's `config`. */
 export interface SourceField {
@@ -98,7 +98,7 @@ export interface SingleSourceFile {
   readonly rows: readonly SourceRow[];
 }
 
-/** An export whose parts each become a Source of their own, and which refreshes all of them at once. */
+/** An export whose parts each become a Source of their own, and which refreshes them together. */
 export interface MultiSourceFile {
   readonly holds: "several";
   /** The kind the Add Source dialog offers these files under; a part may be of another kind. */
@@ -108,14 +108,23 @@ export interface MultiSourceFile {
   /** What a part is called in messages: "file" and "files". */
   readonly partName: { readonly one: string; readonly many: string };
   /**
-   * Set when the file doesn't say whose it is (a Goodreads export): its refresh waits until the person has
-   * seen which Piles it changes and agreed (§4.4).
+   * The parts it offers to add: those that aren't Sources yet and, when the file doesn't say whose it is, also
+   * those that are, marked `added`, as they may be another person's.
    */
-  readonly confirmRefresh?: true;
-  /** The parts that aren't Sources yet. */
-  newParts(state: State): readonly SourceFilePart[];
-  /** What uploading the file to the Pile of `sourceId` does. */
-  refresh(state: State, sourceId: Id): UploadRefresh;
+  parts(state: State): readonly SourceFilePart[];
+  /**
+   * What uploading the file to the Pile of `sourceId` does or, when the file doesn't say whose it is (a
+   * Goodreads export), the Piles the person chooses from (§4.8).
+   */
+  refresh(state: State, sourceId: Id): UploadRefresh | RefreshChoices;
+}
+
+/** The parts of a file that aren't Sources yet. */
+export function newParts(
+  file: MultiSourceFile,
+  state: State,
+): SourceFilePart[] {
+  return file.parts(state).filter((part) => part.added !== true);
 }
 
 /** A part of a file that can become a Source, as the Add Source dialog offers it. */
@@ -127,12 +136,34 @@ export interface SourceFilePart {
   readonly kind: SourceKind;
   readonly name: string;
   readonly config: Source["config"];
+  /** Set when a Source holds this part already: adding it makes a second Pile of it. */
+  readonly added?: true;
   rows(): readonly SourceRow[];
 }
 
 /** What an uploaded file does, and whether it is one for the Source it was uploaded to. */
 export interface UploadRefresh extends FileRefresh {
   readonly accepted: boolean;
+}
+
+/** The Piles an uploaded file could refresh: the person chooses which it does, and the others stay as they are. */
+export interface RefreshChoices {
+  readonly choices: readonly RefreshChoice[];
+}
+
+/** A Pile that an uploaded file could refresh. */
+export interface RefreshChoice extends SourceRefresh {
+  /**
+   * Set when the file has nothing for this Source, so that `rows` is empty: what that may mean, in words that
+   * follow the Pile's name. It is refreshed, which empties its Pile, only when the person asks for it.
+   */
+  readonly missing?: string;
+  /**
+   * Set when the file has this Source's part, but another Pile holds the same part and the file wasn't uploaded
+   * to this one: that, in words that follow what would change. One export fits only one of the Piles, so it
+   * starts unticked.
+   */
+  readonly shared?: string;
 }
 
 /** What `SourceAdapter.resolve` gives. */

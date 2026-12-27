@@ -178,7 +178,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "lists",
             support: "partly",
-            note: "Your shelves from your library export, with your ratings, and your own shelves as tags. Covers come from Open Library, for the books it knows. Only a newer export refreshes them: Goodreads has no feed any more. Reviews and notes aren't imported.",
+            note: "Your shelves from your library export, with your ratings, and your own shelves as tags. Covers come from Open Library, for the books it knows. Only a newer export refreshes them, those you choose: Goodreads has no feed any more. Reviews and notes aren't imported.",
           },
           {
             action: "link",

@@ -16,7 +16,8 @@
   import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
-  import type { MultiSourceFile, UploadRefresh } from "../sources/adapter.ts";
+  import { pileCount } from "../names.ts";
+  import { newParts, type RefreshChoice } from "../sources/adapter.ts";
   import { adapterFor, needsUpload } from "../sources/adapters.ts";
   import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
   import { NO_CARD, type Pile } from "../state/piles.ts";
@@ -39,9 +40,9 @@
    * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour, rename,
    * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
    * the Letterboxd diary from its RSS feed or from an export.
-   * After an upload of an export of several Sources, a note says how many Piles it refreshed and, when it
-   * holds files that aren't Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
-   * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
+   * After an upload of an export of several Sources, a note says how many Piles it refreshed, emptied and left
+   * as they were and, when it holds files that aren't Sources yet, offers them through `onexport`, which opens
+   * no dialog by itself. When it is `movable`, the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
    * scrolls all the Piles.
    */
   let {
@@ -57,7 +58,7 @@
     onsettings,
     ondeletesource,
     onexport,
-    onconfirmrefresh,
+    onchooserefresh,
   }: {
     pile: Pile;
     placed: ReadonlySet<Id>;
@@ -72,9 +73,11 @@
     onheaderkeydown: (event: KeyboardEvent) => void;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
-    onexport: (file: MultiSourceFile) => void;
-    /** Asks whether an uploaded export that doesn't say whose it is may refresh its Piles (§4.4). */
-    onconfirmrefresh: (plan: UploadRefresh) => Promise<boolean>;
+    onexport: (upload: ExportUpload) => void;
+    /** Asks which Piles an uploaded export that doesn't say whose it is refreshes (§4.8). */
+    onchooserefresh: (
+      choices: readonly RefreshChoice[],
+    ) => Promise<ReadonlySet<Id>>;
   } = $props();
 
   const store = getStore();
@@ -142,34 +145,52 @@
   /**
    * The last upload's feedback: a moment's note, kept here and not in stored data. It shows until the
    * Pile is refreshed again (this Source starts refreshing, by any route, or another Pile's upload
-   * changes its time of last refresh or its error), the refresh is undone, or the app is reloaded.
+   * changes its time of last refresh or its error), the refresh is undone, or the app is reloaded. An
+   * upload that left this Pile as it was is told undone by a Pile it did refresh, hence `stamp`.
    */
-  let uploadNote:
-    | (ExportUpload & { at: number | null; error: string | undefined })
-    | undefined = $state.raw();
+  let uploadNote: (ExportUpload & { stamp: string }) | undefined = $state.raw();
+  /** The times of last refresh and the errors of this Pile and of the one the upload refreshed. */
+  const stampOf = ({ refreshedId }: ExportUpload): string =>
+    JSON.stringify(
+      [pile.id, refreshedId].map((id) => {
+        const { lastRefreshedAt, lastError } = store.state.sources[id] ?? {};
+        return [lastRefreshedAt, lastError];
+      }),
+    );
   // Cleared, not just hidden, so a refresh that ends on the same error doesn't bring it back.
   $effect(() => {
     if (refreshing) uploadNote = undefined;
   });
   const note = $derived(
-    uploadNote !== undefined &&
-      source !== undefined &&
-      source.lastRefreshedAt === uploadNote.at &&
-      source.lastError === uploadNote.error
+    uploadNote !== undefined && stampOf(uploadNote) === uploadNote.stamp
       ? uploadNote
       : undefined,
   );
   /** How many files of the noted export aren't Sources yet: live, so it drops once they're added. */
   const notAdded = $derived(
-    note === undefined ? 0 : note.file.newParts(store.state).length,
+    note === undefined ? 0 : newParts(note.file, store.state).length,
   );
 
-  /** The note's words: how many Piles the export refreshed, and how many of its files aren't Sources yet. */
+  /** The note's words: what the export did to how many Piles, and how many of its files aren't Sources yet. */
   function noteMessage(
-    { pilesRefreshed, file }: ExportUpload,
+    { pilesRefreshed, pilesEmptied, pilesLeft, file }: ExportUpload,
     notAddedCount: number,
   ): string {
-    const piles = `The export refreshed ${pilesRefreshed} ${pilesRefreshed === 1 ? "Pile" : "Piles"}`;
+    const did = [
+      ...(pilesRefreshed > 0 || pilesEmptied === 0
+        ? [`refreshed ${pileCount(pilesRefreshed)}`]
+        : []),
+      ...(pilesEmptied > 0
+        ? [
+            `emptied ${pilesRefreshed > 0 ? pilesEmptied : pileCount(pilesEmptied)}`,
+          ]
+        : []),
+      ...(pilesLeft > 0
+        ? [`left ${pilesLeft} as ${pilesLeft === 1 ? "it was" : "they were"}`]
+        : []),
+    ];
+    const last = did.pop()!;
+    const piles = `The export ${did.length === 0 ? last : `${did.join(", ")} and ${last}`}`;
     if (notAddedCount === 0) return piles;
     const parts =
       notAddedCount === 1
@@ -189,15 +210,10 @@
     const done = await store.refreshFromUpload(
       target.id,
       file,
-      onconfirmrefresh,
+      onchooserefresh,
     );
-    const after = store.state.sources[target.id];
-    if (done !== undefined && after !== undefined)
-      uploadNote = {
-        ...done,
-        at: after.lastRefreshedAt,
-        error: after.lastError,
-      };
+    if (done !== undefined && store.state.sources[target.id] !== undefined)
+      uploadNote = { ...done, stamp: stampOf(done) };
   }
   let menu: Menu | undefined = $state();
 
@@ -252,9 +268,7 @@
     {after ? " · " : ""}{noteMessage(shown, notAdded)}
   </span>
   {#if notAdded > 0}
-    <button class="plain link" onclick={() => onexport(shown.file)}>
-      Add…
-    </button>
+    <button class="plain link" onclick={() => onexport(shown)}> Add… </button>
   {/if}
 {/snippet}
 

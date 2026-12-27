@@ -17,7 +17,6 @@
   import { typeLabels } from "../names.ts";
   import {
     PartialFetchError,
-    type MultiSourceFile,
     type SourceAdapter,
     type SourceFile,
   } from "../sources/adapter.ts";
@@ -26,7 +25,7 @@
     STEAM_ID_KEY,
     STEAM_PROFILE_FIELD,
   } from "../sources/steamProfile.ts";
-  import { getStore } from "../state/store.svelte.ts";
+  import { getStore, type ExportUpload } from "../state/store.svelte.ts";
 
   /**
    * The Add Source dialog (§4.1), also the settings of an existing Source (§7.2): kind, name, the
@@ -37,7 +36,8 @@
    *
    * A Source read from a file (§4.4) is added from one the user picks, whose name it takes. An export that
    * holds several Sources (Letterboxd's or Goodreads', §6) offers them instead: each part ticked becomes its own Source,
-   * named for them, in one step.
+   * named for them, in one step. A part that is a Source already is offered only when the export doesn't say
+   * whose it is, and says so.
    */
   const store = getStore();
 
@@ -60,8 +60,8 @@
   /** The file picked, once read, and the ids of its parts ticked when it holds several Sources. */
   let picked = $state.raw<SourceFile | null>(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
-  /** Whether `picked` is an export that already refreshed the Piles, uploaded to one of them. */
-  let alreadyRefreshed = $state(false);
+  /** What `picked` did when it was uploaded to a Pile, which it then already refreshed. */
+  let refreshed: ExportUpload | null = $state.raw(null);
   /** Set by "Save and apply to all Items", so that the submit also applies the import options. */
   let applyToAll = false;
   /** How many Items of the edited Source's Pile are also in other Piles. */
@@ -83,9 +83,9 @@
   const description = $derived(
     editing === null ? undefined : adapter?.describe?.(editing.config),
   );
-  /** The file's parts that aren't Sources yet. */
+  /** The parts the file offers. */
   const parts = $derived(
-    picked?.holds === "several" ? picked.newParts(store.state) : [],
+    picked?.holds === "several" ? picked.parts(store.state) : [],
   );
   /** How many Items a file of one Source gives: a line that repeats another gives none (§4.3). */
   const itemCount = $derived.by(() => {
@@ -130,14 +130,13 @@
   }
 
   /**
-   * Opens on an export uploaded to refresh a Pile, to offer its files that aren't Sources yet
-   * (§4.4). It says the Piles are already refreshed, so Cancel plainly leaves them so.
+   * Opens on an export uploaded to refresh a Pile, to offer its parts (§4.4, §4.8). It says the Piles are already refreshed, so Cancel plainly leaves them so.
    */
-  export function addFromExport(file: MultiSourceFile): void {
+  export function addFromExport(upload: ExportUpload): void {
     editing = null;
-    choose(file.offeredAs);
-    picked = file;
-    alreadyRefreshed = true;
+    choose(upload.file.offeredAs);
+    picked = upload.file;
+    refreshed = upload;
     autoRefresh = false;
     open();
   }
@@ -165,7 +164,7 @@
     useSharedMetadata = adapter?.sharedMetadata ?? false;
     includePrices = next !== undefined && defaultIncludePrices(next);
     picked = null;
-    alreadyRefreshed = false;
+    refreshed = null;
     ticked = new Set();
     problem = "";
     suggestName();
@@ -174,7 +173,7 @@
   async function pick(input: HTMLInputElement): Promise<void> {
     const file = input.files?.[0];
     picked = null;
-    alreadyRefreshed = false;
+    refreshed = null;
     ticked = new Set();
     problem = "";
     if (file === undefined || reader === undefined) return;
@@ -431,10 +430,11 @@
         {itemCount === 1 ? "Item" : "Items"} in this file
       </p>
     {:else if picked?.holds === "several"}
-      {#if alreadyRefreshed}
+      {#if refreshed !== null}
         <p>
-          Your Piles are already refreshed from this export. Tick a {picked
-            .partName.one} to add it as a Source too.
+          {refreshed.pilesLeft > 0 ? "The Piles you chose" : "Your Piles"} are already
+          refreshed from this export. Tick a {picked.partName.one} to add it as a
+          Source too.
         </p>
       {/if}
       <fieldset>
@@ -448,7 +448,7 @@
               onchange={(event) =>
                 setTicked(part.id, event.currentTarget.checked)}
             />
-            {part.label}
+            {part.label}{part.added === true ? ", already a Pile" : ""}
           </label>
         {:else}
           <p>

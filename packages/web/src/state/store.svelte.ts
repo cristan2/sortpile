@@ -39,8 +39,8 @@ import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
 import type {
   MultiSourceFile,
+  RefreshChoice,
   SourceFile,
-  UploadRefresh,
 } from "../sources/adapter.ts";
 import {
   adapterFor,
@@ -51,11 +51,18 @@ import {
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
 import { Session } from "./session.ts";
-import { sourcesDueForAutoRefresh } from "./sources.ts";
+import { emptiesPile, sourcesDueForAutoRefresh } from "./sources.ts";
 
-/** What uploading an export of several Sources to a Pile refreshed (§4.4): how many Piles, from which file. */
+/** What uploading an export of several Sources to a Pile did (§4.4): to how many Piles, from which file. */
 export interface ExportUpload {
+  /** Without those it emptied. */
   readonly pilesRefreshed: number;
+  /** The Piles the person chose to empty, as the file has nothing for them. */
+  readonly pilesEmptied: number;
+  /** The Piles the person chose to leave as they were. */
+  readonly pilesLeft: number;
+  /** A Pile that the upload refreshed: the one it was uploaded to, unless that was left as it was. */
+  readonly refreshedId: Id;
   readonly file: MultiSourceFile;
 }
 
@@ -346,20 +353,20 @@ export class AppStore {
    * export of several, every Source it holds. Returns, for such an export, how many Piles it refreshed and
    * the file, so the Pile can offer its parts that aren't Sources yet. A file that can't be used leaves the
    * Piles as they are, shows why on this Pile (§4.7) and returns undefined. An export that doesn't say whose
-   * it is (`confirmRefresh`) refreshes only once `confirm`, given what it would do, answers true; otherwise
-   * nothing changes and it returns undefined.
+   * it is refreshes only the Sources that `choose` answers with, of those it could; with none, nothing
+   * changes and it returns undefined.
    */
   async refreshFromUpload(
     sourceId: Id,
     upload: File,
-    confirm: (plan: UploadRefresh) => Promise<boolean>,
+    choose: (choices: readonly RefreshChoice[]) => Promise<ReadonlySet<Id>>,
   ): Promise<ExportUpload | undefined> {
     const source = this.state.sources[sourceId];
     const reader =
       source === undefined ? undefined : adapterFor(source.kind)?.file;
     if (reader === undefined) return undefined;
     let done: ExportUpload | undefined;
-    await this.#session.refreshFromFile(sourceId, async () => {
+    const applied = await this.#session.refreshFromFile(sourceId, async () => {
       let file: SourceFile;
       try {
         file = await reader.read(upload);
@@ -370,16 +377,39 @@ export class AppStore {
       if (file.holds === "one")
         return { refreshes: [{ sourceId, rows: file.rows }], errors: [] };
       const plan = file.refresh(this.state, sourceId);
-      if (
-        file.confirmRefresh === true &&
-        plan.refreshes.length > 0 &&
-        !(await confirm(plan))
-      )
-        return { refreshes: [], errors: [] };
-      if (plan.accepted) done = { pilesRefreshed: plan.refreshes.length, file };
-      return plan;
+      if (!("choices" in plan)) {
+        if (plan.accepted)
+          done = {
+            pilesRefreshed: plan.refreshes.length,
+            pilesEmptied: 0,
+            pilesLeft: 0,
+            refreshedId: sourceId,
+            file,
+          };
+        return plan;
+      }
+      const chosen = await choose(plan.choices);
+      // As the data is now: a synced copy may have deleted a Source while the person chose.
+      const choices = plan.choices.filter(
+        (choice) => this.state.sources[choice.sourceId] !== undefined,
+      );
+      const refreshes = choices.filter(({ sourceId: id }) => chosen.has(id));
+      const first = refreshes[0];
+      if (first !== undefined) {
+        const pilesEmptied = refreshes.filter((choice) =>
+          emptiesPile(this.state, choice),
+        ).length;
+        done = {
+          pilesRefreshed: refreshes.length - pilesEmptied,
+          pilesEmptied,
+          pilesLeft: choices.length - refreshes.length,
+          refreshedId: chosen.has(sourceId) ? sourceId : first.sourceId,
+          file,
+        };
+      }
+      return { refreshes, errors: [] };
     });
-    return done;
+    return applied ? done : undefined;
   }
 
   createBoard(name: string): Id | undefined {

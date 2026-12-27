@@ -60,6 +60,11 @@ export interface GoodreadsShelf {
   readonly count: number;
 }
 
+/** Whether a shelf is one of Goodreads' own three, which can't be renamed or deleted. */
+export function isBuiltInShelf(shelf: string): boolean {
+  return BUILT_IN_SHELVES.has(shelf);
+}
+
 /** A shelf's name: the site's for a built-in one, the user's own for any other. */
 export function shelfName(shelf: string): string {
   return BUILT_IN_SHELVES.get(shelf) ?? shelf;
@@ -166,21 +171,12 @@ function bookRow(book: GoodreadsBook, shelf: string): SourceRow {
   };
 }
 
-/**
- * The rows of a shelf (§6): ranked by their position on it, the ones without a position newest added first.
- * A built-in shelf can be empty. One of the user's that no book is on may have been renamed or deleted, which
- * the export doesn't tell from emptied, so it throws the message its Pile header shows.
- */
+/** The rows of a shelf (§6): ranked by their position on it, the ones without a position newest added first. */
 export function shelfRows(
   books: readonly GoodreadsBook[],
   shelf: string,
 ): SourceRow[] {
-  const rows = books
+  return books
     .filter((book) => book.shelves.includes(shelf))
     .map((book) => bookRow(book, shelf));
-  if (rows.length === 0 && !BUILT_IN_SHELVES.has(shelf))
-    throw new Error(
-      `This export has no books on the shelf ${shelf}. If you renamed it at Goodreads, add it again under its new name.`,
-    );
-  return rows;
 }

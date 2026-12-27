@@ -24,6 +24,6 @@ K1 comes first, and needs the owner's Goodreads export. K3 also waits for M1 of 
 | K1 | [Spike: Open Library lookups, and the Goodreads and StoryGraph exports](../build-log/K1.md) | Shared | Agent, Human review | — | Done |
 | K2 | [Open Library as the books Catalog](../build-log/K2.md) | Shared | Agent | K1 | Done |
 | K3 | [Goodreads Source, from its CSV export](../build-log/K3.md) | Shared | Agent | K2, M1 | Done |
-| K4 | [StoryGraph Source, from its CSV export](../build-log/K4.md) | Shared | Agent | K3 | Ready |
+| K4 | [StoryGraph Source, from its CSV export](../build-log/K4.md) | Shared | Agent | K3, K6 | Ready |
 | K5 | [Open Library reading log Source](../build-log/K5.md) | Shared | Agent | K2 | Ready |
-| K6 | [Choose which Piles an export refreshes](../build-log/K6.md) | Web | Agent | K3 | In progress (step/K6-choose-piles) |
+| K6 | [Choose which Piles an export refreshes](../build-log/K6.md) | Web | Agent | K3 | Done |

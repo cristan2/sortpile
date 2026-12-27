@@ -241,18 +241,19 @@ export class Session {
    * `read` reads the file and says what it does, once the State it reads is current; the Source counts
    * as refreshing meanwhile, and a second upload to it is ignored, as a second fetch is. Then every
    * Source's `refreshSource` is applied as one operation, undone in one step, and the Sources the file
-   * couldn't refresh get their messages and keep their Pile (§4.7).
+   * couldn't refresh get their messages and keep their Pile (§4.7). Returns whether it was applied: not when
+   * another copy of the data is replacing this one.
    */
   async refreshFromFile(
     sourceId: Id,
     read: () => Promise<FileRefresh>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (
       this.#replacing > 0 ||
       this.state.sources[sourceId] === undefined ||
       this.#refreshing.has(sourceId)
     )
-      return;
+      return false;
     this.#setRefreshing(sourceId, true);
     let result: FileRefresh;
     try {
@@ -260,11 +261,11 @@ export class Session {
     } finally {
       this.#setRefreshing(sourceId, false);
     }
-    this.#applyRefreshes(result);
+    return this.#applyRefreshes(result);
   }
 
-  #applyRefreshes({ refreshes, errors }: FileRefresh): void {
-    if (this.#replacing > 0) return;
+  #applyRefreshes({ refreshes, errors }: FileRefresh): boolean {
+    if (this.#replacing > 0) return false;
     const operations = refreshes
       .filter(({ sourceId }) => this.state.sources[sourceId] !== undefined)
       .map(({ sourceId, rows }): Operation => ({
@@ -272,7 +273,11 @@ export class Session {
         sourceId,
         rows,
       }));
-    if (operations.length > 0) this.do({ kind: "batch", operations });
+    if (
+      operations.length > 0 &&
+      this.do({ kind: "batch", operations }) === undefined
+    )
+      return false;
     for (const { sourceId, message } of errors)
       this.#setSourceError(sourceId, message);
     const itemIds = refreshes.flatMap(
@@ -282,6 +287,7 @@ export class Session {
       this.#wantCatalogEntries(itemIds);
       this.#wantPreviews(itemIds);
     }
+    return true;
   }
 
   /**

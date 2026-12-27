@@ -1,15 +1,17 @@
 // The Goodreads Source (§6 `goodreads-csv`): the shelves of a library export, read in the browser. Nothing is
 // fetched from Goodreads (ADR 0004), so only a newer export refreshes it (§4.4).
-import type { Source, State } from "@sortpile/core";
+import type { Id, Source, State } from "@sortpile/core";
 import type {
   MultiSourceFile,
+  RefreshChoice,
   SourceAdapter,
   SourceFilePart,
-  UploadRefresh,
 } from "./adapter.ts";
 import { decodeText } from "./decodeText.ts";
+import { distinctName } from "./distinctName.ts";
 import {
   HOW_TO_EXPORT,
+  isBuiltInShelf,
   NOT_A_GOODREADS_EXPORT,
   parseGoodreadsExport,
   shelfName,
@@ -17,7 +19,6 @@ import {
   shelvesOf,
   type GoodreadsBook,
 } from "./goodreads/export.ts";
-import { planRefreshes } from "./refreshPlan.ts";
 
 const KIND = "goodreads-csv";
 
@@ -32,41 +33,68 @@ function goodreadsSources(state: State): Source[] {
   return Object.values(state.sources).filter((source) => source.kind === KIND);
 }
 
-/** The export's shelves that aren't Sources yet. */
-function newShelves(
+/**
+ * The export's shelves. One that is already a Source is offered too, as the export may be another person's: its
+ * second Pile gets a name of its own.
+ */
+function shelfParts(
   state: State,
   books: readonly GoodreadsBook[],
 ): SourceFilePart[] {
-  const taken = new Set(
+  const added = new Set(
     goodreadsSources(state).map((source) => source.config[GOODREADS_SHELF_KEY]),
   );
-  return shelvesOf(books)
-    .filter(({ id }) => !taken.has(id))
-    .map(({ id, name, count }) => {
-      const config = { [GOODREADS_SHELF_KEY]: id };
-      return {
-        id,
-        label: `${name} (${count} ${count === 1 ? "book" : "books"})`,
-        kind: KIND,
-        name: sourceName(config),
-        config,
-        rows: () => shelfRows(books, id),
-      };
-    });
+  return shelvesOf(books).map(({ id, name, count }) => {
+    const config = { [GOODREADS_SHELF_KEY]: id };
+    return {
+      id,
+      label: `${name} (${count} ${count === 1 ? "book" : "books"})`,
+      kind: KIND,
+      name: distinctName(state, sourceName(config)),
+      config,
+      ...(added.has(id) ? { added: true } : {}),
+      rows: () => shelfRows(books, id),
+    };
+  });
 }
 
 /**
- * What an uploaded export does: it refreshes every Goodreads Source, as it doesn't name its member. One whose
- * shelf it lacks keeps its Pile and gets the message.
+ * The Goodreads Sources an uploaded export could refresh: all of them, as it doesn't name its member. No book on
+ * a shelf doesn't tell an emptied one from one renamed or deleted, or from another person's or a partial export.
+ * Of several Piles of one shelf, it is taken to be for the one it was uploaded to, `uploadedTo`, if any.
  */
-function planRefresh(
+function refreshChoices(
   state: State,
   books: readonly GoodreadsBook[],
-): UploadRefresh {
-  const plan = planRefreshes(goodreadsSources(state), ({ config }) =>
-    shelfRows(books, config[GOODREADS_SHELF_KEY] ?? ""),
-  );
-  return { ...plan, accepted: true };
+  uploadedTo: Id,
+): RefreshChoice[] {
+  const sources = goodreadsSources(state);
+  const isShared = (shelf: string) =>
+    sources.filter(
+      ({ config }) => (config[GOODREADS_SHELF_KEY] ?? "") === shelf,
+    ).length > 1;
+  return sources.map(({ id: sourceId, config }) => {
+    const shelf = config[GOODREADS_SHELF_KEY] ?? "";
+    const rows = shelfRows(books, shelf);
+    if (rows.length > 0)
+      return {
+        sourceId,
+        rows,
+        ...(sourceId !== uploadedTo && isShared(shelf)
+          ? {
+              shared:
+                "another Pile has this shelf too: tick the one this export is for",
+            }
+          : {}),
+      };
+    return {
+      sourceId,
+      rows,
+      missing: isBuiltInShelf(shelf)
+        ? "this export has no books on it"
+        : "not in this export: deleted or renamed at Goodreads?",
+    };
+  });
 }
 
 async function read(file: File): Promise<MultiSourceFile> {
@@ -78,9 +106,10 @@ async function read(file: File): Promise<MultiSourceFile> {
     offeredAs: KIND,
     title: "Add shelves from this export",
     partName: { one: "shelf", many: "shelves" },
-    confirmRefresh: true,
-    newParts: (state) => newShelves(state, books),
-    refresh: (state) => planRefresh(state, books),
+    parts: (state) => shelfParts(state, books),
+    refresh: (state, sourceId) => ({
+      choices: refreshChoices(state, books, sourceId),
+    }),
   };
 }
 

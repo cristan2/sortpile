@@ -18,7 +18,7 @@ export const letterboxdFile: SourceFileReader = {
       offeredAs: "letterboxd-zip",
       title: `Add from ${exp.username}'s export`,
       partName: { one: "file", many: "files" },
-      newParts: (state) =>
+      parts: (state) =>
         newChoices(state, exp).map((choice) => ({
           ...choice,
           // The path in the ZIP of the file it reads.
