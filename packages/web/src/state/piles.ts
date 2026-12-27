@@ -44,8 +44,11 @@ export function piles(state: State): Pile[] {
   });
 }
 
-/** How many rows the search of every Pile renders at most (§7.2): one letter can match thousands. */
-export const PILES_SEARCH_MAX_ROWS = 200;
+/** Up to this many matches, the search of every Pile shows them all (§7.2): one letter can match thousands. */
+export const PILES_SEARCH_SHOW_ALL_MAX = 200;
+
+/** With more, how many each Pile shows until its "Show all" is clicked (§7.2). */
+export const PILES_SEARCH_FIRST_ROWS = 30;
 
 /** How many suggestions a List's add box renders at most (§7.4). */
 export const ADD_BOX_MAX_SUGGESTIONS = 50;
@@ -78,7 +81,7 @@ export function searchPiles(
   query: string,
   hidden: ReadonlySet<Id>,
   sorts: Readonly<Record<Id, Sort>>,
-  maxRows: number = PILES_SEARCH_MAX_ROWS,
+  maxRows: number = Infinity,
   passes: (item: Item) => boolean = () => true,
 ): PilesSearch {
   const matches = textMatcher(query);
@@ -99,6 +102,17 @@ export function searchPiles(
     groups.push({ pile, found: shown.length, rows });
   }
   return { groups, found, hiddenPlaced };
+}
+
+/**
+ * How many of a Pile's matches show in the search of every Pile (§7.2). `found` counts the matches of all
+ * the Piles, collapsed ones too, so that collapsing one doesn't change the others. `inFull` is whether the
+ * Pile's "Show all" was clicked.
+ */
+export function searchRowLimit(found: number, inFull: boolean): number {
+  return inFull || found <= PILES_SEARCH_SHOW_ALL_MAX
+    ? Infinity
+    : PILES_SEARCH_FIRST_ROWS;
 }
 
 /**

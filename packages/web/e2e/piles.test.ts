@@ -551,7 +551,7 @@ test("searches all Piles at once, grouped by Pile, and Esc brings the Piles back
   await expect(foundTitles(page, "My pile")).toHaveText(["Doom 2"]);
   await expect(foundTitles(page, "Wishlist")).toHaveText(["Doom 3"]);
   await expect(panel(page).getByRole("status")).toHaveText("2 found");
-  await expect(header(page)).toBeHidden();
+  await expect(pileSearch).toBeHidden();
 
   await searchAll(page).fill("alpha");
   await expect(foundTitles(page, "My pile")).toHaveText(["Alpha"]);
@@ -660,4 +660,92 @@ test("a changed search of all Piles starts at the top of its results", async ({
   await expect(panel(page).getByRole("status")).not.toBeInViewport();
   await searchAll(page).fill("doom");
   await expect(panel(page).getByRole("status")).toBeInViewport();
+});
+
+/** `Doom 1` to `Doom <count>`, or with another word. */
+const numbered = (count: number, word = "Doom") =>
+  Array.from({ length: count }, (_, i) => `${word} ${i + 1}`);
+const foundHeader = (page: Page, pile: string) =>
+  foundIn(page, pile).getByRole("button", { name: new RegExp(`^${pile} \\(`) });
+const showAll = (page: Page, pile: string) =>
+  foundIn(page, pile).getByRole("button", { name: /^Show all/ });
+
+test("a search with more than 200 matches shows the first 30 of every Pile, and Show all the rest", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(190));
+  await addSource(page, "Library", [...numbered(10, "Quake"), "Doom 500"]);
+  await addSource(page, "Backlog", ["Doom 501", "Quake 90"]);
+  await addSource(page, "Films", numbered(9, "Doom film"));
+
+  // 190 + 1 + 1 + 9 matches.
+  await searchAll(page).fill("doom");
+  await expect(panel(page).getByRole("status")).toHaveText("201 found");
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(30);
+  await expect(foundHeader(page, "Wishlist")).toContainText("(190)");
+  await expect(foundTitles(page, "Library")).toHaveText(["Doom 500"]);
+  await expect(showAll(page, "Library")).toHaveCount(0);
+  await expect(foundTitles(page, "Films")).toHaveCount(9);
+
+  await expect(showAll(page, "Wishlist")).toHaveText("Show all 190");
+  await showAll(page, "Wishlist").click();
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(190);
+  await expect(showAll(page, "Wishlist")).toHaveCount(0);
+  // The first row it added has the focus.
+  await expect(
+    foundIn(page, "Wishlist").locator(".item").nth(30).getByRole("button"),
+  ).toBeFocused();
+
+  // Another text starts from the first rows again.
+  await searchAll(page).fill("doo");
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(30);
+
+  // Deleting the last row shown brings the next one up, with the focus.
+  const last = foundIn(page, "Wishlist").locator(".item").nth(29);
+  await last.hover();
+  await last.getByRole("button", { name: "Delete item" }).click();
+  // 200 matches are left, so they all show.
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(189);
+  await expect(foundTitles(page, "Wishlist").nth(29)).toHaveText("Doom 31");
+  await expect(
+    foundIn(page, "Wishlist").locator(".item").nth(29).getByRole("button"),
+  ).toBeFocused();
+  await expect(showAll(page, "Wishlist")).toHaveCount(0);
+});
+
+test("each Pile found collapses by its name, and stays so until the search is cleared", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(60));
+  await addSource(page, "Library", ["Doom 500", "Go"]);
+  await searchAll(page).fill("doom");
+  const wishlist = foundHeader(page, "Wishlist");
+  await expect(wishlist).toHaveAttribute("aria-expanded", "true");
+
+  // From far down its rows, where its name is still in view.
+  await foundTitles(page, "Wishlist").last().scrollIntoViewIfNeeded();
+  await expect(wishlist).toBeInViewport();
+  await wishlist.click();
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(0);
+  await expect(wishlist).toHaveAttribute("aria-expanded", "false");
+  await expect(wishlist).toContainText("(60)");
+  await expect(wishlist).toBeInViewport();
+  await expect(wishlist).toBeFocused();
+  await expect(foundTitles(page, "Library")).toHaveText(["Doom 500"]);
+
+  // The focus after a delete skips the collapsed Pile.
+  const row = foundIn(page, "Library").locator(".item");
+  await row.hover();
+  await row.getByRole("button", { name: "Delete item" }).click();
+  await expect(foundIn(page, "Library")).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await expect(foundTitles(page, "Library")).toHaveText(["Doom 500"]);
+
+  await searchAll(page).fill("doo");
+  await expect(foundTitles(page, "Library")).toHaveText(["Doom 500"]);
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(0);
+
+  await searchAll(page).fill("");
+  await searchAll(page).fill("doom");
+  await expect(foundTitles(page, "Wishlist")).toHaveCount(60);
 });
