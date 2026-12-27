@@ -158,8 +158,26 @@ describe("goodreadsAdapter", () => {
       EXPORT.slice(0, EXPORT.indexOf("favourites (#1)")),
       CUT_SHORT,
     ],
+    [
+      "an export cut within its last row and padded with NULs",
+      EXPORT.slice(0, EXPORT.lastIndexOf(",read,")) + "\0".repeat(100),
+      CUT_SHORT,
+    ],
+    [
+      "an export with NULs between its rows",
+      EXPORT.replace("\n", "\n\0\0"),
+      NOT_A_GOODREADS_EXPORT,
+    ],
   ])("refuses %s", async (_name, text, message) => {
     await expect(read(text)).rejects.toThrow(message);
+  });
+
+  it("reads an export padded with NULs as the same one without them", async () => {
+    const shelves = (file: MultiSourceFile) =>
+      file.parts(emptyState()).map((part) => [part.name, part.rows()]);
+    expect(shelves(await read(EXPORT + "\0".repeat(100)))).toEqual(
+      shelves(await read(EXPORT)),
+    );
   });
 
   it("imports the shelves, refreshes the chosen ones from a newer export, and stores nothing private", async () => {
