@@ -131,7 +131,7 @@ test("Cards show the fetched title, site, rating and image, and a failing URL ke
     "Celeste",
     "nowhere.example/missing-page",
   ]);
-  await expect(rows.first()).toHaveAttribute(
+  await expect(page.locator(".items > .item").first()).toHaveAttribute(
     "title",
     "Hades · Store · ★\u00a093",
   );
@@ -194,9 +194,40 @@ test("a failed preview shows the no-preview mark with the server's reason, and a
     "title",
     "The page could not be fetched.",
   );
+  // The row's ✕, which shows on hover, doesn't cover it, and the whole row says why.
+  await rowMarks.hover();
+  expect(
+    await rowMarks.evaluate((mark) => {
+      const { x, y, width, height } = mark.getBoundingClientRect();
+      const top = document.elementFromPoint(x + width / 2, y + height / 2);
+      return top === mark;
+    }),
+  ).toBe(true);
+  await expect(
+    page.locator(".items > .item").filter({ hasText: nowhere }),
+  ).toHaveAttribute("title", /\nNo preview: The page could not be fetched\.$/);
   // The mark opens the Item's editor.
   await mark.click();
   await expect(page.getByRole("dialog", { name: "Edit card" })).toBeVisible();
+});
+
+test("on a phone, a Pile row's no-preview mark is under its title", async ({
+  page,
+}) => {
+  await addCards(page, [MISSING]);
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+  const row = page.locator(".items > .item").filter({ hasText: nowhere });
+  await expect(row.locator(".nopreview")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect
+    .poll(async () => {
+      const title = await row.locator(".title").boundingBox();
+      const mark = await row.locator(".nopreview").boundingBox();
+      return (
+        title !== null && mark !== null && mark.y >= title.y + title.height
+      );
+    })
+    .toBe(true);
 });
 
 test("a failed preview re-renders no other Card", async ({ page }) => {

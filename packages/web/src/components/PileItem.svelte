@@ -51,12 +51,22 @@
   const imageUrl = $derived(image.url);
   /** Where its completion time comes from, when it has one (§5.8). */
   const completionTime = $derived(completionTimeNote(item));
-  /** The row has room for the title only; the rest of the preview shows on hover. */
+  /**
+   * Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. It
+   * takes the image's empty slot: an Item with an image never has one.
+   */
+  const noPreview = $derived(noPreviewReason(item, store));
+  /** The row has room for the title only; the rest of the preview, or why it has none, shows on hover. */
   const tooltip = $derived(
-    [title, previewFacts(item, preview)]
-      .filter((part) => part !== "")
-      .join(" · ")
-      .concat(completionTime === undefined ? "" : `\n${completionTime}`),
+    [
+      [title, previewFacts(item, preview)]
+        .filter((part) => part !== "")
+        .join(" · "),
+      completionTime,
+      noPreview === undefined ? undefined : `No preview: ${noPreview}`,
+    ]
+      .filter((line) => line !== undefined)
+      .join("\n"),
   );
 
   /** The Price, when the active Board shows prices (§5.7.7). */
@@ -65,8 +75,11 @@
   const country = $derived(store.storeCountry);
   const price = $derived(itemPriceFace(item, sources, showPrices, country));
 
-  /** Why the Item has no preview, when it has none (§5.4). A row has no editor to open, so it is a mark. */
-  const noPreview = $derived(noPreviewReason(item, store));
+  /** Whether a chip is at the row's right edge, with no Price after it, where the ✕ would cover it. */
+  const chipAtEdge = $derived(
+    price === undefined &&
+      (unknownPageType || (bareSite !== undefined && !fetchingBare)),
+  );
 
   /**
    * Scrolls the Board to the Card that places the Item, its own or a Duplicate's, and focuses it; the
@@ -131,13 +144,19 @@
 <li
   class="item"
   class:placed
+  class:chip-at-edge={chipAtEdge}
+  title={tooltip}
   use:drag.draggable={{
     source: { kind: "item", itemId: item.id },
     disabled: placed,
   }}
   {onclick}
 >
-  <span class="image" class:none={imageUrl === undefined}>
+  <span
+    class="image"
+    class:none={imageUrl === undefined && noPreview === undefined}
+    class:marked={noPreview !== undefined}
+  >
     {#if imageUrl !== undefined}
       <img
         src={imageUrl}
@@ -146,29 +165,27 @@
         decoding="async"
         onerror={image.onerror}
       />
+    {:else if noPreview !== undefined}
+      <span
+        class="nopreview"
+        role="img"
+        aria-label="No preview: {noPreview}"
+        title={noPreview}
+      >
+        ⚠
+      </span>
     {/if}
   </span>
   {#if placed}
     <button
       class="plain title"
-      title={tooltip}
       aria-label="{title} (placed): find its card"
       onclick={findCard}
     >
       {title}
     </button>
   {:else}
-    <span class="title" title={tooltip}>{title}</span>
-  {/if}
-  {#if noPreview !== undefined}
-    <span
-      class="nopreview"
-      role="img"
-      aria-label="No preview: {noPreview}"
-      title={noPreview}
-    >
-      ⚠
-    </span>
+    <span class="title">{title}</span>
   {/if}
   {#if fetchingBare}<FetchingPreview />{:else if bareSite}<UnreadableChip
       site={bareSite}
@@ -188,7 +205,8 @@
       ✕
     </button>
     {#if confirming !== null}
-      <div class="confirm" data-no-drag {@attach focusFirst}>
+      <!-- The empty title keeps the row's tooltip off the question. -->
+      <div class="confirm" title="" data-no-drag {@attach focusFirst}>
         <p>
           Also removes {confirming}
           {confirming === 1 ? "Card" : "Cards"}
@@ -238,9 +256,19 @@
     white-space: nowrap;
   }
 
+  .marked {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
   .nopreview {
-    flex: none;
     color: var(--color-text-muted);
+  }
+
+  /* Room for the ✕, so that it doesn't cover the chip. */
+  .chip-at-edge {
+    padding-inline-end: var(--pile-delete-room);
   }
 
   .placed {
@@ -287,7 +315,7 @@
 
   /*
    * On a phone (§7.2): three rows, each the row's full width. The marks of a missing or unread preview
-   * go before the Price. An Item with no image has no image row, rather than a large empty box.
+   * go before the Price: the "no preview" mark leaves the image's place for theirs. An Item with no image has no image row, rather than a large empty box.
    */
   :global([data-phone]) .item {
     flex-wrap: wrap;
@@ -305,6 +333,16 @@
 
   :global([data-phone]) .image.none {
     display: none;
+  }
+
+  /* After the title, and before the chips and the Price, which follow it in the markup. */
+  :global([data-phone]) .image.marked {
+    width: auto;
+    aspect-ratio: auto;
+  }
+
+  :global([data-phone]) .image.marked ~ .title {
+    order: -1;
   }
 
   /* A finger resting on an <img> gets the browser's image menu; on the row, it starts a drag. */

@@ -161,6 +161,20 @@ test("a Goodreads link Open Library doesn't know shows a warning chip", async ({
   });
   await expect(chip).toBeVisible();
   await expect(chip).toHaveAttribute("title", /Open Library/);
+
+  // On its Pile row, the ✕ that shows on hover is beside the chip, not over it.
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+  const row = page.locator(".items > .item").filter({ hasText: "goodreads" });
+  const rowChip = row.getByRole("img", {
+    name: /Goodreads page can't be read/,
+  });
+  await rowChip.hover();
+  const chipBox = await rowChip.boundingBox();
+  const deleteBox = await row
+    .getByRole("button", { name: "Delete item" })
+    .boundingBox();
+  if (chipBox === null || deleteBox === null) throw new Error("Not visible.");
+  expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(deleteBox.x);
 });
 
 /** Holds `/api/catalog/match` answers until `release` is called, then hands them on to the mock. */
