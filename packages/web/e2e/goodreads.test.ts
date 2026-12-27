@@ -149,16 +149,13 @@ test("adds the chosen shelves with covers, the row's titles and tags, and sends 
   ]);
   const dune = rows(page).first();
   await expect(dune.locator("img")).toHaveAttribute("src", COVER);
-  await expect(dune.locator("[title]").first()).toHaveAttribute(
+  await expect(dune).toHaveAttribute(
     "title",
     /Goodreads · Frank Herbert · 1965 · ★\s86/,
   );
   // The other has only its row, no warning, and is placed like any Item.
   const invented = rows(page).nth(1);
-  await expect(invented.locator("[title]").first()).toHaveAttribute(
-    "title",
-    /Goodreads · Autor Inventat/,
-  );
+  await expect(invented).toHaveAttribute("title", /Goodreads · Autor Inventat/);
   await expect(invented.getByRole("img")).toHaveCount(0);
   await page.getByRole("button", { name: "+ Add list" }).click();
   const field = page.getByRole("textbox", { name: "New list title" });
