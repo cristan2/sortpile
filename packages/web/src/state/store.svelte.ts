@@ -1,6 +1,7 @@
 import type {
   ApplyResult,
   Context,
+  Filter,
   Id,
   Item,
   ItemType,
@@ -385,6 +386,10 @@ export class AppStore {
 
   setPileSort(pileId: Id, sort: Sort): void {
     this.#session.setPileSort(pileId, sort);
+  }
+
+  setPileFilter(pileId: Id, filter: Filter): void {
+    this.#session.setPileFilter(pileId, filter);
   }
 
   /** Types the Item a "Type?" chip is on, and its kin, and remembers the mapping (§5.5.1). */

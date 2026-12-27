@@ -585,6 +585,67 @@ describe("deleteSource", () => {
     expect(result.state.lists[list]!.cardIds).toHaveLength(1);
   });
 
+  it("drops the Source's Pile filter and keeps the others', and undoing brings it back", () => {
+    const { state, sourceId } = placedFixture();
+    const before = state();
+    const pileFilters = {
+      [sourceId]: { hasDemo: "include" },
+      [MY_PILE_ID]: { onSale: "exclude" },
+    } as const;
+    const result = run(
+      { ...before, settings: { ...before.settings, pileFilters } },
+      { kind: "deleteSource", sourceId, keepCards: true },
+    );
+    expect(result.state.settings.pileFilters).toEqual({
+      [MY_PILE_ID]: { onSale: "exclude" },
+    });
+    expect(
+      run(result.state, result.inverse).state.settings.pileFilters,
+    ).toEqual(pileFilters);
+  });
+
+  it("undoing and redoing it leaves the other Piles' sorts and filters as they are by then (§9)", () => {
+    const { state, sourceId } = placedFixture();
+    const before = state();
+    const filter = { hasDemo: "include" } as const;
+    const sort = { field: "title", direction: "asc" } as const;
+    const withViews = (
+      of: State,
+      pileFilters: State["settings"]["pileFilters"],
+      pileSorts: State["settings"]["pileSorts"],
+    ): State => ({
+      ...of,
+      settings: { ...of.settings, pileFilters, pileSorts },
+    });
+    const deleted = run(
+      withViews(
+        before,
+        { [sourceId]: filter, [MY_PILE_ID]: { onSale: "exclude" } },
+        { [sourceId]: sort },
+      ),
+      { kind: "deleteSource", sourceId, keepCards: true },
+    );
+    const mine = { [MY_PILE_ID]: { released: "include" } } as const;
+    const mySort = { [MY_PILE_ID]: { ...sort, direction: "desc" } } as const;
+    const undone = run(withViews(deleted.state, mine, mySort), deleted.inverse);
+    expect(undone.state.settings).toMatchObject({
+      pileFilters: { [sourceId]: filter, ...mine },
+      pileSorts: { [sourceId]: sort, ...mySort },
+    });
+    const redone = run(
+      withViews(
+        undone.state,
+        { [sourceId]: filter },
+        {
+          [sourceId]: sort,
+        },
+      ),
+      undone.inverse,
+    );
+    expect(redone.state.settings.pileFilters).toEqual({});
+    expect(redone.state.settings.pileSorts).toEqual({});
+  });
+
   it("drops the Source's Pile sort, and undoing brings it back", () => {
     const { state, sourceId } = placedFixture();
     const sort = { field: "title", direction: "desc" } as const;

@@ -40,6 +40,7 @@ export const defaultSettings: Settings = {
   boardOrder: [],
   pilesPanelOrder: [],
   pileSorts: {},
+  pileFilters: {},
   pileColors: {},
   typeMappings: {},
 };

@@ -1,10 +1,13 @@
 <script lang="ts">
   import {
+    filterMatcher,
     isCustomCardColor,
+    knownFilterFields,
     MY_PILE_ID,
     sortItems,
     textMatcher,
     type CardColor,
+    type Filter,
     type Id,
     type Source,
     type Sort,
@@ -22,6 +25,8 @@
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import ColorDialog from "./ColorDialog.svelte";
+  import FilterButton from "./FilterButton.svelte";
+  import FilterChips from "./FilterChips.svelte";
   import Menu from "./Menu.svelte";
   import PileItem from "./PileItem.svelte";
   import SearchBox from "./SearchBox.svelte";
@@ -94,11 +99,21 @@
   const sortKey = (value: Sort): string =>
     value === null ? "" : `${value.field}-${value.direction}`;
   const searching = $derived(query.trim() !== "");
+  const sources = $derived(store.state.sources);
+  /** The Pile's saved filter (§10.3). */
+  const filter: Filter = $derived(
+    store.state.settings.pileFilters[pile.id] ?? null,
+  );
+  /** From all the Pile's Items, so that "Show placed" doesn't change what the dropdown offers. */
+  const knownFields = $derived(knownFilterFields(pile.items, sources));
+  const setFilter = (changed: Filter) => store.setPileFilter(pile.id, changed);
+  let filterButton: FilterButton | undefined = $state();
   const shown = $derived.by(() => {
-    const sorted = sortItems(rows, sort);
-    if (!searching) return sorted;
+    let items = sortItems(rows, sort);
+    if (filter !== null) items = items.filter(filterMatcher(filter, sources));
+    if (!searching) return items;
     const matches = textMatcher(query);
-    return sorted.filter((item) => matches(NO_CARD, item));
+    return items.filter((item) => matches(NO_CARD, item));
   });
 
   const source = $derived(pile.source);
@@ -203,6 +218,10 @@
     return true;
   }
 
+  function focusHeader(): void {
+    section?.querySelector<HTMLElement>(".header")?.focus();
+  }
+
   /** Deletes an Item and its Cards. The next row (or the previous) takes the focus; with none, the Pile's header, not
    * the add box, where Ctrl+Z would be the field's own. */
   async function remove(itemId: Id): Promise<void> {
@@ -210,13 +229,13 @@
     const nextId = (shown[index + 1] ?? shown[index - 1])?.id;
     store.do({ kind: "deleteItem", itemId });
     await tick();
-    const next =
-      nextId === undefined
-        ? section?.querySelector<HTMLElement>(".header")
-        : itemList?.querySelector<HTMLElement>(
-            `[data-drag-id="${CSS.escape(nextId)}"] button`,
-          );
-    next?.focus();
+    if (nextId === undefined) focusHeader();
+    else
+      itemList
+        ?.querySelector<HTMLElement>(
+          `[data-drag-id="${CSS.escape(nextId)}"] button`,
+        )
+        ?.focus();
   }
 </script>
 
@@ -420,7 +439,15 @@
           placeholder="Search this pile…"
         />
       </div>
-      {#if searching}
+      <FilterButton
+        bind:this={filterButton}
+        of={pile.name}
+        {filter}
+        known={knownFields}
+        onchange={setFilter}
+        ongone={focusHeader}
+      />
+      {#if searching && filter === null}
         <span class="counts" role="status">{shown.length} found</span>
       {/if}
       <select
@@ -439,6 +466,18 @@
         {/each}
       </select>
     </div>
+    {#if filter !== null}
+      <div class="filters">
+        <FilterChips
+          {filter}
+          onchange={setFilter}
+          oncleared={() => filterButton?.focus()}
+        />
+        <span class="counts" role="status">
+          {shown.length} of {rows.length} shown
+        </span>
+      </div>
+    {/if}
     {#if pile.id === MY_PILE_ID}
       <AddBox
         label="Add to {pile.name}"
@@ -628,6 +667,14 @@
     align-items: center;
     gap: var(--space-1);
     padding-inline: var(--space-1);
+  }
+
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
   }
 
   .find {
