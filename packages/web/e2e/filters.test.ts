@@ -12,8 +12,9 @@ import {
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * User flows of V7: filtering the open Pile (SPEC §10.2, §10.3). Each test restores a Backup with the
- * Piles "Wishlist", "Library" and "Sales", of games, and "Films", with none of the filters' facts.
+ * User flows of V7 and V8: filtering the open Pile and the search of all Piles (SPEC §10.2, §10.3). Each
+ * test restores a Backup with the Piles "Wishlist", "Library" and "Sales", of games, and "Films", with
+ * none of the filters' facts, and a Board with an empty List "Todo".
  */
 
 interface Row {
@@ -77,6 +78,12 @@ function backup(): string {
       ctx,
     ).state;
   };
+  const board = apply(state, { kind: "createBoard", name: "Games" }, ctx);
+  state = apply(
+    board.state,
+    { kind: "addList", boardId: board.createdIds[0]!, title: "Todo" },
+    ctx,
+  ).state;
   addSource("Wishlist", "steam-wishlist", "wishlist.example", WISHLIST);
   addSource("Library", "steam-wishlist", "library.example", LIBRARY);
   addSource("Sales", "steam-wishlist", "sales.example", SALES);
@@ -120,8 +127,19 @@ function backup(): string {
 const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Piles" });
 const rowTitles = (page: Page) => panel(page).locator(".items > .item .title");
+/** The open Pile's. */
 const filterButton = (page: Page) =>
-  panel(page).getByRole("button", { name: /^Filter / });
+  panel(page).getByRole("button", { name: /^Filter (?!all piles)/ });
+const filterAllButton = (page: Page) =>
+  panel(page).getByRole("button", { name: /^Filter all piles/ });
+const searchAll = (page: Page) =>
+  panel(page).getByRole("searchbox", { name: "Search all piles" });
+const results = (page: Page) =>
+  panel(page).getByRole("region", { name: "Search results" });
+const foundIn = (page: Page, pile: string) =>
+  results(page).getByRole("region", { name: `Found in ${pile}` });
+const foundTitles = (page: Page, pile: string) =>
+  foundIn(page, pile).locator(".item .title");
 const dropdown = (page: Page) =>
   page.getByRole("group", { name: "Filters", exact: true });
 const field = (page: Page, name: string) =>
@@ -364,6 +382,111 @@ test("the keyboard opens the dropdown, chooses, clears and closes it", async ({
   await page.keyboard.press("Escape");
   await expect(dropdown(page)).toBeHidden();
   await expect(filterButton(page)).toBeFocused();
+});
+
+test("a filter of all Piles shows every Pile's matches, whatever the Piles' own filters", async ({
+  page,
+}) => {
+  await filterButton(page).click();
+  await choose(page, "Released", "Include");
+  await page.keyboard.press("Escape");
+  await expect(rowTitles(page)).toHaveText(["Bravo"]);
+
+  await filterAllButton(page).click();
+  // Counted over every Pile.
+  await expect(field(page, "Has demo")).toHaveAccessibleDescription(
+    "4 have it",
+  );
+  await expect(field(page, "On sale")).toHaveAccessibleDescription("2 have it");
+  await choose(page, "Has demo", "Include");
+  await expect(foundTitles(page, "Wishlist")).toHaveText([
+    "Echo",
+    "Bravo",
+    "Alpha",
+  ]);
+  await expect(foundIn(page, "Wishlist").getByRole("heading")).toHaveText(
+    /Wishlist\s*\(3\)/,
+  );
+  await expect(foundTitles(page, "Library")).toHaveText(["Golf"]);
+  await expect(foundIn(page, "Sales")).toHaveCount(0);
+  await expect(status(page)).toHaveText("4 found");
+
+  // Esc in the dropdown only closes it.
+  await page.keyboard.press("Escape");
+  await expect(dropdown(page)).toBeHidden();
+  await expect(filterAllButton(page)).toBeFocused();
+  await expect(results(page)).toBeVisible();
+
+  await chips(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(results(page)).toHaveCount(0);
+  await expect(filterAllButton(page)).toBeFocused();
+  await expect(rowTitles(page)).toHaveText(["Bravo"]);
+  await expect(chips(page).getByRole("button")).toHaveText([
+    /^Released/,
+    "Clear filters",
+  ]);
+});
+
+test("the search and the filter of all Piles apply together, and each clears alone", async ({
+  page,
+}) => {
+  await searchAll(page).fill("al");
+  await filterAllButton(page).click();
+  await choose(page, "Has demo", "Include");
+  await page.keyboard.press("Escape");
+  await expect(foundTitles(page, "Wishlist")).toHaveText(["Alpha"]);
+  await expect(status(page)).toHaveText("1 found");
+
+  // Esc in the box clears the text alone, and again does nothing.
+  await searchAll(page).press("Escape");
+  await expect(searchAll(page)).toHaveValue("");
+  await expect(status(page)).toHaveText("4 found");
+  await searchAll(page).press("Escape");
+  await expect(status(page)).toHaveText("4 found");
+
+  await searchAll(page).fill("o");
+  await expect(foundTitles(page, "Library")).toHaveText(["Golf"]);
+  await chips(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(searchAll(page)).toHaveValue("o");
+  await expect(foundTitles(page, "Library")).toHaveText(["Golf", "Hotel"]);
+});
+
+test("opening another Pile clears the filter of all Piles", async ({
+  page,
+}) => {
+  await filterAllButton(page).click();
+  await choose(page, "Has demo", "Include");
+  await page.keyboard.press("Escape");
+  await expect(results(page)).toBeVisible();
+
+  // A new Source's Pile opens.
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("textbox", { name: "Rows" }).fill("Juliet");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("More");
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(rowTitles(page)).toHaveText(["Juliet"]);
+  await expect(results(page)).toHaveCount(0);
+  await expect(filterAllButton(page)).not.toHaveText(/\(/);
+});
+
+test("the filter of all Piles isn't saved, and leaves a List's suggestions alone", async ({
+  page,
+}) => {
+  await filterAllButton(page).click();
+  await choose(page, "Has demo", "Include");
+  await page.keyboard.press("Escape");
+  await expect(foundIn(page, "Library")).toBeVisible();
+
+  await page
+    .getByRole("textbox", { name: "Add card to Todo" })
+    .pressSequentially("hotel");
+  await expect(page.getByRole("option", { name: /Hotel/ })).toBeVisible();
+
+  await page.reload();
+  await expect(rowTitles(page)).toHaveText(ALL);
+  await expect(results(page)).toHaveCount(0);
 });
 
 test.describe("on a phone", () => {

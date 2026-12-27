@@ -82,7 +82,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Filter",
-          does: "Beside the open Pile's search or the Board's, filter its Items or Cards by facts such as Has demo: Include shows only those known to have it, Exclude hides those",
+          does: "Beside the open Pile's search, the search of all Piles or the Board's search, filter the Items or Cards there by facts such as Has demo: Include shows only those known to have it, Exclude hides those",
         },
         {
           keys: "← / →",
