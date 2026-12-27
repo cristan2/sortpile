@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { apply, emptyState, sequentialIds, type State } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { parseCsv } from "./csv.ts";
+import { parseCsv } from "../csv.ts";
+import { parseDate } from "../date.ts";
 import {
   diaryRows,
   exportChoices,
   letterboxdRows,
   listRows,
   NOT_AN_EXPORT,
-  parseDate,
   parseList,
   readExport,
   watchlistRows,

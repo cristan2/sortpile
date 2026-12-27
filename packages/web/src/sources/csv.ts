@@ -1,5 +1,5 @@
-// The CSV of a Letterboxd export (docs/measurements/F1.md §2): comma-separated, CRLF line ends, and a
-// field quoted when it holds a comma, a doubled quote or a line break.
+// CSV as Letterboxd (docs/measurements/F1.md §2) and Goodreads (K1.md §7) export it: comma-separated, CRLF
+// or LF line ends, and a field quoted when it holds a comma, a doubled quote or a line break.
 
 /**
  * Parses CSV text into records of fields. A quoted field keeps its commas and line breaks, and a doubled

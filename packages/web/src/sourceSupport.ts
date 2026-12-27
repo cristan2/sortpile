@@ -20,7 +20,7 @@ export type SourceAction = (typeof SOURCE_ACTIONS)[number];
 export const ACTION_NAMES: Readonly<Record<SourceAction, string>> = {
   library: "Import library",
   wishlist: "Import wishlist",
-  lists: "Import watchlist, lists, diary",
+  lists: "Import watchlist, lists, diary, shelves",
   link: "Paste a link",
   text: "Type or paste text",
   file: "Import a file",
@@ -177,13 +177,18 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
         actions: [
           {
             action: "lists",
-            support: "no",
-            note: "No Goodreads Source yet: add books by their links.",
+            support: "partly",
+            note: "Your shelves from your library export, with your ratings, and your own shelves as tags. Covers come from Open Library, for the books it knows. Only a newer export refreshes them: Goodreads has no feed any more. Reviews and notes aren't imported.",
           },
           {
             action: "link",
             support: "partly",
             note: "A book link shows its book only when Open Library knows the link and matches it to one book. Goodreads pages are never read.",
+          },
+          {
+            action: "file",
+            support: "yes",
+            note: "Your Goodreads library export, a CSV file.",
           },
         ],
       },
@@ -233,7 +238,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "file",
             support: "partly",
-            note: "A text file, one link or title per line. A newer file refreshes its Pile. CSV files aren't supported yet.",
+            note: "A text file, one link or title per line. A newer file refreshes its Pile. Other CSV files than a Goodreads export aren't supported yet.",
           },
         ],
       },

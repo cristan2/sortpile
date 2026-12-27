@@ -1,9 +1,16 @@
-import { emptyState, type Source, type State } from "@sortpile/core";
+import {
+  apply,
+  emptyState,
+  sequentialIds,
+  type Source,
+  type State,
+} from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import {
   AUTO_REFRESH_AGE_MS,
   OLD_REFRESH_DAYS,
   oldRefresh,
+  refreshChange,
   sourcesDueForAutoRefresh,
   VERY_OLD_REFRESH_DAYS,
 } from "./sources.ts";
@@ -73,6 +80,30 @@ describe("oldRefresh", () => {
     expect(after(400 * DAY_MS)).toEqual({
       level: "very-old",
       text: "400 days ago",
+    });
+  });
+});
+
+describe("refreshChange", () => {
+  it("counts the Items a refresh adds and removes, a repeated row once", () => {
+    const ctx = { newId: sequentialIds("id"), now: () => 1 };
+    const rows = (...texts: string[]) => texts.map((text) => ({ text }));
+    const { state, createdIds } = apply(
+      emptyState(),
+      {
+        kind: "addSource",
+        source: { kind: "fake", name: "S", config: {} },
+        rows: rows("a", "b", "c"),
+      },
+      ctx,
+    );
+    const sourceId = createdIds[0]!;
+    expect(
+      refreshChange(state, { sourceId, rows: rows("c", "d", "d", "a") }),
+    ).toEqual({ added: 1, removed: 1 });
+    expect(refreshChange(state, { sourceId, rows: [] })).toEqual({
+      added: 0,
+      removed: 3,
     });
   });
 });

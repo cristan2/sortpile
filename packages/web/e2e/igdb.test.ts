@@ -116,7 +116,7 @@ test("a wishlist game and a hand-added one both get their IGDB entry, and catalo
   // Off by default for games: IGDB's preview has no Price and no store facts (§5.5.3).
   await expect(
     dialog.getByRole("checkbox", {
-      name: "Use shared metadata (TMDB for films, IGDB for games)",
+      name: "Use shared metadata (TMDB for films, IGDB for games, Open Library for books)",
     }),
   ).not.toBeChecked();
   await dialog.getByRole("button", { name: "Add source" }).click();

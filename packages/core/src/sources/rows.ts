@@ -8,6 +8,7 @@ import type {
   Item,
   ItemContent,
   Preview,
+  RowTitle,
   Source,
   SourceKind,
   TitleYearQuery,
@@ -44,6 +45,8 @@ export type SourceRow = ItemContent & {
    */
   readonly fallbackPreview?: RowPreview;
   readonly catalogQuery?: ItemCatalogQuery;
+  /** A book's title and authors, which show over its catalog entry's (§5.5.5). */
+  readonly rowTitle?: RowTitle;
   readonly catalogEntry?: CatalogEntry;
 };
 

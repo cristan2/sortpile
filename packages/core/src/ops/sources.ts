@@ -47,7 +47,7 @@ function contentOf(row: SourceRow): ItemContent {
 }
 
 /**
- * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery`, its catalog
+ * The Item with what its row brings besides its content (§4.3): the row's `catalogQuery` and `rowTitle`, its catalog
  * entry when the Item has none yet (an exact match, §5.5.4), and the row's preview, fetched at `now`, or
  * its fallback preview when the Item has none, as never fetched. The row's preview belongs to the Target
  * URL, so an Item whose Metadata URL is another (a catalog entry's, a custom one) keeps the preview it has.
@@ -70,7 +70,9 @@ function withRowData(base: Item, row: SourceRow, now: Timestamp): Item {
     row.catalogQuery === undefined
       ? {}
       : { catalogQuery: { ...row.catalogQuery } };
-  return { ...item, ...preview, ...catalogQuery };
+  const rowTitle =
+    row.rowTitle === undefined ? {} : { rowTitle: { ...row.rowTitle } };
+  return { ...item, ...preview, ...catalogQuery, ...rowTitle };
 }
 
 /**

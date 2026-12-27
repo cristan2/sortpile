@@ -91,6 +91,7 @@ function fullState(): State {
     },
     manualCompletionTime: 90,
     catalogQuery: { title: "A", year: 2001 },
+    rowTitle: { title: "A", authors: ["B"] },
     origins: [
       {
         sourceId: "s",

@@ -1,7 +1,8 @@
 import type { LetterboxdDiaryResponse } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import { createLetterboxdDiaryAdapter } from "../letterboxd.ts";
-import { diaryRank, diaryRows, parseDate } from "./export.ts";
+import { parseDate } from "../date.ts";
+import { diaryRank, diaryRows } from "./export.ts";
 import { feedRow } from "./feed.ts";
 
 const ARRIVAL = {

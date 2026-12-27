@@ -16,7 +16,7 @@
   import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
-  import type { MultiSourceFile } from "../sources/adapter.ts";
+  import type { MultiSourceFile, UploadRefresh } from "../sources/adapter.ts";
   import { adapterFor, needsUpload } from "../sources/adapters.ts";
   import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
   import { NO_CARD, type Pile } from "../state/piles.ts";
@@ -57,6 +57,7 @@
     onsettings,
     ondeletesource,
     onexport,
+    onconfirmrefresh,
   }: {
     pile: Pile;
     placed: ReadonlySet<Id>;
@@ -72,6 +73,8 @@
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
     onexport: (file: MultiSourceFile) => void;
+    /** Asks whether an uploaded export that doesn't say whose it is may refresh its Piles (§4.4). */
+    onconfirmrefresh: (plan: UploadRefresh) => Promise<boolean>;
   } = $props();
 
   const store = getStore();
@@ -183,7 +186,11 @@
     input.value = "";
     if (file === undefined) return;
     uploadNote = undefined;
-    const done = await store.refreshFromUpload(target.id, file);
+    const done = await store.refreshFromUpload(
+      target.id,
+      file,
+      onconfirmrefresh,
+    );
     const after = store.state.sources[target.id];
     if (done !== undefined && after !== undefined)
       uploadNote = {

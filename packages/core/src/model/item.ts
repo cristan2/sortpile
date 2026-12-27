@@ -47,17 +47,23 @@ export function hostAndPath(url: string): string {
 
 /**
  * The preview an Item shows (§5.1): field by field, what was typed by hand, else what was fetched. A blank
- * manual title counts as none.
+ * title counts as none. A book's row gives its title and authors over the fetched ones (§5.5.5), but
+ * under those of a custom Metadata URL, which the user chose.
  */
 export function itemPreview(item: Item): Partial<Preview> {
-  const { preview, manualPreview } = item;
-  const title = [manualPreview?.title, preview?.title].find(
+  const { preview, manualPreview, rowTitle } = item;
+  const custom =
+    item.metadataMode === "custom" && item.customMetadataUrl !== undefined;
+  const [first, second] = custom ? [preview, rowTitle] : [rowTitle, preview];
+  const title = [manualPreview?.title, first?.title, second?.title].find(
     (value) => value !== undefined && value.trim() !== "",
   );
+  const authors = first?.authors ?? second?.authors;
   const imageUrl = manualPreview?.imageUrl ?? preview?.imageUrl;
   return {
     ...preview,
     ...(title === undefined ? {} : { title }),
+    ...(authors === undefined ? {} : { authors }),
     ...(imageUrl === undefined ? {} : { imageUrl }),
   };
 }
@@ -70,7 +76,13 @@ export function itemPreview(item: Item): Partial<Preview> {
 export function itemSite(item: Item): string | undefined {
   const { targetUrl } = item;
   if (targetUrl === undefined || metadataUrl(item) === targetUrl) {
-    return item.preview?.site;
+    // A book from a file shows its row's title with no preview, so it names its site too.
+    return (
+      item.preview?.site ??
+      (item.rowTitle === undefined || targetUrl === undefined
+        ? undefined
+        : siteNameOfUrl(targetUrl))
+    );
   }
   return siteNameOfUrl(targetUrl);
 }

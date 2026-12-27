@@ -34,8 +34,8 @@ export interface SourceAdapter {
   /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. The default of the Type import option. */
   readonly itemType?: ItemType;
   /**
-   * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds, off
-   * (unset) for the others until IGDB comes in milestone G.
+   * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds and
+   * Goodreads, whose pages are never fetched, off (unset) for the others.
    */
   readonly sharedMetadata?: boolean;
   /**
@@ -78,6 +78,8 @@ export interface SourceFileReader {
   readonly label: string;
   /** The file input's `accept`. */
   readonly accept: string;
+  /** How to get the file, shown under the input when the dialog adds from one. */
+  readonly hint?: string;
   /** The Pile menu's entry that asks for a newer file. */
   readonly refreshLabel: string;
   /** Reads a file. Rejects with a message to show as is, as `SourceAdapter.fetch` does, when it can't be used. */
@@ -105,6 +107,11 @@ export interface MultiSourceFile {
   readonly title: string;
   /** What a part is called in messages: "file" and "files". */
   readonly partName: { readonly one: string; readonly many: string };
+  /**
+   * Set when the file doesn't say whose it is (a Goodreads export): its refresh waits until the person has
+   * seen which Piles it changes and agreed (§4.4).
+   */
+  readonly confirmRefresh?: true;
   /** The parts that aren't Sources yet. */
   newParts(state: State): readonly SourceFilePart[];
   /** What uploading the file to the Pile of `sourceId` does. */

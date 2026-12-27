@@ -190,12 +190,19 @@ export function withManualCompletionTime(
   return { ...item, manualCompletionTime: seconds };
 }
 
+/** The Source kinds whose Items have no Price. */
+const KINDS_WITHOUT_PRICES: ReadonlySet<SourceKind> = new Set([
+  "letterboxd-zip",
+  "letterboxd-diary",
+  "goodreads-csv",
+]);
+
 /**
- * Whether a kind of Source offers "Include prices" (§5.7.5). The Letterboxd kinds don't: films there
- * have no Price.
+ * Whether a kind of Source offers "Include prices" (§5.7.5). The Letterboxd kinds and Goodreads don't:
+ * films and books there have no Price.
  */
 export function offersIncludePrices(kind: SourceKind): boolean {
-  return kind !== "letterboxd-zip" && kind !== "letterboxd-diary";
+  return !KINDS_WITHOUT_PRICES.has(kind);
 }
 
 /** "Include prices" for a new Source of this kind (§5.7.5): on for the Steam and GOG wishlists only. */

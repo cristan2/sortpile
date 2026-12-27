@@ -1481,3 +1481,38 @@ describe("a full refresh and a newer Own rating", () => {
     }
   });
 });
+
+describe("a book row's title (§5.5.5)", () => {
+  const targetUrl = "https://www.goodreads.com/book/show/1371";
+  const row = (title: string): SourceRow => ({
+    targetUrl,
+    catalogQuery: { isbn: "9780140275360", goodreadsId: "1371" },
+    rowTitle: { title, authors: ["Homer"] },
+  });
+  const only = (state: State) => Object.values(state.items)[0]!;
+
+  it("is kept on the Item, and a refresh brings the newer one", () => {
+    const { state, sourceId } = fixture([row("Iliad")]);
+    expect(only(state()).rowTitle).toEqual({
+      title: "Iliad",
+      authors: ["Homer"],
+    });
+    const refreshed = run(state(), {
+      kind: "refreshSource",
+      sourceId,
+      rows: [row("The Iliad")],
+    });
+    expect(only(refreshed.state).rowTitle?.title).toBe("The Iliad");
+  });
+
+  it("goes with the book's query when the Item gets another Target URL", () => {
+    const { state } = fixture([row("Iliad")]);
+    const edited = run(state(), {
+      kind: "editItem",
+      itemId: only(state()).id,
+      targetUrl: "https://openlibrary.org/works/OL1W",
+    });
+    expect(only(edited.state)).not.toHaveProperty("rowTitle");
+    expect(only(edited.state)).not.toHaveProperty("catalogQuery");
+  });
+});

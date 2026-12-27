@@ -1,4 +1,10 @@
-import type { Id, State, Timestamp } from "@sortpile/core";
+import {
+  identityKey,
+  type Id,
+  type State,
+  type Timestamp,
+} from "@sortpile/core";
+import type { FileRefresh } from "./session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -40,5 +46,31 @@ export function oldRefresh(
   return {
     level: days > VERY_OLD_REFRESH_DAYS ? "very-old" : "old",
     text: `${Math.floor(days)} days ago`,
+  };
+}
+
+/** How many Items a refresh would add to a Source's Pile and take out of it (§4.3). */
+export interface RefreshChange {
+  readonly added: number;
+  readonly removed: number;
+}
+
+/** What refreshing a Source with these rows would change, compared as the refresh itself does, by identity. */
+export function refreshChange(
+  state: State,
+  { sourceId, rows }: FileRefresh["refreshes"][number],
+): RefreshChange {
+  const source = state.sources[sourceId];
+  if (source === undefined) return { added: 0, removed: 0 };
+  const held = new Set(
+    source.itemIds.flatMap((id) => {
+      const item = state.items[id];
+      return item === undefined ? [] : [identityKey(source.kind, item)];
+    }),
+  );
+  const delivered = new Set(rows.map((row) => identityKey(source.kind, row)));
+  return {
+    added: [...delivered].filter((key) => !held.has(key)).length,
+    removed: [...held].filter((key) => !delivered.has(key)).length,
   };
 }

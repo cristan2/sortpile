@@ -1,6 +1,7 @@
 import type { Source, SourceKind, SourceRow } from "@sortpile/core";
 import type { FetchOperation, SourceAdapter } from "./adapter.ts";
 import { fakeAdapter } from "./fake.ts";
+import { goodreadsAdapter } from "./goodreads.ts";
 import { gogLibraryAdapter, gogWishlistAdapter } from "./gog.ts";
 import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
@@ -15,6 +16,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      goodreadsAdapter,
       textFileAdapter,
       fakeAdapter,
     ]
@@ -24,6 +26,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      goodreadsAdapter,
       textFileAdapter,
     ];
 

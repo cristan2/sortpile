@@ -6,7 +6,8 @@ import {
   type LetterboxdDiaryEntry,
   type SourceRow,
 } from "@sortpile/core";
-import { diaryRank, filmTitle, LETTERBOXD_SITE, parseDate } from "./export.ts";
+import { parseDate } from "../date.ts";
+import { diaryRank, filmTitle, LETTERBOXD_SITE } from "./export.ts";
 
 /**
  * A feed film as a Source row: its `letterboxd.com/film/` page, the "Name (Year)" preview and the
