@@ -93,7 +93,9 @@ test("each shelf ticked becomes a Pile of its books, with covers, in one step", 
   );
   const want = dialog.getByRole("checkbox", { name: "Want to Read" });
   await expect(want).toBeChecked();
-  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue(WANT);
+  await expect(
+    dialog.getByRole("textbox", { name: "Name", exact: true }),
+  ).toHaveValue(WANT);
   await expect(
     dialog.getByRole("checkbox", { name: /Include prices/ }),
   ).toHaveCount(0);
@@ -104,7 +106,9 @@ test("each shelf ticked becomes a Pile of its books, with covers, in one step", 
   await want.check();
   await dialog.getByRole("checkbox", { name: "Already Read" }).check();
   // Each is named for its shelf.
-  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveCount(0);
+  await expect(
+    dialog.getByRole("textbox", { name: "Name", exact: true }),
+  ).toHaveCount(0);
   await dialog.getByRole("button", { name: "Add sources" }).click();
   await expect(dialog).toHaveCount(0);
 
