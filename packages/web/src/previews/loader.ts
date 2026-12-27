@@ -51,9 +51,10 @@ export interface PreviewLoaderDeps {
 
 /**
  * Fetches the previews Items lack (§5.1, §5.3, T8): those with none yet, or one older than the server's
- * cache age (§12.3), and, for an Item whose Prices are included, a Price older than the price age or
- * fetched for another Store country (§5.7.6). A failed fetch leaves the Item its old preview and Price. It asks the server in batches, with a cap on requests under way, and never retries
- * in a loop:
+ * cache age or from before a store fact was kept (§12.3), and, for an Item whose Prices are included, a
+ * Price older than the price age or fetched for another Store country (§5.7.6). A failed fetch leaves the
+ * Item its old preview and Price. It asks the server in batches, with a cap on requests under way, and
+ * never retries in a loop:
  *
  * - a URL the server answered with an error isn't asked again this session: the Item keeps its URL face;
  * - a URL marked `retryLater` (the server fetches only so many new URLs per request) is asked again

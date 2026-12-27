@@ -60,6 +60,19 @@ describe("MetadataCache", () => {
       preview: { title: "D", site: "s", fetchedAt: time, priceFailed: true },
     });
     expect(cache.get("failed")).toBeUndefined();
+    // Fetched before `hasDemo` was kept: asked again at once. With it, false or true, it is as fresh as any.
+    const facts = { earlyAccess: false, comingSoon: true };
+    const steam = { title: "E", site: "Steam", fetchedAt: time, country: "RO" };
+    cache.put("old facts", {
+      ok: true,
+      preview: { ...steam, storeFacts: facts },
+    });
+    expect(cache.get("old facts")).toBeUndefined();
+    cache.put("all facts", {
+      ok: true,
+      preview: { ...steam, storeFacts: { ...facts, hasDemo: false } },
+    });
+    expect(cache.get("all facts")).toBeDefined();
     // Answered for a Store country without a Price: the store may have one tomorrow.
     cache.put("unpriced", {
       ok: true,

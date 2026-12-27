@@ -41,6 +41,17 @@ export function isBookPreviewUrl(url: string): boolean {
  */
 export const PRICE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Whether a preview was fetched before the server kept every store fact it keeps now (§5.1), so it is out
+ * of date whatever its age (§12.3). It looks at `hasDemo`, the last fact added, which the Steam provider
+ * always gives: a fact it may leave out would make a preview out of date for ever.
+ */
+export function lacksStoreFacts(preview: Preview): boolean {
+  return (
+    preview.storeFacts !== undefined && preview.storeFacts.hasDemo === undefined
+  );
+}
+
 /** Longest URL accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 
