@@ -1,7 +1,11 @@
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
 import { sameFilter, storedFilter } from "../filter/filter.ts";
-import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
+import {
+  handAddedMetadataMode,
+  isBookQuery,
+  typeOfUrl,
+} from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
@@ -726,12 +730,13 @@ function editCard(
 /**
  * The Item with new content. When the content really changes, what was read from the old one goes:
  * the fetched preview, the catalog entry and its completion times (all belong to the old URL), and for a
- * Plain-text Item also the custom Metadata URL. What was typed by hand and the tags stay.
+ * Plain-text Item also the custom Metadata URL. So do the title and the ISBN or id a Source row gave a book,
+ * which would name and look up the old one. What was typed by hand and the tags stay.
  */
 function withContent(item: Item, content: ItemContent): Item {
   if (item.text === content.text && item.targetUrl === content.targetUrl)
     return item;
-  const kept = omit(
+  const shared = omit(
     item,
     "text",
     "targetUrl",
@@ -739,7 +744,11 @@ function withContent(item: Item, content: ItemContent): Item {
     "catalogEntry",
     "completionTimes",
     "customMetadataUrl",
+    "rowTitle",
   );
+  const kept = isBookQuery(item.catalogQuery)
+    ? omit(shared, "catalogQuery")
+    : shared;
   if (content.text !== undefined)
     return { ...kept, metadataMode: "target", text: content.text };
   // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).

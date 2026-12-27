@@ -28,12 +28,16 @@ _Avoid_: Sync, partial refresh
 The ZIP of CSV files that Letterboxd gives a member from its settings. Letterboxd watchlist, list and diary Sources read their Items from one, and uploading a newer one refreshes them all. Always say "Letterboxd export": a bare Export is a copy of a Board.
 _Avoid_: Archive, backup, Letterboxd data
 
+**Goodreads export**:
+The CSV file of a member's whole library that Goodreads gives them. Each of its shelves can become a Source, and uploading a newer one refreshes them all. A **shelf** is always Goodreads' own grouping of books, never a Pile.
+_Avoid_: Goodreads data, library, feed
+
 **Pile order**:
 The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam wishlist order), otherwise the order in which the Source delivered the Items.
 _Avoid_: Priority
 
 **Own rating**:
-The user's own rating of an Item at a Source, such as their Letterboxd stars. It belongs to the Source that delivered it, like the Source's rank, and is on the same 0 to 100 scale as a preview's rating, so ½ star is 10 and 5 stars are 100. An unrated Item has none, never 0.
+The user's own rating of an Item at a Source, such as their Letterboxd or Goodreads stars. It belongs to the Source that delivered it, like the Source's rank, and is on the same 0 to 100 scale as a preview's rating, so ½ star is 10 and 5 stars are 100. An unrated Item has none, never 0.
 _Avoid_: Rating (that is the provider's, in the preview), score, user rating
 
 **Liked**:
@@ -119,7 +123,7 @@ A label a Source or Catalog attaches to an Item, such as a Steam store tag or a 
 _Avoid_: Genre (it is just one kind), category
 
 **User tag**:
-A label the user attaches to an Item. It is shared across all Boards. The user adds and removes their own in sortpile; those they gave the Item at a Source (a Letterboxd diary entry's Tags) come with the Source, are changed only there, and are shown with the user's own.
+A label the user attaches to an Item. It is shared across all Boards. The user adds and removes their own in sortpile; those they gave the Item at a Source (a Letterboxd diary entry's Tags, their own Goodreads shelves) come with the Source, are changed only there, and are shown with the user's own.
 _Avoid_: Label, category
 
 ## Boards

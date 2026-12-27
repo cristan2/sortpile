@@ -211,6 +211,13 @@ export function neededCatalogQuery(
     : { imdbId };
 }
 
+/** Whether an Item's `catalogQuery` is a book's: its ISBN, its Goodreads book id or both. */
+export function isBookQuery(
+  query: ItemCatalogQuery | undefined,
+): query is IsbnQuery | GoodreadsQuery {
+  return query !== undefined && (isIsbnQuery(query) || isGoodreadsQuery(query));
+}
+
 /**
  * What a book's own `catalogQuery` asks, with its ISBN as an ISBN-13. An ISBN with a wrong check digit and a
  * malformed id are left out; undefined when nothing is left, or when it is another Type's query.
@@ -218,8 +225,7 @@ export function neededCatalogQuery(
 function bookQueryOf(
   query: ItemCatalogQuery | undefined,
 ): IsbnQuery | GoodreadsQuery | undefined {
-  if (query === undefined || !(isIsbnQuery(query) || isGoodreadsQuery(query)))
-    return undefined;
+  if (!isBookQuery(query)) return undefined;
   const isbn = query.isbn === undefined ? undefined : isbn13Of(query.isbn);
   const goodreadsId =
     query.goodreadsId !== undefined && GOODREADS_BOOK_ID.test(query.goodreadsId)

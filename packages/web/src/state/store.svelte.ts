@@ -37,7 +37,11 @@ import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
-import type { MultiSourceFile, SourceFile } from "../sources/adapter.ts";
+import type {
+  MultiSourceFile,
+  SourceFile,
+  UploadRefresh,
+} from "../sources/adapter.ts";
 import {
   adapterFor,
   fetchOperation,
@@ -341,11 +345,14 @@ export class AppStore {
    * Refreshes from a file uploaded to the Pile of `sourceId` (§4.4): that Source alone, or, from an
    * export of several, every Source it holds. Returns, for such an export, how many Piles it refreshed and
    * the file, so the Pile can offer its parts that aren't Sources yet. A file that can't be used leaves the
-   * Piles as they are, shows why on this Pile (§4.7) and returns undefined.
+   * Piles as they are, shows why on this Pile (§4.7) and returns undefined. An export that doesn't say whose
+   * it is (`confirmRefresh`) refreshes only once `confirm`, given what it would do, answers true; otherwise
+   * nothing changes and it returns undefined.
    */
   async refreshFromUpload(
     sourceId: Id,
     upload: File,
+    confirm: (plan: UploadRefresh) => Promise<boolean>,
   ): Promise<ExportUpload | undefined> {
     const source = this.state.sources[sourceId];
     const reader =
@@ -363,6 +370,12 @@ export class AppStore {
       if (file.holds === "one")
         return { refreshes: [{ sourceId, rows: file.rows }], errors: [] };
       const plan = file.refresh(this.state, sourceId);
+      if (
+        file.confirmRefresh === true &&
+        plan.refreshes.length > 0 &&
+        !(await confirm(plan))
+      )
+        return { refreshes: [], errors: [] };
       if (plan.accepted) done = { pilesRefreshed: plan.refreshes.length, file };
       return plan;
     });

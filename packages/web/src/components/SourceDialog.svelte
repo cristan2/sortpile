@@ -36,7 +36,7 @@
    * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
    *
    * A Source read from a file (§4.4) is added from one the user picks, whose name it takes. An export that
-   * holds several Sources (Letterboxd's, §6) offers them instead: each part ticked becomes its own Source,
+   * holds several Sources (Letterboxd's or Goodreads', §6) offers them instead: each part ticked becomes its own Source,
    * named for them, in one step.
    */
   const store = getStore();
@@ -70,7 +70,7 @@
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
   );
-  /** Whether the kind offers "Include prices": the Letterboxd kinds don't (§5.7.5). */
+  /** Whether the kind offers "Include prices": the Letterboxd kinds and Goodreads don't (§5.7.5). */
   const pricesOffered = $derived(
     kind !== undefined && offersIncludePrices(kind),
   );
@@ -421,6 +421,9 @@
           />
         </label>
       {/key}
+      {#if reader.hint !== undefined && picked === null}
+        <p class="hint">{reader.hint}</p>
+      {/if}
     {/if}
     {#if picked?.holds === "one"}
       <p class="hint" role="status">
@@ -477,7 +480,7 @@
     </label>
     <label class="check">
       <input type="checkbox" bind:checked={useSharedMetadata} disabled={busy} />
-      Use shared metadata (TMDB for films, IGDB for games)
+      Use shared metadata (TMDB for films, IGDB for games, Open Library for books)
     </label>
     {#if pricesOffered}
       <label class="check">

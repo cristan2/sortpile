@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createIdGenerator, ID_LENGTH, sequentialIds } from "./ids.ts";
-import { itemSite, metadataUrl, parseLines } from "./item.ts";
+import { itemPreview, itemSite, metadataUrl, parseLines } from "./item.ts";
 import type { Item } from "./types.ts";
 
 describe("parseLines", () => {
@@ -210,5 +210,56 @@ describe("ids", () => {
   it("generates sequential ids for tests", () => {
     const next = sequentialIds("x");
     expect([next(), next()]).toEqual(["x1", "x2"]);
+  });
+});
+
+describe("itemPreview", () => {
+  const book = (fields: Partial<Item>): Item =>
+    ({
+      id: "i",
+      createdAt: 0,
+      updatedAt: 0,
+      providerTags: [],
+      userTags: [],
+      origins: [],
+      inMyPile: true,
+      targetUrl: "https://www.goodreads.com/book/show/1371",
+      metadataMode: "catalog",
+      rowTitle: { title: "The Iliad", authors: ["Homer"] },
+      ...fields,
+    }) as Item;
+  const preview = {
+    title: "Ἰλιάς",
+    site: "Open Library",
+    authors: ["Ὅμηρος"],
+    imageUrl: "https://covers.openlibrary.org/b/id/1-M.jpg",
+    fetchedAt: 1,
+  };
+
+  it("shows a row's title and authors over the fetched ones, and keeps the rest", () => {
+    expect(itemPreview(book({ preview }))).toEqual({
+      ...preview,
+      title: "The Iliad",
+      authors: ["Homer"],
+    });
+  });
+
+  it("shows them with no preview, with the Target URL's site", () => {
+    expect(itemPreview(book({}))).toEqual({
+      title: "The Iliad",
+      authors: ["Homer"],
+    });
+    expect(itemSite(book({}))).toBe("Goodreads");
+  });
+
+  it("shows a manual title, and a custom Metadata URL's, over the row's", () => {
+    const manualPreview = { title: "Mine" };
+    expect(itemPreview(book({ preview, manualPreview })).title).toBe("Mine");
+    const custom = {
+      metadataMode: "custom",
+      customMetadataUrl: "https://example.com/iliad",
+    } as const;
+    expect(itemPreview(book({ ...custom, preview }))).toEqual(preview);
+    expect(itemPreview(book(custom)).title).toBe("The Iliad");
   });
 });

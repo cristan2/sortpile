@@ -24,6 +24,7 @@ import {
   type Origin,
   type Preview,
   type Price,
+  type RowTitle,
   type Settings,
   type Sort,
   type Source,
@@ -281,6 +282,9 @@ const itemFields = object<Item>({
   ),
   manualCompletionTime: optional(is(isCompletionTime)),
   catalogQuery: optional(catalogQuery),
+  rowTitle: optional(
+    object<RowTitle>({ title: string, authors: optional(array(string)) }),
+  ),
   pageType: optional(string),
   providerTags: array(string),
   userTags: array(string),

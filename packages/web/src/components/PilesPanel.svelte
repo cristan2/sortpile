@@ -17,6 +17,7 @@
   import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { piles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
+  import ConfirmRefreshDialog from "./ConfirmRefreshDialog.svelte";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
@@ -139,6 +140,7 @@
   );
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
+  let refreshDialog: ConfirmRefreshDialog;
 </script>
 
 <aside
@@ -232,6 +234,7 @@
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
           onexport={(file) => sourceDialog.addFromExport(file)}
+          onconfirmrefresh={(plan) => refreshDialog.ask(plan)}
         />
       {/each}
     </div>
@@ -273,6 +276,7 @@
 </aside>
 <SourceDialog bind:this={sourceDialog} />
 <DeleteSourceDialog bind:this={deleteDialog} />
+<ConfirmRefreshDialog bind:this={refreshDialog} />
 
 <style>
   .piles {

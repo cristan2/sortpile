@@ -1,9 +1,16 @@
-import { emptyState, type Source, type State } from "@sortpile/core";
+import {
+  apply,
+  emptyState,
+  sequentialIds,
+  type Source,
+  type State,
+} from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import {
   AUTO_REFRESH_AGE_MS,
   OLD_REFRESH_DAYS,
   oldRefresh,
+  refreshChange,
   sourcesDueForAutoRefresh,
   VERY_OLD_REFRESH_DAYS,
 } from "./sources.ts";
@@ -74,5 +81,57 @@ describe("oldRefresh", () => {
       level: "very-old",
       text: "400 days ago",
     });
+  });
+});
+
+describe("refreshChange", () => {
+  it("counts the Items a refresh adds and removes, a repeated row once", () => {
+    const ctx = { newId: sequentialIds("id"), now: () => 1 };
+    const rows = (...texts: string[]) => texts.map((text) => ({ text }));
+    const { state, createdIds } = apply(
+      emptyState(),
+      {
+        kind: "addSource",
+        source: { kind: "fake", name: "S", config: {} },
+        rows: rows("a", "b", "c"),
+      },
+      ctx,
+    );
+    const sourceId = createdIds[0]!;
+    expect(
+      refreshChange(state, { sourceId, rows: rows("c", "d", "d", "a") }),
+    ).toEqual({ added: 1, removed: 1 });
+    expect(refreshChange(state, { sourceId, rows: [] })).toEqual({
+      added: 0,
+      removed: 3,
+    });
+  });
+
+  it("counts a repeated Item as removed, as the refresh removes it", () => {
+    const ctx = { newId: sequentialIds("id"), now: () => 1 };
+    const rows = [{ text: "a" }, { text: "b" }];
+    const { state, createdIds } = apply(
+      emptyState(),
+      {
+        kind: "addSource",
+        source: { kind: "fake", name: "S", config: {} },
+        rows,
+      },
+      ctx,
+    );
+    const sourceId = createdIds[0]!;
+    const itemId = state.sources[sourceId]!.itemIds[1]!;
+    const edited = apply(state, { kind: "editItem", itemId, text: "a" }, ctx);
+    const refresh = { sourceId, rows: [{ text: "a" }] };
+    expect(refreshChange(edited.state, refresh)).toEqual({
+      added: 0,
+      removed: 1,
+    });
+    const after = apply(
+      edited.state,
+      { kind: "refreshSource", ...refresh },
+      ctx,
+    );
+    expect(after.state.sources[sourceId]!.itemIds).toHaveLength(1);
   });
 });

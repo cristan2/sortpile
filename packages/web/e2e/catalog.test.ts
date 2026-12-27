@@ -82,7 +82,7 @@ async function addFilms(
     "mixed",
   );
   const shared = dialog.getByRole("checkbox", {
-    name: "Use shared metadata (TMDB for films, IGDB for games)",
+    name: "Use shared metadata (TMDB for films, IGDB for games, Open Library for books)",
   });
   await expect(shared).not.toBeChecked();
   await dialog.getByRole("textbox", { name: "Rows" }).fill(lines.join("\n"));
@@ -197,7 +197,7 @@ test("a film Source without shared metadata keeps its Target URL's face", async 
   );
   await dialog
     .getByRole("checkbox", {
-      name: "Use shared metadata (TMDB for films, IGDB for games)",
+      name: "Use shared metadata (TMDB for films, IGDB for games, Open Library for books)",
     })
     .check();
   await dialog.getByRole("button", { name: "Save", exact: true }).click();

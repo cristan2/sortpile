@@ -208,6 +208,15 @@ export interface ManualPreview {
   readonly imageUrl?: string;
 }
 
+/**
+ * A book's title and authors as its Source row gave them. They show over the preview's (§5.5.5): a work's
+ * title at Open Library is often in the original language.
+ */
+export interface RowTitle {
+  readonly title: string;
+  readonly authors?: readonly string[];
+}
+
 /** A film's title and year, as a Source row gave them: what looks up its catalog entry (§5.5.4). */
 export interface TitleYearQuery {
   readonly title: string;
@@ -318,6 +327,8 @@ interface ItemFields extends Entity {
    * and year, a GOG game's product id, or a book's ISBN and Goodreads book id.
    */
   readonly catalogQuery?: ItemCatalogQuery;
+  /** Kept apart from `preview`, which goes when a catalog entry moves the Metadata URL. */
+  readonly rowTitle?: RowTitle;
   readonly providerTags: readonly string[];
   /** The User tags the user gave the Item in sortpile; its Sources' are on its `origins` (§4.3). */
   readonly userTags: readonly string[];
@@ -343,6 +354,7 @@ export const sourceKinds = [
   "gog-library",
   "text-file",
   "csv-file",
+  "goodreads-csv",
   /** Development only: rows typed into a field, for trying Sources out and for the e2e tests. */
   "fake",
 ] as const;
