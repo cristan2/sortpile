@@ -1,4 +1,4 @@
-import type { FetchedPreview, Item } from "@sortpile/core";
+import type { FetchedPreview, Item, Preview } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import { needsPreview, withFetchedPreview } from "./items.ts";
 
@@ -110,6 +110,31 @@ describe("withFetchedPreview when the store's Price couldn't be fetched (§5.7.6
         country: "DE",
       }),
     ).toBe(true);
+  });
+});
+
+describe("needsPreview and the store facts (§12.3)", () => {
+  const steam = (preview: Partial<Preview>) =>
+    item({
+      targetUrl: "https://store.steampowered.com/app/2701030/",
+      preview: { title: "T", site: "Steam", fetchedAt: 5, ...preview },
+    });
+  const needs = (it: Item) => needsPreview(it, 5, Number.MAX_SAFE_INTEGER);
+
+  it("asks at once for a game fetched before a store fact was kept, until it has it", () => {
+    const old = steam({ storeFacts: { comingSoon: true } });
+    expect(needs(old)).toBe(true);
+    const stored = withFetchedPreview(old, {
+      title: "T",
+      site: "Steam",
+      fetchedAt: 5,
+      storeFacts: { comingSoon: true, hasDemo: false },
+    });
+    expect(needs(stored)).toBe(false);
+  });
+
+  it("leaves alone a preview of a store that gives no store facts", () => {
+    expect(needs(steam({}))).toBe(false);
   });
 });
 
