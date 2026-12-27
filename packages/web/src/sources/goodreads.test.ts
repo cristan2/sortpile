@@ -260,5 +260,25 @@ describe("goodreadsAdapter", () => {
     });
     add(readPart());
     expect(readPart().name).toBe("Goodreads: Read (3)");
+
+    // One export fits only one of the two: the one it is uploaded to, if any. A shelf of one Pile isn't shared.
+    const idOf = (name: string) =>
+      Object.values(state.sources).find((source) => source.name === name)!.id;
+    const sharedFrom = (from: MultiSourceFile, name: string) => {
+      const answer = from.refresh(state, idOf(name));
+      if (!("choices" in answer)) throw new Error("The person chooses.");
+      return answer.choices
+        .filter(({ shared }) => shared !== undefined)
+        .map(({ sourceId }) => state.sources[sourceId]!.name);
+    };
+    const both = ["Goodreads: Read", "Goodreads: Read (2)"];
+    expect(sharedFrom(newer, both[0]!)).toEqual([both[1]]);
+    expect(sharedFrom(newer, both[1]!)).toEqual([both[0]]);
+    expect(sharedFrom(newer, "Goodreads: Want to Read")).toEqual(both);
+    // A file without the shelf says only that.
+    const without = await read(
+      exportOf({ "Book Id": "7", Title: "A", "Exclusive Shelf": "to-read" }),
+    );
+    expect(sharedFrom(without, both[0]!)).toEqual([]);
   });
 });

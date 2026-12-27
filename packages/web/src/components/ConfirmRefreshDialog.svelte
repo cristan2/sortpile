@@ -14,7 +14,7 @@
    * Asks which Piles an uploaded export that doesn't say whose it is (Goodreads', §4.8) refreshes, as another
    * person's would replace their Items. It lists each Pile with what would change in it. One the export has
    * nothing for starts unticked, and ticking it, which empties it, says so here and on the button: that button
-   * is the only confirmation.
+   * is the only confirmation. One that may be another person's, as two Piles hold the same part, starts unticked too.
    */
   const store = getStore();
 
@@ -43,6 +43,7 @@
               id: source.id,
               name: source.name,
               missing: choice.missing,
+              shared: choice.shared,
               ticked: ticked.has(source.id),
               empties: emptiesPile(state, choice),
               change,
@@ -61,7 +62,10 @@
     choices = next;
     ticked = new Set(
       next
-        .filter(({ missing }) => missing === undefined)
+        .filter(
+          ({ missing, shared }) =>
+            missing === undefined && shared === undefined,
+        )
         .map(({ sourceId }) => sourceId),
     );
     // The list is there when the dialog opens, so that its first checkbox has the focus.
@@ -143,6 +147,9 @@
         </label>
         <div class="change" id="refresh-change-{pile.id}">
           {pile.missing ?? changeText(pile.change)}
+          {#if pile.shared !== undefined}
+            <div>{pile.shared}</div>
+          {/if}
           {#if pile.missing !== undefined}
             <!-- There before it has words, so that a screen reader says them when they come. -->
             <div role="status">

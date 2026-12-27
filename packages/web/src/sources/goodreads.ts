@@ -1,6 +1,6 @@
 // The Goodreads Source (§6 `goodreads-csv`): the shelves of a library export, read in the browser. Nothing is
 // fetched from Goodreads (ADR 0004), so only a newer export refreshes it (§4.4).
-import type { Source, State } from "@sortpile/core";
+import type { Id, Source, State } from "@sortpile/core";
 import type {
   MultiSourceFile,
   RefreshChoice,
@@ -61,15 +61,32 @@ function shelfParts(
 /**
  * The Goodreads Sources an uploaded export could refresh: all of them, as it doesn't name its member. No book on
  * a shelf doesn't tell an emptied one from one renamed or deleted, or from another person's or a partial export.
+ * Of several Piles of one shelf, it is taken to be for the one it was uploaded to, `uploadedTo`, if any.
  */
 function refreshChoices(
   state: State,
   books: readonly GoodreadsBook[],
+  uploadedTo: Id,
 ): RefreshChoice[] {
-  return goodreadsSources(state).map(({ id: sourceId, config }) => {
+  const sources = goodreadsSources(state);
+  const isShared = (shelf: string) =>
+    sources.filter(
+      ({ config }) => (config[GOODREADS_SHELF_KEY] ?? "") === shelf,
+    ).length > 1;
+  return sources.map(({ id: sourceId, config }) => {
     const shelf = config[GOODREADS_SHELF_KEY] ?? "";
     const rows = shelfRows(books, shelf);
-    if (rows.length > 0) return { sourceId, rows };
+    if (rows.length > 0)
+      return {
+        sourceId,
+        rows,
+        ...(sourceId !== uploadedTo && isShared(shelf)
+          ? {
+              shared:
+                "another Pile has this shelf too: tick the one this export is for",
+            }
+          : {}),
+      };
     return {
       sourceId,
       rows,
@@ -90,7 +107,9 @@ async function read(file: File): Promise<MultiSourceFile> {
     title: "Add shelves from this export",
     partName: { one: "shelf", many: "shelves" },
     parts: (state) => shelfParts(state, books),
-    refresh: (state) => ({ choices: refreshChoices(state, books) }),
+    refresh: (state, sourceId) => ({
+      choices: refreshChoices(state, books, sourceId),
+    }),
   };
 }
 

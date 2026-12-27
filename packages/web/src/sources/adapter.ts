@@ -158,6 +158,12 @@ export interface RefreshChoice extends SourceRefresh {
    * follow the Pile's name. It is refreshed, which empties its Pile, only when the person asks for it.
    */
   readonly missing?: string;
+  /**
+   * Set when the file has this Source's part, but another Pile holds the same part and the file wasn't uploaded
+   * to this one: that, in words that follow what would change. One export fits only one of the Piles, so it
+   * starts unticked.
+   */
+  readonly shared?: string;
 }
 
 /** What `SourceAdapter.resolve` gives. */

@@ -425,7 +425,16 @@ test("one shelf can be two people's Piles, and a refresh of one leaves the other
   // From the Pile that is left out: its note goes with the refresh it tells of.
   await refreshFrom(page, theirs, EXPORT);
   const choose = refreshDialog(page);
-  await choose.getByRole("checkbox", { name: theirs }).uncheck();
+  const mineBox = choose.getByRole("checkbox", { name: mine, exact: true });
+  const theirsBox = choose.getByRole("checkbox", { name: theirs });
+  // One export fits one of the two: the Pile it was uploaded to.
+  await expect(theirsBox).toBeChecked();
+  await expect(mineBox).not.toBeChecked();
+  await expect(mineBox).toHaveAccessibleDescription(
+    "no Items added or removed another Pile has this shelf too: tick the one this export is for",
+  );
+  await mineBox.check();
+  await theirsBox.uncheck();
   await choose.getByRole("button", { name: "Refresh 1 Pile" }).click();
   await expect(rowTitles(page)).toHaveText(newer);
   await expect(pile(page, theirs)).toContainText(
@@ -438,6 +447,18 @@ test("one shelf can be two people's Piles, and a refresh of one leaves the other
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.keyboard.press("Control+z");
   await expect(pile(page, theirs)).not.toContainText("The export refreshed");
+
+  // From another shelf's Pile, neither of the two starts ticked.
+  await addShelves(page, "Read");
+  await refreshFrom(page, "Goodreads: Read", EXPORT);
+  await expect(
+    choose.getByRole("checkbox", { name: "Goodreads: Read" }),
+  ).toBeChecked();
+  await expect(mineBox).not.toBeChecked();
+  await expect(theirsBox).not.toBeChecked();
+  await expect(
+    choose.getByRole("button", { name: "Refresh 1 Pile", exact: true }),
+  ).toBeEnabled();
 });
 
 test("a refresh offers no shelf to add once each is a Pile", async ({
