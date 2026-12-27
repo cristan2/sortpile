@@ -12,9 +12,9 @@ import {
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * User flows of V7 and V8: filtering the open Pile and the search of all Piles (SPEC §10.2, §10.3). Each test restores a Backup with the
- * Piles "Wishlist", "Library" and "Sales", of games, and "Films", with none of the filters' facts, and a
- * Board with an empty List "Todo".
+ * User flows of V7 and V8: filtering the open Pile and the search of all Piles (SPEC §10.2, §10.3). Each
+ * test restores a Backup with the Piles "Wishlist", "Library" and "Sales", of games, and "Films", with
+ * none of the filters' facts, and a Board with an empty List "Todo".
  */
 
 interface Row {
