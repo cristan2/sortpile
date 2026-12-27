@@ -12,7 +12,7 @@ Planned on 2026-12-27 with the owner.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| L1 | [Move a List to a different Board](../build-log/L1.md) | Shared | Agent | — | Ready |
+| L1 | [Move a List to a different Board](../build-log/L1.md) | Shared | Agent | — | In progress (step/L1-move-list-to-board) |
 
 Intended steps, not yet planned:
 - Other bulk operations, as the owner thinks of them.
