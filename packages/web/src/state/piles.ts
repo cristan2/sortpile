@@ -70,8 +70,8 @@ export interface PilesSearch {
 export const NO_CARD = {} as Card;
 
 /**
- * The Items of every Pile that match `query`, without those in `hidden` (the Placed ones, unless they
- * show), with at most `maxRows` rows over all the Piles.
+ * The Items of every Pile that match `query` and pass `passes` (the filter, §10.3), without those in
+ * `hidden` (the Placed ones, unless they show), with at most `maxRows` rows over all the Piles.
  */
 export function searchPiles(
   all: readonly Pile[],
@@ -79,6 +79,7 @@ export function searchPiles(
   hidden: ReadonlySet<Id>,
   sorts: Readonly<Record<Id, Sort>>,
   maxRows: number = PILES_SEARCH_MAX_ROWS,
+  passes: (item: Item) => boolean = () => true,
 ): PilesSearch {
   const matches = textMatcher(query);
   const groups: PilesSearch["groups"][number][] = [];
@@ -86,7 +87,9 @@ export function searchPiles(
   let hiddenPlaced = 0;
   let room = maxRows;
   for (const pile of all) {
-    const matching = pile.items.filter((item) => matches(NO_CARD, item));
+    const matching = pile.items.filter(
+      (item) => passes(item) && matches(NO_CARD, item),
+    );
     const shown = matching.filter((item) => !hidden.has(item.id));
     hiddenPlaced += matching.length - shown.length;
     if (shown.length === 0) continue;

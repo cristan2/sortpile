@@ -1,6 +1,7 @@
 import {
   apply,
   emptyState,
+  filterMatcher,
   MY_PILE_ID,
   placedItemIds,
   sequentialIds,
@@ -175,5 +176,39 @@ describe("searchPiles", () => {
       ["Wishlist", 1, []],
     ]);
     expect(result.found).toBe(3);
+  });
+
+  it("finds what passes the filter, with and without a text", () => {
+    const { all: plain, id } = twoPiles();
+    const withDemo = new Set(["Doom 10", "Chess", "Doom 3"].map(id));
+    const all: Pile[] = plain.map((pile) => ({
+      ...pile,
+      items: pile.items.map((item) => ({
+        ...item,
+        preview: {
+          title: item.text!,
+          site: "",
+          fetchedAt: 1,
+          storeFacts: { hasDemo: withDemo.has(item.id) },
+        },
+      })),
+    }));
+    const demos = filterMatcher({ hasDemo: "include" }, {});
+    const search = (query: string, hidden: string[] = []) =>
+      searchPiles(all, query, new Set(hidden), {}, undefined, demos);
+
+    expect(view(search(""))).toEqual([
+      ["My pile", 2, ["Doom 10", "Chess"]],
+      ["Wishlist", 1, ["Doom 3"]],
+    ]);
+    expect(view(search("doom"))).toEqual([
+      ["My pile", 1, ["Doom 10"]],
+      ["Wishlist", 1, ["Doom 3"]],
+    ]);
+    // Go is Placed too, but the filter leaves it out first.
+    expect(search("", [id("Doom 3"), id("Go")])).toMatchObject({
+      found: 2,
+      hiddenPlaced: 1,
+    });
   });
 });

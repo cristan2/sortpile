@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Id } from "@sortpile/core";
+  import { filterMatcher, type Filter, type Id } from "@sortpile/core";
   import { tick } from "svelte";
   import {
     PILES_SEARCH_MAX_ROWS,
@@ -10,17 +10,20 @@
   import PileItem from "./PileItem.svelte";
 
   /**
-   * What the search of every Pile found (§7.2), in place of the Piles: the matching Items under each
-   * Pile's name. A row does what it does in its open Pile.
+   * What the search of every Pile and its filter found (§7.2), in place of the Piles: the Items that match
+   * both, under each Pile's name. The Piles' own filters have no part in it. A row does what it does in its
+   * open Pile.
    */
   let {
     all,
     query,
+    filter,
     placed,
     showPlaced,
   }: {
     all: readonly Pile[];
     query: string;
+    filter: Filter;
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
   } = $props();
@@ -33,13 +36,16 @@
       query,
       showPlaced ? nonePlaced : placed,
       store.state.settings.pileSorts,
+      PILES_SEARCH_MAX_ROWS,
+      filterMatcher(filter, store.state.sources),
     ),
   );
 
   let results: HTMLElement | undefined = $state();
-  // Another search starts at its top, where its count and first Pile's name are.
+  // Another search or filter starts at its top, where its count and first Pile's name are.
   $effect(() => {
     void query;
+    void filter;
     results?.scrollTo({ top: 0 });
   });
 
@@ -96,7 +102,8 @@
   {/each}
   {#if result.found > PILES_SEARCH_MAX_ROWS}
     <p class="note">
-      Only the first {PILES_SEARCH_MAX_ROWS} show. Type more to narrow the search.
+      Only the first {PILES_SEARCH_MAX_ROWS} show. Type more, or add filters, to narrow
+      the search.
     </p>
   {/if}
 </div>

@@ -1,11 +1,12 @@
 <script lang="ts">
-  import type { Board, Id } from "@sortpile/core";
+  import type { Board, Filter, Id } from "@sortpile/core";
   import {
     MY_PILE_ID,
     NO_OPEN_PILE_ID,
     PILES_WIDTH_DEFAULT,
     PILES_WIDTH_MAX,
     PILES_WIDTH_MIN,
+    knownFilterFields,
     placedItemIds,
   } from "@sortpile/core";
   import { tick } from "svelte";
@@ -17,6 +18,8 @@
   import { piles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
+  import FilterButton from "./FilterButton.svelte";
+  import FilterChips from "./FilterChips.svelte";
   import PilesSearchResults from "./PilesSearchResults.svelte";
   import SearchBox from "./SearchBox.svelte";
   import PileView from "./PileView.svelte";
@@ -46,12 +49,25 @@
   /** Not stored: off again on every start (§7.2). */
   let showPlaced = $state(false);
 
-  /** The search of every Pile (§7.2): never stored, and cleared when another Pile opens or closes. */
+  /** The search of every Pile (§7.2) and its filter (§10.3): never stored, and cleared when another Pile
+   * opens or closes. */
   let query = $state("");
+  let filter: Filter = $state.raw(null);
   $effect(() => {
     void openId;
     query = "";
+    filter = null;
   });
+  /** From every Pile's Items, each counted once, whatever is Placed. */
+  const knownFields = $derived(
+    knownFilterFields(
+      [...new Set(all.flatMap((pile) => pile.items))],
+      store.state.sources,
+    ),
+  );
+  const setFilter = (changed: Filter) => (filter = changed);
+  let searchBox: SearchBox | undefined = $state();
+  let filterButton: FilterButton | undefined = $state();
 
   /** What scrolls all the Piles on a phone (§7.2); elsewhere it has no box, and the open Pile scrolls. */
   let scroller: HTMLElement | undefined = $state();
@@ -118,7 +134,9 @@
 
   const hasSources = $derived(all.length > 1);
   /** My pile alone has its own search, so this one shows from the second Pile on. */
-  const searching = $derived(hasSources && query.trim() !== "");
+  const searching = $derived(
+    hasSources && (query.trim() !== "" || filter !== null),
+  );
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
 </script>
@@ -162,18 +180,38 @@
     </div>
     {#if hasSources}
       <div class="search">
-        <SearchBox
-          bind:value={query}
-          label="Search all piles"
-          placeholder="Search all piles…"
+        <div class="find">
+          <SearchBox
+            bind:this={searchBox}
+            bind:value={query}
+            label="Search all piles"
+            placeholder="Search all piles…"
+          />
+        </div>
+        <FilterButton
+          bind:this={filterButton}
+          of="all piles"
+          {filter}
+          known={knownFields}
+          onchange={setFilter}
+          ongone={() => searchBox?.focus()}
         />
       </div>
+      {#if filter !== null}
+        <div class="filters">
+          <FilterChips
+            {filter}
+            onchange={setFilter}
+            oncleared={() => filterButton?.focus()}
+          />
+        </div>
+      {/if}
     {/if}
     {#if searching}
-      <PilesSearchResults {all} {query} {placed} {showPlaced} />
+      <PilesSearchResults {all} {query} {filter} {placed} {showPlaced} />
     {/if}
-    <!-- Hidden, not removed, by a search, so that the open Pile keeps its own search, its scroll
-         position, a half-typed add and an upload's note. -->
+    <!-- Hidden, not removed, by a search or its filter, so that the open Pile keeps its own search, its
+         scroll position, a half-typed add and an upload's note. -->
     <div
       class="all"
       class:hidden={searching}
@@ -306,10 +344,26 @@
   }
 
   .search {
-    box-sizing: border-box;
+    display: flex;
     flex: none;
-    width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
     margin-block: var(--space-1);
+  }
+
+  .find {
+    flex: 1;
+    min-width: 8em;
+  }
+
+  .filters {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
   }
 
   /* No box of its own: the Piles are laid out by the panel. */
