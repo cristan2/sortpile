@@ -42,7 +42,13 @@ import {
   createSteamProvider,
   type SteamTagNames,
 } from "../providers/steam/provider.ts";
-import { offlineFilmLinks } from "../../test/offline-film-links.ts";
+import { fakeOpenLibrary } from "../../test/fake-open-library.ts";
+import {
+  createBookLookup,
+  type Edition,
+} from "../providers/openlibrary/books.ts";
+import { createOpenLibraryClient } from "../providers/openlibrary/client.ts";
+import { offlineLookups } from "../../test/offline-lookups.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { createTmdbProvider } from "../providers/tmdb/provider.ts";
 import { PROVIDER_LIMITS, ProviderQueues } from "../queue.ts";
@@ -233,7 +239,14 @@ function setup(server?: TestServer, generic?: Provider): Setup {
       page,
     ],
     matchCache: memoryCache<CachedMatch>(),
-    ...offlineFilmLinks,
+    ...offlineLookups,
+    books: createBookLookup({
+      client: createOpenLibraryClient({
+        queues,
+        fetch: fakeOpenLibrary().fetch,
+      }),
+      editionCache: memoryCache<Edition | null>(),
+    }),
     tmdb: createTmdbClient({ env: ENV, fetch: tmdbFetch }),
     igdb: igdbClient,
     steam: createSteamSources({ fetch: offline, env: {} }),
@@ -584,6 +597,30 @@ describe("inspect: the API providers", () => {
     expect(
       inspection.requests.some((r) => r.url.startsWith("https://api.gog.com/")),
     ).toBe(true);
+  });
+
+  it("a Goodreads link: its book's match, and no request to Goodreads", async () => {
+    const { services } = setup();
+    const inspection = await inspected(
+      "https://www.goodreads.com/book/show/104.Dune",
+      services,
+    );
+    expect(itemResult(inspection).catalog).toEqual({
+      query: { goodreadsId: "104" },
+      match: {
+        catalog: "openlibrary",
+        id: "OL893414W",
+        url: "https://openlibrary.org/works/OL893414W",
+      },
+    });
+    expect(inspection.routing).toMatchObject({
+      key: "goodreads:book:104",
+      type: "book",
+      catalog: "openlibrary",
+    });
+    expect(inspection.requests.map((r) => new URL(r.url).host)).toEqual([
+      "openlibrary.org",
+    ]);
   });
 
   it("an ITAD link", async () => {

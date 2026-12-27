@@ -42,6 +42,14 @@ function isGogGamePage(url: URL): boolean {
   );
 }
 
+/**
+ * Whether a page is Goodreads', which refuses the server with a bot check (docs/measurements/K1.md §9), so
+ * none is ever fetched (ADR 0004). A book's page has a key of its own, which no provider handles.
+ */
+function isGoodreads(url: string): boolean {
+  return /(^|\.)goodreads\.com$/i.test(new URL(url).hostname);
+}
+
 /** Used when the page names no charset, or one the runtime doesn't know. */
 const DEFAULT_CHARSET = "utf-8";
 
@@ -100,6 +108,9 @@ export function createGenericProvider(
    * cached for the key never depends on a fallback.
    */
   async function fetchOne(key: string): Promise<FetchedPreview> {
+    const page = urlOfGenericKey(key);
+    if (page !== undefined && isGoodreads(page))
+      throw new Error(BLOCKED_MESSAGE);
     let canonicalError: unknown;
     let skipHost: string | undefined;
     for (const url of urlsToTry(key)) {

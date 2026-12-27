@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds } from "../model/ids.ts";
 import { emptyState, type State } from "../model/state.ts";
-import { MY_PILE_ID, type Item, type Source } from "../model/types.ts";
+import { openLibraryEntry } from "../api/catalog.ts";
+import {
+  MY_PILE_ID,
+  type Item,
+  type ItemCatalogQuery,
+  type Source,
+} from "../model/types.ts";
 import { apply } from "../ops/apply.ts";
 import type { Operation } from "../ops/operation.ts";
 import {
@@ -253,6 +259,39 @@ describe("Backup", () => {
     const file = JSON.parse(toBackup(withGog));
     file.data.items[id].catalogQuery = { gogProductId: "limbo" };
     expect(() => fromBackup(JSON.stringify(file))).toThrow(/catalogQuery/);
+  });
+
+  it("keeps a book's ISBN and Goodreads id, its authors and its Open Library entry", () => {
+    const state = fullState();
+    const id = Object.keys(state.items)[0]!;
+    const withBook = (catalogQuery: ItemCatalogQuery): State => ({
+      ...state,
+      items: {
+        ...state.items,
+        [id]: {
+          ...state.items[id]!,
+          catalogQuery,
+          catalogEntry: openLibraryEntry("OL893414W"),
+          preview: {
+            title: "Dune",
+            site: "Open Library",
+            authors: ["Frank Herbert"],
+            fetchedAt: 1,
+          },
+        },
+      },
+    });
+    for (const query of [
+      { isbn: "9780441013593" },
+      { isbn: "9780441013593", goodreadsId: "104" },
+      { goodreadsId: "104" },
+    ]) {
+      const book = withBook(query);
+      expect(fromBackup(toBackup(book))).toEqual(book);
+    }
+    expect(() =>
+      fromBackup(toBackup(withBook({ goodreadsId: "dune" }))),
+    ).toThrow(/catalogQuery/);
   });
 
   it("restores a Backup whose previews have no store facts, or only some", () => {

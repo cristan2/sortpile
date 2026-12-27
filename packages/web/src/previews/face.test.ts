@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Item } from "@sortpile/core";
 import * as core from "@sortpile/core";
-import { hasUnknownPageType, isBareLetterboxd } from "./face.svelte.ts";
+import {
+  bareUnreadableSite,
+  hasUnknownPageType,
+  previewFacts,
+} from "./face.svelte.ts";
 
 /** An Item with only the given fields: the functions under test read nothing else. */
 function item(fields: Record<string, unknown>): Item {
@@ -9,32 +13,64 @@ function item(fields: Record<string, unknown>): Item {
 }
 const letterboxd = "https://letterboxd.com/film/heat-1995/";
 
-describe("isBareLetterboxd", () => {
-  it("is true for a Letterboxd Target URL with nothing to show", () => {
-    expect(isBareLetterboxd(item({ targetUrl: letterboxd }))).toBe(true);
-  });
+describe("previewFacts", () => {
+  const facts = (preview: Record<string, unknown>, fields = {}) =>
+    previewFacts(item({ type: "book", preview, ...fields }), preview);
 
-  it("is false for another URL, or none", () => {
-    expect(isBareLetterboxd(item({ targetUrl: "https://example.com/" }))).toBe(
-      false,
+  it("names a book's authors and year before its rating", () => {
+    expect(
+      facts({
+        site: "Open Library",
+        authors: ["Frank Herbert"],
+        releaseDate: "1965",
+        rating: 87,
+      }),
+    ).toBe("Open Library · Frank Herbert · 1965 · ★\u00a087");
+    expect(facts({ site: "S", authors: ["A", "B"] })).toBe("S · A, B");
+    expect(facts({ site: "S", authors: ["A", "B", "C"] })).toBe(
+      "S · A and 2 others",
     );
-    expect(isBareLetterboxd(item({ text: "Heat" }))).toBe(false);
   });
 
-  it("is false when a preview, manual preview or catalog entry exists", () => {
+  it("shows no year for anything but a book", () => {
+    const preview = { site: "TMDB", releaseDate: "1995-12-15" };
+    expect(facts(preview, { type: "film" })).toBe("TMDB");
+    expect(facts(preview)).toBe("TMDB · 1995");
+  });
+});
+
+describe("bareUnreadableSite", () => {
+  it("is the site of a Letterboxd or Goodreads Target URL with nothing to show", () => {
+    expect(bareUnreadableSite(item({ targetUrl: letterboxd }))?.name).toBe(
+      "Letterboxd",
+    );
+    const goodreads = "https://www.goodreads.com/book/show/104.Dune";
+    expect(bareUnreadableSite(item({ targetUrl: goodreads }))?.name).toBe(
+      "Goodreads",
+    );
+  });
+
+  it("is none for another URL, or none", () => {
+    expect(
+      bareUnreadableSite(item({ targetUrl: "https://example.com/" })),
+    ).toBeUndefined();
+    expect(bareUnreadableSite(item({ text: "Heat" }))).toBeUndefined();
+  });
+
+  it("is none when a preview, manual preview or catalog entry exists", () => {
     for (const extra of [
       { preview: {} },
       { manualPreview: {} },
       { catalogEntry: {} },
     ])
-      expect(isBareLetterboxd(item({ targetUrl: letterboxd, ...extra }))).toBe(
-        false,
-      );
+      expect(
+        bareUnreadableSite(item({ targetUrl: letterboxd, ...extra })),
+      ).toBeUndefined();
   });
 
   it("never normalizes the URL of an Item that has a preview", () => {
     const spy = vi.spyOn(core, "normalizeUrl");
-    isBareLetterboxd(item({ targetUrl: letterboxd, preview: {} }));
+    bareUnreadableSite(item({ targetUrl: letterboxd, preview: {} }));
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });

@@ -28,6 +28,13 @@ import { createShortLinks } from "./providers/letterboxd/short-links.ts";
 import { createWikidataClient } from "./providers/wikidata/client.ts";
 import { createIgdbClient } from "./providers/igdb/client.ts";
 import { createIgdbProvider } from "./providers/igdb/provider.ts";
+import { createOpenLibraryClient } from "./providers/openlibrary/client.ts";
+import {
+  createBookLookup,
+  editionFreshMs,
+  type Edition,
+} from "./providers/openlibrary/books.ts";
+import { createOpenLibraryProvider } from "./providers/openlibrary/provider.ts";
 import { createTmdbClient } from "./providers/tmdb/client.ts";
 import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
@@ -46,6 +53,14 @@ const queues = new ProviderQueues();
 const generic = createGenericProvider();
 // One IGDB client for previews and matches, so both share one Twitch token.
 const igdb = createIgdbClient();
+// One book lookup for previews and matches, so both share what editions' pages said.
+const books = createBookLookup({
+  client: createOpenLibraryClient({ queues }),
+  // Another connection to the same cache file, for editions under their `edition:openlibrary:` keys.
+  editionCache: new MetadataCache<Edition | null>({
+    freshMsOf: editionFreshMs,
+  }),
+});
 const services: AppServices = {
   cache,
   queues,
@@ -58,6 +73,7 @@ const services: AppServices = {
     createTmdbProvider(),
     // Without the Twitch keys it answers IGDB keys with an error, and the other providers still work (§12.6).
     createIgdbProvider({ client: igdb }),
+    createOpenLibraryProvider({ books }),
     createGogProvider({
       page: generic,
       pageCache: cache,
@@ -92,6 +108,7 @@ const services: AppServices = {
   shortLinks: createShortLinks(),
   // Without TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET every Steam appid answers with an error (§12.6).
   igdb,
+  books,
 };
 // Debug mode (§16.1): only while SORTPILE_DEBUG_TOKEN is set does `POST /api/inspect` exist.
 const app = createApp(services, {

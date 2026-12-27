@@ -99,11 +99,11 @@ What a store sells under a page: a game, DLC, software, a soundtrack or other. A
 _Avoid_: Type, product type, app type
 
 **Metadata provider**:
-The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, or the generic provider, which reads any page's own description of itself (its structured data, Open Graph tags and title).
+The part of the server that fetches previews for one kind of normalized URL: Steam, GOG, TMDB, IGDB, Open Library, or the generic provider, which reads any page's own description of itself (its structured data, Open Graph tags and title).
 _Avoid_: Scraper, fetcher
 
 **Catalog**:
-A shared database of things of one Type, used for identity and metadata across platforms: IGDB for games, TMDB for films.
+A shared database of things of one Type, used for identity and metadata across platforms: IGDB for games, TMDB for films, Open Library for books. A book's catalog entry is the work, whatever the edition.
 _Avoid_: Metadata source, database
 
 **Catalog entry**:

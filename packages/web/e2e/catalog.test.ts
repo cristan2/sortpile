@@ -142,7 +142,7 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   await expect(arrival.locator(".title")).toHaveText("Arrival");
   await expect(arrival.locator(".title")).toHaveAttribute(
     "title",
-    "Arrival · Letterboxd · ★ 76",
+    "Arrival · Letterboxd · ★\u00a076",
   );
   await expect(arrival.locator("img")).toHaveAttribute("src", POSTER);
   await expect(rows(page).nth(1).locator(".title")).toHaveText("boxd.it/shaun");

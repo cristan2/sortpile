@@ -4,12 +4,14 @@
   import tmdbLogo from "../assets/tmdb-logo.svg";
   import { getStore } from "../state/store.svelte.ts";
 
-  /** The About panel: the version, §11.2's notice, and TMDB's, IGDB's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
+  /** The About panel: the version, §11.2's notice, and TMDB's, IGDB's, Open Library's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
   const store = getStore();
   /** IsThereAnyDeal's terms ask an app to link to it (§1.3). */
   const ITAD_URL = "https://isthereanydeal.com/";
   /** Where IGDB's game data comes from, credited with a link (§1.3). */
   const IGDB_URL = "https://www.igdb.com/";
+  /** Where the book data comes from, credited with a link (§1.3). */
+  const OPEN_LIBRARY_URL = "https://openlibrary.org/";
   /** The project's own page (§7.10), which `landing.html` links to as well. */
   const GITHUB_URL = "https://github.com/cristan2/sortpile";
 
@@ -49,6 +51,12 @@
   <p>
     Game data and catalog entries come from
     <a href={IGDB_URL} target="_blank" rel="noreferrer">IGDB</a>.
+  </p>
+  <p>
+    Book data and catalog entries come from
+    <a href={OPEN_LIBRARY_URL} target="_blank" rel="noreferrer">
+      Open Library
+    </a>.
   </p>
   <p>
     Prices of Humble and Fanatical games come from the API of

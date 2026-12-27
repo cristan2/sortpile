@@ -2,7 +2,7 @@
   import { FETCHING_PREVIEW } from "../previews/face.svelte.ts";
 
   /**
-   * Stands where a bare Letterboxd Item's warning chip would, while its catalog lookup still waits (§7.3).
+   * Stands where a bare Letterboxd or Goodreads Item's warning chip would, while its catalog lookup still waits (§7.3).
    * Plain dim text: no spinner or animation (§1, §14.1).
    */
 </script>

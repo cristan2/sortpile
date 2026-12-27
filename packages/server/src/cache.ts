@@ -1,6 +1,8 @@
 // The shared metadata cache (SPEC §12.3, ADR 0002). It holds previews, catalog matches (`match:` keys) and
 // completion times (`times:` keys), never user data.
 import {
+  BOOK_PREVIEW_MAX_AGE_MS,
+  isOpenLibraryKey,
   PREVIEW_MAX_AGE_MS,
   PRICE_MAX_AGE_MS,
   type FetchedPreview,
@@ -22,10 +24,12 @@ export const PRICE_FAILED_FRESH_MS = 0;
 /**
  * How long a preview stays fresh: one with a Price only as long as its Price, 1 day *(default, §12.3)*,
  * since one fetch brings both. So does one answered for a Store country without a Price (a game not on
- * sale there yet, or an IsThereAnyDeal failure): the store may have a Price for it tomorrow. For the
- * previews cache's `freshMsOf`.
+ * sale there yet, or an IsThereAnyDeal failure): the store may have a Price for it tomorrow. A book's, under
+ * an Open Library key, stays fresh far longer, 90 days *(default, §12.3)*. For the previews cache's
+ * `freshMsOf`.
  */
-export function previewFreshMs(preview: FetchedPreview): number {
+export function previewFreshMs(preview: FetchedPreview, key = ""): number {
+  if (isOpenLibraryKey(key)) return BOOK_PREVIEW_MAX_AGE_MS;
   if (preview.priceFailed === true) return PRICE_FAILED_FRESH_MS;
   return preview.price === undefined && preview.country === undefined
     ? FRESH_MS
@@ -83,7 +87,7 @@ export interface CacheOptions<P = unknown> {
   readonly freshMs?: number;
   readonly failureFreshMs?: number;
   /** How long one successful value stays fresh, when it isn't `freshMs` for every value. */
-  readonly freshMsOf?: (value: P) => number;
+  readonly freshMsOf?: (value: P, key: string) => number;
   readonly maxRows?: number;
   readonly maxBytes?: number;
   readonly writesPerTrim?: number;
@@ -121,7 +125,7 @@ export class MetadataCache<P = unknown> {
   readonly #freshMs: number;
   readonly #failureFreshMs: number;
   /** Typed for any value, so that a cache's type stays covariant in `P`, as the tests' casts rely on. */
-  readonly #freshMsOf: ((value: unknown) => number) | undefined;
+  readonly #freshMsOf: ((value: unknown, key: string) => number) | undefined;
   readonly #maxRows: number;
   readonly #maxBytes: number;
   readonly #writesPerTrim: number;
@@ -170,7 +174,7 @@ export class MetadataCache<P = unknown> {
     this.#freshMs = options.freshMs ?? FRESH_MS;
     this.#failureFreshMs = options.failureFreshMs ?? FAILURE_FRESH_MS;
     this.#freshMsOf = options.freshMsOf as
-      ((value: unknown) => number) | undefined;
+      ((value: unknown, key: string) => number) | undefined;
   }
 
   /** The entry for `key`, or undefined when it is missing or stale, or an inspection runs. */
@@ -191,7 +195,7 @@ export class MetadataCache<P = unknown> {
       ? this.#failureFreshMs
       : this.#freshMsOf === undefined
         ? this.#freshMs
-        : this.#freshMsOf(value);
+        : this.#freshMsOf(value, key);
     const ageMs = this.#now() - row.fetched_at;
     return {
       entry: ok ? { ok, preview: value as P } : { ok, error: value as string },

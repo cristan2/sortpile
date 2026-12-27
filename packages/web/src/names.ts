@@ -25,6 +25,7 @@ export const typeLabels: Readonly<Record<ItemType | "mixed", string>> = {
 export const catalogLabels: Readonly<Record<Catalog, string>> = {
   igdb: "IGDB",
   tmdb: "TMDB",
+  openlibrary: "Open Library",
 };
 
 /** The names of the Card colour presets (§7.7), each swatch's accessible name. */

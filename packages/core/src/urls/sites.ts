@@ -8,6 +8,8 @@ export const SITE_NAMES = {
   letterboxd: "Letterboxd",
   tmdb: "TMDB",
   igdb: "IGDB",
+  openlibrary: "Open Library",
+  goodreads: "Goodreads",
 } as const;
 
 type KnownSite = keyof typeof SITE_NAMES;
@@ -23,6 +25,8 @@ const SERVICE_HOSTS: Readonly<Record<string, KnownSite>> = {
   "boxd.it": "letterboxd",
   "themoviedb.org": "tmdb",
   "igdb.com": "igdb",
+  "openlibrary.org": "openlibrary",
+  "goodreads.com": "goodreads",
 };
 
 /**

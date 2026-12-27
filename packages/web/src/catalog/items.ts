@@ -2,6 +2,9 @@ import {
   comparableTitle,
   isBoxdCodeQuery,
   isGogProductQuery,
+  isGoodreadsQuery,
+  isIsbnQuery,
+  isOpenLibraryQuery,
   isLetterboxdSlugQuery,
   isImdbQuery,
   isSteamAppQuery,
@@ -28,6 +31,10 @@ import {
 export function catalogQueryKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `steam:${query.steamAppId}`;
   if (isGogProductQuery(query)) return `gog:${query.gogProductId}`;
+  if (isIsbnQuery(query))
+    return `isbn:${query.isbn}:${query.goodreadsId ?? ""}`;
+  if (isGoodreadsQuery(query)) return `goodreads:${query.goodreadsId}`;
+  if (isOpenLibraryQuery(query)) return `openlibrary:${query.openLibraryId}`;
   if (isLetterboxdSlugQuery(query)) return `letterboxd:${query.letterboxdSlug}`;
   if (isBoxdCodeQuery(query)) return `boxd:${query.boxdCode}`;
   return isImdbQuery(query)

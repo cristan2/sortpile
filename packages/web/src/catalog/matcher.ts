@@ -1,4 +1,5 @@
 import {
+  entryOfCatalogQuery,
   isCatalogMatchError,
   MAX_CATALOG_QUERIES,
   neededCatalogQuery,
@@ -38,6 +39,7 @@ export interface CatalogMatcherDeps {
  *
  * - an entry found is kept for the session, so an Item that asks the same thing later (another Source's,
  *   or one an undo or redo brought back) gets it without a request;
+ * - an entry the query names by itself (an Open Library work's) is given without a request;
  * - `null` (no exact match) and an error answer are not asked again this session;
  * - a query whose tries are spent is left to the next pass.
  *
@@ -81,7 +83,7 @@ export class CatalogMatcher {
       const query = neededCatalogQuery(item);
       if (query === undefined) continue;
       const key = catalogQueryKey(query);
-      const answer = this.#answered.get(key);
+      const answer = entryOfCatalogQuery(query) ?? this.#answered.get(key);
       if (answer === undefined) this.#asker.add(key, query);
       else if (answer !== null) known.set(key, answer);
     }

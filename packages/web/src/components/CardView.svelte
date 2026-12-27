@@ -22,7 +22,7 @@
   import {
     factsNotes,
     hasUnknownPageType,
-    isBareLetterboxd,
+    bareUnreadableSite,
     noPreviewReason,
     previewFacts,
     PreviewImage,
@@ -31,7 +31,7 @@
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
   import FetchingPreview from "./FetchingPreview.svelte";
-  import LetterboxdChip from "./LetterboxdChip.svelte";
+  import UnreadableChip from "./UnreadableChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
   /**
@@ -76,7 +76,7 @@
     const preview = itemPreview(item);
     const { targetUrl } = item;
     const { color, note } = card;
-    const bareLetterboxd = isBareLetterboxd(item);
+    const bareSite = bareUnreadableSite(item);
     /** Why the Item has no preview, when it has none (§5.4). */
     const noPreview = noPreviewReason(item, store);
     const unknownPageType = hasUnknownPageType(item);
@@ -95,15 +95,15 @@
       factsTooltip: notes.tooltip,
       factsLabel: notes.label,
       noPreview,
-      bareLetterboxd,
-      /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
-      fetchingLetterboxd: bareLetterboxd && store.isCatalogWaiting(item),
+      bareSite,
+      /** A bare Letterboxd or Goodreads Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+      fetchingBare: bareSite !== undefined && store.isCatalogWaiting(item),
       unknownPageType,
       note,
       /** Whether the details line has any of the marks most Cards have none of. */
       marked:
         noPreview !== undefined ||
-        bareLetterboxd ||
+        bareSite ||
         unknownPageType ||
         note !== undefined,
       /**
@@ -268,8 +268,8 @@
             no preview
           </button>
         {/if}
-        {#if face.fetchingLetterboxd}<FetchingPreview
-          />{:else if face.bareLetterboxd}<LetterboxdChip />{/if}
+        {#if face.fetchingBare}<FetchingPreview
+          />{:else if face.bareSite}<UnreadableChip site={face.bareSite} />{/if}
         {#if face.unknownPageType}<TypeChip {item} />{/if}
         {#if face.note !== undefined}
           <span class="note" aria-hidden="true" title={face.note}>✎</span>

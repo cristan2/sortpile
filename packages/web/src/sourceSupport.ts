@@ -170,6 +170,41 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
     ],
   },
   {
+    title: "Books",
+    sources: [
+      {
+        name: "Goodreads",
+        actions: [
+          {
+            action: "lists",
+            support: "no",
+            note: "No Goodreads Source yet: add books by their links.",
+          },
+          {
+            action: "link",
+            support: "partly",
+            note: "A book link shows its book only when Open Library knows the link and matches it to one book. Goodreads pages are never read.",
+          },
+        ],
+      },
+      {
+        name: "Open Library",
+        actions: [
+          {
+            action: "lists",
+            support: "no",
+            note: "No Open Library Source yet: add books by their links.",
+          },
+          {
+            action: "link",
+            support: "yes",
+            note: "A work, edition or ISBN page: cover, title, author, year and rating. An ISBN of several different books, such as a boxed set's, shows none.",
+          },
+        ],
+      },
+    ],
+  },
+  {
     title: "Other sites and text",
     sources: [
       {

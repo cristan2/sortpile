@@ -53,6 +53,24 @@ function key(path: string): string {
   return `url:public.test:${server.port}${path}`;
 }
 
+it("never fetches a Goodreads page", async () => {
+  const fetched: string[] = [];
+  const generic = createGenericProvider({
+    fetchPage: (url) => {
+      fetched.push(url);
+      return Promise.reject(new Error("Fetched"));
+    },
+  });
+  const keys = [
+    "url:goodreads.com/author/show/58",
+    "url:m.goodreads.com/book/show/104",
+  ];
+  const previews = await generic.fetchMany(keys);
+  for (const key of keys)
+    expect(previews.get(key)).toEqual(new Error(BLOCKED_MESSAGE));
+  expect(fetched).toEqual([]);
+});
+
 describe("urlsToTry", () => {
   it("starts with the canonical https URL, then http, then the same at www.", () => {
     expect(urlsToTry("url:example.com:8443/a?id=3")).toEqual([

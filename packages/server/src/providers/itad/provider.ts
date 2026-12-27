@@ -16,6 +16,7 @@ import { hasKey, requireKey, type Env } from "../../env.ts";
 import { chunks, PROVIDER_BUSY } from "../../previews.ts";
 import { QueueFullError, type ProviderQueues } from "../../queue.ts";
 import type { Provider } from "../provider.ts";
+import { retryAfterMs } from "../retry-after.ts";
 import { currentRecorder, recordingFetch } from "../../inspect/recorder.ts";
 
 /** IsThereAnyDeal's API. */
@@ -38,7 +39,6 @@ export const ITAD_DEFAULT_RETRY_AFTER_MS = 60_000;
 export const ITAD_SHOPS = { humble: 37, fanatical: 6 } as const;
 
 const HTTP_TOO_MANY_REQUESTS = 429;
-const MS_PER_SECOND = 1000;
 
 /**
  * The keys this provider handles, with the shop that sells them: a Humble store page
@@ -211,7 +211,12 @@ export function createItadProvider(options: ItadProviderOptions): Provider {
     }
     if (response.status === HTTP_TOO_MANY_REQUESTS) {
       pausedUntil =
-        now() + retryAfterMs(response.headers.get("retry-after"), now());
+        now() +
+        retryAfterMs(
+          response.headers.get("retry-after"),
+          now(),
+          ITAD_DEFAULT_RETRY_AFTER_MS,
+        );
     }
     if (!response.ok) {
       throw new ItadError(`IsThereAnyDeal answered HTTP ${response.status}`);
@@ -425,15 +430,4 @@ function minorUnitsOf(amount: unknown, currency: string): number | undefined {
     return undefined;
   const minor = toMinorUnits(amount, currency);
   return Number.isSafeInteger(minor) ? minor : undefined;
-}
-
-/** How long a 429's `Retry-After` asks to wait: seconds, or an HTTP date. */
-function retryAfterMs(header: string | null, now: number): number {
-  if (header !== null) {
-    const trimmed = header.trim();
-    if (/^\d+$/.test(trimmed)) return Number(trimmed) * MS_PER_SECOND;
-    const date = Date.parse(trimmed);
-    if (!Number.isNaN(date)) return Math.max(0, date - now);
-  }
-  return ITAD_DEFAULT_RETRY_AFTER_MS;
 }

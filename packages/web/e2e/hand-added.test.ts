@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { startOnBoard } from "./start.ts";
 
 /**
- * User flows of I13 and I15: hand-added links take their Type from the domain, films take a Price, and a bare
- * Letterboxd link says why (SPEC §5.5.1, §5.7.4, §7.3), with `/api/previews` mocked to know nothing.
+ * User flows of I13, I15 and K2: hand-added links take their Type from the domain, films take a Price, and a bare
+ * Letterboxd or Goodreads link says why (SPEC §5.5.1, §5.7.4, §7.3), with `/api/previews` mocked to know nothing.
  */
 
 test.use({ locale: "en-US" });
@@ -21,6 +21,10 @@ const KNOWN = {
   rewatch: "https://letterboxd.com/cristan/film/heat/1/",
 };
 const TMDB_HEAT = "https://www.themoviedb.org/movie/949";
+/** A Goodreads link the mocked Catalog knows, the Open Library page its preview comes from, and an unknown one. */
+const GOODREADS = "https://www.goodreads.com/book/show/104.Dune";
+const OPEN_LIBRARY_DUNE = "https://openlibrary.org/works/OL893414W";
+const UNKNOWN_GOODREADS = "https://www.goodreads.com/book/show/999.Unknown";
 
 async function mockServer(page: Page): Promise<void> {
   await page.route("**/api/catalog/match", async (route) => {
@@ -32,7 +36,9 @@ async function mockServer(page: Page): Promise<void> {
       query["letterboxdSlug"] === "heat" ||
       query["boxdCode"] === "2bg8"
         ? { catalog: "tmdb", id: "949", url: TMDB_HEAT }
-        : null,
+        : query["goodreadsId"] === "104"
+          ? { catalog: "openlibrary", id: "OL893414W", url: OPEN_LIBRARY_DUNE }
+          : null,
     );
     await route.fulfill({ json: { matches } });
   });
@@ -43,7 +49,16 @@ async function mockServer(page: Page): Promise<void> {
         url,
         url === TMDB_HEAT
           ? { title: "Heat", site: "TMDB", rating: 79, fetchedAt: Date.now() }
-          : { error: "Unknown" },
+          : url === OPEN_LIBRARY_DUNE
+            ? {
+                title: "Dune",
+                site: "Open Library",
+                authors: ["Frank Herbert"],
+                releaseDate: "1965",
+                rating: 87,
+                fetchedAt: Date.now(),
+              }
+            : { error: "Unknown" },
       ]),
     );
     await route.fulfill({ json: { previews } });
@@ -111,6 +126,42 @@ for (const [site, url] of Object.entries(KNOWN))
       page.getByRole("dialog").getByRole("radio", { name: "TMDB" }),
     ).toBeChecked();
   });
+
+test("a hand-added Goodreads link is a book with Open Library's title, author, year and rating, and opens its own page", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/previews"))
+      asked.push(request.postData() ?? "");
+  });
+  await addCard(page, GOODREADS);
+  const dune = card(page, "Dune");
+  await expect(dune.locator(".facts")).toHaveText(
+    "Goodreads · Frank Herbert · 1965 · ★ 87",
+  );
+  await expect(dune.getByRole("link")).toHaveAttribute("href", GOODREADS);
+  await dune.locator(".details").dblclick();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
+    "book",
+  );
+  await expect(
+    dialog.getByRole("radio", { name: "Open Library" }),
+  ).toBeChecked();
+  expect(asked.join()).not.toContain("goodreads");
+});
+
+test("a Goodreads link Open Library doesn't know shows a warning chip", async ({
+  page,
+}) => {
+  await addCard(page, UNKNOWN_GOODREADS);
+  const chip = card(page, "goodreads.com").getByRole("img", {
+    name: /Goodreads page can't be read/,
+  });
+  await expect(chip).toBeVisible();
+  await expect(chip).toHaveAttribute("title", /Open Library/);
+});
 
 /** Holds `/api/catalog/match` answers until `release` is called, then hands them on to the mock. */
 async function holdCatalog(page: Page): Promise<() => void> {

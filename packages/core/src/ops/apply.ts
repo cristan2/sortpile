@@ -738,15 +738,13 @@ function withContent(item: Item, content: ItemContent): Item {
   // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).
   const custom = item.customMetadataUrl;
   const mode = handAddedMetadataMode(content.targetUrl);
-  // A Plain-text Item's first link gives the Type a link added by hand gets. Otherwise only a film link
-  // gives one: its entry is looked up by Type, and its page can't be read to give one (§5.5.1).
+  // A Plain-text Item's first link gives the Type a link added by hand gets. Otherwise only a link shown by
+  // its catalog entry gives one: its entry is looked up by Type, and its page can't be read to give one (§5.5.1).
   const type =
     item.type ??
-    (item.text !== undefined
+    (item.text !== undefined || mode === "catalog"
       ? typeOfUrl(content.targetUrl)
-      : mode === "catalog"
-        ? "film"
-        : undefined);
+      : undefined);
   return {
     ...kept,
     ...(type === undefined ? {} : { type }),

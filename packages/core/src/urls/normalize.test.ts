@@ -55,6 +55,25 @@ describe("normalizeUrl", () => {
     ["https://www.themoviedb.org/movie/603?language=en", "tmdb:movie:603"],
     ["https://www.igdb.com/games/portal-2", "igdb:game:portal-2"],
     ["https://igdb.com/games/Hades--1/?x=1#media", "igdb:game:hades--1"],
+    [
+      "https://openlibrary.org/works/OL893414W/Dune?edition=key%3A/books/OL1M",
+      "openlibrary:work:OL893414W",
+    ],
+    [
+      "https://openlibrary.org/books/ol17952222m/Dune",
+      "openlibrary:edition:OL17952222M",
+    ],
+    [
+      "https://openlibrary.org/isbn/0441013597",
+      "openlibrary:isbn:9780441013593",
+    ],
+    [
+      "https://openlibrary.org/isbn/978-0-441-01359-3",
+      "openlibrary:isbn:9780441013593",
+    ],
+    ["https://www.goodreads.com/book/show/104.Dune", "goodreads:book:104"],
+    ["https://www.goodreads.com/book/show/104-dune?x=1", "goodreads:book:104"],
+    ["https://goodreads.com/en/book/show/104/", "goodreads:book:104"],
   ])("gives %s the key %s", (url, key) => {
     expect(normalizeUrl(url)).toBe(key);
   });
@@ -95,6 +114,23 @@ describe("normalizeUrl", () => {
       "url:igdb.com/games/portal-2/reviews",
     ],
     ["https://www.igdb.com/games/port%20al", "url:igdb.com/games/port%20al"],
+    [
+      "https://openlibrary.org/authors/OL79034A",
+      "url:openlibrary.org/authors/OL79034A",
+    ],
+    // A wrong check digit.
+    [
+      "https://openlibrary.org/isbn/0441013598",
+      "url:openlibrary.org/isbn/0441013598",
+    ],
+    [
+      "https://www.goodreads.com/book/show/104abc",
+      "url:goodreads.com/book/show/104abc",
+    ],
+    [
+      "https://www.goodreads.com/author/show/58.Frank_Herbert",
+      "url:goodreads.com/author/show/58.Frank_Herbert",
+    ],
   ])("gives %s the generic key %s", (url, key) => {
     expect(normalizeUrl(url)).toBe(key);
   });
