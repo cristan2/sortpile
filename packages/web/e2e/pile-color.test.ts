@@ -129,3 +129,67 @@ test("on a phone the open Pile's sticky header row keeps its colour", async ({
   await expect(row).toHaveCSS("position", "sticky");
   await hasBackground(row, BLUE);
 });
+
+test("in the results of the search of all Piles, a header row looks as the closed Pile's, in its colour", async ({
+  page,
+}) => {
+  await openColour(page, "Wishlist");
+  await swatch(page, "Blue").dblclick();
+  await expect(dialogOf(page)).toBeHidden();
+  const addToMyPile = page.getByRole("textbox", { name: "Add to My pile" });
+  await headerRow(page, "My pile").getByRole("button").click();
+  await addToMyPile.fill("Alpha two");
+  await addToMyPile.press("Enter");
+  await openColour(page, "My pile");
+  await dialogOf(page).getByLabel("Custom colour").fill("#1a2b3c");
+  await dialogOf(page).getByRole("button", { name: "Save" }).click();
+  await headerRow(page, "My pile")
+    .getByRole("button", { name: /^My pile/ })
+    .click();
+
+  /** The size and the styles that the two must share. Not the cursor: only the panel's row drags. */
+  const looks = async (row: Locator) => {
+    const box = (await row.boundingBox())!;
+    const styles = await row.evaluate((element) =>
+      [element, ...element.querySelectorAll("button, .name, .counts")].map(
+        (part) => {
+          const css = getComputedStyle(part);
+          return [
+            css.backgroundColor,
+            css.color,
+            css.font,
+            css.padding,
+            css.border,
+          ];
+        },
+      ),
+    );
+    return { x: box.x, width: box.width, height: box.height, styles };
+  };
+  const search = page.getByRole("searchbox", { name: "Search all piles" });
+  for (const [pile, color, colorScheme] of [
+    ["Wishlist", BLUE, "light"],
+    ["Wishlist", BLUE_DARK, "dark"],
+    ["My pile", "rgb(26, 43, 60)", "light"],
+    ["My pile", "rgb(26, 43, 60)", "dark"],
+  ] as const) {
+    await page.emulateMedia({ colorScheme });
+    const inPanel = await looks(headerRow(page, pile));
+    await search.fill("alpha");
+    const found = panel(page)
+      .getByRole("region", { name: `Found in ${pile}` })
+      .locator(".header-row");
+    await hasBackground(found, color);
+    await expect(found).toContainText("(1)");
+    await expect(found.getByRole("button")).toHaveCSS("cursor", "pointer");
+    await page.mouse.move(0, 0);
+    expect(await looks(found)).toEqual(inPanel);
+    await found.getByRole("button").click();
+    await expect(found.getByRole("button")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await hasBackground(found, color);
+    await search.fill("");
+  }
+});

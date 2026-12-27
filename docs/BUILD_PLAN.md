@@ -23,13 +23,14 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready | 17/18 |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready | 7/8 |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | blocked | 8/9* |
-| [U: Usability](milestones/usability.md) | ready | 28/29 |
+| [U: Usability](milestones/usability.md) | ready | 29/30 |
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
 | [M: More Sources](milestones/more-sources.md) | ready | 1/4* |
 | [K: Books](milestones/books.md) | ready | 4/6 |
 | [Y: Sync](milestones/sync.md) | done | 2/2 |
+| [L: Bulk operations](milestones/bulk-operations.md) | ready | 0/1* |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined | — |
 
 A milestone is **done** when every step in it is Done, **ready** when at least one step is Ready or In progress, **blocked** when it has steps but none of them can be picked up, **partly refined** when every step it has is Done but its intro says `**Partly refined.**` because an outline of steps is still to plan, and **unrefined** when it is an outline with no steps yet. **Steps** counts its Done steps out of all its steps (`3/4`), leaving out rows marked "Moved to …"; a `*` (`4/4*`) means its intro says `**Partly refined.**`, so more steps are still to plan, and `—` means it has no steps yet. `npm run step -- done` keeps both columns up to date.
