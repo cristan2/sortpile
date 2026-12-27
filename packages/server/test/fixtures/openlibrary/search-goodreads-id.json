@@ -1,0 +1,93 @@
+{
+  "numFound": 4,
+  "start": 0,
+  "numFoundExact": true,
+  "num_found": 4,
+  "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+  "q": "id_goodreads:(104 OR 5907 OR 2767052 OR 4671 OR 1885 OR 999999999999)",
+  "offset": null,
+  "docs": [
+    {
+      "author_key": [
+        "OL21594A"
+      ],
+      "author_name": [
+        "Jane Austen"
+      ],
+      "cover_i": 14348537,
+      "edition_count": 4051,
+      "first_publish_year": 1813,
+      "key": "/works/OL66554W",
+      "title": "Pride and Prejudice",
+      "id_goodreads": [
+        "1885",
+        "60506444",
+        "198998237"
+      ],
+      "ratings_average": 4.212815,
+      "ratings_count": 437
+    },
+    {
+      "author_key": [
+        "OL26320A"
+      ],
+      "author_name": [
+        "J.R.R. Tolkien"
+      ],
+      "cover_i": 14627509,
+      "edition_count": 483,
+      "first_publish_year": 1937,
+      "key": "/works/OL27482W",
+      "title": "The Hobbit",
+      "id_goodreads": [
+        "5907",
+        "289901",
+        "4506446"
+      ],
+      "ratings_average": 4.3044314,
+      "ratings_count": 519
+    },
+    {
+      "author_key": [
+        "OL27349A"
+      ],
+      "author_name": [
+        "F. Scott Fitzgerald"
+      ],
+      "cover_i": 10590366,
+      "edition_count": 1192,
+      "first_publish_year": 1920,
+      "key": "/works/OL468431W",
+      "title": "The Great Gatsby",
+      "id_goodreads": [
+        "4671",
+        "3839405",
+        "2307118"
+      ],
+      "ratings_average": 3.975,
+      "ratings_count": 280
+    },
+    {
+      "author_key": [
+        "OL79034A"
+      ],
+      "author_name": [
+        "Frank Herbert"
+      ],
+      "cover_i": 11481354,
+      "edition_count": 156,
+      "first_publish_year": 1965,
+      "key": "/works/OL893414W",
+      "title": "Dune",
+      "id_goodreads": [
+        "104",
+        "104",
+        "104",
+        "3135370",
+        "128915"
+      ],
+      "ratings_average": 4.327044,
+      "ratings_count": 477
+    }
+  ]
+}
