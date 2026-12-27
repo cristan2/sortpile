@@ -115,12 +115,11 @@ async function add(page: Page, ...lines: string[]): Promise<void> {
 const card = (page: Page, text: string) =>
   page.locator(".cards > .card").filter({ hasText: text });
 const facts = (page: Page, text: string) => card(page, text).locator(".facts");
-const rowTitle = (page: Page, text: string) =>
+const row = (page: Page, text: string) =>
   page
     .getByRole("complementary", { name: "Piles" })
     .locator(".items > .item")
-    .filter({ hasText: text })
-    .locator(".title");
+    .filter({ hasText: text });
 
 const editor = (page: Page) => page.getByRole("dialog", { name: "Edit card" });
 async function edit(page: Page, text: string) {
@@ -146,11 +145,11 @@ test("a Steam and a GOG game show their time on the Card and in the Pile row's t
   ).toBeVisible();
   await expect(facts(page, "Cyberpunk")).toHaveText("GOG.com · 73 h");
   await expect(facts(page, "Hearts")).toHaveText("Steam · ★ 90");
-  await expect(rowTitle(page, "Portal 2")).toHaveAttribute(
+  await expect(row(page, "Portal 2")).toHaveAttribute(
     "title",
     `Portal 2 · Steam · ★\u00a098 · 10 h\n${PORTAL_TIMES}`,
   );
-  await expect(rowTitle(page, "Hearts")).toHaveAttribute(
+  await expect(row(page, "Hearts")).toHaveAttribute(
     "title",
     "Hearts of Iron IV · Steam · ★\u00a090",
   );
