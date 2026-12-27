@@ -45,7 +45,7 @@ function setup() {
       const item = state.items[state.cards[id]!.itemId]!;
       return item.text ?? item.targetUrl;
     });
-  return { run, get: () => state, wishlist, next, titles };
+  return { run, get: () => state, other, wishlist, next, titles };
 }
 
 describe("alreadyPlaced", () => {
@@ -118,6 +118,23 @@ describe("alreadyPlaced", () => {
     });
     const question = alreadyPlaced(added.state, f.next, added.createdIds)!;
     f.run({ kind: "deleteCard", cardId: question.placedCardIds[0]! });
+    expect(moveHereOperation(f.get(), question)).toBeNull();
+  });
+
+  it("ends when the Card that placed the line went to another Board with its List", () => {
+    const f = setup();
+    const added = f.run({
+      kind: "addItemsFromLines",
+      text: `${HADES}\nz`,
+      listId: f.next,
+    });
+    const question = alreadyPlaced(added.state, f.next, added.createdIds)!;
+    f.run({
+      kind: "moveListToBoard",
+      listId: f.wishlist,
+      toBoardId: f.other,
+    });
+    expect(stillAsked(f.get(), question)).toBe(false);
     expect(moveHereOperation(f.get(), question)).toBeNull();
   });
 

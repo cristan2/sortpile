@@ -184,10 +184,21 @@ test("both Cards of one Item show the marker with the other's List, also after a
     const mark = (await marker("Old").boundingBox())!;
     expect(mark.y).toBeGreaterThanOrEqual(card.y);
     expect(mark.y + mark.height).toBeLessThanOrEqual(card.y + card.height);
+    const title = (await titles(page, "Old").boundingBox())!;
+    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+  };
+  const phone = async () => {
+    await page.setViewportSize({ width: 390, height: 780 });
+    await expect(page.locator("html[data-phone]")).toHaveCount(1);
+    await whole();
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await expect(page.locator("html[data-phone]")).toHaveCount(0);
   };
   await whole();
+  await phone();
   await page.getByRole("checkbox", { name: "Compact" }).check();
   await whole();
+  await phone();
   await page.getByRole("checkbox", { name: "Compact" }).uncheck();
 
   await page.getByRole("button", { name: "Menu", exact: true }).click();
@@ -228,6 +239,17 @@ test("a Board's Lists can all leave; the message can be dismissed, and goes with
   await page.getByRole("textbox", { name: "New list title" }).fill("Fresh");
   await page.keyboard.press("Enter");
   await expect(list(page, "Fresh")).toBeVisible();
+});
+
+test("a Restore takes the message with the data it was about", async ({
+  page,
+}) => {
+  await open(page);
+  await moveTo(page, "RPGs", "Backlog");
+  await expect(notice(page)).toBeVisible();
+  await restore(page, backup());
+  expect(await layout(page)).toEqual(["RPGs,Puzzles", "Next"]);
+  await expect(notice(page)).toBeHidden();
 });
 
 test("the List menu offers no other Board when there is none", async ({

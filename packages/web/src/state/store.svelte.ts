@@ -100,7 +100,8 @@ export class AppStore {
 
   /**
    * What the last command did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
-   * user's next operation, undo or redo, or another Board opens. Never stored.
+   * user's next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
+   * refresh leaves it. Never stored.
    */
   #notice: string | null = $state(null);
 
@@ -301,8 +302,8 @@ export class AppStore {
   }
 
   drop(drop: Drop): void {
-    this.#notice = null;
-    this.#session.drop(drop);
+    // One that changes nothing is no operation, so the notice stays.
+    if (this.#session.drop(drop) !== undefined) this.#notice = null;
   }
 
   undo(): void {
@@ -343,6 +344,7 @@ export class AppStore {
    * whose fetch holds only its latest entries (the Letterboxd diary's RSS feed).
    */
   refreshSource(sourceId: Id): Promise<void> {
+    this.#notice = null;
     return this.#refresh(sourceId, false);
   }
 
@@ -360,6 +362,7 @@ export class AppStore {
 
   /** "Refresh all" (§4.4): every Source at once, except those that need a file. */
   refreshAll(): Promise<void> {
+    this.#notice = null;
     return this.#refreshEach(Object.keys(this.state.sources), false);
   }
 
@@ -396,6 +399,7 @@ export class AppStore {
     const reader =
       source === undefined ? undefined : adapterFor(source.kind)?.file;
     if (reader === undefined) return undefined;
+    this.#notice = null;
     let done: ExportUpload | undefined;
     const applied = await this.#session.refreshFromFile(sourceId, async () => {
       let file: SourceFile;
@@ -477,6 +481,7 @@ export class AppStore {
 
   /** Types the Item a "Type?" chip is on, and its kin, and remembers the mapping (§5.5.1). */
   assignPageType(itemId: Id, type: ItemType): void {
+    this.#notice = null;
     this.#session.assignPageType(itemId, type);
   }
 
@@ -528,6 +533,7 @@ export class AppStore {
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries, previews and completion times its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
+    this.#notice = null;
     this.#completeData();
   }
 
@@ -545,6 +551,7 @@ export class AppStore {
    */
   async takeSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
     if (!(await this.#session.takeSyncedCopy(state, sync))) return false;
+    this.#notice = null;
     this.#completeData();
     return true;
   }

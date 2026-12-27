@@ -86,6 +86,16 @@ export function pickedPlaced(
       };
 }
 
+/** The Cards that placed the lines and are still on the List's Board: not deleted, nor moved away with their List (§3.2). */
+function placedCardsLeft(state: State, question: AlreadyPlaced): Id[] {
+  const boardId = state.lists[question.listId]?.boardId;
+  return question.placedCardIds.filter((id) => {
+    const card = state.cards[id];
+    const list = card && state.lists[card.listId];
+    return list !== undefined && list.boardId === boardId;
+  });
+}
+
 /**
  * Whether there is still something to ask: an undo that takes the add back ends the question, and so does
  * the loss of every Card it would move.
@@ -93,7 +103,7 @@ export function pickedPlaced(
 export function stillAsked(state: State, question: AlreadyPlaced): boolean {
   return (
     question.itemIds.some((id) => state.items[id] !== undefined) &&
-    question.placedCardIds.some((id) => state.cards[id] !== undefined)
+    placedCardsLeft(state, question).length > 0
   );
 }
 
@@ -118,7 +128,7 @@ export function alreadyPlacedText(
 /**
  * "Move it here" (§7.4) as one operation, read from the state as it is now: each Card that placed a
  * line goes to where the line would have gone, among the add's own Cards in line order. A Card deleted
- * since is left out. Null when no such Card is left, the List is gone, or the add was undone.
+ * since, or gone to another Board with its List, is left out. Null when no such Card is left, the List is gone, or the add was undone.
  */
 export function moveHereOperation(
   state: State,
@@ -126,10 +136,7 @@ export function moveHereOperation(
 ): Operation | null {
   const list = state.lists[question.listId];
   if (list === undefined || !stillAsked(state, question)) return null;
-  const moved = new Set(
-    question.placedCardIds.filter((id) => state.cards[id] !== undefined),
-  );
-  if (moved.size === 0) return null;
+  const moved = new Set(placedCardsLeft(state, question));
   // The add's own Cards still in the List; the lines' Cards go where the first of them is, or at the
   // end, where the add box adds, when none is left.
   const added = new Set(
