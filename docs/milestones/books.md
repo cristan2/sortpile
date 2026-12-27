@@ -21,7 +21,7 @@ K1 comes first, and needs the owner's Goodreads export. K3 also waits for M1 of 
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| K1 | [Spike: Open Library lookups, and the Goodreads and StoryGraph exports](../build-log/K1.md) | Shared | Agent, Human review | — | Ready |
+| K1 | [Spike: Open Library lookups, and the Goodreads and StoryGraph exports](../build-log/K1.md) | Shared | Agent, Human review | — | In progress (step/K1-open-library-spike) |
 | K2 | [Open Library as the books Catalog](../build-log/K2.md) | Shared | Agent | K1 | Blocked |
 | K3 | [Goodreads Source, from its CSV export](../build-log/K3.md) | Shared | Agent | K2, M1 | Blocked |
 | K4 | [StoryGraph Source, from its CSV export](../build-log/K4.md) | Shared | Agent | K3 | Blocked |
