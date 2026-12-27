@@ -195,9 +195,19 @@ const addPileColors: Migration = {
   }),
 };
 
+/** Version 12 (V7, §10.3): Settings gain `pileFilters`, empty, so no Pile hides anything. */
+const addPileFilters: Migration = {
+  from: 11,
+  to: 12,
+  migrate: (data) => ({
+    ...data,
+    settings: { pileFilters: {}, ...data.settings },
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 11,
+  version: 12,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -209,6 +219,7 @@ export const currentSchema: Schema = {
     listsIntoColumns,
     addPilesPanelOrder,
     addPileColors,
+    addPileFilters,
   ],
 };
 

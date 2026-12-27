@@ -868,6 +868,7 @@ describe("what counts as a change (§17.3)", () => {
       () => session.restore(session.state),
       () =>
         session.setPileSort("my-pile", { field: "title", direction: "asc" }),
+      () => session.setPileFilter("my-pile", { hasDemo: "include" }),
       () => session.setStoreCountry("DE"),
       () => session.setPreferredCurrencies(["EUR"]),
     ];

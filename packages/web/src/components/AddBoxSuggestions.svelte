@@ -7,11 +7,7 @@
     type Item,
   } from "@sortpile/core";
   import { tick } from "svelte";
-  import {
-    DROPDOWN_GAP_PX,
-    dropdownPlace,
-    dropdownSpan,
-  } from "../dropdownPlace.ts";
+  import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
   import { displayName } from "../names.ts";
   import {
     ADD_BOX_MAX_SUGGESTIONS,
@@ -111,22 +107,8 @@
   let style = $state("");
   let popover: HTMLElement | undefined = $state();
 
-  /** Beside the box, in the part of the window that shows, which a phone's keyboard makes smaller. */
   function place(): void {
-    const rect = box.getBoundingClientRect();
-    const { clientHeight, clientWidth } = document.documentElement;
-    const view = window.visualViewport;
-    const top = view?.offsetTop ?? 0;
-    const bottom = view === null ? clientHeight : top + view.height;
-    const left = view?.offsetLeft ?? 0;
-    const right = view === null ? clientWidth : left + view.width;
-    const span = dropdownSpan(rect, { left, right });
-    const { side, maxHeight } = dropdownPlace(rect, { top, bottom });
-    const edge =
-      side === "below"
-        ? `top: ${rect.bottom + DROPDOWN_GAP_PX}px`
-        : `bottom: ${clientHeight - rect.top + DROPDOWN_GAP_PX}px`;
-    style = `${edge}; left: ${span.left}px; width: ${span.width}px; max-height: ${maxHeight}px`;
+    style = dropdownStyle(box);
   }
 
   // What is typed can wrap onto another line, which moves the box's edges.
@@ -141,24 +123,10 @@
     popover?.scrollTo({ top: 0 });
   });
 
-  $effect(() => {
-    const view = window.visualViewport;
-    view?.addEventListener("resize", place);
-    // A phone moves the part that shows when its keyboard opens, with no scroll of the window.
-    view?.addEventListener("scroll", place);
-    // The Board or the List's Column scrolls, not the window, so the event is caught on its way down.
-    window.addEventListener("scroll", place, true);
-    return () => {
-      view?.removeEventListener("resize", place);
-      view?.removeEventListener("scroll", place);
-      window.removeEventListener("scroll", place, true);
-    };
-  });
+  $effect(() => onBoxMoved(place));
 
   const show = (popover: HTMLElement) => popover.showPopover();
 </script>
-
-<svelte:window onresize={place} />
 
 {#if options.length > 0}
   <!-- A press on it, its scrollbar included, leaves the focus in the box, whose blur closes it. -->

@@ -108,6 +108,15 @@ describe("migrate", () => {
     });
   });
 
+  it("adds an empty pileFilters to schema 11 Settings", () => {
+    const old: Record<string, unknown> = { ...emptyState().settings };
+    delete old["pileFilters"];
+    const data = { ...emptyState(), settings: old } as StoredData;
+    expect(migrate(data, 11, currentSchema).settings).toMatchObject({
+      pileFilters: {},
+    });
+  });
+
   it("adds includePrices to schema 3 Sources, showPrices to Boards, and no Store country", () => {
     const data = {
       ...emptyState(),
