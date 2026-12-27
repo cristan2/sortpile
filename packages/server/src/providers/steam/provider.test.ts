@@ -168,6 +168,7 @@ describe("the Steam provider", () => {
       storeFacts: {
         earlyAccess: false,
         comingSoon: false,
+        hasDemo: false,
         productKind: "game",
       },
       fetchedAt: NOW,
@@ -297,18 +298,22 @@ describe("the Steam provider", () => {
     expect(await facts(2868840)).toEqual({
       platforms: ["windows", "mac", "linux"],
       vrOnly: false,
+      vrSupported: false,
       deckCompatibility: "verified",
       earlyAccess: true,
       comingSoon: false,
+      hasDemo: false,
       productKind: "game",
     });
     // Half-Life: Alyx: VR-only, Windows only, Unsupported on the Deck.
     expect(await facts(546560)).toEqual({
       platforms: ["windows"],
       vrOnly: true,
+      vrSupported: true,
       deckCompatibility: "unsupported",
       earlyAccess: false,
       comingSoon: false,
+      hasDemo: false,
       productKind: "game",
     });
     // Salticidae Story: coming soon, on Windows and Linux, not yet reviewed for the Deck.
@@ -321,6 +326,28 @@ describe("the Steam provider", () => {
       platforms: ["windows", "mac"],
     });
     expect(await facts(323180)).toMatchObject({ productKind: "soundtrack" });
+  });
+
+  it("knows a demo, of an unreleased game too, and optional VR", async () => {
+    const facts = async (appid: number) =>
+      ((await fetchOne(`steam:app:${appid}`)) as FetchedPreview).storeFacts;
+    // MINDWAVE: not released yet, with a demo to play now.
+    expect(await facts(2701030)).toMatchObject({
+      comingSoon: true,
+      hasDemo: true,
+      vrSupported: false,
+    });
+    // Portal: released, with a demo.
+    expect(await facts(400)).toMatchObject({
+      comingSoon: false,
+      hasDemo: true,
+    });
+    // No Man's Sky: VR is optional.
+    expect(await facts(275850)).toMatchObject({
+      vrOnly: false,
+      vrSupported: true,
+      hasDemo: false,
+    });
   });
 
   it("names every kind of product, and any other one as other", async () => {
@@ -358,6 +385,7 @@ describe("the Steam provider", () => {
     expect(preview.storeFacts).toEqual({
       earlyAccess: false,
       comingSoon: false,
+      hasDemo: false,
       productKind: "game",
     });
   });
@@ -451,7 +479,7 @@ describe("Steam previews through the endpoint", () => {
       (id) => `https://store.steampowered.com/app/${id}/`,
     );
     const previews = await lookUpPreviews(urls, services(steam, 5));
-    expect(steam.getItems.map((call) => call.ids.length)).toEqual([5, 3]);
+    expect(steam.getItems.map((call) => call.ids.length)).toEqual([5, 5, 1]);
     expect(
       steam.getItems.flatMap((call) => call.ids.map((id) => id.appid)),
     ).toEqual(appids);

@@ -64,6 +64,8 @@ function fullState(): State {
         platforms: ["windows", "linux"],
         deckCompatibility: "verified",
         vrOnly: false,
+        vrSupported: true,
+        hasDemo: true,
         earlyAccess: true,
         comingSoon: false,
         productKind: "game",

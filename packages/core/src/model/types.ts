@@ -140,6 +140,10 @@ export interface StoreFacts {
   readonly deckCompatibility?: DeckCompatibility;
   /** Playable only with a VR headset. */
   readonly vrOnly?: boolean;
+  /** Playable with a VR headset, whether or not it needs one: true of a VR-only game too. */
+  readonly vrSupported?: boolean;
+  /** Whether the store offers a demo of it. */
+  readonly hasDemo?: boolean;
   readonly earlyAccess?: boolean;
   /** Not released yet. */
   readonly comingSoon?: boolean;

@@ -173,6 +173,8 @@ const storeFacts = object<StoreFacts>({
   platforms: optional(array(oneOf(...storePlatforms))),
   deckCompatibility: optional(oneOf(...deckCompatibilities)),
   vrOnly: optional(boolean),
+  vrSupported: optional(boolean),
+  hasDemo: optional(boolean),
   earlyAccess: optional(boolean),
   comingSoon: optional(boolean),
   productKind: optional(oneOf(...productKinds)),
