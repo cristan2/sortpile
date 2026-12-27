@@ -36,3 +36,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U24 | [Fix - An emptied Steam wishlist refreshes to an empty Pile](../build-log/U24.md) | Server | Agent | — | Done |
 | U25 | [Improvement - Cards show how long a game takes to complete](../build-log/U25.md) | Shared | Agent | G2, G5 | Done |
 | U26 | [Improvement - A Pile's last refresh turns orange, then red, as it gets old](../build-log/U26.md) | Web | Agent | — | Done |
+| U27 | [Fix - Steam games without the newest store facts are fetched again at once](../build-log/U27.md) | Shared | Agent | V6 | Done |

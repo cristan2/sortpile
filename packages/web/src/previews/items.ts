@@ -2,6 +2,7 @@ import {
   GOG_PRODUCT_ID,
   GOG_PRODUCT_KEY_PREFIX,
   isGogSlugKey,
+  lacksStoreFacts,
   metadataUrl,
   normalizeUrl,
   PRICE_MAX_AGE_MS,
@@ -38,8 +39,9 @@ export interface PriceCheck {
 
 /**
  * Whether an Item needs its preview fetched: it has a Metadata URL and no preview, or one older than
- * `maxAge`, or, when `prices` says its Prices are included, a Price older than the price age or fetched
- * for another Store country, or a preview answered for one (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
+ * `maxAge`, or one from before a store fact was kept (`lacksStoreFacts`), or, when `prices` says its
+ * Prices are included, a Price older than the price age or fetched for another Store country, or a preview
+ * answered for one (§5.7.6). Never for a Letterboxd page: its preview came with its Source row
  * (§6), and fetching the page would be scraping (ADR 0004). Never for a GOG game sold in a pack
  * (`gog:product:`), whose preview is its row's. An Item in catalog mode with a TMDB entry has
  * a TMDB Metadata URL.
@@ -64,7 +66,11 @@ export function needsPreview(
     normalizeUrl(url)?.startsWith(GOG_PRODUCT_KEY_PREFIX) === true
   )
     return false;
-  if (item.preview === undefined || now - item.preview.fetchedAt > maxAge)
+  if (
+    item.preview === undefined ||
+    now - item.preview.fetchedAt > maxAge ||
+    lacksStoreFacts(item.preview)
+  )
     return true;
   if (prices?.included !== true) return false;
   const { price } = item.preview;
