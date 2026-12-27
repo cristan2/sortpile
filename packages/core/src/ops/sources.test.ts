@@ -786,6 +786,85 @@ describe("renameSource and setSourceOptions", () => {
   });
 });
 
+describe("film links in a text file (§5.5.3)", () => {
+  const imdb = "https://www.imdb.com/title/tt0113277/";
+  const letterboxd = "https://letterboxd.com/film/heat-1995/";
+  const short = "https://boxd.it/2bg8";
+  const steam = "https://store.steampowered.com/app/620/";
+  const rows: SourceRow[] = [
+    { targetUrl: imdb },
+    { targetUrl: letterboxd },
+    { targetUrl: steam },
+    { targetUrl: "https://www.imdb.com/name/nm0000134/" },
+    { text: "Heat" },
+  ];
+  const added = (
+    kind: "text-file" | "fake",
+    useSharedMetadata = false,
+  ): { state: State; sourceId: Id } => {
+    const { state, createdIds } = run(emptyState(), {
+      kind: "addSource",
+      source: { kind, name: "S", config: {}, useSharedMetadata },
+      rows,
+    });
+    return { state, sourceId: createdIds[0]! };
+  };
+  const modes = (state: State, sourceId: Id) =>
+    state.sources[sourceId]!.itemIds.map((id) => state.items[id]!.metadataMode);
+  const filmsOnly = ["catalog", "catalog", "target", "target", "target"];
+
+  it("take the catalog's preview, and no other line does", () => {
+    const { state, sourceId } = added("text-file");
+    expect(modes(state, sourceId)).toEqual(filmsOnly);
+    expect(state.sources[sourceId]!.useSharedMetadata).toBe(false);
+    const [first] = state.sources[sourceId]!.itemIds;
+    expect(state.items[first!]!.type).toBe("film");
+  });
+
+  it("don't in a Source of another kind", () => {
+    const { state, sourceId } = added("fake");
+    expect(new Set(modes(state, sourceId))).toEqual(new Set(["target"]));
+  });
+
+  it("take it from a refresh that adds them, which keeps a mode the user changed", () => {
+    const { state, sourceId } = added("text-file");
+    const [first] = state.sources[sourceId]!.itemIds;
+    const edited = run(state, {
+      kind: "editItem",
+      itemId: first!,
+      metadataMode: "target",
+    }).state;
+    const refreshed = run(edited, {
+      kind: "refreshSource",
+      sourceId,
+      rows: [...rows, { targetUrl: short }],
+    }).state;
+    expect(modes(refreshed, sourceId)).toEqual([
+      "target",
+      ...filmsOnly.slice(1),
+      "catalog",
+    ]);
+  });
+
+  it("keep it when the Source's option is applied off, while on gives it to every link", () => {
+    const { state, sourceId } = added("text-file", true);
+    expect(modes(state, sourceId)).toEqual([
+      "catalog",
+      "catalog",
+      "catalog",
+      "catalog",
+      "target",
+    ]);
+    const off = run(state, {
+      kind: "setSourceOptions",
+      sourceId,
+      options: { useSharedMetadata: false },
+    }).state;
+    const applied = run(off, { kind: "applyImportOptions", sourceId }).state;
+    expect(modes(applied, sourceId)).toEqual(filmsOnly);
+  });
+});
+
 describe("applyImportOptions", () => {
   const steam = "https://store.steampowered.com/app/1/";
   const plain = "https://example.com/a";

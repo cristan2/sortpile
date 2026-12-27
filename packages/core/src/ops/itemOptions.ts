@@ -1,6 +1,6 @@
 // An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the import options a Source gives it, and the
 // overrides of the Item editor.
-import { typeOfUrl } from "../model/catalog.ts";
+import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import { isUrl, metadataUrl } from "../model/item.ts";
 import type {
   Item,
@@ -24,12 +24,18 @@ export interface ImportedOptions {
   readonly metadataMode: MetadataMode;
 }
 
+/** The Source kinds whose links the user wrote down, so each takes the mode it would if added by hand (§5.5.3). */
+const KINDS_OF_HAND_WRITTEN_LINKS: ReadonlySet<SourceKind> = new Set([
+  "text-file",
+]);
+
 /**
  * The import options a Source gives an Item (§5.5.3): the Source's Type, or for a `mixed` Source the Type
  * its URL implies; and `metadataMode = catalog` when the Source uses shared metadata. That mode holds
  * before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
  * match changes the preview without rewriting the mode. A Plain-text Item has no Metadata URL, so it
- * stays `target`.
+ * stays `target`. Without shared metadata, the film links of a text file still take `catalog`, as the same
+ * links added by hand do.
  */
 export function importedOptions(
   source: Source,
@@ -46,7 +52,9 @@ export function importedOptions(
     metadataMode:
       source.useSharedMetadata && content.targetUrl !== undefined
         ? "catalog"
-        : "target",
+        : KINDS_OF_HAND_WRITTEN_LINKS.has(source.kind)
+          ? handAddedMetadataMode(content.targetUrl)
+          : "target",
   };
 }
 

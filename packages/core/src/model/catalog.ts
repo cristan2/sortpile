@@ -86,7 +86,7 @@ export function letterboxdQueryOfUrl(
 }
 
 /**
- * The metadata mode of an Item the user adds by hand (§5.5.3): `catalog` for an IMDb or Letterboxd film
+ * The metadata mode of an Item the user adds by hand, or by a text file (§5.5.3): `catalog` for an IMDb or Letterboxd film
  * link, whose own page refuses to be read while the link names the film exactly; `target` for any other.
  */
 export function handAddedMetadataMode(
