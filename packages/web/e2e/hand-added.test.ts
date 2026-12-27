@@ -218,3 +218,27 @@ test("a stored Manual price stays and shows when the Item becomes a film", async
     "10.00",
   );
 });
+
+test("film links in a text file show their film, with shared metadata off", async ({
+  page,
+}) => {
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("combobox", { name: "Kind" })
+    .selectOption("text-file");
+  await dialog.getByLabel("one link or title per line").setInputFiles({
+    name: "films.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from(`${KNOWN.imdb}\n${KNOWN.letterboxd}\nRonin\n`),
+  });
+  await expect(
+    dialog.getByRole("checkbox", { name: "Use shared metadata" }),
+  ).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(
+    page
+      .getByRole("complementary", { name: "Piles" })
+      .locator(".items > .item .title"),
+  ).toHaveText(["Heat", "Heat", "Ronin"]);
+});

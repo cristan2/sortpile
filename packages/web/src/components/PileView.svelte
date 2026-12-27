@@ -16,12 +16,9 @@
   import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
-  import { needsUpload } from "../sources/adapters.ts";
-  import type { LetterboxdExport } from "../sources/letterboxd/export.ts";
-  import {
-    isLetterboxdSource,
-    newChoices,
-  } from "../sources/letterboxd/refresh.ts";
+  import type { MultiSourceFile } from "../sources/adapter.ts";
+  import { adapterFor, needsUpload } from "../sources/adapters.ts";
+  import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
   import { NO_CARD, type Pile } from "../state/piles.ts";
   import type { PileLoading } from "../state/loading.ts";
   import { oldRefresh } from "../state/sources.ts";
@@ -42,8 +39,8 @@
    * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour, rename,
    * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
    * the Letterboxd diary from its RSS feed or from an export.
-   * After an upload, a note says how many Piles the export refreshed and, when it holds files that aren't
-   * Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
+   * After an upload of an export of several Sources, a note says how many Piles it refreshed and, when it
+   * holds files that aren't Sources yet, offers them through `onexport`, which opens no dialog by itself. When it is `movable`,
    * the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
    * scrolls all the Piles.
    */
@@ -74,7 +71,7 @@
     onheaderkeydown: (event: KeyboardEvent) => void;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
-    onexport: (exp: LetterboxdExport) => void;
+    onexport: (file: MultiSourceFile) => void;
   } = $props();
 
   const store = getStore();
@@ -120,6 +117,10 @@
   });
 
   const source = $derived(pile.source);
+  /** How a file refreshes this Source, when one can (§4.4). */
+  const reader = $derived(
+    source === undefined ? undefined : adapterFor(source.kind)?.file,
+  );
   const refreshing = $derived(
     source !== undefined && store.refreshing.has(source.id),
   );
@@ -157,18 +158,21 @@
   );
   /** How many files of the noted export aren't Sources yet: live, so it drops once they're added. */
   const notAdded = $derived(
-    note === undefined ? 0 : newChoices(store.state, note.exp).length,
+    note === undefined ? 0 : note.file.newParts(store.state).length,
   );
 
   /** The note's words: how many Piles the export refreshed, and how many of its files aren't Sources yet. */
-  function noteMessage(refreshed: number, notAddedCount: number): string {
-    const piles = `The export refreshed ${refreshed} ${refreshed === 1 ? "Pile" : "Piles"}`;
+  function noteMessage(
+    { pilesRefreshed, file }: ExportUpload,
+    notAddedCount: number,
+  ): string {
+    const piles = `The export refreshed ${pilesRefreshed} ${pilesRefreshed === 1 ? "Pile" : "Piles"}`;
     if (notAddedCount === 0) return piles;
-    const files =
+    const parts =
       notAddedCount === 1
-        ? "1 file in it isn't a Source yet"
-        : `${notAddedCount} files in it aren't Sources yet`;
-    return `${piles} · ${files}`;
+        ? `1 ${file.partName.one} in it isn't a Source yet`
+        : `${notAddedCount} ${file.partName.many} in it aren't Sources yet`;
+    return `${piles} · ${parts}`;
   }
 
   async function uploaded(
@@ -179,7 +183,7 @@
     input.value = "";
     if (file === undefined) return;
     uploadNote = undefined;
-    const done = await store.refreshFromExport(target.id, file);
+    const done = await store.refreshFromUpload(target.id, file);
     const after = store.state.sources[target.id];
     if (done !== undefined && after !== undefined)
       uploadNote = {
@@ -238,10 +242,10 @@
 <!-- `after`: the note follows the time of last refresh on its line, after a separator. -->
 {#snippet noteText(shown: ExportUpload, after: boolean)}
   <span role="status">
-    {after ? " · " : ""}{noteMessage(shown.pilesRefreshed, notAdded)}
+    {after ? " · " : ""}{noteMessage(shown, notAdded)}
   </span>
   {#if notAdded > 0}
-    <button class="plain link" onclick={() => onexport(shown.exp)}>
+    <button class="plain link" onclick={() => onexport(shown.file)}>
       Add…
     </button>
   {/if}
@@ -288,13 +292,13 @@
       {/if}
     </button>
     {#if open}
-      {#if source !== undefined && isLetterboxdSource(source)}
+      {#if source !== undefined && reader !== undefined}
         <input
           bind:this={upload}
           type="file"
-          accept=".zip,application/zip"
+          accept={reader.accept}
           hidden
-          aria-label="Export ZIP for {pile.name}"
+          aria-label="{reader.label} for {pile.name}"
           onchange={(event) => uploaded(source, event.currentTarget)}
         />
       {/if}
@@ -314,7 +318,7 @@
               <button class="plain command" onclick={() => (renaming = true)}>
                 Rename
               </button>
-              <!-- §4.4: a file Source refreshes only from an export, and the diary from its RSS feed too. -->
+              <!-- §4.4: a file Source refreshes only from a newer file, and the diary from its RSS feed too. -->
               {#if !needsUpload(source)}
                 <button
                   class="plain command"
@@ -330,7 +334,7 @@
                     : "Refresh"}
                 </button>
               {/if}
-              {#if isLetterboxdSource(source)}
+              {#if reader !== undefined}
                 <button
                   class="plain command"
                   disabled={refreshing}
@@ -340,7 +344,7 @@
                     upload?.click();
                   }}
                 >
-                  Refresh from an export ZIP…
+                  {reader.refreshLabel}
                 </button>
               {/if}
               <button

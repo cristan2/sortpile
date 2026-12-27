@@ -13,6 +13,7 @@ import {
   letterboxdSourceName,
 } from "./letterboxd/export.ts";
 import { feedRows } from "./letterboxd/feed.ts";
+import { letterboxdFile } from "./letterboxd/file.ts";
 import { getJson } from "./steamProfile.ts";
 
 /** Why a Letterboxd Source can't be fetched: its rows come only from an uploaded export. */
@@ -27,6 +28,11 @@ function letterboxdAdapter(kind: SourceKind, label: string): SourceAdapter {
     itemType: "film",
     sharedMetadata: true,
     upload: true,
+    file: letterboxdFile,
+    describe: (config) => ({
+      label: "Letterboxd member",
+      value: config[LETTERBOXD_CONFIG.username] ?? "unknown",
+    }),
     defaultName: (config: Source["config"]) =>
       letterboxdSourceName(kind, config),
     fetch: () => Promise.reject(new Error(NEEDS_UPLOAD)),

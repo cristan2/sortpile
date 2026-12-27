@@ -228,7 +228,7 @@ export class Session {
   }
 
   /**
-   * Refreshes from a file the user uploaded to the Pile of `sourceId` (a Letterboxd export, §4.4).
+   * Refreshes from a file the user uploaded to the Pile of `sourceId` (§4.4).
    * `read` reads the file and says what it does, once the State it reads is current; the Source counts
    * as refreshing meanwhile, and a second upload to it is ignored, as a second fetch is. Then every
    * Source's `refreshSource` is applied as one operation, undone in one step, and the Sources the file

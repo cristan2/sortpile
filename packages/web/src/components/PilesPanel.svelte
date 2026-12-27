@@ -193,7 +193,7 @@
           onheaderkeydown={(event) => movePile(event, index)}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
-          onexport={(exp) => sourceDialog.addFromExport(exp)}
+          onexport={(file) => sourceDialog.addFromExport(file)}
         />
       {/each}
     </div>

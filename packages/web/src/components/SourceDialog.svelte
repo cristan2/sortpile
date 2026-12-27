@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     defaultIncludePrices,
+    identityKey,
     itemsInOtherPiles,
     itemTypes,
     MAX_NAME_LENGTH,
@@ -14,24 +15,17 @@
   } from "@sortpile/core";
   import { reasonOf } from "../errors.ts";
   import { typeLabels } from "../names.ts";
-  import { PartialFetchError, type SourceAdapter } from "../sources/adapter.ts";
+  import {
+    PartialFetchError,
+    type MultiSourceFile,
+    type SourceAdapter,
+    type SourceFile,
+  } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
   import {
     STEAM_ID_KEY,
     STEAM_PROFILE_FIELD,
   } from "../sources/steamProfile.ts";
-  import {
-    LETTERBOXD_CONFIG,
-    letterboxdRows,
-    readExport,
-    type LetterboxdChoice,
-    type LetterboxdExport,
-  } from "../sources/letterboxd/export.ts";
-  import {
-    isLetterboxdSource,
-    newChoices,
-  } from "../sources/letterboxd/refresh.ts";
-  import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
@@ -41,16 +35,15 @@
    * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
    *
-   * A Letterboxd export (§6) is read from a ZIP the user picks instead: they tick its watchlist, its
-   * diary and any of its lists, each of which becomes its own Source, named for them, in one step. The
-   * settings of a Letterboxd Source show its member's username, which an uploaded export must match
-   * and the diary's RSS feed is read for.
+   * A Source read from a file (§4.4) is added from one the user picks, whose name it takes. An export that
+   * holds several Sources (Letterboxd's, §6) offers them instead: each part ticked becomes its own Source,
+   * named for them, in one step.
    */
   const store = getStore();
 
   let dialog: HTMLDialogElement;
   /** The Source whose settings are open; `null` when adding. */
-  let editing: Source | null = $state.raw(null);
+  let editing = $state.raw<Source | null>(null);
   let kind: SourceKind | undefined = $state();
   let name = $state("");
   /** Whether the name was typed rather than suggested, so changing the fields keeps it. */
@@ -64,10 +57,10 @@
   let includePrices = $state(false);
   let problem = $state("");
   let busy = $state(false);
-  /** The Letterboxd export picked, and the paths of its files ticked. */
-  let letterboxd: LetterboxdExport | null = $state.raw(null);
+  /** The file picked, once read, and the ids of its parts ticked when it holds several Sources. */
+  let picked = $state.raw<SourceFile | null>(null);
   let ticked: ReadonlySet<string> = $state.raw(new Set());
-  /** Whether `letterboxd` is an export that already refreshed the Piles, uploaded to one of them. */
+  /** Whether `picked` is an export that already refreshed the Piles, uploaded to one of them. */
   let alreadyRefreshed = $state(false);
   /** Set by "Save and apply to all Items", so that the submit also applies the import options. */
   let applyToAll = false;
@@ -83,11 +76,27 @@
   );
   /** "Include prices" as the operations take it: left out where it isn't offered. */
   const pricesOption = $derived(pricesOffered ? { includePrices } : {});
-  /** Whether the dialog adds Sources from an uploaded file rather than from fields. */
-  const uploading = $derived(editing === null && adapter?.upload === true);
-  /** The export's files that aren't Sources yet. */
-  const choices = $derived(
-    letterboxd === null ? [] : newChoices(store.state, letterboxd),
+  /** How the file to add from is read, when the dialog adds from one rather than from fields. */
+  const reader = $derived(
+    editing === null && adapter?.upload === true ? adapter.file : undefined,
+  );
+  const description = $derived(
+    editing === null ? undefined : adapter?.describe?.(editing.config),
+  );
+  /** The file's parts that aren't Sources yet. */
+  const parts = $derived(
+    picked?.holds === "several" ? picked.newParts(store.state) : [],
+  );
+  /** How many Items a file of one Source gives: a line that repeats another gives none (§4.3). */
+  const itemCount = $derived.by(() => {
+    if (picked?.holds !== "one" || kind === undefined) return 0;
+    const of = kind;
+    return new Set(picked.rows.map((row) => identityKey(of, row))).size;
+  });
+  /** Whether a file still has to be picked, or a part of it ticked. */
+  const nothingPicked = $derived(
+    reader !== undefined &&
+      (picked === null || (picked.holds === "several" && ticked.size === 0)),
   );
   /** The kinds the select offers: those that can be added, and the kind of the Source being edited. */
   const kinds = $derived(
@@ -114,18 +123,20 @@
     type = source.type;
     useSharedMetadata = source.useSharedMetadata;
     includePrices = source.includePrices;
+    picked = null;
+    ticked = new Set();
     inOtherPiles = itemsInOtherPiles(store.state, source.id);
     open();
   }
 
   /**
-   * Opens on a Letterboxd export uploaded to refresh a Pile, to offer its files that aren't Sources yet
+   * Opens on an export uploaded to refresh a Pile, to offer its files that aren't Sources yet
    * (§4.4). It says the Piles are already refreshed, so Cancel plainly leaves them so.
    */
-  export function addFromExport(exp: LetterboxdExport): void {
+  export function addFromExport(file: MultiSourceFile): void {
     editing = null;
-    choose("letterboxd-zip");
-    letterboxd = exp;
+    choose(file.offeredAs);
+    picked = file;
     alreadyRefreshed = true;
     autoRefresh = false;
     open();
@@ -153,57 +164,63 @@
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
     includePrices = next !== undefined && defaultIncludePrices(next);
-    letterboxd = null;
-    alreadyRefreshed = false;
-    ticked = new Set();
-    suggestName();
-  }
-
-  async function pick(file: File | undefined): Promise<void> {
-    letterboxd = null;
+    picked = null;
     alreadyRefreshed = false;
     ticked = new Set();
     problem = "";
-    if (file === undefined) return;
+    suggestName();
+  }
+
+  async function pick(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    picked = null;
+    alreadyRefreshed = false;
+    ticked = new Set();
+    problem = "";
+    if (file === undefined || reader === undefined) return;
     busy = true;
     try {
-      letterboxd = readExport(
-        unzipCsvFiles(new Uint8Array(await file.arrayBuffer())),
-      );
+      picked = await reader.read(file);
+      if (picked.holds === "one" && !nameTyped) name = picked.name;
     } catch (error) {
       failed(error);
+      // Picking the same file again, once it is fixed, is then a change the input tells about.
+      input.value = "";
     } finally {
       busy = false;
     }
   }
 
-  /** The path in the ZIP of the file a choice reads: what identifies it among the export's choices. */
-  function fileOf(choice: LetterboxdChoice): string {
-    return choice.config[LETTERBOXD_CONFIG.file] ?? "";
+  /** Ticks or unticks a part of the export. `ticked` is replaced whole, never changed in place. */
+  function setTicked(partId: string, on: boolean): void {
+    const others = [...ticked].filter((other) => other !== partId);
+    ticked = new Set(on ? [...others, partId] : others);
   }
 
-  /** Ticks or unticks a file of the export. `ticked` is replaced whole, never changed in place. */
-  function setTicked(path: string, on: boolean): void {
-    const others = [...ticked].filter((other) => other !== path);
-    ticked = new Set(on ? [...others, path] : others);
-  }
-
-  /** Adds a Source for each ticked file of the export, in one step, and opens the first one's Pile. */
-  function addFromChoices(exp: LetterboxdExport): void {
+  /** Adds the Source of the picked file, or one for each ticked part, in one step, and opens the first one's Pile. */
+  function addFromFile(file: SourceFile): void {
+    if (file.holds === "one" && name.trim() === "") return;
     const before = new Set(Object.keys(store.state.sources));
-    const operations: Operation[] = choices
-      .filter((choice) => ticked.has(fileOf(choice)))
-      .map((choice) => ({
-        kind: "addSource",
-        source: {
-          kind: choice.kind,
-          name: choice.name,
-          config: { ...choice.config },
-          type,
-          useSharedMetadata,
-        },
-        rows: letterboxdRows(choice.kind, choice.config, exp),
-      }));
+    const added =
+      file.holds === "one"
+        ? kind === undefined
+          ? []
+          : [{ kind, name: name.trim(), config: file.config, rows: file.rows }]
+        : parts
+            .filter((part) => ticked.has(part.id))
+            .map((part) => ({ ...part, rows: part.rows() }));
+    const operations: Operation[] = added.map((source) => ({
+      kind: "addSource",
+      source: {
+        kind: source.kind,
+        name: source.name,
+        config: { ...source.config },
+        type,
+        useSharedMetadata,
+        ...pricesOption,
+      },
+      rows: source.rows,
+    }));
     if (operations.length === 0) return;
     const done = store.do({ kind: "batch", operations });
     if (done === undefined) return;
@@ -252,10 +269,10 @@
     event.preventDefault();
     const apply = applyToAll;
     applyToAll = false;
-    if (uploading) {
-      if (letterboxd !== null) {
+    if (reader !== undefined) {
+      if (picked !== null) {
         try {
-          addFromChoices(letterboxd);
+          addFromFile(picked);
         } catch (error) {
           failed(error);
         }
@@ -360,11 +377,9 @@
         {/each}
       </select>
     </label>
-    {#if editing !== null && isLetterboxdSource(editing)}
+    {#if description !== undefined}
       <p class="hint">
-        Letterboxd member: <strong>
-          {editing.config[LETTERBOXD_CONFIG.username] ?? "unknown"}
-        </strong>
+        {description.label}: <strong>{description.value}</strong>
       </p>
     {/if}
     {#each adapter?.fields ?? [] as field (field.key)}
@@ -393,42 +408,53 @@
         {/if}
       </label>
     {/each}
-    {#if uploading}
-      <label>
-        Export ZIP
-        <input
-          type="file"
-          accept=".zip,application/zip"
-          disabled={busy}
-          onchange={(event) => pick(event.currentTarget.files?.[0])}
-        />
-      </label>
-      {#if letterboxd !== null}
-        {#if alreadyRefreshed}
-          <p>
-            Your Piles are already refreshed from this export. Tick a file to
-            add it as a Source too.
-          </p>
-        {/if}
-        <fieldset>
-          <legend>Add from {letterboxd.username}'s export</legend>
-          {#each choices as choice (fileOf(choice))}
-            <label class="check">
-              <input
-                type="checkbox"
-                checked={ticked.has(fileOf(choice))}
-                disabled={busy}
-                onchange={(event) =>
-                  setTicked(fileOf(choice), event.currentTarget.checked)}
-              />
-              {choice.label}
-            </label>
-          {:else}
-            <p>Every file of this export is already a Source.</p>
-          {/each}
-        </fieldset>
+    {#if reader !== undefined}
+      <!-- A new input for another kind, so that it doesn't show the last one's file. -->
+      {#key reader}
+        <label>
+          {reader.label}
+          <input
+            type="file"
+            accept={reader.accept}
+            disabled={busy}
+            onchange={(event) => pick(event.currentTarget)}
+          />
+        </label>
+      {/key}
+    {/if}
+    {#if picked?.holds === "one"}
+      <p class="hint" role="status">
+        {itemCount}
+        {itemCount === 1 ? "Item" : "Items"} in this file
+      </p>
+    {:else if picked?.holds === "several"}
+      {#if alreadyRefreshed}
+        <p>
+          Your Piles are already refreshed from this export. Tick a {picked
+            .partName.one} to add it as a Source too.
+        </p>
       {/if}
-    {:else}
+      <fieldset>
+        <legend>{picked.title}</legend>
+        {#each parts as part (part.id)}
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={ticked.has(part.id)}
+              disabled={busy}
+              onchange={(event) =>
+                setTicked(part.id, event.currentTarget.checked)}
+            />
+            {part.label}
+          </label>
+        {:else}
+          <p>
+            Every {picked.partName.one} of this export is already a Source.
+          </p>
+        {/each}
+      </fieldset>
+    {/if}
+    {#if reader === undefined || picked?.holds === "one"}
       <label>
         Name
         <input
@@ -501,13 +527,11 @@
       {/if}
       <button
         type="submit"
-        disabled={busy ||
-          adapter === undefined ||
-          (uploading && ticked.size === 0)}
+        disabled={busy || adapter === undefined || nothingPicked}
       >
-        {#if busy}{uploading
+        {#if busy}{reader !== undefined
             ? "Reading…"
-            : "Fetching…"}{:else if editing !== null}Save{:else if uploading && ticked.size > 1}Add
+            : "Fetching…"}{:else if editing !== null}Save{:else if ticked.size > 1}Add
           sources{:else}Add source{/if}
       </button>
     </div>

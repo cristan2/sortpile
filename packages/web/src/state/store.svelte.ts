@@ -32,22 +32,22 @@ import { CatalogMatcher } from "../catalog/matcher.ts";
 import type { Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
-import { fetchOperation, fetchRows, needsUpload } from "../sources/adapters.ts";
+import type { MultiSourceFile, SourceFile } from "../sources/adapter.ts";
 import {
-  readExport,
-  type LetterboxdExport,
-} from "../sources/letterboxd/export.ts";
-import { planExportRefresh } from "../sources/letterboxd/refresh.ts";
-import { unzipCsvFiles } from "../sources/letterboxd/zip.ts";
+  adapterFor,
+  fetchOperation,
+  fetchRows,
+  needsUpload,
+} from "../sources/adapters.ts";
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
 import { Session } from "./session.ts";
 import { sourcesDueForAutoRefresh } from "./sources.ts";
 
-/** What an upload to a Pile refreshed (§4.4): how many Piles, from which export. */
+/** What uploading an export of several Sources to a Pile refreshed (§4.4): how many Piles, from which file. */
 export interface ExportUpload {
   readonly pilesRefreshed: number;
-  readonly exp: LetterboxdExport;
+  readonly file: MultiSourceFile;
 }
 
 /**
@@ -329,32 +329,35 @@ export class AppStore {
   }
 
   /**
-   * Refreshes from a Letterboxd export ZIP uploaded to the Pile of `sourceId` (§4.4): every Letterboxd
-   * Source of its member whose file it holds. Returns how many Piles it refreshed, and the export, so the
-   * Pile can offer its files that aren't Sources yet. A file that isn't an export, or another member's,
-   * leaves the Piles as they are, shows why on this Pile (§4.7) and returns undefined.
+   * Refreshes from a file uploaded to the Pile of `sourceId` (§4.4): that Source alone, or, from an
+   * export of several, every Source it holds. Returns, for such an export, how many Piles it refreshed and
+   * the file, so the Pile can offer its parts that aren't Sources yet. A file that can't be used leaves the
+   * Piles as they are, shows why on this Pile (§4.7) and returns undefined.
    */
-  async refreshFromExport(
+  async refreshFromUpload(
     sourceId: Id,
-    file: Blob,
+    upload: File,
   ): Promise<ExportUpload | undefined> {
-    let upload: ExportUpload | undefined;
+    const source = this.state.sources[sourceId];
+    const reader =
+      source === undefined ? undefined : adapterFor(source.kind)?.file;
+    if (reader === undefined) return undefined;
+    let done: ExportUpload | undefined;
     await this.#session.refreshFromFile(sourceId, async () => {
-      let exp: LetterboxdExport;
+      let file: SourceFile;
       try {
-        exp = readExport(
-          unzipCsvFiles(new Uint8Array(await file.arrayBuffer())),
-        );
+        file = await reader.read(upload);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         return { refreshes: [], errors: [{ sourceId, message }] };
       }
-      const plan = planExportRefresh(this.state, sourceId, exp);
-      if (plan.accepted)
-        upload = { pilesRefreshed: plan.refreshes.length, exp };
+      if (file.holds === "one")
+        return { refreshes: [{ sourceId, rows: file.rows }], errors: [] };
+      const plan = file.refresh(this.state, sourceId);
+      if (plan.accepted) done = { pilesRefreshed: plan.refreshes.length, file };
       return plan;
     });
-    return upload;
+    return done;
   }
 
   createBoard(name: string): Id | undefined {
