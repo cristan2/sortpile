@@ -355,6 +355,7 @@ export const sourceKinds = [
   "text-file",
   "csv-file",
   "goodreads-csv",
+  "openlibrary-shelf",
   /** Development only: rows typed into a field, for trying Sources out and for the e2e tests. */
   "fake",
 ] as const;

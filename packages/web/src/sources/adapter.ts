@@ -14,6 +14,17 @@ export interface SourceField {
   readonly label: string;
   readonly multiline?: boolean;
   readonly placeholder?: string;
+  /**
+   * The values to pick from, for a field that isn't typed. When adding, several can be ticked, and each becomes
+   * its own Source (§4.1), as a file's parts do; the settings of a Source pick one. At most one field of a kind
+   * has them.
+   */
+  readonly options?: readonly SourceFieldOption[];
+}
+
+export interface SourceFieldOption {
+  readonly value: string;
+  readonly label: string;
 }
 
 /**

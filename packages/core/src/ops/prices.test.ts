@@ -139,6 +139,7 @@ describe("includePrices", () => {
     ["letterboxd-diary", false],
     ["gog-wishlist", true],
     ["gog-library", false],
+    ["openlibrary-shelf", false],
     ["fake", false],
   ])("a new %s Source has includePrices %s", (kind, expected) => {
     const { state, sourceId } = withSource(kind);
@@ -149,6 +150,7 @@ describe("includePrices", () => {
     const { state, sourceId } = withSource("steam-library", true);
     expect(state.sources[sourceId]!.includePrices).toBe(true);
     expectInvalid(() => withSource("letterboxd-zip", true));
+    expectInvalid(() => withSource("openlibrary-shelf", true));
     expect(
       withSource("letterboxd-diary", false).state.sources,
     ).not.toBeUndefined();

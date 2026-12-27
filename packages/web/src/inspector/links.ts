@@ -1,7 +1,15 @@
 // The links the Inspector makes and shows (SPEC §16.3).
-import { isHttpProtocol, type Source } from "@sortpile/core";
+import {
+  isHttpProtocol,
+  openLibraryShelfUrl,
+  type Source,
+} from "@sortpile/core";
 import { GOG_USER_KEY } from "../sources/gog.ts";
 import { LETTERBOXD_CONFIG } from "../sources/letterboxd/export.ts";
+import {
+  OPEN_LIBRARY_SHELF_KEY,
+  OPEN_LIBRARY_USER_KEY,
+} from "../sources/openLibrary.ts";
 import { STEAM_ID_KEY } from "../sources/steamProfile.ts";
 
 /**
@@ -42,6 +50,11 @@ export function linkOfSource(
         LETTERBOXD_CONFIG.username,
         (user) => `https://letterboxd.com/${user}/`,
       );
+    case "openlibrary-shelf": {
+      const user = source.config[OPEN_LIBRARY_USER_KEY];
+      const shelf = source.config[OPEN_LIBRARY_SHELF_KEY];
+      return user && shelf ? openLibraryShelfUrl(user, shelf) : undefined;
+    }
     default:
       return undefined;
   }

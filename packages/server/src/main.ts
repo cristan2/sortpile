@@ -40,6 +40,7 @@ import { createTmdbProvider } from "./providers/tmdb/provider.ts";
 import { ProviderQueues } from "./queue.ts";
 import { createGogSources } from "./sources/gog.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
+import { createOpenLibrarySources } from "./sources/open-library.ts";
 import { createSteamSources } from "./sources/steam.ts";
 
 const port = portFrom(process.env);
@@ -53,9 +54,11 @@ const queues = new ProviderQueues();
 const generic = createGenericProvider();
 // One IGDB client for previews and matches, so both share one Twitch token.
 const igdb = createIgdbClient();
+// One Open Library client, so lookups, previews and reading logs share one queue and its pauses.
+const openLibrary = createOpenLibraryClient({ queues });
 // One book lookup for previews and matches, so both share what editions' pages said.
 const books = createBookLookup({
-  client: createOpenLibraryClient({ queues }),
+  client: openLibrary,
   // Another connection to the same cache file, for editions under their `edition:openlibrary:` keys.
   editionCache: new MetadataCache<Edition | null>({
     freshMsOf: editionFreshMs,
@@ -98,6 +101,7 @@ const services: AppServices = {
   steam: createSteamSources(),
   letterboxd: createLetterboxdSources(),
   gog: createGogSources(),
+  openLibrary: createOpenLibrarySources({ client: openLibrary }),
   // Another connection to the same cache file, typed for catalog matches under their `match:` keys.
   matchCache: new MetadataCache<CachedMatch>(),
   // And one for completion times, under their `times:` keys.

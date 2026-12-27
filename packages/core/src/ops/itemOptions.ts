@@ -195,11 +195,12 @@ const KINDS_WITHOUT_PRICES: ReadonlySet<SourceKind> = new Set([
   "letterboxd-zip",
   "letterboxd-diary",
   "goodreads-csv",
+  "openlibrary-shelf",
 ]);
 
 /**
- * Whether a kind of Source offers "Include prices" (§5.7.5). The Letterboxd kinds and Goodreads don't:
- * films and books there have no Price.
+ * Whether a kind of Source offers "Include prices" (§5.7.5). The Letterboxd kinds, Goodreads and Open Library
+ * don't: films and books there have no Price.
  */
 export function offersIncludePrices(kind: SourceKind): boolean {
   return !KINDS_WITHOUT_PRICES.has(kind);

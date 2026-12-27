@@ -1,5 +1,5 @@
 // The Open Library client (SPEC §12.4): JSON from Open Library's public API, each request a task on the
-// `openlibrary` queue, so lookups, previews and later Sources together keep to its rate.
+// `openlibrary` queue, so lookups, previews and reading logs together keep to its rate.
 import { UncachedError } from "../../cache.ts";
 import { recordingFetch } from "../../inspect/recorder.ts";
 import { USER_AGENT } from "../../net/safe-fetch.ts";
@@ -17,6 +17,7 @@ export const OPEN_LIBRARY_URL = "https://openlibrary.org/";
 /** How long to wait after a 429 or 503 that names no `Retry-After` *(default)*: what its 503 names. */
 export const OPEN_LIBRARY_DEFAULT_RETRY_AFTER_MS = 30_000;
 
+const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const HTTP_UNAVAILABLE = 503;
@@ -32,11 +33,20 @@ export class OverloadedError extends UncachedError {
   }
 }
 
+/** Open Library answered 403: what was asked for is private, as a person's reading log may be. */
+export class ForbiddenError extends UncachedError {
+  constructor() {
+    super("Open Library refused to show this");
+    this.name = "ForbiddenError";
+  }
+}
+
 export interface OpenLibraryClient {
   /**
    * Open Library's JSON object for `path` with `params`, or `NOT_FOUND`. Every other failure is an
    * `UncachedError`: a passing problem, a full queue, or a request not sent because Open Library asked to
-   * be left alone for a while (`Retry-After`); an `OverloadedError` for a 503.
+   * be left alone for a while (`Retry-After`); an `OverloadedError` for a 503, a
+   * `ForbiddenError` for a 403.
    */
   get(
     path: string,
@@ -79,6 +89,7 @@ export function createOpenLibraryClient(
       throw new UncachedError("Open Library didn't answer. Ask again later");
     }
     if (response.status === HTTP_NOT_FOUND) return NOT_FOUND;
+    if (response.status === HTTP_FORBIDDEN) throw new ForbiddenError();
     if (
       response.status === HTTP_TOO_MANY_REQUESTS ||
       response.status === HTTP_UNAVAILABLE

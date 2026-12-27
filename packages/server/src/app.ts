@@ -17,6 +17,7 @@ import {
   LETTERBOXD_DIARY_PATH,
   GOG_LIBRARY_PATH,
   GOG_WISHLIST_PATH,
+  OPEN_LIBRARY_SHELF_PATH,
   STEAM_LIBRARY_PATH,
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
@@ -61,6 +62,7 @@ import type { RequestLimiter } from "./limiter.ts";
 import { SourceError } from "./sources/errors.ts";
 import type { GogSources } from "./sources/gog.ts";
 import type { LetterboxdSources } from "./sources/letterboxd.ts";
+import type { OpenLibrarySources } from "./sources/open-library.ts";
 import type { SteamSources } from "./sources/steam.ts";
 
 /** Where the built web app is, relative to the working directory (the repository root). */
@@ -130,6 +132,7 @@ export interface AppServices
   readonly steam: SteamSources;
   readonly letterboxd: LetterboxdSources;
   readonly gog: GogSources;
+  readonly openLibrary: OpenLibrarySources;
 }
 
 /** Answers a Source endpoint: its result, or its failure's message with the failure's status. */
@@ -334,6 +337,15 @@ export function createApp(
   app.get(GOG_WISHLIST_PATH, (c) => {
     c.header("cache-control", "no-store");
     return answer(c, () => services.gog.wishlist(c.req.query("user") ?? ""));
+  });
+  app.get(OPEN_LIBRARY_SHELF_PATH, (c) => {
+    c.header("cache-control", "no-store");
+    return answer(c, () =>
+      services.openLibrary.shelf(
+        c.req.query("user") ?? "",
+        c.req.query("shelf") ?? "",
+      ),
+    );
   });
   const debugToken = options.debugToken?.trim();
   if (debugToken !== undefined && debugToken !== "") {

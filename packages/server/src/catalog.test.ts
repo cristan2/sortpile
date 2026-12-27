@@ -173,6 +173,7 @@ function app(s: CatalogServices) {
   const cache = new MetadataCache<CachedMatch>({ path: ":memory:" });
   caches.push(cache);
   return createApp({
+    ...offlineLookups,
     ...s,
     cache: cache as MetadataCache<never>,
     timesCache: cache as MetadataCache<never>,

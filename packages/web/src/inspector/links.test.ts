@@ -18,7 +18,12 @@ describe("safeHref", () => {
 });
 
 describe("linkOfSource", () => {
-  const config = { steamId: "76500000000000001", user: "ana", username: "ana" };
+  const config = {
+    steamId: "76500000000000001",
+    user: "ana",
+    username: "ana",
+    shelf: "already-read",
+  };
   const of = (kind: Source["kind"]) => linkOfSource({ kind, config });
 
   it("gives a fetched Source a profile link that supports its own kind", () => {
@@ -29,6 +34,7 @@ describe("linkOfSource", () => {
       "letterboxd-diary",
       "gog-wishlist",
       "gog-library",
+      "openlibrary-shelf",
     ]);
     for (const kind of fetched)
       expect(sourceKindsOfLink(of(kind)!)).toContain(kind);
