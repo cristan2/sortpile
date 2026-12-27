@@ -38,4 +38,5 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U26 | [Improvement - A Pile's last refresh turns orange, then red, as it gets old](../build-log/U26.md) | Web | Agent | — | Done |
 | U27 | [Fix - Steam games without the newest store facts are fetched again at once](../build-log/U27.md) | Shared | Agent | V6 | Done |
 | U28 | [Improvement - The search of all Piles shows every Pile with a match, and each one collapses](../build-log/U28.md) | Web | Agent | V8 | Done |
+| U29 | [Fix - A Pile row's warning mark can be read, not covered by its ✕](../build-log/U29.md) | Web | Agent | — | Done |
 | U30 | [Fix - The search of all Piles shows Piles as the panel does, and keeps the focused row in view](../build-log/U30.md) | Web | Agent | U28 | Done |
