@@ -106,6 +106,52 @@ test("a failed refresh shows its error on the Pile and keeps the Pile", async ({
   await expect(pileSection(page, "Wishlist").getByRole("alert")).toHaveCount(0);
 });
 
+test("the last refresh turns orange after 10 days and red after 30, on a coloured Pile too, until a refresh", async ({
+  page,
+}) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  const refreshed = pileSection(page, "Wishlist").getByText(/^Refreshed /);
+  const MUTED = "rgb(87, 87, 87)";
+  const ORANGE = "rgb(148, 88, 26)";
+  const RED = "rgb(160, 62, 58)";
+  await expect(refreshed).toHaveCSS("color", MUTED);
+  await expect(refreshed).not.toHaveAttribute("title");
+
+  // A custom Pile colour, whose text is white, stays in the header row.
+  await pileCommand(page, "Wishlist", "Colour…");
+  const dialog = page.getByRole("dialog", { name: "Pile colour" });
+  await dialog.getByLabel("Custom colour").fill("#1a2b3c");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const start = Date.now();
+  const openAfterDays = async (days: number) => {
+    await page.clock.setFixedTime(start + days * 24 * 60 * 60 * 1000);
+    await page.reload();
+  };
+  await openAfterDays(9);
+  await expect(refreshed).toHaveCSS("color", MUTED);
+  await openAfterDays(12.5);
+  await expect(refreshed).toHaveCSS("color", ORANGE);
+  await expect(refreshed).toHaveAttribute("title", "Refreshed 12 days ago");
+  await openAfterDays(31.5);
+  await expect(refreshed).toHaveCSS("color", RED);
+  await expect(refreshed).toHaveAttribute("title", "Refreshed 31 days ago");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(refreshed).toHaveCSS("color", "rgb(222, 143, 137)");
+  await page.emulateMedia({ colorScheme: "light" });
+
+  // My pile is never refreshed, so it has no such line.
+  await pileHeader(page, "My pile").click();
+  await expect(pileHeader(page, "My pile")).toContainText("0 items");
+  await expect(pileSection(page, "My pile")).not.toContainText("Refreshed");
+
+  await pileHeader(page, "Wishlist").click();
+  await pileCommand(page, "Wishlist", "Refresh");
+  await expect(refreshed).toHaveCSS("color", MUTED);
+  await expect(refreshed).not.toHaveAttribute("title");
+});
+
 test("renames a Source, and deleting it with Keep Cards leaves its placed Items in My pile", async ({
   page,
 }) => {

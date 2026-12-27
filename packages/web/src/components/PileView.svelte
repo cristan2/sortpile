@@ -21,6 +21,7 @@
   } from "../sources/letterboxd/refresh.ts";
   import { NO_CARD, type Pile } from "../state/piles.ts";
   import type { PileLoading } from "../state/loading.ts";
+  import { oldRefresh } from "../state/sources.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import ColorDialog from "./ColorDialog.svelte";
@@ -393,10 +394,16 @@
         <p class="status">{@render noteText(note, false)}</p>
       {/if}
     {:else if source.lastRefreshedAt !== null}
+      <!-- Judged when the line is drawn: opening the Pile again judges it again. -->
+      {@const old = oldRefresh(source.lastRefreshedAt, Date.now())}
       <p class="status">
-        Refreshed {timeFormat.format(
-          source.lastRefreshedAt,
-        )}{#if note !== undefined}{@render noteText(note, true)}{/if}
+        <span
+          class:old={old?.level === "old"}
+          class:very-old={old?.level === "very-old"}
+          title={old === undefined ? undefined : `Refreshed ${old.text}`}
+        >
+          Refreshed {timeFormat.format(source.lastRefreshedAt)}
+        </span>{#if note !== undefined}{@render noteText(note, true)}{/if}
       </p>
     {/if}
   {/if}
@@ -586,6 +593,14 @@
 
   .status.error {
     color: var(--color-danger);
+  }
+
+  .status .old {
+    color: var(--color-refresh-old);
+  }
+
+  .status .very-old {
+    color: var(--color-refresh-very-old);
   }
 
   .command {
