@@ -17,7 +17,7 @@ The owner's decision, for every Source in this milestone: **the user's data and 
 
 So Epic is planned to be read from the list that [Legendary](https://github.com/legendary-gl/legendary), an open-source Epic client, writes to a file. M3 compares that with a browser extension that reads Epic's own account pages. Ruled out: running Legendary or calling Epic's launcher API on our server, because it would hold a token that can do far more than read the library.
 
-M1 comes first: it makes the upload path, which only the Letterboxd export uses today, work for any file. M3 can run alongside it, but needs the owner's Legendary list. M2 and M4 both wait for M1 and touch the Add Source dialog, so the second to finish merges the first. M5, planned on 2026-12-28, needs only M1, but also the owner's IMDb exports; it touches the CSV reader and the Source support list, as M2 does.
+M1 comes first: it makes the upload path, which only the Letterboxd export uses today, work for any file. M3 can run alongside it, but needs the owner's Legendary list. M2 and M4 both wait for M1 and touch the Add Source dialog, so the second to finish merges the first. M5, planned on 2026-12-28, needs only M1; it touches the CSV reader and the Source support list, as M2 does.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
