@@ -38,6 +38,16 @@ export function activeFilters(filter: Filter): [FilterField, FilterChoice][] {
   });
 }
 
+/** A filter as it is stored: only its active fields, in the fields' order, or `null` with none. */
+export function storedFilter(filter: Filter): Filter {
+  const active = activeFilters(filter);
+  return active.length === 0 ? null : Object.fromEntries(active);
+}
+
+/** Whether two filters hide the same Items: the same choice, or none, for every field. */
+export const sameFilter = (a: Filter, b: Filter): boolean =>
+  filterFields.every((field) => a?.[field] === b?.[field]);
+
 /**
  * The filter with one field changed, or turned Off with `null`. Its keys are in the fields' order, so that
  * the same choices are always the same data, and with none active it is `null`.
@@ -48,10 +58,9 @@ export function withFilterChoice(
   choice: FilterChoice | null,
 ): Filter {
   const others: NonNullable<Filter> = omit(filter ?? {}, field);
-  const active = activeFilters(
+  return storedFilter(
     choice === null ? others : { ...others, [field]: choice },
   );
-  return active.length === 0 ? null : Object.fromEntries(active);
 }
 
 /**

@@ -1,12 +1,23 @@
 <script lang="ts">
-  import type { Board } from "@sortpile/core";
+  import {
+    boardItems,
+    knownFilterFields,
+    type Board,
+    type Filter,
+  } from "@sortpile/core";
   import { getInspector } from "../debug.ts";
+  import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import FilterButton from "./FilterButton.svelte";
+  import FilterChips from "./FilterChips.svelte";
   import MainMenu from "./MainMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import SearchBox from "./SearchBox.svelte";
 
-  /** The top bar of §7.1: the main menu, the Board name, the text search, and the compact and Show prices toggles. */
+  /**
+   * The top bar of §7.1: the main menu, the Board name, the text search with the Board's filter beside it,
+   * and the compact and Show prices toggles; under it, the active filters' chips (§10.2).
+   */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
 
@@ -14,12 +25,35 @@
   const inspector = getInspector();
   let searchBox: SearchBox | undefined = $state();
 
+  const filter: Filter = $derived(board?.filter ?? null);
+  const knownFields = $derived(
+    knownFilterFields(
+      board === undefined ? [] : boardItems(store.state, board),
+      store.state.sources,
+    ),
+  );
+  let filterButton: FilterButton | undefined = $state();
+  let header: HTMLElement | undefined = $state();
+
+  function setFilter(changed: Filter, step?: object): void {
+    if (board === undefined) return;
+    store.do(
+      { kind: "setBoardFilter", boardId: board.id, filter: changed },
+      step,
+    );
+  }
+
+  /** The Filter button is gone. Not the search box: Ctrl+Z would be the field's own there. */
+  function focusName(): void {
+    header?.querySelector<HTMLElement>(".board-name .name")?.focus();
+  }
+
   export function focusSearch(): void {
     searchBox?.focus();
   }
 </script>
 
-<header class="top-bar">
+<header class="top-bar" bind:this={header}>
   <MainMenu {onhelp} />
   {#if board !== undefined}
     <h1 class="board-name">
@@ -40,6 +74,17 @@
         leaveOnEscape
       />
     </div>
+    <!-- Another Board gets a dropdown of its own, closed. -->
+    {#key board.id}
+      <FilterButton
+        bind:this={filterButton}
+        of={displayName(board.name)}
+        {filter}
+        known={knownFields}
+        onchange={setFilter}
+        ongone={focusName}
+      />
+    {/key}
     <label class="toggle">
       <input
         type="checkbox"
@@ -78,6 +123,15 @@
     </button>
   {/if}
 </header>
+{#if filter !== null}
+  <div class="filters">
+    <FilterChips
+      {filter}
+      onchange={setFilter}
+      oncleared={() => filterButton?.focus()}
+    />
+  </div>
+{/if}
 
 <style>
   .top-bar {
@@ -88,6 +142,15 @@
     padding-inline: var(--space-3);
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface);
+  }
+
+  /*
+   * Only the Board name and the search box give way in a narrow window: the rest would wrap its words. Named
+   * one by one, since a `:not()` would be tested on every element of the Board (§14.1).
+   */
+  .top-bar > :global(:is(.menu, button)),
+  .toggle {
+    flex: none;
   }
 
   .board-name {
@@ -101,6 +164,16 @@
     margin-inline-start: auto;
   }
 
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
   /* Without a Board there is no search box to push it right. */
   .inspector-toggle.alone {
     margin-inline-start: auto;
@@ -111,5 +184,16 @@
     align-items: center;
     gap: var(--space-2);
     color: var(--color-text-muted);
+  }
+
+  /* On a phone the bar takes a second line for what doesn't fit, so that the Board name can be read. */
+  :global([data-phone]) .top-bar {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+    padding-block: var(--space-1);
+  }
+
+  :global([data-phone]) .search {
+    flex: 1 1 8em;
   }
 </style>

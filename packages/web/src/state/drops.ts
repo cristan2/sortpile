@@ -11,7 +11,7 @@ import type { Drop } from "../drag/types.ts";
 
 /**
  * The position in the resulting order for a drop into gap `gap` among `shown`, the ids the user saw,
- * which may be a subset of `order` (a search hides Cards). `moving` is the id being moved when it is in
+ * which may be a subset of `order` (a search or a filter hides Cards). `moving` is the id being moved when it is in
  * `order` already. Returns null when the drop changes nothing.
  *
  * The moved id lands right before the next shown id after the gap; with none, right after the previous

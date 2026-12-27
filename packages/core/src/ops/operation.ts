@@ -1,6 +1,7 @@
 import type { CardColor } from "../model/card-color.ts";
 import type { Collection, RecordOf } from "../model/state.ts";
 import type {
+  Filter,
   Id,
   ItemType,
   ManualPreview,
@@ -41,6 +42,12 @@ export type Operation =
       readonly kind: "setBoardShowPrices";
       readonly boardId: Id;
       readonly showPrices: boolean;
+    }
+  | {
+      /** The Board's filter (§10.3), which hides Cards in every List; `null` shows them all. */
+      readonly kind: "setBoardFilter";
+      readonly boardId: Id;
+      readonly filter: Filter;
     }
   | {
       readonly kind: "reorderBoards";

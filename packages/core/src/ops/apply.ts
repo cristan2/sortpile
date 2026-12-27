@@ -1,5 +1,6 @@
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
+import { sameFilter, storedFilter } from "../filter/filter.ts";
 import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
@@ -145,6 +146,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         ...tx.require("boards", op.boardId),
         showPrices: op.showPrices,
       });
+      return;
+    }
+    case "setBoardFilter": {
+      const board = tx.require("boards", op.boardId);
+      if (sameFilter(board.filter, op.filter)) return;
+      tx.update("boards", { ...board, filter: storedFilter(op.filter) });
       return;
     }
     case "reorderBoards": {

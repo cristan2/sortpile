@@ -222,6 +222,23 @@ describe("Backup", () => {
       expect(() => withFilters({ s: filter })).toThrow(BackupError);
   });
 
+  it("keeps a Board's filter, and refuses an unknown field or choice, or an empty filter", () => {
+    const state = fullState();
+    const board = Object.values(state.boards)[0]!;
+    const withFilter = (filter: unknown) =>
+      fromBackup(
+        toBackup({
+          ...state,
+          boards: { ...state.boards, [board.id]: { ...board, filter } },
+        } as State),
+      ).boards[board.id]!.filter;
+    const filter = { released: "exclude", hasDemo: "include" };
+    expect(withFilter(filter)).toEqual(filter);
+    expect(withFilter(null)).toBeNull();
+    for (const wrong of [{ size: "include" }, { hasDemo: "off" }, {}, "x"])
+      expect(() => withFilter(wrong)).toThrow(BackupError);
+  });
+
   it("restores a Backup from before prices with them set as §5.7 has it", () => {
     const state = fullState();
     const file = JSON.parse(toBackup(state));

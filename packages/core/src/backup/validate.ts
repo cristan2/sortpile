@@ -182,13 +182,24 @@ const storeFacts = object<StoreFacts>({
   productKind: optional(oneOf(...productKinds)),
 });
 
+/** A stored filter has an active field: with none, a Board's is `null` and a Pile has no entry. */
+const activeFilter: Check = (value, path) => {
+  if (!isObject(value)) fail(path);
+  const active = Object.entries(value);
+  if (active.length === 0) fail(path);
+  for (const [field, choice] of active) {
+    oneOf(...filterFields)(field, `${path}.${field}`);
+    oneOf(...filterChoices)(choice, `${path}.${field}`);
+  }
+};
+
 const board = object<Board>({
   ...entity,
   name: string,
   columns: array(object<Column>({ id: nonEmptyString, listIds: ids })),
   compact: boolean,
   showPrices: boolean,
-  filter: nothing,
+  filter: nullable(activeFilter),
   sort: nothing,
 });
 
@@ -304,17 +315,6 @@ const pileSort = object<NonNullable<Sort>>({
   direction: oneOf("asc", "desc"),
 });
 
-/** A Pile's stored filter has an active field: one with none has no entry. */
-const pileFilter: Check = (value, path) => {
-  if (!isObject(value)) fail(path);
-  const active = Object.entries(value);
-  if (active.length === 0) fail(path);
-  for (const [field, choice] of active) {
-    oneOf(...filterFields)(field, `${path}.${field}`);
-    oneOf(...filterChoices)(choice, `${path}.${field}`);
-  }
-};
-
 const state = object<State>({
   boards: records(board),
   lists: records(list),
@@ -337,7 +337,7 @@ const state = object<State>({
     pileFilters: (value, path) => {
       if (!isObject(value)) fail(path);
       for (const [id, filter] of Object.entries(value))
-        pileFilter(filter, `${path}.${id}`);
+        activeFilter(filter, `${path}.${id}`);
     },
     pileColors: (value, path) => {
       if (!isObject(value)) fail(path);

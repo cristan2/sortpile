@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     duplicatesIndex,
+    filterMatcher,
     formatListTotal,
     isCustomCardColor,
     listTotal,
@@ -40,7 +41,7 @@
   import Menu from "./Menu.svelte";
 
   /**
-   * One List of the Board: its header, its Cards that match the search, and its add box (§7.3, §7.4).
+   * One List of the Board: its header, its Cards that pass the search and the Board's filter, and its add box (§7.3, §7.4).
    * Its header drags it above or below another List, or between Columns (or Alt+arrows move it), and Cards drop anywhere on it
    * (§8.3, §8.5). A click on the header's empty space, or its toggle, collapses it to the header and opens
    * it again (§7.6); its Column gives it `room` for its Cards, or shrinks it to its header (§7.12).
@@ -61,7 +62,11 @@
   const drag = getDrag();
   const title = $derived(displayName(list.title));
 
+  const sources = $derived(store.state.sources);
   const matches = $derived(textMatcher(store.search));
+  /** The Board's filter (§10.3). */
+  const filter = $derived(store.state.boards[list.boardId]?.filter ?? null);
+  const passes = $derived(filterMatcher(filter, sources));
 
   /** Collapsed by the user (§7.6): its Cards aren't rendered at all. */
   const collapsed = $derived(store.isCollapsed(list.id));
@@ -119,7 +124,7 @@
   let lastRows: ReadonlyMap<Id, Row> = new Map();
 
   /**
-   * The Cards to show, each with its Rank on list, which counts the ones the search hides. A row that
+   * The Cards to show, each with its Rank on list, which counts the ones the search or the filter hides. A row that
    * didn't change stays the same object, so that a change to one Card doesn't make the others work out
    * their faces again (§14.1).
    */
@@ -130,7 +135,7 @@
     const rows = list.cardIds.flatMap((id, index): Row[] => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
-      if (!card || !item || !matches(card, item)) return [];
+      if (!card || !item || !passes(item) || !matches(card, item)) return [];
       const face = preview?.id === id ? withColor(card, preview.color) : card;
       const piles = duplicates.hasDuplicates(item.id)
         ? pileNames(store.state, duplicates.duplicatesOf(item.id))
@@ -149,8 +154,7 @@
     return rows;
   });
 
-  // Apart, so that `prices` stays the same object while none of the three changes.
-  const sources = $derived(store.state.sources);
+  // Apart, with `sources`, so that `prices` stays the same object while none of the three changes.
   const showPrices = $derived(store.showPrices);
   const country = $derived(store.storeCountry);
   /** What the Cards' Prices are worked out from, read once for all of them (§14.1). */
@@ -158,16 +162,30 @@
     showPrices ? { sources, country } : undefined,
   );
 
-  /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search hides Cards. */
+  /** The count the header shows (§7.6): "(10)", or "(3/10)" while the search or the filter hides Cards. */
   const count = $derived(
     shown.length === list.cardIds.length
       ? `(${shown.length})`
       : `(${shown.length}/${list.cardIds.length})`,
   );
+  /** What hides some of the Cards, as the tooltip names it: "the search shows", "the filters show" or both. */
+  const hiding = $derived.by(() => {
+    if (shown.length === list.cardIds.length) return undefined;
+    const hides = (test: (card: Card, item: Item) => boolean) =>
+      list.cardIds.some((id) => {
+        const card = store.state.cards[id];
+        const item = card && store.state.items[card.itemId];
+        return card && item && !test(card, item);
+      });
+    if (!hides((_, item) => passes(item))) return "the search shows";
+    return hides(matches)
+      ? "the search and the filters show"
+      : "the filters show";
+  });
   const countTitle = $derived(
-    shown.length === list.cardIds.length
+    hiding === undefined
       ? undefined
-      : `Total of the ${shown.length} of ${list.cardIds.length} Cards the search shows`,
+      : `Total of the ${shown.length} of ${list.cardIds.length} Cards ${hiding}`,
   );
   /** The List total of the Cards shown, "" for none or while the Board hides prices (§7.6). */
   const shownTotal = $derived(
@@ -202,7 +220,7 @@
   /** What scrolls the Cards, up to the List's room. */
   let scroller: HTMLElement | undefined = $state();
   let editingId: Id | null = $state(null);
-  // Looked up in the State, not in `shown`: an edit can make the Card stop matching the search.
+  // Looked up in the State, not in `shown`: an edit can make the search or the filter hide the Card.
   const editing = $derived.by(() => {
     const card = editingId === null ? undefined : store.state.cards[editingId];
     const item = card && store.state.items[card.itemId];

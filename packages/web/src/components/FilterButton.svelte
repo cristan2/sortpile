@@ -31,7 +31,11 @@
     filter: Filter;
     /** The fields that some Item there has data for, each with how many have it (`knownFilterFields`). */
     known: ReadonlyMap<FilterField, number>;
-    onchange: (filter: Filter) => void;
+    /**
+     * The arrow keys pass through Include on the way to Exclude: the changes they make in one visit to a
+     * field have the same `step`, for a caller that undoes them, so that one choice is undone as one.
+     */
+    onchange: (filter: Filter, step?: object) => void;
     /** The button went with its last field, and the focus with it: the caller gives it a place. */
     ongone: () => void;
   } = $props();
@@ -61,6 +65,30 @@
         known.has(field) || filter?.[field] !== undefined || kept.has(field),
     ),
   );
+
+  /** The focus's visit to a field's control: what the arrow keys change in it is one step. */
+  let visit: object = {};
+  /** Whether an arrow key is what makes the next change. */
+  let byArrow = false;
+
+  function onradiokeydown(event: KeyboardEvent): void {
+    byArrow =
+      event.key.startsWith("Arrow") &&
+      !(event.altKey || event.ctrlKey || event.metaKey);
+  }
+
+  function onradioblur(event: FocusEvent): void {
+    const choices = (event.currentTarget as Element).closest(".choices");
+    if (!choices?.contains(event.relatedTarget as Node | null)) visit = {};
+  }
+
+  function choose(field: FilterField, choice: FilterChoice | null): void {
+    onchange(
+      withFilterChoice(filter, field, choice),
+      byArrow ? visit : undefined,
+    );
+    byArrow = false;
+  }
 
   /** Focuses the button, e.g. when what had the focus is gone. With no button, the caller places the focus. */
   export function focus(): void {
@@ -141,8 +169,9 @@
                 class="visually-hidden"
                 name="{id}-{field}"
                 checked={(filter?.[field] ?? null) === choice}
-                onchange={() =>
-                  onchange(withFilterChoice(filter, field, choice))}
+                onkeydown={onradiokeydown}
+                onblur={onradioblur}
+                onchange={() => choose(field, choice)}
               />
               {label}
             </label>

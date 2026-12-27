@@ -38,7 +38,7 @@ export const filterChoices = ["include", "exclude"] as const;
 export type FilterChoice = (typeof filterChoices)[number];
 
 /**
- * What a Pile, and later a Board or a List, hides by facts about its Items (§10): its active fields, the
+ * What a Pile or a Board, and later a List, hides by facts about its Items (§10): its active fields, the
  * others being Off. `null` when none is active, never an empty object: `withFilterChoice` keeps it so.
  */
 export type Filter =
@@ -73,7 +73,7 @@ export interface Board extends Entity {
   readonly compact: boolean;
   /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
   readonly showPrices: boolean;
-  /** Always `null` until V9. */
+  /** Hides Cards in every List (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;
 }

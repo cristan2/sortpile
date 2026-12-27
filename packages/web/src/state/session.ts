@@ -147,17 +147,20 @@ export class Session {
     return this.#error;
   }
 
-  /** Applies an operation. Returns its result, or `undefined` when it was impossible (and `error` says why). */
-  do(op: Operation): ApplyResult | undefined {
-    return this.#do(op, true);
+  /**
+   * Applies an operation. Returns its result, or `undefined` when it was impossible (and `error` says why).
+   * Those given the same `step` are undone as one (see `History.do`).
+   */
+  do(op: Operation, step?: object): ApplyResult | undefined {
+    return this.#do(op, true, step);
   }
 
   /** `do`, saying whether the operation counts as a change (§17.3): an automatic refresh doesn't. */
-  #do(op: Operation, counts: boolean): ApplyResult | undefined {
+  #do(op: Operation, counts: boolean, step?: object): ApplyResult | undefined {
     if (this.#replacing > 0) return undefined;
     let result: ApplyResult;
     try {
-      result = this.#history.do(op);
+      result = this.#history.do(op, step);
     } catch (error) {
       if (!(error instanceof OperationError)) throw error;
       this.#error = error.message;
