@@ -212,6 +212,10 @@ _Avoid_: Merge, clash
 A human-readable copy of a Board, e.g. as text or markdown. It cannot be restored. Not to be confused with a Letterboxd export, the file a Source reads.
 _Avoid_: Backup, dump
 
+**Filter**:
+What a Board, a Pile or the search of all Piles hides by facts about its Items, such as "has a demo". Each of its fields is Off, Include (show only the Items known to have it) or Exclude (hide the Items known to have it). It hides Items and never moves or removes them.
+_Avoid_: Search (that is by text), query, view
+
 **Section** *(after the prototype)*:
 A header row inside a List that groups the Cards below it until the next Section. Lists stay flat: a Section is not a List.
 _Avoid_: Sublist, nested list, group
