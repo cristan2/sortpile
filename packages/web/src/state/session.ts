@@ -18,6 +18,7 @@ import {
   type Context,
   type FetchedCompletionTimes,
   type FetchedPreview,
+  type Filter,
   type Id,
   type ItemType,
   type Item,
@@ -54,6 +55,18 @@ import { dropOperation } from "./drops.ts";
 export interface FileRefresh {
   readonly refreshes: readonly { sourceId: Id; rows: readonly SourceRow[] }[];
   readonly errors: readonly { sourceId: Id; message: string }[];
+}
+
+/** A copy of what Settings keep by Pile id, with this Pile's value, or without an entry for `null`. */
+function withEntry<T>(
+  map: Readonly<Record<Id, T>>,
+  pileId: Id,
+  value: T | null,
+): Record<Id, T> {
+  const rest = Object.fromEntries(
+    Object.entries(map).filter(([id]) => id !== pileId),
+  );
+  return value === null ? rest : { ...rest, [pileId]: value };
 }
 
 /**
@@ -373,14 +386,14 @@ export class Session {
 
   /** Sorts a Pile, or puts it back in its Initial order with `null`. A view setting, so not undone (§10.4). */
   setPileSort(pileId: Id, sort: Sort): void {
-    const rest = Object.fromEntries(
-      Object.entries(this.#history.state.settings.pileSorts).filter(
-        ([id]) => id !== pileId,
-      ),
-    );
-    this.#setSettings({
-      pileSorts: sort === null ? rest : { ...rest, [pileId]: sort },
-    });
+    const { pileSorts } = this.#history.state.settings;
+    this.#setSettings({ pileSorts: withEntry(pileSorts, pileId, sort) });
+  }
+
+  /** Filters a Pile, or shows all of it with `null`. A view setting like its sort, so not undone (§10.3). */
+  setPileFilter(pileId: Id, filter: Filter): void {
+    const { pileFilters } = this.#history.state.settings;
+    this.#setSettings({ pileFilters: withEntry(pileFilters, pileId, filter) });
   }
 
   /**

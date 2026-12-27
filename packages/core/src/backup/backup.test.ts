@@ -207,6 +207,21 @@ describe("Backup", () => {
     expect(fromBackup(JSON.stringify(file)).settings.pileSorts).toEqual({});
   });
 
+  it("keeps the Pile filters, and refuses an unknown field or choice, or an empty filter", () => {
+    const state = fullState();
+    const withFilters = (pileFilters: object) =>
+      fromBackup(
+        toBackup({
+          ...state,
+          settings: { ...state.settings, pileFilters },
+        } as State),
+      );
+    const pileFilters = { s: { released: "exclude", hasDemo: "include" } };
+    expect(withFilters(pileFilters).settings.pileFilters).toEqual(pileFilters);
+    for (const filter of [{ size: "include" }, { hasDemo: "off" }, {}, null])
+      expect(() => withFilters({ s: filter })).toThrow(BackupError);
+  });
+
   it("restores a Backup from before prices with them set as §5.7 has it", () => {
     const state = fullState();
     const file = JSON.parse(toBackup(state));

@@ -44,7 +44,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `itemIds` in Pile order.
 - **Pile**: not stored separately. A Source's Pile is its `itemIds`. **My pile** is the Items with `inMyPile = true`, in the order they were added.
 
-Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `pilesPanelWidth` (optional), `openPileId`, `activeBoardId`, `boardOrder`, `pilesPanelOrder` (§4.6), `pileSorts`, `pileColors` (§7.7), `storeCountry` (§5.7), `preferredCurrencies` (optional, §5.7), `typeMappings` (§5.5.1).
+Settings (one record): `theme` (light/dark/system), `pilesPanelOpen`, `pilesPanelWidth` (optional), `openPileId`, `activeBoardId`, `boardOrder`, `pilesPanelOrder` (§4.6), `pileSorts`, `pileFilters` (§10.3), `pileColors` (§7.7), `storeCountry` (§5.7), `preferredCurrencies` (optional, §5.7), `typeMappings` (§5.5.1).
 
 Deleting an Item removes its Cards everywhere and takes it out of every Pile, My pile and Sources' alike. An Item exists as long as it is in some Pile (a Source's or My pile). An Item in no Pile is deleted.
 
@@ -224,7 +224,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - A "Piles" title bar across the top of the panel, on a grey background of its own: a click anywhere on it collapses the panel to a narrow strip, and a click anywhere on the strip opens it again.
 - **On a phone** (§7.1) a row has three rows of its own, each as wide as the row: the picture (cut to 3:1 *(default)*, so that more Items show), the title (cut with an ellipsis after two lines, as a Card's), then the Price with its discount, after any warning mark or chip. An Item with no picture has no picture row, but its row is at least 44 px *(default)* tall, enough for a finger. The open Pile shows all its Items, and the Piles scroll as one between the panel's controls, which stay. The open Pile's header stays at the top while its Items scroll by, so that a tap closes it from anywhere in it and the Piles under it come up. A Pile that opens or closes stays in view.
 - A "+ Create pile from source" button at the bottom, on a dim green background, which opens the Add Source dialog.
-- The panel's own filter and sort controls (§10).
+- The open Pile's tools: its search box, **Filter** button (§10.2) and sort (§10.4), then, while a filter is active, its chips and how many Items show ("3 of 8 shown", out of those that show without the filter and the search).
 
 ### §7.3 Card face
 
@@ -356,7 +356,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 ## §9 Undo and redo
 
 1. Every operation that changes Boards, Lists, Cards, Items or Sources goes through one `apply(operation)` function in `core`. Each operation records what it needs to undo itself.
-2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, the Piles panel's state) are not operations either: they are stored at once but never undone.
+2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, a Pile's sort and filter, the Piles panel's state) are not operations either: they are stored at once but never undone.
 3. A multi-line paste, a List delete and a Source delete are each one operation.
 
 ## §10 Filtering and sorting (milestone V)
@@ -378,10 +378,11 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 
 The first filters are six yes-or-no fields: **Released**, **Has demo**, **Early Access**, **VR supported**, **VR only** and **On sale** (V6 to V9).
 
-- A **Filter** button beside a search box opens a dropdown with one row per field: its name, how many Items there have it, and a segmented control with three states, **Off** / **Include** / **Exclude**, of which one is always chosen. The button shows the number of active filters.
+- A **Filter** button beside a search box opens a dropdown with one row per field: its name, how many Items there have it, and a segmented control with three states, **Off** / **Include** / **Exclude**, of which one is always chosen. The button shows the number of active filters. Opening it puts the focus on the first control, whose arrow keys choose a state; Esc or a click outside closes it.
 - Include shows only the Items known to have the field. Exclude hides only the Items known to have it. So an Item with no data for a field is hidden by Include and kept by Exclude.
+- **On sale** means a discount on the Price the Item shows (§5.7), whether or not the Board shows prices; without a Price it is unknown. **Released** is the opposite of the store fact coming soon.
 - An Item must pass every active filter, and the search beside the button.
-- A field shows only when at least one Item there has data for it, or while it is active. With no field to show, there is no button.
+- A field shows only when at least one Item there has data for it, or while it is active. With no field to show, there is no button. On a Pile, that counts all its Items, Placed ones included.
 - Active filters show as chips ("Has demo", "Not: Released") while the dropdown is closed too. A click on a chip turns that filter off.
 - **Clear filters**, in the dropdown and after the chips, sets every filter there to Off at once, which brings back the unfiltered Items in their order. It leaves the search and the sort alone, and shows only while a filter is active.
 
@@ -394,7 +395,7 @@ For the fields still to come, which have several values or a range:
 
 - **Board filter**: hides Cards in every List.
 - **List filter**: a List shows the Cards that pass the Board filter AND its own filter. Its header's count and List total (§7.6) cover the Cards it shows.
-- **Pile filter**: the open Pile's, beside its search box.
+- **Pile filter**: the open Pile's, beside its search box. Kept in Settings by Pile id, like its sort (§10.4), and gone with its Source.
 - **Filter of all Piles**: beside the search of all Piles (§7.2). It shows the matches of every Pile, with or without a search text, and leaves out each Pile's own filter. It isn't saved, and clears when another Pile opens.
 
 The text searches (§10.1) aren't saved. An open Pile's clears when another Pile opens.

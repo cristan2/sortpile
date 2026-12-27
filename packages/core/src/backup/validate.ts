@@ -3,6 +3,8 @@ import type { State } from "../model/state.ts";
 import {
   catalogs,
   deckCompatibilities,
+  filterChoices,
+  filterFields,
   itemTypes,
   metadataModes,
   MY_PILE_ID,
@@ -302,6 +304,17 @@ const pileSort = object<NonNullable<Sort>>({
   direction: oneOf("asc", "desc"),
 });
 
+/** A Pile's stored filter has an active field: one with none has no entry. */
+const pileFilter: Check = (value, path) => {
+  if (!isObject(value)) fail(path);
+  const active = Object.entries(value);
+  if (active.length === 0) fail(path);
+  for (const [field, choice] of active) {
+    oneOf(...filterFields)(field, `${path}.${field}`);
+    oneOf(...filterChoices)(choice, `${path}.${field}`);
+  }
+};
+
 const state = object<State>({
   boards: records(board),
   lists: records(list),
@@ -320,6 +333,11 @@ const state = object<State>({
       if (!isObject(value)) fail(path);
       for (const [id, sort] of Object.entries(value))
         pileSort(sort, `${path}.${id}`);
+    },
+    pileFilters: (value, path) => {
+      if (!isObject(value)) fail(path);
+      for (const [id, filter] of Object.entries(value))
+        pileFilter(filter, `${path}.${id}`);
     },
     pileColors: (value, path) => {
       if (!isObject(value)) fail(path);

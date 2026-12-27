@@ -96,6 +96,8 @@
   --pile-image-width: 50px;
   /* A Pile row's least height on a phone, for one with no image: enough for a finger (SPEC §7.2) (default). */
   --phone-row-min-height: 44px;
+  /* The least height of a filter's chips and its Off / Include / Exclude on a phone (SPEC §10.2) (default). */
+  --phone-filter-height: 32px;
   /* The picture of a Pile row or a Card on a phone, as wide as its row: cut shorter than elsewhere, so that
      more Items show (SPEC §7.2, §7.3) (default). */
   --phone-image-ratio: 3 / 1;

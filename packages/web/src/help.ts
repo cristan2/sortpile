@@ -81,6 +81,18 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "On a Pile's name in the Piles panel, move the Pile up or down",
         },
         {
+          keys: "Filter",
+          does: "Beside the open Pile's search, filter its games by facts such as Has demo: Include shows only those known to have it, Exclude hides those",
+        },
+        {
+          keys: "← / →",
+          does: "In the Filter dropdown, choose Off, Include or Exclude; Tab goes to the next filter",
+        },
+        {
+          keys: "Click a filter's chip",
+          does: "Turn that filter off; Clear filters turns them all off",
+        },
+        {
           keys: "Alt+← / Alt+→",
           does: "In a List's header, reached with Tab, move the List left or right; a List stacked with others moves out into a Column of its own on that side",
         },

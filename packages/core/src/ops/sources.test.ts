@@ -585,6 +585,25 @@ describe("deleteSource", () => {
     expect(result.state.lists[list]!.cardIds).toHaveLength(1);
   });
 
+  it("drops the Source's Pile filter and keeps the others', and undoing brings it back", () => {
+    const { state, sourceId } = placedFixture();
+    const before = state();
+    const pileFilters = {
+      [sourceId]: { hasDemo: "include" },
+      [MY_PILE_ID]: { onSale: "exclude" },
+    } as const;
+    const result = run(
+      { ...before, settings: { ...before.settings, pileFilters } },
+      { kind: "deleteSource", sourceId, keepCards: true },
+    );
+    expect(result.state.settings.pileFilters).toEqual({
+      [MY_PILE_ID]: { onSale: "exclude" },
+    });
+    expect(
+      run(result.state, result.inverse).state.settings.pileFilters,
+    ).toEqual(pileFilters);
+  });
+
   it("drops the Source's Pile sort, and undoing brings it back", () => {
     const { state, sourceId } = placedFixture();
     const sort = { field: "title", direction: "desc" } as const;

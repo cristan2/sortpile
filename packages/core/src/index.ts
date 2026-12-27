@@ -21,6 +21,7 @@ export * from "./model/columns.ts";
 export * from "./model/pile-order.ts";
 export * from "./model/placement.ts";
 export { textMatcher } from "./filter/text.ts";
+export * from "./filter/filter.ts";
 export { sortItems } from "./filter/sort.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";

@@ -19,8 +19,33 @@ export interface Entity {
   readonly updatedAt: Timestamp;
 }
 
-/** The filter of a Board or List (§10). Always `null` until milestone V defines it. */
-export type Filter = null;
+/**
+ * The yes-or-no facts an Item can be filtered by (§10.2), in the order they show. On sale comes from the
+ * Price it shows, the rest from its store facts.
+ */
+export const filterFields = [
+  "released",
+  "hasDemo",
+  "earlyAccess",
+  "vrSupported",
+  "vrOnly",
+  "onSale",
+] as const;
+export type FilterField = (typeof filterFields)[number];
+
+/** What an active field does: show only the Items known to have it, or hide the Items known to have it. */
+export const filterChoices = ["include", "exclude"] as const;
+export type FilterChoice = (typeof filterChoices)[number];
+
+/**
+ * What a Pile, and later a Board or a List, hides by facts about its Items (§10): its active fields, the
+ * others being Off. `null` when none is active, never an empty object: `withFilterChoice` keeps it so.
+ */
+export type Filter =
+  | {
+      readonly [F in FilterField]?: FilterChoice;
+    }
+  | null;
 
 export type SortDirection = "asc" | "desc";
 
@@ -48,6 +73,7 @@ export interface Board extends Entity {
   readonly compact: boolean;
   /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
   readonly showPrices: boolean;
+  /** Always `null` until V9. */
   readonly filter: Filter;
   readonly sort: Sort;
 }
@@ -59,6 +85,7 @@ export interface List extends Entity {
   readonly color?: CardColor;
   /** The Cards by Rank on list. */
   readonly cardIds: readonly Id[];
+  /** Always `null` until Lists have filters (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;
 }
@@ -349,6 +376,8 @@ export interface Settings {
   readonly pilesPanelOrder: readonly Id[];
   /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
   readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
+  /** The filter of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile with no active field has no entry (§10.3). */
+  readonly pileFilters: Readonly<Record<Id, NonNullable<Filter>>>;
   /** The Pile colours (§7.7), by Pile id (a Source id or `MY_PILE_ID`). A Pile with none has no entry. */
   readonly pileColors: Readonly<Record<Id, CardColor>>;
   /**
