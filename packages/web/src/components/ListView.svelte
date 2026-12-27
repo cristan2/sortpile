@@ -22,6 +22,7 @@
   import { reorderShortcut, type DeleteScope } from "../keyboard.ts";
   import type { PriceContext } from "../previews/price.ts";
   import { listMoves } from "../state/listMoves.ts";
+  import { neighbourList, otherBoards } from "../state/listToBoard.ts";
   import { displayName } from "../names.ts";
   import {
     alreadyPlaced,
@@ -39,6 +40,7 @@
   import ColorDialog from "./ColorDialog.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Menu from "./Menu.svelte";
+  import MoveListDialog from "./MoveListDialog.svelte";
 
   /**
    * One List of the Board: its header, its Cards that pass the search and the Board's filter, and its add box (§7.3, §7.4).
@@ -48,10 +50,13 @@
    */
   let {
     list,
+    repeated,
     room,
     observe,
   }: {
     list: List;
+    /** The Items with several Cards on the Board, each with those Cards, for the duplicate marker (§5.6.4). */
+    repeated: ReadonlyMap<Id, readonly Card[]>;
     /** Its share of the Column's height, once the Column was measured. */
     room: ListRoom | undefined;
     /** Watches an element whose height the Column's layout depends on. */
@@ -111,6 +116,8 @@
   const custom = $derived(isCustomCardColor(color));
   const style = $derived(colorStyle("list", color));
   let choosingColor = $state(false);
+  let choosingBoard = $state(false);
+  const hasOtherBoard = $derived(otherBoards(store.state, list).length > 0);
   let menu: Menu;
 
   interface Row {
@@ -119,7 +126,18 @@
     /** The Rank on list, from 1. */
     readonly rank: number;
     readonly alsoIn: string | undefined;
+    readonly alsoOnBoard: string | undefined;
   }
+  /** The titles of the Lists with the other Cards of a Card's Item, each once, or undefined when it has none. */
+  function otherLists(card: Card): string | undefined {
+    const others = repeated.get(card.itemId)?.filter((c) => c.id !== card.id);
+    if (others === undefined) return undefined;
+    const titles = others.map((c) =>
+      displayName(store.state.lists[c.listId]?.title ?? ""),
+    );
+    return [...new Set(titles)].join(", ");
+  }
+
   /** The last `shown`, by Card id. Not reactive: only `shown` reads and replaces it. */
   let lastRows: ReadonlyMap<Id, Row> = new Map();
 
@@ -141,14 +159,16 @@
         ? pileNames(store.state, duplicates.duplicatesOf(item.id))
         : [];
       const alsoIn = piles.length > 0 ? piles.join(", ") : undefined;
+      const alsoOnBoard = otherLists(card);
       const rank = index + 1;
       const last = lastRows.get(id);
       return last?.card === face &&
         last.item === item &&
         last.rank === rank &&
-        last.alsoIn === alsoIn
+        last.alsoIn === alsoIn &&
+        last.alsoOnBoard === alsoOnBoard
         ? [last]
-        : [{ card: face, item, rank, alsoIn }];
+        : [{ card: face, item, rank, alsoIn, alsoOnBoard }];
     });
     lastRows = new Map(rows.map((row) => [row.card.id, row]));
     return rows;
@@ -319,6 +339,21 @@
   }
 
   /**
+   * Moves the List to another Board, while this one stays open (§3.2). The focus goes to the next List's
+   * title, or the previous one's, or to "+ Add list" when none is left.
+   */
+  async function moveToBoard(boardId: Id): Promise<void> {
+    const next = neighbourList(store.state.boards[list.boardId], list.id);
+    if (!store.moveListToBoard(list.id, boardId)) return;
+    await tick();
+    const target =
+      next === undefined
+        ? ".add-list :is(button, input)"
+        : `section[data-list-id="${CSS.escape(next)}"] header .name`;
+    document.querySelector<HTMLElement>(target)?.focus();
+  }
+
+  /**
    * Alt+←/→ in the header moves the List a place left or right, a stacked one out into a Column of its
    * own; Alt+↑/↓ moves it within its Column (§7.5). Its title keeps the focus.
    */
@@ -434,6 +469,19 @@
               </button>
             {/if}
           {/each}
+          {#if hasOtherBoard}
+            <button
+              class="plain"
+              onclick={() => {
+                close();
+                // For the dialog to give the focus back to, once the entry is gone.
+                menu.focus();
+                choosingBoard = true;
+              }}
+            >
+              Move to another board…
+            </button>
+          {/if}
           <button
             class="plain"
             onclick={() => {
@@ -468,12 +516,13 @@
         use:drag.autoscroll={{ axis: "vertical" }}
       >
         <ul class="cards" bind:this={cardList} use:observe>
-          {#each shown as { card, item, rank, alsoIn } (card.id)}
+          {#each shown as { card, item, rank, alsoIn, alsoOnBoard } (card.id)}
             <CardView
               {card}
               {item}
               {rank}
               {alsoIn}
+              {alsoOnBoard}
               {prices}
               onedit={() => (editingId = card.id)}
               ondelete={(scope) => remove(card, scope)}
@@ -508,6 +557,13 @@
         cardPreview = null;
         editingId = null;
       }}
+    />
+  {/if}
+  {#if choosingBoard}
+    <MoveListDialog
+      {list}
+      onpick={(boardId) => void moveToBoard(boardId)}
+      onclose={() => (choosingBoard = false)}
     />
   {/if}
   {#if choosingColor}

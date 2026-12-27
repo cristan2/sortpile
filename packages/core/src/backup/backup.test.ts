@@ -527,13 +527,6 @@ describe("Backup", () => {
       edited((f) => (first(f.data.boards).columns = ["x"])),
     ],
     ["a Board out of order", edited((f) => (f.data.settings.boardOrder = []))],
-    [
-      "an Item twice on a Board",
-      edited((f) => {
-        const [a, b] = Object.values<any>(f.data.cards);
-        b.itemId = a.itemId;
-      }),
-    ],
   ])("refuses %s", (_, text) => {
     expect(() => fromBackup(text)).toThrow(BackupError);
   });

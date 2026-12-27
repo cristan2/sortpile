@@ -147,6 +147,15 @@
       <button onclick={() => sync.dismissNotice()}>Dismiss</button>
     </div>
   {/if}
+  <!-- Always there, so that a screen reader reads out the text put in it. -->
+  <div role="status">
+    {#if store.notice !== null}
+      <div class="notice">
+        <span>{store.notice}</span>
+        <button onclick={() => store.dismissNotice()}>Dismiss</button>
+      </div>
+    {/if}
+  </div>
   <div class="main-area">
     <PilesPanel {board} />
     <main>
@@ -171,12 +180,26 @@
     height: 100vh;
   }
 
-  .error {
+  .error,
+  .notice {
     display: flex;
     align-items: center;
     gap: var(--space-3);
     padding: var(--space-2) var(--space-3);
+  }
+
+  .error {
     background: var(--color-error-bg);
+  }
+
+  .notice {
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .notice span {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .main-area {

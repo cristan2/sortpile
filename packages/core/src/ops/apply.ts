@@ -251,6 +251,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       moveList(tx, op, created);
       return;
     }
+    case "moveListToBoard": {
+      moveListToBoard(tx, op.listId, op.toBoardId, created);
+      return;
+    }
     case "addItemsFromLines": {
       const list =
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
@@ -590,6 +594,39 @@ function moveList(tx: Transaction, op: MoveListOperation, created: Id[]): void {
         : column,
     ),
   });
+}
+
+/** The `moveListToBoard` operation. The Cards aren't touched: they hold their List's id, not their Board's. */
+function moveListToBoard(
+  tx: Transaction,
+  listId: Id,
+  toBoardId: Id,
+  created: Id[],
+): void {
+  const list = tx.require("lists", listId);
+  const from = tx.require("boards", list.boardId);
+  const to = tx.require("boards", toBoardId);
+  if (from.id === to.id) {
+    throw new OperationError("invalid", "The List is on that Board already.");
+  }
+  const column = columnOfList(from, list.id);
+  if (column === undefined) {
+    throw new OperationError(
+      "invalid",
+      `The List "${list.id}" is in no Column of its Board.`,
+    );
+  }
+  let moved = column;
+  if (column.listIds.length > 1) {
+    moved = { id: newColumnId(tx), listIds: [list.id] };
+    created.push(moved.id);
+  }
+  tx.update("boards", {
+    ...from,
+    columns: withoutList(from.columns, list.id),
+  });
+  tx.update("boards", { ...to, columns: [...to.columns, moved] });
+  tx.update("lists", { ...list, boardId: to.id });
 }
 
 /** Deletes a List's Cards and the List. The caller updates the Board. The Items stay in their Piles (§3.2). */

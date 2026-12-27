@@ -48,6 +48,7 @@ import {
   fetchRows,
   needsUpload,
 } from "../sources/adapters.ts";
+import { movedToBoardText } from "./listToBoard.ts";
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
 import { Session } from "./session.ts";
@@ -96,6 +97,12 @@ export class AppStore {
    * each time, so that showing the same List again lays its Column out again. Never stored.
    */
   #shownList: { readonly listId: Id } | null = $state.raw(null);
+
+  /**
+   * What the last command did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
+   * user's next operation, undo or redo, or another Board opens. Never stored.
+   */
+  #notice: string | null = $state(null);
 
   readonly #session: Session;
   /** How far each Pile's catalog entries and previews have loaded; a Pile with nothing waiting has no entry (§7.2). */
@@ -269,18 +276,42 @@ export class AppStore {
 
   /** Applies an operation. Those given the same `step`, one after the other, are undone as one. */
   do(op: Operation, step?: object): ApplyResult | undefined {
+    this.#notice = null;
     return this.#session.do(op, step);
   }
 
+  get notice(): string | null {
+    return this.#notice;
+  }
+
+  dismissNotice(): void {
+    this.#notice = null;
+  }
+
+  /** Moves a List to another Board (§3.2) and says so, as the open Board stays. Returns whether it moved. */
+  moveListToBoard(listId: Id, toBoardId: Id): boolean {
+    const before = this.state;
+    const moved = this.do({ kind: "moveListToBoard", listId, toBoardId });
+    const list = before.lists[listId];
+    const board = before.boards[toBoardId];
+    if (moved === undefined || list === undefined || board === undefined)
+      return false;
+    this.#notice = movedToBoardText(before, list, board);
+    return true;
+  }
+
   drop(drop: Drop): void {
+    this.#notice = null;
     this.#session.drop(drop);
   }
 
   undo(): void {
+    this.#notice = null;
     this.#session.undo();
   }
 
   redo(): void {
+    this.#notice = null;
     this.#session.redo();
   }
 
@@ -537,6 +568,7 @@ export class AppStore {
     if (activeBoardId !== this.state.settings.activeBoardId) {
       this.clearSearch();
       this.clearFoundCard();
+      this.#notice = null;
     }
     this.state = this.#session.state;
     this.canUndo = this.#session.canUndo;

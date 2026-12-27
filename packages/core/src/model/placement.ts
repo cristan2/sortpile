@@ -15,11 +15,37 @@ function* boardCards(state: State, board: Board): Generator<Card> {
   }
 }
 
-/** The Items with a Card on a Board, each once: a Board holds at most one Card of an Item (§3.4). */
+/** The Items with a Card on a Board, each once, however many Cards it has there (§3.4). */
 export function boardItems(state: State, board: Board): Item[] {
-  return [...boardCards(state, board)].flatMap(
-    (card) => state.items[card.itemId] ?? [],
-  );
+  const itemIds = new Set<Id>();
+  for (const card of boardCards(state, board)) itemIds.add(card.itemId);
+  return [...itemIds].flatMap((id) => state.items[id] ?? []);
+}
+
+const NO_REPEATED_CARDS: ReadonlyMap<Id, readonly Card[]> = new Map();
+
+/**
+ * The Items with several Cards on a Board, which a List moved from another Board can bring (§3.4), each
+ * with its Cards in the Board's order. The same empty map while there are none, as is usual.
+ */
+export function repeatedCards(
+  state: State,
+  board: Board,
+): ReadonlyMap<Id, readonly Card[]> {
+  const first = new Map<Id, Card>();
+  let repeated: Map<Id, Card[]> | undefined;
+  for (const card of boardCards(state, board)) {
+    const other = first.get(card.itemId);
+    if (other === undefined) {
+      first.set(card.itemId, card);
+      continue;
+    }
+    repeated ??= new Map();
+    const cards = repeated.get(card.itemId);
+    if (cards === undefined) repeated.set(card.itemId, [other, card]);
+    else cards.push(card);
+  }
+  return repeated ?? NO_REPEATED_CARDS;
 }
 
 /**

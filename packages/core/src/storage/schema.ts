@@ -225,9 +225,19 @@ const showCatalogOfBareGoodreadsLinks: Migration = {
   migrate: (data) => showCatalogOfBareLinks(data, "book"),
 };
 
+/**
+ * Version 14 (L1, §3.4): a Board may hold several Cards of one Item. No data changes. The version is
+ * raised because an older app takes such a Board for damage, and now says that the data is newer.
+ */
+const allowRepeatedCards: Migration = {
+  from: 13,
+  to: 14,
+  migrate: (data) => data,
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 13,
+  version: 14,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -241,6 +251,7 @@ export const currentSchema: Schema = {
     addPileColors,
     addPileFilters,
     showCatalogOfBareGoodreadsLinks,
+    allowRepeatedCards,
   ],
 };
 
