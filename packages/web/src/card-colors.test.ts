@@ -44,6 +44,21 @@ describe("Card colour presets (§7.7)", () => {
   });
 });
 
+describe("A Pile's old last refresh (§7.2)", () => {
+  // Also on a coloured Pile: the line is under the header row, which alone takes the Pile colour.
+  it.each(["color-refresh-old", "color-refresh-very-old"])(
+    "--%s meets AA on the panel's surface in both themes",
+    (name) => {
+      const text = token(name);
+      const surface = token("color-surface");
+      expect(contrastRatio(text.light, surface.light)).toBeGreaterThanOrEqual(
+        AA,
+      );
+      expect(contrastRatio(text.dark, surface.dark)).toBeGreaterThanOrEqual(AA);
+    },
+  );
+});
+
 /** How bright a List's preset is beside the Card's, per channel (§7.7). */
 const LIST_BRIGHTNESS = 0.9;
 

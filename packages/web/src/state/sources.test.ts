@@ -1,6 +1,12 @@
 import { emptyState, type Source, type State } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { AUTO_REFRESH_AGE_MS, sourcesDueForAutoRefresh } from "./sources.ts";
+import {
+  AUTO_REFRESH_AGE_MS,
+  OLD_REFRESH_DAYS,
+  oldRefresh,
+  sourcesDueForAutoRefresh,
+  VERY_OLD_REFRESH_DAYS,
+} from "./sources.ts";
 
 const source = (id: string, fields: Partial<Source>): Source => ({
   id,
@@ -34,5 +40,39 @@ describe("sourcesDueForAutoRefresh", () => {
       "never",
       "old",
     ]);
+  });
+});
+
+describe("oldRefresh", () => {
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const refreshedAt = 1_000_000;
+  const after = (ms: number) => oldRefresh(refreshedAt, refreshedAt + ms);
+
+  it("is nothing up to and including 10 days, or for a time still to come", () => {
+    expect(OLD_REFRESH_DAYS).toBe(10);
+    expect(after(0)).toBeUndefined();
+    expect(after(10 * DAY_MS)).toBeUndefined();
+    expect(after(-40 * DAY_MS)).toBeUndefined();
+  });
+
+  it("is old after 10 days, up to and including 30", () => {
+    expect(after(10 * DAY_MS + 1)).toEqual({
+      level: "old",
+      text: "10 days ago",
+    });
+    expect(after(12.9 * DAY_MS)).toEqual({ level: "old", text: "12 days ago" });
+    expect(after(30 * DAY_MS)).toEqual({ level: "old", text: "30 days ago" });
+  });
+
+  it("is very old after 30 days", () => {
+    expect(VERY_OLD_REFRESH_DAYS).toBe(30);
+    expect(after(30 * DAY_MS + 1)).toEqual({
+      level: "very-old",
+      text: "30 days ago",
+    });
+    expect(after(400 * DAY_MS)).toEqual({
+      level: "very-old",
+      text: "400 days ago",
+    });
   });
 });
