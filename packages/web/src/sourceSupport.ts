@@ -73,7 +73,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "yes",
-            note: "A store page: preview, Price in your Store country, platforms and Steam Deck facts, IGDB match with its completion times.",
+            note: "A store page: preview, Price in your Store country, platforms, Steam Deck, VR and demo facts, IGDB match with its completion times.",
           },
         ],
       },

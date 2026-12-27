@@ -130,9 +130,14 @@ interface StoreItem {
     readonly windows?: boolean;
     readonly mac?: boolean;
     readonly steamos_linux?: boolean;
-    readonly vr_support?: { readonly vrhmd_only?: boolean };
+    readonly vr_support?: {
+      readonly vrhmd?: boolean;
+      readonly vrhmd_only?: boolean;
+    };
     readonly steam_deck_compat_category?: number;
   };
+  /** Missing for a game related to nothing. A demo's own entry has a `parent_appid` instead. */
+  readonly related_items?: { readonly demo_appid?: readonly number[] };
   /** Missing for a free game, and for one that can't be bought. Amounts are decimal text. */
   readonly best_purchase_option?: {
     readonly final_price_in_cents?: string;
@@ -329,9 +334,9 @@ function previewOf(
 }
 
 /**
- * The store facts of an entry GetItems found (§10.1). GetItems leaves out a flag that is false, so a
- * missing `is_early_access` is a game not in Early Access; but without `platforms` nothing is known of
- * the platforms, the Steam Deck or VR, so those are left out.
+ * The store facts of an entry GetItems found (§10.1). GetItems leaves out what is false, so a missing
+ * `is_early_access` is a game not in Early Access, and a missing `demo_appid` one without a demo; but
+ * without `platforms` nothing is known of the platforms, the Steam Deck or VR, so those are left out.
  */
 function storeFactsOf(item: StoreItem): StoreFacts {
   const { platforms } = item;
@@ -347,10 +352,14 @@ function storeFactsOf(item: StoreItem): StoreFacts {
             platforms[flag] === true ? [platform] : [],
           ),
           vrOnly: platforms.vr_support?.vrhmd_only === true,
+          vrSupported:
+            platforms.vr_support?.vrhmd === true ||
+            platforms.vr_support?.vrhmd_only === true,
         }),
     ...(deck === undefined ? {} : { deckCompatibility: deck }),
     earlyAccess: item.is_early_access === true,
     comingSoon: item.is_coming_soon === true,
+    hasDemo: (item.related_items?.demo_appid?.length ?? 0) > 0,
     ...(typeof item.type === "number"
       ? { productKind: PRODUCT_KINDS.get(item.type) ?? "other" }
       : {}),

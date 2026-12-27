@@ -860,6 +860,412 @@
           "steam_frame_compat_category": 1,
           "steam_machine_compat_category": 3
         }
+      },
+      {
+        "item_type": 0,
+        "id": 400,
+        "success": 1,
+        "visible": true,
+        "name": "Portal",
+        "store_url_path": "app/400/Portal",
+        "store_url_slug": "Portal",
+        "appid": 400,
+        "type": 0,
+        "related_items": {
+          "demo_appid": [410],
+          "demos": [
+            {
+              "appid": 410,
+              "show_above_purchase": true
+            }
+          ],
+          "provides_engine_appid": [216, 400]
+        },
+        "tagids": [
+          1664, 5537, 3839, 5395, 4182, 3942, 1719, 7208, 3968, 4136, 19, 1693,
+          1742, 1625, 5794, 4166, 5923, 4234, 1663, 21
+        ],
+        "reviews": {
+          "summary_filtered": {
+            "review_count": 176243,
+            "percent_positive": 98,
+            "review_score": 9,
+            "review_score_label": "Overwhelmingly Positive"
+          }
+        },
+        "basic_info": {},
+        "tags": [
+          {
+            "tagid": 1664,
+            "weight": 1371
+          },
+          {
+            "tagid": 5537,
+            "weight": 1033
+          },
+          {
+            "tagid": 3839,
+            "weight": 837
+          },
+          {
+            "tagid": 5395,
+            "weight": 806
+          },
+          {
+            "tagid": 4182,
+            "weight": 730
+          },
+          {
+            "tagid": 3942,
+            "weight": 670
+          },
+          {
+            "tagid": 1719,
+            "weight": 538
+          },
+          {
+            "tagid": 7208,
+            "weight": 530
+          },
+          {
+            "tagid": 3968,
+            "weight": 390
+          },
+          {
+            "tagid": 4136,
+            "weight": 368
+          },
+          {
+            "tagid": 19,
+            "weight": 352
+          },
+          {
+            "tagid": 1693,
+            "weight": 308
+          },
+          {
+            "tagid": 1742,
+            "weight": 307
+          },
+          {
+            "tagid": 1625,
+            "weight": 286
+          },
+          {
+            "tagid": 5794,
+            "weight": 285
+          },
+          {
+            "tagid": 4166,
+            "weight": 249
+          },
+          {
+            "tagid": 5923,
+            "weight": 248
+          },
+          {
+            "tagid": 4234,
+            "weight": 234
+          },
+          {
+            "tagid": 1663,
+            "weight": 226
+          },
+          {
+            "tagid": 21,
+            "weight": 222
+          }
+        ],
+        "assets": {
+          "asset_url_format": "steam/apps/400/${FILENAME}?t=1745368554",
+          "header": "header.jpg"
+        },
+        "release": {
+          "steam_release_date": 1191999660,
+          "original_release_date": 1191999600
+        },
+        "platforms": {
+          "windows": true,
+          "steamos_linux": true,
+          "vr_support": {},
+          "steam_deck_compat_category": 3,
+          "steam_os_compat_category": 2,
+          "steam_frame_compat_category": 0,
+          "steam_machine_compat_category": 3
+        }
+      },
+      {
+        "item_type": 0,
+        "id": 275850,
+        "success": 1,
+        "visible": true,
+        "name": "No Man's Sky",
+        "store_url_path": "app/275850/No_Mans_Sky",
+        "store_url_slug": "No_Mans_Sky",
+        "appid": 275850,
+        "type": 0,
+        "tagids": [
+          1695, 1755, 1100689, 3834, 3942, 1662, 3859, 5125, 21, 3810, 3839,
+          4182, 4166, 1702, 16598, 492, 19, 599, 21978, 1663
+        ],
+        "reviews": {
+          "summary_filtered": {
+            "review_count": 325054,
+            "percent_positive": 84,
+            "review_score": 8,
+            "review_score_label": "Very Positive"
+          }
+        },
+        "basic_info": {
+          "short_description": "No Man's Sky is a game about exploration and survival in an infinite procedurally generated universe."
+        },
+        "tags": [
+          {
+            "tagid": 1695,
+            "weight": 922
+          },
+          {
+            "tagid": 1755,
+            "weight": 866
+          },
+          {
+            "tagid": 1100689,
+            "weight": 858
+          },
+          {
+            "tagid": 3834,
+            "weight": 817
+          },
+          {
+            "tagid": 3942,
+            "weight": 657
+          },
+          {
+            "tagid": 1662,
+            "weight": 594
+          },
+          {
+            "tagid": 3859,
+            "weight": 574
+          },
+          {
+            "tagid": 5125,
+            "weight": 543
+          },
+          {
+            "tagid": 21,
+            "weight": 521
+          },
+          {
+            "tagid": 3810,
+            "weight": 501
+          },
+          {
+            "tagid": 3839,
+            "weight": 491
+          },
+          {
+            "tagid": 4182,
+            "weight": 472
+          },
+          {
+            "tagid": 4166,
+            "weight": 366
+          },
+          {
+            "tagid": 1702,
+            "weight": 362
+          },
+          {
+            "tagid": 16598,
+            "weight": 360
+          },
+          {
+            "tagid": 492,
+            "weight": 273
+          },
+          {
+            "tagid": 19,
+            "weight": 241
+          },
+          {
+            "tagid": 599,
+            "weight": 199
+          },
+          {
+            "tagid": 21978,
+            "weight": 194
+          },
+          {
+            "tagid": 1663,
+            "weight": 177
+          }
+        ],
+        "assets": {
+          "asset_url_format": "steam/apps/275850/${FILENAME}?t=1795617043",
+          "header": "84d0df065c36eb8ded7bdf0d8fccd19d43b6c005/header.jpg"
+        },
+        "release": {
+          "steam_release_date": 1471021020
+        },
+        "platforms": {
+          "windows": true,
+          "mac": true,
+          "vr_support": {
+            "vrhmd": true,
+            "show_optional_vr_mode_notice": true,
+            "htc_vive": true,
+            "oculus_rift": true,
+            "windows_mr": true,
+            "valve_index": true
+          },
+          "steam_deck_compat_category": 3,
+          "steam_os_compat_category": 2,
+          "steam_frame_compat_category": 1,
+          "steam_machine_compat_category": 3
+        }
+      },
+      {
+        "item_type": 0,
+        "id": 2701030,
+        "success": 1,
+        "visible": true,
+        "name": "MINDWAVE",
+        "store_url_path": "app/2701030/MINDWAVE",
+        "store_url_slug": "MINDWAVE",
+        "appid": 2701030,
+        "type": 0,
+        "related_items": {
+          "demo_appid": [2741670],
+          "standalone_demo_appid": [2741670],
+          "demos": [
+            {
+              "appid": 2741670,
+              "show_above_purchase": true
+            }
+          ],
+          "standalone_demos": [
+            {
+              "appid": 2741670,
+              "show_above_purchase": true
+            }
+          ]
+        },
+        "tagids": [
+          3964, 4182, 19, 1773, 8093, 597, 7208, 3871, 4191, 4195, 4562, 1714,
+          4305, 4252, 1710, 1752, 4004, 4166, 4295, 4726
+        ],
+        "reviews": {
+          "summary_filtered": {
+            "review_count": 0,
+            "percent_positive": 0,
+            "review_score": 0,
+            "review_score_label": "No user reviews"
+          }
+        },
+        "basic_info": {
+          "short_description": "MAKE YOUR WAY TO THE TOP OF MINDSCAPE TOWER.\r\n\r\nDELVE INTO THE MINDS OF YOUR OPPONENTS IN THIS MICROGAME FRENZY.\r\n\r\nBE CONSUMED BY THE TRUTH THEY SPEAK TO YOU, IN THE CEREBRAL BATTLE OF SIGHT AND SOUND HIDDEN WITHIN EACH OF US."
+        },
+        "tags": [
+          {
+            "tagid": 3964,
+            "weight": 618
+          },
+          {
+            "tagid": 4182,
+            "weight": 615
+          },
+          {
+            "tagid": 19,
+            "weight": 608
+          },
+          {
+            "tagid": 1773,
+            "weight": 598
+          },
+          {
+            "tagid": 8093,
+            "weight": 595
+          },
+          {
+            "tagid": 597,
+            "weight": 587
+          },
+          {
+            "tagid": 7208,
+            "weight": 547
+          },
+          {
+            "tagid": 3871,
+            "weight": 531
+          },
+          {
+            "tagid": 4191,
+            "weight": 475
+          },
+          {
+            "tagid": 4195,
+            "weight": 472
+          },
+          {
+            "tagid": 4562,
+            "weight": 470
+          },
+          {
+            "tagid": 1714,
+            "weight": 463
+          },
+          {
+            "tagid": 4305,
+            "weight": 461
+          },
+          {
+            "tagid": 4252,
+            "weight": 450
+          },
+          {
+            "tagid": 1710,
+            "weight": 442
+          },
+          {
+            "tagid": 1752,
+            "weight": 434
+          },
+          {
+            "tagid": 4004,
+            "weight": 417
+          },
+          {
+            "tagid": 4166,
+            "weight": 416
+          },
+          {
+            "tagid": 4295,
+            "weight": 414
+          },
+          {
+            "tagid": 4726,
+            "weight": 375
+          }
+        ],
+        "assets": {
+          "asset_url_format": "steam/apps/2701030/${FILENAME}?t=1766950305",
+          "header": "header.jpg"
+        },
+        "release": {
+          "is_coming_soon": true,
+          "custom_release_date_message": "To be announced",
+          "coming_soon_display": "text_tba"
+        },
+        "platforms": {
+          "windows": true,
+          "vr_support": {},
+          "steam_deck_compat_category": 0,
+          "steam_os_compat_category": 0,
+          "steam_frame_compat_category": 0,
+          "steam_machine_compat_category": 0
+        },
+        "is_coming_soon": true
       }
     ]
   }

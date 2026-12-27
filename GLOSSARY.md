@@ -91,7 +91,7 @@ A currency the user keeps first in the Manual price's currency picker, which the
 _Avoid_: Favourite currency, default currency
 
 **Store facts**:
-What a store says about the game it sells, kept in its preview for filtering: its platforms, Steam Deck compatibility, whether it is VR-only, in Early Access or coming soon, and its kind of product. Only Steam gives them. A missing one is unknown, not false.
+What a store says about the game it sells, kept in its preview for filtering: its platforms, Steam Deck compatibility, whether it supports VR, is VR-only, has a demo, is in Early Access or is coming soon, and its kind of product. Only Steam gives them. A missing one is unknown, not false.
 _Avoid_: Store info, store metadata
 
 **Kind of product**:
