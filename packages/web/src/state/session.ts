@@ -51,9 +51,15 @@ import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../names.ts";
 import { isDeviceOnly, withDeviceSettings } from "../sync/deviceSettings.ts";
 import { dropOperation } from "./drops.ts";
 
+/** A Source an uploaded file refreshes, with its rows. */
+export interface SourceRefresh {
+  readonly sourceId: Id;
+  readonly rows: readonly SourceRow[];
+}
+
 /** What a file uploaded to refresh Sources does: the Sources it refreshes with their rows, and the Sources it can't refresh, with why. */
 export interface FileRefresh {
-  readonly refreshes: readonly { sourceId: Id; rows: readonly SourceRow[] }[];
+  readonly refreshes: readonly SourceRefresh[];
   readonly errors: readonly { sourceId: Id; message: string }[];
 }
 

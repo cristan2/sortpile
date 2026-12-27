@@ -1,8 +1,8 @@
 // Refresh by upload (§4.4): one Letterboxd export ZIP refreshes every Letterboxd Source of its user whose
 // file is in it.
 import type { Id, Source, SourceKind, State } from "@sortpile/core";
-import type { FileRefresh } from "../../state/session.ts";
 import type { UploadRefresh } from "../adapter.ts";
+import { planRefreshes } from "../refreshPlan.ts";
 import {
   exportChoices,
   LETTERBOXD_CONFIG,
@@ -58,27 +58,14 @@ export function planExportRefresh(
         },
       ],
     };
-  const refreshes: FileRefresh["refreshes"][number][] = [];
-  const errors: FileRefresh["errors"][number][] = [];
-  for (const other of Object.values(state.sources)) {
-    if (
-      !isLetterboxdSource(other) ||
-      !sameUser(usernameOf(other), exp.username)
-    )
-      continue;
-    try {
-      refreshes.push({
-        sourceId: other.id,
-        rows: letterboxdRows(other.kind, other.config, exp),
-      });
-    } catch (error) {
-      errors.push({
-        sourceId: other.id,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-  return { refreshes, errors, accepted: true };
+  const plan = planRefreshes(
+    Object.values(state.sources).filter(
+      (other) =>
+        isLetterboxdSource(other) && sameUser(usernameOf(other), exp.username),
+    ),
+    ({ kind, config }) => letterboxdRows(kind, config, exp),
+  );
+  return { ...plan, accepted: true };
 }
 
 /** The files of an export that aren't a Source of its member yet. */

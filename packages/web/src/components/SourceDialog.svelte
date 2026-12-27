@@ -70,7 +70,7 @@
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
   );
-  /** Whether the kind offers "Include prices": the Letterboxd kinds don't (§5.7.5). */
+  /** Whether the kind offers "Include prices": the Letterboxd kinds and Goodreads don't (§5.7.5). */
   const pricesOffered = $derived(
     kind !== undefined && offersIncludePrices(kind),
   );

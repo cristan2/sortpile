@@ -12,7 +12,7 @@ import {
   type SourceRow,
   type Timestamp,
 } from "@sortpile/core";
-import { parseCsv, withHeader } from "../csv.ts";
+import { isBlank, parseCsv, withHeader } from "../csv.ts";
 import { parseDate } from "../date.ts";
 
 /** Goodreads' own shelves, in the order it lists them, with the names its site shows. */
@@ -36,6 +36,7 @@ export const HOW_TO_EXPORT =
   "On goodreads.com, on a computer, choose My Books, Import and export, Export Library.";
 export const NOT_A_GOODREADS_EXPORT = `This file isn't a Goodreads library export. ${HOW_TO_EXPORT} Then upload the CSV file it gives.`;
 export const NO_BOOKS = `This Goodreads export has no books. ${HOW_TO_EXPORT} Then upload the CSV file it gives.`;
+export const CUT_SHORT = `This Goodreads export is incomplete: its last row is cut short. ${HOW_TO_EXPORT} Then upload the whole CSV file it gives.`;
 
 /** A book of the export. */
 export interface GoodreadsBook {
@@ -108,13 +109,17 @@ function parseBook(record: Record<string, string>): GoodreadsBook | undefined {
 
 /**
  * The books of an export, newest added first, those added on one day in the file's order. Throws, with a
- * message to show as is, when the text is another file or holds no book.
+ * message to show as is, when the text is another file, holds no book, or stops within a row: a refresh from a
+ * partial download would remove the books it lacks. A cut between two rows can't be told.
  */
 export function parseGoodreadsExport(text: string): GoodreadsBook[] {
   const [first = [], ...records] = parseCsv(text);
   const header = first.map((column) => column.trim());
   if (!REQUIRED_COLUMNS.every((column) => header.includes(column)))
     throw new Error(NOT_A_GOODREADS_EXPORT);
+  const last = records.findLast((record) => !isBlank(record));
+  if (last !== undefined && last.length < header.length)
+    throw new Error(CUT_SHORT);
   const books = withHeader(header, records)
     .map(parseBook)
     .filter((book) => book !== undefined);

@@ -17,6 +17,7 @@ import {
   shelvesOf,
   type GoodreadsBook,
 } from "./goodreads/export.ts";
+import { planRefreshes } from "./refreshPlan.ts";
 
 const KIND = "goodreads-csv";
 
@@ -62,22 +63,10 @@ function planRefresh(
   state: State,
   books: readonly GoodreadsBook[],
 ): UploadRefresh {
-  const refreshes: UploadRefresh["refreshes"][number][] = [];
-  const errors: UploadRefresh["errors"][number][] = [];
-  for (const { id: sourceId, config } of goodreadsSources(state)) {
-    try {
-      refreshes.push({
-        sourceId,
-        rows: shelfRows(books, config[GOODREADS_SHELF_KEY] ?? ""),
-      });
-    } catch (error) {
-      errors.push({
-        sourceId,
-        message: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-  return { refreshes, errors, accepted: true };
+  const plan = planRefreshes(goodreadsSources(state), ({ config }) =>
+    shelfRows(books, config[GOODREADS_SHELF_KEY] ?? ""),
+  );
+  return { ...plan, accepted: true };
 }
 
 async function read(file: File): Promise<MultiSourceFile> {

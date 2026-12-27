@@ -4,7 +4,7 @@ import {
   type State,
   type Timestamp,
 } from "@sortpile/core";
-import type { FileRefresh } from "./session.ts";
+import type { SourceRefresh } from "./session.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,22 +55,23 @@ export interface RefreshChange {
   readonly removed: number;
 }
 
-/** What refreshing a Source with these rows would change, compared as the refresh itself does, by identity. */
+/**
+ * What refreshing a Source with these rows would change, compared as the refresh itself does, by identity: of
+ * two Items with one identity (a Target URL edited to another's), the refresh keeps the first.
+ */
 export function refreshChange(
   state: State,
-  { sourceId, rows }: FileRefresh["refreshes"][number],
+  { sourceId, rows }: SourceRefresh,
 ): RefreshChange {
   const source = state.sources[sourceId];
   if (source === undefined) return { added: 0, removed: 0 };
   const held = new Set(
-    source.itemIds.flatMap((id) => {
-      const item = state.items[id];
-      return item === undefined ? [] : [identityKey(source.kind, item)];
-    }),
+    source.itemIds.map((id) => identityKey(source.kind, state.items[id]!)),
   );
   const delivered = new Set(rows.map((row) => identityKey(source.kind, row)));
+  const kept = [...held].filter((key) => delivered.has(key)).length;
   return {
-    added: [...delivered].filter((key) => !held.has(key)).length,
-    removed: [...held].filter((key) => !delivered.has(key)).length,
+    added: delivered.size - kept,
+    removed: source.itemIds.length - kept,
   };
 }

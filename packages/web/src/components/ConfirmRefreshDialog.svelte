@@ -14,12 +14,20 @@
   let plan = $state.raw<UploadRefresh | null>(null);
   let answer: ((agreed: boolean) => void) | undefined;
 
+  // As the data is now: a Source deleted since, by a synced copy, is not refreshed, so it isn't listed.
   const piles = $derived(
-    (plan?.refreshes ?? []).map((refresh) => ({
-      id: refresh.sourceId,
-      name: store.state.sources[refresh.sourceId]?.name ?? "",
-      change: refreshChange(store.state, refresh),
-    })),
+    (plan?.refreshes ?? []).flatMap((refresh) => {
+      const source = store.state.sources[refresh.sourceId];
+      return source === undefined
+        ? []
+        : [
+            {
+              id: source.id,
+              name: source.name,
+              change: refreshChange(store.state, refresh),
+            },
+          ];
+    }),
   );
 
   /** Resolves with whether the person agreed: Cancel and Esc don't. */

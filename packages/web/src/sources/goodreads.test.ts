@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import type { MultiSourceFile } from "./adapter.ts";
 import { goodreadsAdapter } from "./goodreads.ts";
 import {
+  CUT_SHORT,
   NO_BOOKS,
   NOT_A_GOODREADS_EXPORT,
   parseGoodreadsExport,
@@ -143,6 +144,16 @@ describe("goodreadsAdapter", () => {
     ],
     ["a binary file", "\u0000\u0001", NOT_A_GOODREADS_EXPORT],
     ["an export with no books", HEADER, NO_BOOKS],
+    [
+      "an export cut within its last row",
+      EXPORT.slice(0, EXPORT.lastIndexOf(",read,")),
+      CUT_SHORT,
+    ],
+    [
+      "an export cut within a quoted field",
+      EXPORT.slice(0, EXPORT.indexOf("favourites (#1)")),
+      CUT_SHORT,
+    ],
   ])("refuses %s", async (_name, text, message) => {
     await expect(read(text)).rejects.toThrow(message);
   });
