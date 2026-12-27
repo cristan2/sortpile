@@ -24,6 +24,7 @@
     filter,
     known,
     onchange,
+    ongone,
   }: {
     /** What is filtered, for the button's accessible name: "Filter My pile". */
     of: string;
@@ -31,6 +32,8 @@
     /** The fields that some Item there has data for, each with how many have it (`knownFilterFields`). */
     known: ReadonlyMap<FilterField, number>;
     onchange: (filter: Filter) => void;
+    /** The button went with its last field, and the focus with it: the caller gives it a place. */
+    ongone: () => void;
   } = $props();
 
   /** The dropdown's width in px (default). */
@@ -59,9 +62,10 @@
     ),
   );
 
-  /** Focuses the button, e.g. when what had the focus is gone. */
+  /** Focuses the button, e.g. when what had the focus is gone. With no button, the caller places the focus. */
   export function focus(): void {
-    button?.focus();
+    if (rows.length === 0) ongone();
+    else button?.focus();
   }
 
   function place(): void {
@@ -74,6 +78,13 @@
     open = event.newState === "open";
     kept = new Set(open ? active.map(([field]) => field) : []);
     if (open) place();
+    else if (rows.length === 0) void giveFocusAway();
+  }
+
+  /** The dropdown closed and took the button with it. A click outside may have moved the focus already. */
+  async function giveFocusAway(): Promise<void> {
+    await tick();
+    if (document.activeElement === document.body) ongone();
   }
 
   function focusFirst(): void {
@@ -217,7 +228,7 @@
     text-decoration: underline;
   }
 
-  /* Enough for a finger, with six rows still in the dropdown's height. */
+  /* Easier to tap, with six rows still in the dropdown's height. */
   :global([data-phone]) label {
     min-height: var(--phone-filter-height);
   }

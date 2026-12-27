@@ -108,7 +108,7 @@
     store.state.settings.pileFilters[pile.id] ?? null,
   );
   /** From all the Pile's Items, so that "Show placed" doesn't change what the dropdown offers. */
-  const filterFields = $derived(knownFilterFields(pile.items, sources));
+  const knownFields = $derived(knownFilterFields(pile.items, sources));
   const setFilter = (changed: Filter) => store.setPileFilter(pile.id, changed);
   let filterButton: FilterButton | undefined = $state();
   const shown = $derived.by(() => {
@@ -214,6 +214,10 @@
     return true;
   }
 
+  function focusHeader(): void {
+    section?.querySelector<HTMLElement>(".header")?.focus();
+  }
+
   /** Deletes an Item and its Cards. The next row (or the previous) takes the focus; with none, the Pile's header, not
    * the add box, where Ctrl+Z would be the field's own. */
   async function remove(itemId: Id): Promise<void> {
@@ -221,13 +225,13 @@
     const nextId = (shown[index + 1] ?? shown[index - 1])?.id;
     store.do({ kind: "deleteItem", itemId });
     await tick();
-    const next =
-      nextId === undefined
-        ? section?.querySelector<HTMLElement>(".header")
-        : itemList?.querySelector<HTMLElement>(
-            `[data-drag-id="${CSS.escape(nextId)}"] button`,
-          );
-    next?.focus();
+    if (nextId === undefined) focusHeader();
+    else
+      itemList
+        ?.querySelector<HTMLElement>(
+          `[data-drag-id="${CSS.escape(nextId)}"] button`,
+        )
+        ?.focus();
   }
 </script>
 
@@ -435,8 +439,9 @@
         bind:this={filterButton}
         of={pile.name}
         {filter}
-        known={filterFields}
+        known={knownFields}
         onchange={setFilter}
+        ongone={focusHeader}
       />
       {#if searching && filter === null}
         <span class="counts" role="status">{shown.length} found</span>

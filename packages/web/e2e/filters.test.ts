@@ -13,7 +13,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * User flows of V7: filtering the open Pile (SPEC §10.2, §10.3). Each test restores a Backup with the
- * Piles "Wishlist" and "Library", of games, and "Films", with none of the filters' facts.
+ * Piles "Wishlist", "Library" and "Sales", of games, and "Films", with none of the filters' facts.
  */
 
 interface Row {
@@ -27,6 +27,9 @@ const LIBRARY: readonly Row[] = [
   { title: "Golf", facts: { hasDemo: true } },
   { title: "Hotel", facts: { hasDemo: false } },
 ];
+
+/** Games with a Price and no other fact. */
+const SALES: readonly Row[] = [{ title: "India", price: [300, 600] }];
 
 const WISHLIST: readonly Row[] = [
   { title: "Echo", facts: { hasDemo: true, comingSoon: true } },
@@ -76,11 +79,12 @@ function backup(): string {
   };
   addSource("Wishlist", "steam-wishlist", "wishlist.example", WISHLIST);
   addSource("Library", "steam-wishlist", "library.example", LIBRARY);
+  addSource("Sales", "steam-wishlist", "sales.example", SALES);
   addSource("Films", "letterboxd-zip", "films.example", [{ title: "Film" }]);
 
   // A Source's row gives no store facts: the preview fetched for it does.
   const withFacts = (item: Item): Item => {
-    const row = [...WISHLIST, ...LIBRARY].find(
+    const row = [...WISHLIST, ...LIBRARY, ...SALES].find(
       ({ title }) => title === item.preview?.title,
     );
     if (row === undefined || item.preview === undefined) return item;
@@ -131,6 +135,20 @@ const openPile = (page: Page, name: string) =>
   panel(page)
     .getByRole("button", { name: new RegExp(`^${name}`) })
     .click();
+
+/** Sets the "Include prices" of a Pile's Source: without it, no Item there shows a Price. */
+async function includePrices(
+  page: Page,
+  pile: string,
+  on: boolean,
+): Promise<void> {
+  await page.getByRole("button", { name: `Pile menu: ${pile}` }).click();
+  await page.getByRole("button", { name: "Settings…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "Include prices" }).setChecked(on);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toBeHidden();
+}
 
 /** The owner's main use: the games with a demo that aren't released. */
 async function filterDemos(page: Page): Promise<void> {
@@ -281,11 +299,7 @@ test("a filter whose data is gone can still be turned off", async ({
   await expect(rowTitles(page)).toHaveText(["Charlie"]);
 
   // No Item of the Pile shows a Price any more.
-  await page.getByRole("button", { name: "Pile menu: Wishlist" }).click();
-  await page.getByRole("button", { name: "Settings…" }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("checkbox", { name: "Include prices" }).uncheck();
-  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await includePrices(page, "Wishlist", false);
   await expect(rowTitles(page)).toHaveCount(0);
 
   await filterButton(page).click();
@@ -295,6 +309,35 @@ test("a filter whose data is gone can still be turned off", async ({
   await page.keyboard.press("Escape");
   await filterButton(page).click();
   await expect(field(page, "On sale")).toHaveCount(0);
+});
+
+test("the Pile's name takes the focus when the Filter button goes with its last field", async ({
+  page,
+}) => {
+  await openPile(page, "Sales");
+  const header = panel(page).getByRole("button", { name: /^Sales/ });
+  const excludeThenLoseThePrices = async () => {
+    await filterButton(page).click();
+    await expect(dropdown(page).getByRole("radiogroup")).toHaveCount(1);
+    await choose(page, "On sale", "Exclude");
+    await page.keyboard.press("Escape");
+    await includePrices(page, "Sales", false);
+  };
+
+  // The chip's click.
+  await excludeThenLoseThePrices();
+  await chips(page).getByRole("button", { name: "Not: On sale" }).click();
+  await expect(filterButton(page)).toHaveCount(0);
+  await expect(header).toBeFocused();
+
+  // The dropdown's own Off, once it closes.
+  await includePrices(page, "Sales", true);
+  await excludeThenLoseThePrices();
+  await filterButton(page).click();
+  await choose(page, "On sale", "Off");
+  await page.keyboard.press("Escape");
+  await expect(filterButton(page)).toHaveCount(0);
+  await expect(header).toBeFocused();
 });
 
 test("the keyboard opens the dropdown, chooses, clears and closes it", async ({

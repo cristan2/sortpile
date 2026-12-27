@@ -16,6 +16,7 @@ import {
   type Item,
   type ItemContent,
   type List,
+  type Settings,
   type Source,
 } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
@@ -783,6 +784,33 @@ function withOptions(source: Source, options: SourceOptions): Source {
   };
 }
 
+/**
+ * The Settings to put back. Of the Piles' sorts and filters, only those of the Sources that the patch
+ * brings back or removes: the user may have changed another Pile's since, which undo leaves alone.
+ */
+function restoredSettings(
+  tx: Transaction,
+  { settings = {}, sources = {} }: RestorePatch,
+): Partial<Settings> {
+  const merge = <T>(
+    current: Readonly<Record<Id, T>>,
+    before: Readonly<Record<Id, T>>,
+  ): Record<Id, T> => ({
+    ...omit(current, ...Object.keys(sources)),
+    ...Object.fromEntries(
+      Object.entries(before).filter(([id]) => Object.hasOwn(sources, id)),
+    ),
+  });
+  const { pileSorts, pileFilters } = settings;
+  return {
+    ...settings,
+    ...(pileSorts && { pileSorts: merge(tx.settings.pileSorts, pileSorts) }),
+    ...(pileFilters && {
+      pileFilters: merge(tx.settings.pileFilters, pileFilters),
+    }),
+  };
+}
+
 function restore(tx: Transaction, patch: RestorePatch): void {
   for (const collection of collections) {
     const records = patch[collection];
@@ -794,7 +822,7 @@ function restore(tx: Transaction, patch: RestorePatch): void {
       else tx.put(collection, record);
     }
   }
-  if (patch.settings !== undefined) tx.setSettings(patch.settings);
+  if (patch.settings !== undefined) tx.setSettings(restoredSettings(tx, patch));
   // Switching Boards isn't an operation, so undo or redo can remove the Board opened since.
   const { activeBoardId, boardOrder } = tx.settings;
   if (activeBoardId !== null && tx.get("boards", activeBoardId) === undefined)
