@@ -5,6 +5,7 @@ import { gogLibraryAdapter, gogWishlistAdapter } from "./gog.ts";
 import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
 import { steamWishlistAdapter } from "./steamWishlist.ts";
+import { textFileAdapter } from "./textFile.ts";
 
 /** The Source kinds the Add Source dialog offers. The `fake` kind exists in development only. */
 export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
@@ -14,6 +15,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      textFileAdapter,
       fakeAdapter,
     ]
   : [
@@ -22,6 +24,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      textFileAdapter,
     ];
 
 /** Every kind this build can refresh: those offered, and the diary, which the Letterboxd choice adds. */

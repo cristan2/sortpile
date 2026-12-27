@@ -1,4 +1,12 @@
-import type { ItemType, Source, SourceKind, SourceRow } from "@sortpile/core";
+import type {
+  Id,
+  ItemType,
+  Source,
+  SourceKind,
+  SourceRow,
+  State,
+} from "@sortpile/core";
+import type { FileRefresh } from "../state/session.ts";
 
 /** A kind-specific field of the Add Source dialog (§4.1), stored under `key` in the Source's `config`. */
 export interface SourceField {
@@ -36,6 +44,13 @@ export interface SourceAdapter {
    */
   readonly upload?: boolean;
   /**
+   * How a file the user uploads is read, for every kind that a file can add or refresh: those with
+   * `upload`, and the Letterboxd diary, which its RSS feed also tops up.
+   */
+  readonly file?: SourceFileReader;
+  /** What the settings of a Source say about where it comes from, e.g. its Letterboxd member. */
+  describe?(config: Source["config"]): SourceDescription;
+  /**
    * Set when `fetch` gives only the Source's latest entries (the Letterboxd diary's RSS feed, §6): a
    * fetch then tops the Pile up (§4.3), adding what it lacks and removing nothing.
    */
@@ -49,6 +64,68 @@ export interface SourceAdapter {
    */
   resolve?(config: Source["config"]): Promise<ResolvedConfig>;
   fetch(config: Source["config"]): Promise<SourceRow[]>;
+}
+
+/** A labelled fact about a Source, for its settings: "Letterboxd member: ana". */
+export interface SourceDescription {
+  readonly label: string;
+  readonly value: string;
+}
+
+/** The files a kind of Source is read from (§4.4), in the browser: they never reach the server (ADR 0002). */
+export interface SourceFileReader {
+  /** The name of the file input: "Export ZIP". */
+  readonly label: string;
+  /** The file input's `accept`. */
+  readonly accept: string;
+  /** The Pile menu's entry that asks for a newer file. */
+  readonly refreshLabel: string;
+  /** Reads a file. Rejects with a message to show as is, as `SourceAdapter.fetch` does, when it can't be used. */
+  read(file: File): Promise<SourceFile>;
+}
+
+/** A file once read: the rows of one Source, or an export that holds several. */
+export type SourceFile = SingleSourceFile | MultiSourceFile;
+
+/** A file that is one Source: it refreshes the Pile it is uploaded to, and no other. */
+export interface SingleSourceFile {
+  readonly holds: "one";
+  /** The name the dialog suggests. */
+  readonly name: string;
+  readonly config: Source["config"];
+  readonly rows: readonly SourceRow[];
+}
+
+/** An export whose parts each become a Source of their own, and which refreshes all of them at once. */
+export interface MultiSourceFile {
+  readonly holds: "several";
+  /** The kind the Add Source dialog offers these files under; a part may be of another kind. */
+  readonly offeredAs: SourceKind;
+  /** The heading of the dialog's tick boxes: "Add from ana's export". */
+  readonly title: string;
+  /** What a part is called in messages: "file" and "files". */
+  readonly partName: { readonly one: string; readonly many: string };
+  /** The parts that aren't Sources yet. */
+  newParts(state: State): readonly SourceFilePart[];
+  /** What uploading the file to the Pile of `sourceId` does. */
+  refresh(state: State, sourceId: Id): UploadRefresh;
+}
+
+/** A part of a file that can become a Source, as the Add Source dialog offers it. */
+export interface SourceFilePart {
+  /** Identifies the part among its file's. */
+  readonly id: string;
+  /** What its tick box says. */
+  readonly label: string;
+  readonly kind: SourceKind;
+  readonly name: string;
+  readonly config: Source["config"];
+  rows(): readonly SourceRow[];
+}
+
+/** What an uploaded file does, and whether it is one for the Source it was uploaded to. */
+export interface UploadRefresh extends FileRefresh {
+  readonly accepted: boolean;
 }
 
 /** What `SourceAdapter.resolve` gives. */

@@ -2,6 +2,7 @@
 // file is in it.
 import type { Id, Source, SourceKind, State } from "@sortpile/core";
 import type { FileRefresh } from "../../state/session.ts";
+import type { UploadRefresh } from "../adapter.ts";
 import {
   exportChoices,
   LETTERBOXD_CONFIG,
@@ -32,11 +33,6 @@ function usernameOf(source: Source): string | undefined {
   return source.config[LETTERBOXD_CONFIG.username];
 }
 
-/** What an upload does, and whether the export is of the member of the Source it was uploaded to. */
-export interface ExportRefresh extends FileRefresh {
-  readonly accepted: boolean;
-}
-
 /**
  * What uploading `exp` to the Pile of `sourceId` does. An export of another member is refused, on that
  * Source alone. Otherwise every Letterboxd Source of the member is refreshed, and one whose file the
@@ -46,7 +42,7 @@ export function planExportRefresh(
   state: State,
   sourceId: Id,
   exp: LetterboxdExport,
-): ExportRefresh {
+): UploadRefresh {
   const source = state.sources[sourceId];
   if (source === undefined || !isLetterboxdSource(source))
     return { refreshes: [], errors: [], accepted: false };

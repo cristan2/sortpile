@@ -21,8 +21,8 @@ M1 comes first: it makes the upload path, which only the Letterboxd export uses 
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| M1 | [Text file Source, and uploads for any file Source](../build-log/M1.md) | Shared | Agent | — | In progress (step/M1-text-file-source-and) |
-| M2 | [CSV Source with a column mapping](../build-log/M2.md) | Shared | Agent | M1 | Blocked |
+| M1 | [Text file Source, and uploads for any file Source](../build-log/M1.md) | Shared | Agent | — | Done |
+| M2 | [CSV Source with a column mapping](../build-log/M2.md) | Shared | Agent | M1 | Ready |
 | M3 | [Spike: the Epic library, from Legendary's list or Epic's own pages](../build-log/M3.md) | Shared | Agent, Human review | — | Ready |
 | M4 | [Epic library Source](../build-log/M4.md) | Shared | Agent | M1, M3 | Blocked |
 

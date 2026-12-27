@@ -197,8 +197,8 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
         actions: [
           {
             action: "file",
-            support: "no",
-            note: "Not yet: paste the lines into an add box instead.",
+            support: "partly",
+            note: "A text file, one link or title per line. A newer file refreshes its Pile. CSV files aren't supported yet.",
           },
         ],
       },
