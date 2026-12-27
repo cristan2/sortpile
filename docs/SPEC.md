@@ -367,7 +367,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 - **Type**, **site**
 - **source rank**, **date added to Source**, **Rank on list**
 - **rating**, **release date**
-- **store facts** (§5.1), of Steam games: **platform**, **Steam Deck compatibility**, **VR-only**, **Early Access**, **coming soon**, **kind of product**
+- **store facts** (§5.1), of Steam games: **platform**, **Steam Deck compatibility**, **VR-only**, **VR supported** (optional or required), **has a demo**, **Early Access**, **coming soon** (offered as its opposite, **Released**), **kind of product**
 - **discount**: from the Price, whether it has an `originalAmount` (§5.7) and how much it is off
 - **Own rating** and **Liked**, by Source: a Letterboxd Source's (`letterboxd-zip`, `letterboxd-diary`) from `origins` (§2, §6). An Item without one is unrated, which a range like "4 stars or more" leaves out
 - **Placed** (on this Board), **Orphan**
@@ -376,20 +376,30 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 
 ### §10.2 Controls
 
-- Values appear as chips with three states: off / **include** / **exclude**.
+The first filters are six yes-or-no fields: **Released**, **Has demo**, **Early Access**, **VR supported**, **VR only** and **On sale** (V6 to V9).
+
+- A **Filter** button beside a search box opens a dropdown with one row per field: its name, how many Items there have it, and a segmented control with three states, **Off** / **Include** / **Exclude**, of which one is always chosen. The button shows the number of active filters.
+- Include shows only the Items known to have the field. Exclude hides only the Items known to have it. So an Item with no data for a field is hidden by Include and kept by Exclude.
+- An Item must pass every active filter, and the search beside the button.
+- A field shows only when at least one Item there has data for it, or while it is active. With no field to show, there is no button.
+- Active filters show as chips ("Has demo", "Not: Released") while the dropdown is closed too. A click on a chip turns that filter off.
+- **Clear filters**, in the dropdown and after the chips, sets every filter there to Off at once, which brings back the unfiltered Items in their order. It leaves the search and the sort alone, and shows only while a filter is active.
+
+For the fields still to come, which have several values or a range:
+
 - Included values within one field are combined with OR. Different fields are combined with AND.
 - Ranges (rating, dates, ranks) use min/max inputs.
-- This design may be refined when the milestone starts.
 
 ### §10.3 Levels
 
 - **Board filter**: hides Cards in every List.
 - **List filter**: a List shows the Cards that pass the Board filter AND its own filter. Its header's count and List total (§7.6) cover the Cards it shows.
-- **Pile filter**: in the Piles panel.
+- **Pile filter**: the open Pile's, beside its search box.
+- **Filter of all Piles**: beside the search of all Piles (§7.2). It shows the matches of every Pile, with or without a search text, and leaves out each Pile's own filter. It isn't saved, and clears when another Pile opens.
 
-Until V's Pile filter, an open Pile has a text search (§10.1) that isn't saved: it clears when another Pile opens. The Piles panel also has one search across all Piles (§7.2).
+The text searches (§10.1) aren't saved. An open Pile's clears when another Pile opens.
 
-Each level shows its active-filter count and a clear control, and the Board has "reset all". Every filter is saved with its Board, List or Pile and survives reloads. Named views come after the prototype.
+List filters come later (V's outline), and with them a "reset all" that clears the Board's filter and its Lists'. The filter of a Board, a List or a Pile is saved with it and survives reloads. Named views come after the prototype.
 
 ### §10.4 Sorting
 
