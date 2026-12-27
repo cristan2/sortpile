@@ -40,3 +40,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U28 | [Improvement - The search of all Piles shows every Pile with a match, and each one collapses](../build-log/U28.md) | Web | Agent | V8 | Done |
 | U29 | [Fix - A Pile row's warning mark can be read, not covered by its ✕](../build-log/U29.md) | Web | Agent | — | Done |
 | U30 | [Fix - The search of all Piles shows Piles as the panel does, and keeps the focused row in view](../build-log/U30.md) | Web | Agent | U28 | Done |
+| U31 | [Fix - A text or CSV file padded with NULs at its end is read](../build-log/U31.md) | Web | Agent | — | Done |

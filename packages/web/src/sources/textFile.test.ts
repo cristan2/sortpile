@@ -38,6 +38,8 @@ describe("textFileAdapter", () => {
     ["UTF-8 with a byte order mark", "\ufeff" + LIST],
     ["UTF-16LE, as Windows PowerShell writes it", utf16("\ufeff" + LIST, true)],
     ["UTF-16BE", utf16("\ufeff" + LIST, false)],
+    ["UTF-8 padded with NULs", LIST + "\0".repeat(100)],
+    ["UTF-16LE padded with NULs", utf16("\ufeff" + LIST + "\0\0", true)],
   ])("reads the same rows from %s", async (_, content) => {
     expect((await read(content)).rows).toEqual(ROWS);
   });
@@ -55,6 +57,7 @@ describe("textFileAdapter", () => {
     ["bytes that aren't UTF-8", new Uint8Array([0x41, 0x6d, 0xe9, 0x6c])],
     ["UTF-16 cut in half", utf16("\ufeffab", true).slice(0, -1)],
     ["UTF-16 without a byte order mark", utf16("Hades", true)],
+    ["text with a NUL within it", "Hades\0Celeste"],
   ])("refuses %s", async (_, content) => {
     await expect(read(content)).rejects.toThrow(NOT_A_TEXT_FILE);
   });
