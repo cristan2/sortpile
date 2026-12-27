@@ -21,6 +21,8 @@ export class History {
   #undo: RestoreOperation[] = [];
   /** The inverses of the operations undone, the latest last. */
   #redo: RestoreOperation[] = [];
+  /** The step the latest entry of `#undo` belongs to, while nothing else has happened since. */
+  #latestStep: object | undefined;
 
   constructor(state: State, ctx: Context, limit: number = HISTORY_LIMIT) {
     this.#state = state;
@@ -43,15 +45,42 @@ export class History {
   /**
    * Applies an operation and records it. One that changes nothing is not recorded and keeps the redo
    * stack. One that is impossible throws, as `apply` does, and changes nothing here either.
+   *
+   * Operations given the same `step`, one right after the other, are one step to undo: each takes the place
+   * of the one before it, so it must change the same records. A step that ends where it began leaves
+   * nothing to undo.
    */
-  do(op: Operation): ApplyResult {
+  do(op: Operation, step?: object): ApplyResult {
+    if (step !== undefined && step === this.#latestStep)
+      return this.#replaceLatest(op);
     const result = this.#apply(op);
     if (result.changed) {
       this.#undo.push(result.inverse);
       if (this.#undo.length > this.#limit) this.#undo.shift();
       this.#redo = [];
+      this.#latestStep = step;
     }
     return result;
+  }
+
+  /** Takes the latest operation back and applies `op` in its place. */
+  #replaceLatest(op: Operation): ApplyResult {
+    const current = this.#state;
+    const back = this.#apply(this.#undo.at(-1)!);
+    let result: ApplyResult;
+    try {
+      result = this.#apply(op);
+    } catch (error) {
+      this.#state = current;
+      throw error;
+    }
+    this.#undo.pop();
+    if (result.changed) {
+      this.#undo.push(result.inverse);
+      return result;
+    }
+    this.#latestStep = undefined;
+    return back;
   }
 
   /** Undoes the latest operation, or returns `undefined` when there is nothing to undo. */
@@ -84,6 +113,7 @@ export class History {
     from: RestoreOperation[],
     to: RestoreOperation[],
   ): ApplyResult | undefined {
+    this.#latestStep = undefined;
     // An entry that no longer changes anything is dropped, and the one before it is taken instead.
     for (let op = from.at(-1); op !== undefined; op = from.at(-1)) {
       const result = this.#apply(op);

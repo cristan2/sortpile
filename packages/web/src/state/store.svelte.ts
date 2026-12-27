@@ -13,7 +13,12 @@ import type {
   Sort,
   Theme,
 } from "@sortpile/core";
-import { placingCard, storeCountryCode, textMatcher } from "@sortpile/core";
+import {
+  filterMatcher,
+  placingCard,
+  storeCountryCode,
+  textMatcher,
+} from "@sortpile/core";
 import { createContext } from "svelte";
 import { fetchAccess, onSessionEnded } from "../access/access.ts";
 import {
@@ -202,8 +207,8 @@ export class AppStore {
 
   /**
    * Finds the Card that places an Item on the open Board (§7.2): its own, or a Duplicate's. The search
-   * is cleared when it hides that Card, so that the Card shows. Returns its id, or undefined when the
-   * Item isn't Placed there.
+   * is cleared when it hides that Card, and so is the Board's filter, so that the Card shows. Returns its
+   * id, or undefined when the Item isn't Placed there.
    */
   findCard(itemId: Id): Id | undefined {
     const { activeBoardId } = this.state.settings;
@@ -211,7 +216,10 @@ export class AppStore {
       activeBoardId === null ? undefined : this.state.boards[activeBoardId];
     const card = placingCard(this.state, board, itemId);
     const item = card && this.state.items[card.itemId];
-    if (card === undefined || item === undefined) return undefined;
+    if (board === undefined || card === undefined || item === undefined)
+      return undefined;
+    if (!filterMatcher(board.filter, this.state.sources)(item))
+      this.do({ kind: "setBoardFilter", boardId: board.id, filter: null });
     if (!textMatcher(this.#search)(card, item)) this.clearSearch();
     this.#foundCardId = card.id;
     this.showList(card.listId);
@@ -248,8 +256,9 @@ export class AppStore {
     this.#foundCardId = null;
   }
 
-  do(op: Operation): ApplyResult | undefined {
-    return this.#session.do(op);
+  /** Applies an operation. Those given the same `step`, one after the other, are undone as one. */
+  do(op: Operation, step?: object): ApplyResult | undefined {
+    return this.#session.do(op, step);
   }
 
   drop(drop: Drop): void {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
   SEED_CARD_COUNT,
+  SEED_FILTERED_QUERY,
   SEED_LIST_COUNT,
   SEED_QUERY,
   SEED_STACKED_QUERY,
@@ -119,6 +120,8 @@ for (const [name, query] of [
   ["", SEED_QUERY],
   // The same Board with its Lists stacked in pairs, which share their Columns' height (§7.12).
   [" in stacked Lists", SEED_STACKED_QUERY],
+  // The same Board with a filter that tests every Card (§10.3).
+  [" of a filtered Board", SEED_FILTERED_QUERY],
 ] as const) {
   test(`renders ${SEED_CARD_COUNT} Cards${name} within ${RENDER_BUDGET_MS} ms of loading them`, async ({
     page,

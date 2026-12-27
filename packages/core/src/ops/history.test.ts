@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState } from "../model/state.ts";
-import type { Id, Settings } from "../model/types.ts";
+import type { FilterChoice, Id, Settings } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import { History, HISTORY_LIMIT } from "./history.ts";
 import type { Operation } from "./operation.ts";
@@ -182,6 +182,86 @@ describe("History", () => {
     changeSettings(history, { activeBoardId: first });
     history.redo();
     expect(history.state.settings.activeBoardId).toBe(second);
+  });
+
+  describe("operations of one step", () => {
+    const filterOf = (history: History, board: Id) =>
+      history.state.boards[board]!.filter;
+    const choose = (
+      history: History,
+      boardId: Id,
+      choice: FilterChoice | null,
+      step?: object,
+    ) =>
+      history.do(
+        {
+          kind: "setBoardFilter",
+          boardId,
+          filter: choice && { hasDemo: choice },
+        },
+        step,
+      );
+
+    it("are undone and redone as one", () => {
+      const { history, board, list } = withList();
+      const before = history.state;
+      const step = {};
+      choose(history, board, "include", step);
+      choose(history, board, "exclude", step);
+      history.undo();
+      expect(history.state).toEqual(before);
+      history.redo();
+      expect(filterOf(history, board)).toEqual({ hasDemo: "exclude" });
+      history.undo();
+      history.undo();
+      expect(history.state.lists[list]).toBeUndefined();
+    });
+
+    it("leave nothing to undo when they end where they began", () => {
+      const { history, board, list } = withList();
+      const before = history.state;
+      const step = {};
+      choose(history, board, "include", step);
+      expect(choose(history, board, null, step).changed).toBe(true);
+      expect(history.state).toEqual(before);
+      choose(history, board, "exclude", step);
+      history.undo();
+      expect(history.state).toEqual(before);
+      history.undo();
+      expect(history.state.lists[list]).toBeUndefined();
+    });
+
+    it("start a new entry after another step, another operation or an undo", () => {
+      const { history, board } = withList();
+      const step = {};
+      choose(history, board, "include", step);
+      choose(history, board, "exclude", {});
+      history.undo();
+      expect(filterOf(history, board)).toEqual({ hasDemo: "include" });
+
+      choose(history, board, "exclude", step);
+      history.do({ kind: "renameBoard", boardId: board, name: "New" });
+      choose(history, board, "include", step);
+      history.undo();
+      expect(filterOf(history, board)).toEqual({ hasDemo: "exclude" });
+      expect(history.state.boards[board]!.name).toBe("New");
+
+      history.undo();
+      choose(history, board, null, step);
+      history.undo();
+      expect(filterOf(history, board)).toEqual({ hasDemo: "exclude" });
+    });
+
+    it("keep the one before when the next is impossible", () => {
+      const { history, board } = withList();
+      const step = {};
+      choose(history, board, "include", step);
+      const state = history.state;
+      expect(() => choose(history, "no", null, step)).toThrow(OperationError);
+      expect(history.state).toBe(state);
+      history.undo();
+      expect(filterOf(history, board)).toBeNull();
+    });
   });
 
   it("undoes a batch in one step, and applies none of an impossible one", () => {

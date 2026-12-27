@@ -3,7 +3,7 @@ import { boardListIds } from "../model/columns.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { metadataUrl } from "../model/item.ts";
 import { emptyState, type State } from "../model/state.ts";
-import type { Id, Item, Source } from "../model/types.ts";
+import type { Filter, Id, Item, Source } from "../model/types.ts";
 import { apply } from "./apply.ts";
 import { OperationError } from "./errors.ts";
 import { MAX_NAME_LENGTH, removeItemsInNoPile } from "./helpers.ts";
@@ -163,6 +163,25 @@ describe("Boards", () => {
       compact: true,
     });
     expect(again.changed).toBe(false);
+  });
+
+  it("setBoardFilter keeps the active fields in order, and the same or no filter changes nothing", () => {
+    const f = fixture();
+    const set = (state: State, filter: Filter) =>
+      run(state, { kind: "setBoardFilter", boardId: f.board, filter });
+    expect(set(f.state, {}).changed).toBe(false);
+    const on = set(f.state, { hasDemo: "include", released: "exclude" });
+    const { filter } = on.state.boards[f.board]!;
+    expect(Object.entries(filter!)).toEqual([
+      ["released", "exclude"],
+      ["hasDemo", "include"],
+    ]);
+    expect(on.state.boards[f.other]!.filter).toBeNull();
+    expect(
+      set(on.state, { released: "exclude", hasDemo: "include" }).changed,
+    ).toBe(false);
+    expect(set(on.state, {}).state.boards[f.board]!.filter).toBeNull();
+    expect(run(on.state, on.inverse).state).toEqual(f.state);
   });
 
   it("deleteBoard deletes its Lists and Cards in one operation and keeps the Items", () => {
@@ -1452,6 +1471,7 @@ describe("apply", () => {
       { kind: "deleteBoard", boardId: "x" },
       { kind: "reorderBoards", boardId: "x", toIndex: 0 },
       { kind: "setBoardCompact", boardId: "x", compact: true },
+      { kind: "setBoardFilter", boardId: "x", filter: null },
       { kind: "renameList", listId: "x", title: "t" },
       { kind: "moveColumn", columnId: "x", toIndex: 0 },
       { kind: "moveList", listId: "x", newColumnAt: 0 },

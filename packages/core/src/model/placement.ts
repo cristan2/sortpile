@@ -3,7 +3,7 @@
 import { duplicatesIndex } from "./duplicates.ts";
 import type { State } from "./state.ts";
 import { boardListIds } from "./columns.ts";
-import type { Board, Card, Id } from "./types.ts";
+import type { Board, Card, Id, Item } from "./types.ts";
 
 /** The Cards of a Board, List by List in reading order, each in Rank on list. */
 function* boardCards(state: State, board: Board): Generator<Card> {
@@ -13,6 +13,13 @@ function* boardCards(state: State, board: Board): Generator<Card> {
       if (card !== undefined) yield card;
     }
   }
+}
+
+/** The Items with a Card on a Board, each once: a Board holds at most one Card of an Item (§3.4). */
+export function boardItems(state: State, board: Board): Item[] {
+  return [...boardCards(state, board)].flatMap(
+    (card) => state.items[card.itemId] ?? [],
+  );
 }
 
 /**

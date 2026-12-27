@@ -4,6 +4,7 @@ import {
   SECONDS_PER_HOUR,
   sequentialIds,
   type Context,
+  type Filter,
   type Item,
   type Operation,
   type State,
@@ -15,14 +16,17 @@ import { DEMO_VALUE, demoState } from "./demo.ts";
  * The large Board of the performance budget (SPEC §14.1), for development builds only: `main.ts` loads
  * this module behind `import.meta.env.DEV`, so a production build has none of it. Open the dev server
  * with `?seed=perf` to get the Board, or `?seed=perf-stacked` to get it with its Lists stacked in pairs
- * (§7.12): each even List under the one before it, so five Columns of two.
+ * (§7.12): each even List under the one before it, so five Columns of two. `?seed=perf-filtered` gets it
+ * with a filter that tests every Card and hides none, since the seed has no store facts.
  */
 
 const SEED_PARAM = "seed";
 const SEED_VALUE = "perf";
 const SEED_STACKED_VALUE = "perf-stacked";
+const SEED_FILTERED_VALUE = "perf-filtered";
 export const SEED_QUERY = `${SEED_PARAM}=${SEED_VALUE}`;
 export const SEED_STACKED_QUERY = `${SEED_PARAM}=${SEED_STACKED_VALUE}`;
+export const SEED_FILTERED_QUERY = `${SEED_PARAM}=${SEED_FILTERED_VALUE}`;
 export const SEED_DEMO_QUERY = `${SEED_PARAM}=${DEMO_VALUE}`;
 export const SEED_LIST_COUNT = 10;
 /** How many Lists the stacked seed puts in each Column. */
@@ -153,6 +157,25 @@ export function seedState(previewsFetchedAt?: number, stacked = false): State {
   return { ...state, items };
 }
 
+/** The seed with its Board filtered. */
+function filteredSeedState(previewsFetchedAt: number): State {
+  const state = seedState(previewsFetchedAt);
+  const filter: Filter = {
+    released: "exclude",
+    hasDemo: "exclude",
+    earlyAccess: "exclude",
+  };
+  return {
+    ...state,
+    boards: Object.fromEntries(
+      Object.values(state.boards).map((board) => [
+        board.id,
+        { ...board, filter },
+      ]),
+    ),
+  };
+}
+
 /**
  * Stores the seed when the address asks for it. Only into empty storage, so that the address can't
  * replace data typed into a development build.
@@ -163,9 +186,11 @@ export async function seedIfAsked(storage: Storage): Promise<void> {
     ? seedState
     : query.has(SEED_PARAM, SEED_STACKED_VALUE)
       ? (fetchedAt: number) => seedState(fetchedAt, true)
-      : query.has(SEED_PARAM, DEMO_VALUE)
-        ? demoState
-        : undefined;
+      : query.has(SEED_PARAM, SEED_FILTERED_VALUE)
+        ? filteredSeedState
+        : query.has(SEED_PARAM, DEMO_VALUE)
+          ? demoState
+          : undefined;
   if (seed === undefined) return;
   const { boards, items } = await storage.load();
   if (Object.keys(boards).length + Object.keys(items).length > 0) return;
