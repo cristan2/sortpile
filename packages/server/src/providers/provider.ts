@@ -9,6 +9,12 @@ import type { ProviderName } from "../queue.ts";
 export interface Provider {
   /** Also names the provider's queue. */
   readonly name: ProviderName;
+  /**
+   * Set by a provider that puts each request it makes on its queue itself (Open Library, whose batch may
+   * take several): the endpoint then calls `fetchMany` at once, since a task waiting for another on the same
+   * queue would never end.
+   */
+  readonly queuesRequests?: true;
   /** Most keys in one `fetchMany` call. */
   readonly maxBatch: number;
   /** Whether this provider fetches previews for `key`, a normalized key (§5.2). */

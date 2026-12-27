@@ -248,3 +248,34 @@ describe("the migration to version 8", () => {
     });
   });
 });
+
+describe("the migration to version 13", () => {
+  it("gives bare Goodreads links their catalog entry's preview, and leaves other books alone", () => {
+    const book = (id: string, fields: object) => ({
+      id,
+      metadataMode: "target",
+      origins: [],
+      targetUrl: "https://www.goodreads.com/book/show/104.Dune",
+      ...fields,
+    });
+    const items = {
+      a: book("a", {}),
+      b: book("b", { type: "book" }),
+      c: book("c", { type: "film" }),
+      d: book("d", { type: "book", preview: { title: "Dune" } }),
+      e: book("e", { type: "book", targetUrl: "https://example.com/dune" }),
+      f: book("f", { manualPreview: { title: "Dune" } }),
+      g: book("g", {
+        metadataMode: "custom",
+        customMetadataUrl: "https://example.com/dune",
+      }),
+      h: book("h", { origins: [{ sourceId: "s" }] }),
+    };
+    const data = { ...emptyState(), items } as unknown as StoredData;
+    expect(migrate(data, 12, currentSchema).items).toEqual({
+      ...items,
+      a: { ...items.a, type: "book", metadataMode: "catalog" },
+      b: { ...items.b, metadataMode: "catalog" },
+    });
+  });
+});

@@ -46,6 +46,9 @@ export const PROVIDER_LIMITS = {
   wikidata: { concurrency: 1, minIntervalMs: 1000 },
   // `boxd.it` short links, one request each: those over `maxWaiting` are refused and asked again.
   letterboxd: { concurrency: 2, minIntervalMs: 250, maxWaiting: 20 },
+  // One request at a time (docs/measurements/K1.md): each is a task, whether for a lookup or a preview. The
+  // last one waiting starts within about a minute; those over `maxWaiting` are refused and asked again.
+  openlibrary: { concurrency: 1, minIntervalMs: 1000, maxWaiting: 30 },
   generic: {
     concurrency: 4,
     minIntervalMs: 0,

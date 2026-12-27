@@ -9,6 +9,7 @@ import {
   tmdbMovieUrl,
   type CatalogMatchResponse,
   type CatalogQuery,
+  type FetchedPreview,
 } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp, MAX_CATALOG_BODY_BYTES } from "./app.ts";
@@ -33,7 +34,7 @@ import { createIgdbClient, NO_CREDENTIALS } from "./providers/igdb/client.ts";
 import { fakeIgdb, IGDB_TEST_ENV, type FakeIgdb } from "../test/fake-igdb.ts";
 import { createShortLinks } from "./providers/letterboxd/short-links.ts";
 import { createWikidataClient } from "./providers/wikidata/client.ts";
-import { offlineFilmLinks } from "../test/offline-film-links.ts";
+import { offlineLookups } from "../test/offline-lookups.ts";
 import { createLetterboxdSources } from "./sources/letterboxd.ts";
 import { createGogSources } from "./sources/gog.ts";
 import { createSteamSources } from "./sources/steam.ts";
@@ -133,10 +134,13 @@ function services(
   const matchCache = new MetadataCache<CachedMatch>({ path: ":memory:" });
   caches.push(matchCache);
   igdbFakes.push(igdb);
+  const cache = new MetadataCache<FetchedPreview>({ path: ":memory:" });
+  caches.push(cache as MetadataCache<never>);
   return {
+    cache,
     matchCache,
     queues,
-    ...offlineFilmLinks,
+    ...offlineLookups,
     tmdb: createTmdbClient({ env, fetch: tmdb.fetch }),
     igdb: createIgdbClient({ env, fetch: igdb.fetch }),
   };

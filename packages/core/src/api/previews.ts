@@ -1,5 +1,6 @@
 // The shapes of `POST /api/previews` (SPEC §12.2), shared by the web app and the server.
 import type { Preview } from "../model/types.ts";
+import { normalizeUrl } from "../urls/normalize.ts";
 
 export const PREVIEWS_PATH = "/api/previews";
 
@@ -11,6 +12,28 @@ export const MAX_PREVIEW_URLS = 500;
  * and the web app's Items both use it, so an Item never asks for a preview the cache still holds.
  */
 export const PREVIEW_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * How old a book's preview may get before it is fetched again: 90 days *(default, §12.3)*. A book's details
+ * rarely change, and Open Library asks for restraint.
+ */
+export const BOOK_PREVIEW_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Starts every key of an Open Library page (§5.2). */
+const OPEN_LIBRARY_KEY_PREFIX = "openlibrary:";
+
+/** Whether a normalized key is an Open Library page's, whose preview is a book's. */
+export function isOpenLibraryKey(key: string): boolean {
+  return key.startsWith(OPEN_LIBRARY_KEY_PREFIX);
+}
+
+/** Whether a Metadata URL's preview may get as old as `BOOK_PREVIEW_MAX_AGE_MS`. */
+export function isBookPreviewUrl(url: string): boolean {
+  // A cheap test spares every other URL a normalization.
+  if (!url.toLowerCase().includes("openlibrary.org")) return false;
+  const key = normalizeUrl(url);
+  return key !== undefined && isOpenLibraryKey(key);
+}
 
 /**
  * How old a fetched Price may get before it is fetched again: 1 day *(default, §5.7.6)*. Prices change

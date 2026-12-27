@@ -1,4 +1,10 @@
-import type { FetchedPreview, Item, Preview } from "@sortpile/core";
+import {
+  BOOK_PREVIEW_MAX_AGE_MS,
+  PREVIEW_MAX_AGE_MS,
+  type FetchedPreview,
+  type Item,
+  type Preview,
+} from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import { needsPreview, withFetchedPreview } from "./items.ts";
 
@@ -177,5 +183,52 @@ describe("GOG games (§6)", () => {
       preview: fallback,
     });
     expect(needsPreview(packGame, 5000, 1000)).toBe(false);
+  });
+});
+
+describe("needsPreview for books", () => {
+  const book = (targetUrl: string, fetchedAt?: number) =>
+    item({
+      type: "book",
+      targetUrl,
+      ...(fetchedAt === undefined
+        ? {}
+        : {
+            preview: {
+              title: "Dune",
+              site: "Open Library",
+              authors: ["Frank Herbert"],
+              fetchedAt,
+            },
+          }),
+    });
+
+  it("never fetches a Goodreads page", () => {
+    const goodreads = "https://www.goodreads.com/book/show/104.Dune";
+    expect(needsPreview(book(goodreads), 0, PREVIEW_MAX_AGE_MS)).toBe(false);
+  });
+
+  it("asks for an Open Library preview again only once the server's is old", () => {
+    const work = "https://openlibrary.org/works/OL893414W";
+    const needs = (url: string, age: number) =>
+      needsPreview(book(url, 0), age, PREVIEW_MAX_AGE_MS);
+    expect(needsPreview(book(work), 0, PREVIEW_MAX_AGE_MS)).toBe(true);
+    expect(needs(work, BOOK_PREVIEW_MAX_AGE_MS)).toBe(false);
+    expect(needs(work, BOOK_PREVIEW_MAX_AGE_MS + 1)).toBe(true);
+    expect(needs("https://example.com/", PREVIEW_MAX_AGE_MS + 1)).toBe(true);
+  });
+
+  it("asks at the usual age for one with no authors, from before Open Library had a provider", () => {
+    const old = item({
+      type: "book",
+      targetUrl: "https://openlibrary.org/works/OL893414W",
+      preview: { title: "Dune", site: "Open Library", fetchedAt: 0 },
+    });
+    expect(needsPreview(old, PREVIEW_MAX_AGE_MS, PREVIEW_MAX_AGE_MS)).toBe(
+      false,
+    );
+    expect(needsPreview(old, PREVIEW_MAX_AGE_MS + 1, PREVIEW_MAX_AGE_MS)).toBe(
+      true,
+    );
   });
 });

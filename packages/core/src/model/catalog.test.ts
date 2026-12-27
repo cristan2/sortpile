@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bookQueryOfUrl,
   catalogOfType,
   imdbIdOfUrl,
   handAddedMetadataMode,
@@ -19,6 +20,9 @@ describe("typeOfUrl", () => {
     ["https://www.themoviedb.org/movie/603-the-matrix", "film"],
     ["https://www.imdb.com/title/tt0816692/", "film"],
     ["https://m.imdb.com/title/tt0816692/?ref_=x", "film"],
+    ["https://openlibrary.org/works/OL893414W/Dune", "book"],
+    ["https://openlibrary.org/isbn/0441013597", "book"],
+    ["https://www.goodreads.com/book/show/104.Dune", "book"],
   ])("reads %s as a %s", (url, type) => {
     expect(typeOfUrl(url)).toBe(type);
   });
@@ -51,10 +55,10 @@ describe("imdbIdOfUrl", () => {
 });
 
 describe("catalogOfType", () => {
-  it("gives TMDB for films, IGDB for games, and none for the rest", () => {
+  it("gives TMDB for films, IGDB for games, Open Library for books, and none for the rest", () => {
     expect(catalogOfType("film")).toBe("tmdb");
     expect(catalogOfType("game")).toBe("igdb");
-    expect(catalogOfType("book")).toBeUndefined();
+    expect(catalogOfType("book")).toBe("openlibrary");
     expect(catalogOfType("product")).toBeUndefined();
     expect(catalogOfType(undefined)).toBeUndefined();
   });
@@ -90,11 +94,32 @@ describe("letterboxdQueryOfUrl", () => {
   });
 });
 
+describe("bookQueryOfUrl", () => {
+  it.each([
+    [
+      "https://openlibrary.org/works/OL893414W/Dune",
+      { openLibraryId: "OL893414W" },
+    ],
+    [
+      "https://openlibrary.org/books/OL17952222M",
+      { openLibraryId: "OL17952222M" },
+    ],
+    ["https://openlibrary.org/isbn/0441013597", { isbn: "9780441013593" }],
+    ["https://www.goodreads.com/book/show/104.Dune", { goodreadsId: "104" }],
+    ["https://openlibrary.org/authors/OL79034A", undefined],
+    ["https://example.com/isbn/0441013597", undefined],
+  ])("reads %s", (url, query) => {
+    expect(bookQueryOfUrl(url)).toEqual(query);
+  });
+});
+
 describe("handAddedMetadataMode", () => {
   it.each([
     ["https://www.imdb.com/title/tt0113277/", "catalog"],
     ["https://letterboxd.com/film/heat-1995/", "catalog"],
     ["https://boxd.it/2bg8", "catalog"],
+    ["https://www.goodreads.com/book/show/104.Dune", "catalog"],
+    ["https://openlibrary.org/works/OL893414W", "target"],
     ["https://www.imdb.com/name/nm0000134/", "target"],
     ["https://www.themoviedb.org/movie/949", "target"],
     ["https://store.steampowered.com/app/620/", "target"],
@@ -134,6 +159,44 @@ describe("neededCatalogQuery", () => {
         item({ targetUrl: "https://www.imdb.com/title/tt2543164/" }),
       ),
     ).toEqual({ imdbId: "tt2543164" });
+  });
+
+  it("asks for a book with its row's ISBN and Goodreads id, or else with its link", () => {
+    const book = (fields: Record<string, unknown>) =>
+      neededCatalogQuery(
+        item({
+          type: "book",
+          targetUrl: "https://www.goodreads.com/book/show/5907",
+          ...fields,
+        }),
+      );
+    expect(
+      book({ catalogQuery: { isbn: "0441013597", goodreadsId: "104" } }),
+    ).toEqual({ isbn: "9780441013593", goodreadsId: "104" });
+    // A wrong check digit: the Goodreads id alone.
+    expect(
+      book({ catalogQuery: { isbn: "0441013598", goodreadsId: "104" } }),
+    ).toEqual({ goodreadsId: "104" });
+    expect(book({ catalogQuery: { isbn: "0441013598" } })).toEqual({
+      goodreadsId: "5907",
+    });
+    expect(book({})).toEqual({ goodreadsId: "5907" });
+    // A book from elsewhere, as Items had before books had a Catalog, and another Type's query.
+    expect(book({ targetUrl: "https://example.com/dune" })).toBeUndefined();
+    expect(
+      book({
+        targetUrl: "https://example.com/dune",
+        catalogQuery: { title: "Dune", year: 1965 },
+      }),
+    ).toBeUndefined();
+    expect(
+      neededCatalogQuery(
+        item({
+          catalogQuery: { isbn: "0441013597" },
+          targetUrl: "https://x.y",
+        }),
+      ),
+    ).toBeUndefined();
   });
 
   it("asks with the slug or the short link's code of a Letterboxd Target URL", () => {

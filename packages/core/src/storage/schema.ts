@@ -1,6 +1,6 @@
-import { handAddedMetadataMode } from "../model/catalog.ts";
+import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import type { Collection } from "../model/state.ts";
-import type { Id, Item } from "../model/types.ts";
+import type { Id, Item, ItemType } from "../model/types.ts";
 
 /** Stored data of any schema version. Only the current version's has the shape of `State`. */
 export type StoredData = {
@@ -119,7 +119,15 @@ const dropMergeDuplicates: Migration = {
 const showCatalogOfBareFilmLinks: Migration = {
   from: 6,
   to: 7,
-  migrate: (data) => ({
+  migrate: (data) => showCatalogOfBareLinks(data, "film"),
+};
+
+/**
+ * Gives every bare Item, added by hand from a link that shows its catalog entry's preview, that mode and the
+ * link's Type, when the Type is `type`.
+ */
+function showCatalogOfBareLinks(data: StoredData, type: ItemType): StoredData {
+  return {
     ...data,
     items: mapRecords(data.items, (record) => {
       const item = record as Partial<Item>;
@@ -127,13 +135,15 @@ const showCatalogOfBareFilmLinks: Migration = {
         item.preview === undefined &&
         item.manualPreview === undefined &&
         (item.origins ?? []).length === 0 &&
-        (item.type ?? "film") === "film" &&
-        handAddedMetadataMode(item.targetUrl) === "catalog"
-        ? { ...item, type: "film", metadataMode: "catalog" }
+        (item.type ?? type) === type &&
+        item.targetUrl !== undefined &&
+        handAddedMetadataMode(item.targetUrl) === "catalog" &&
+        typeOfUrl(item.targetUrl) === type
+        ? { ...item, type, metadataMode: "catalog" }
         : record;
     }),
-  }),
-};
+  };
+}
 
 /**
  * Version 8 (F17, §5.2): a member's review link, `letterboxd.com/<member>/film/<slug>/`, now names its film, so
@@ -205,9 +215,19 @@ const addPileFilters: Migration = {
   }),
 };
 
+/**
+ * Version 13 (K2, §5.5.3): a Goodreads book link added by hand, and still bare as Goodreads refuses to be
+ * read, takes its preview from its catalog entry, by the rule of version 7.
+ */
+const showCatalogOfBareGoodreadsLinks: Migration = {
+  from: 12,
+  to: 13,
+  migrate: (data) => showCatalogOfBareLinks(data, "book"),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 12,
+  version: 13,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -220,6 +240,7 @@ export const currentSchema: Schema = {
     addPilesPanelOrder,
     addPileColors,
     addPileFilters,
+    showCatalogOfBareGoodreadsLinks,
   ],
 };
 

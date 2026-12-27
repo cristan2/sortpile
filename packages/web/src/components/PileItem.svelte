@@ -4,7 +4,7 @@
   import { completionTimeNote } from "../previews/completionTime.ts";
   import {
     hasUnknownPageType,
-    isBareLetterboxd,
+    bareUnreadableSite,
     noPreviewReason,
     previewFacts,
     PreviewImage,
@@ -15,7 +15,7 @@
   import { cardCount } from "../state/piles.ts";
   import PriceView from "./PriceView.svelte";
   import FetchingPreview from "./FetchingPreview.svelte";
-  import LetterboxdChip from "./LetterboxdChip.svelte";
+  import UnreadableChip from "./UnreadableChip.svelte";
   import TypeChip from "./TypeChip.svelte";
 
   /**
@@ -39,10 +39,10 @@
   const drag = getDrag();
   const title = $derived(itemTitle(item));
   const preview = $derived(itemPreview(item));
-  const bareLetterboxd = $derived(isBareLetterboxd(item));
-  /** A bare Letterboxd Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
-  const fetchingLetterboxd = $derived(
-    bareLetterboxd && store.isCatalogWaiting(item),
+  const bareSite = $derived(bareUnreadableSite(item));
+  /** A bare Letterboxd or Goodreads Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+  const fetchingBare = $derived(
+    bareSite !== undefined && store.isCatalogWaiting(item),
   );
   const unknownPageType = $derived(hasUnknownPageType(item));
   /** An image that failed to load removes itself, leaving what a row without one has: an empty slot, or
@@ -170,8 +170,9 @@
       ⚠
     </span>
   {/if}
-  {#if fetchingLetterboxd}<FetchingPreview
-    />{:else if bareLetterboxd}<LetterboxdChip />{/if}
+  {#if fetchingBare}<FetchingPreview />{:else if bareSite}<UnreadableChip
+      site={bareSite}
+    />{/if}
   {#if unknownPageType}<TypeChip {item} />{/if}
   {#if price !== undefined}
     <PriceView {price} row />

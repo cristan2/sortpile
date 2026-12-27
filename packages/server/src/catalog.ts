@@ -1,9 +1,12 @@
 // `POST /api/catalog/match` (SPEC §5.5.4, §12.2): the exact catalog entry, from the metadata cache or
 // from the Catalog: TMDB's for a film's title and year or for an IMDb id, or for a Letterboxd link by way of
-// Wikidata, IGDB's for a Steam appid or a GOG product id.
+// Wikidata, IGDB's for a Steam appid or a GOG product id, Open Library's for a book's ISBN, Goodreads book id
+// or edition.
 import {
   BOXD_CODE,
   comparableTitle,
+  entryOfCatalogQuery,
+  GOODREADS_BOOK_ID,
   igdbGameUrl,
   IMDB_ID,
   isBoxdCodeQuery,
@@ -11,12 +14,20 @@ import {
   isLetterboxdSlugQuery,
   isSteamAppQuery,
   isGogProductQuery,
+  isGoodreadsQuery,
+  isIsbnQuery,
+  isOpenLibraryQuery,
+  isbn13Of,
   GOG_PRODUCT_ID,
   LETTERBOXD_SLUG,
   MAX_CATALOG_QUERIES,
   MAX_CATALOG_TITLE_LENGTH,
   MAX_CATALOG_YEAR,
   MIN_CATALOG_YEAR,
+  OPEN_LIBRARY_EDITION_ID,
+  OPEN_LIBRARY_WORK_ID,
+  OPEN_LIBRARY_WORK_KEY_PREFIX,
+  openLibraryEntry,
   STEAM_APP_ID,
   tmdbMovieUrl,
   type CatalogEntry,
@@ -24,6 +35,7 @@ import {
   type CatalogMatchError,
   type CatalogMatchRequest,
   type CatalogQuery,
+  type FetchedPreview,
   type ImdbQuery,
   type TitleYearQuery,
 } from "@sortpile/core";
@@ -35,6 +47,7 @@ import {
   type IgdbClient,
 } from "./providers/igdb/client.ts";
 import { NOT_FOUND, type TmdbClient } from "./providers/tmdb/client.ts";
+import type { BookLookup, Books } from "./providers/openlibrary/books.ts";
 import type { ShortLinks } from "./providers/letterboxd/short-links.ts";
 import {
   WIKIDATA_MAX_SLUGS,
@@ -67,11 +80,14 @@ export type CachedMatch = CatalogEntry | null;
 export interface CatalogServices {
   /** The metadata cache, typed for match answers. Its keys never equal a §5.2 key. */
   readonly matchCache: MetadataCache<CachedMatch>;
+  /** The previews' cache, which takes the preview that comes with a book's match. */
+  readonly cache: MetadataCache<FetchedPreview>;
   readonly queues: ProviderQueues;
   readonly tmdb: TmdbClient;
   readonly wikidata: WikidataClient;
   readonly shortLinks: ShortLinks;
   readonly igdb: IgdbClient;
+  readonly books: BookLookup;
 }
 
 /** The request body, or why it is refused. */
@@ -85,7 +101,7 @@ export function parseCatalogMatchRequest(
   if (!Array.isArray(queries)) {
     return {
       error:
-        "The body must be { queries: ({ title, year } | { imdbId } | { letterboxdSlug } | { boxdCode } | { steamAppId } | { gogProductId })[] }",
+        "The body must be { queries: ({ title, year } | { imdbId } | { letterboxdSlug } | { boxdCode } | { steamAppId } | { gogProductId } | { isbn, goodreadsId? } | { goodreadsId } | { openLibraryId })[] }",
     };
   }
   if (queries.length > MAX_CATALOG_QUERIES) {
@@ -96,7 +112,7 @@ export function parseCatalogMatchRequest(
     const one = parseQuery(query);
     if (one === undefined) {
       return {
-        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, { letterboxdSlug } with a Letterboxd film slug such as "heat-1995", { boxdCode } with a boxd.it code such as "2bg8", { steamAppId } with a Steam appid such as "620", or { gogProductId } with a GOG product id such as "1207658924"`,
+        error: `Every query must be { title, year } with a title of 1 to ${MAX_CATALOG_TITLE_LENGTH} characters and a whole year from ${MIN_CATALOG_YEAR} to ${MAX_CATALOG_YEAR}, { imdbId } with an IMDb id such as tt0816692, { letterboxdSlug } with a Letterboxd film slug such as "heat-1995", { boxdCode } with a boxd.it code such as "2bg8", { steamAppId } with a Steam appid such as "620", { gogProductId } with a GOG product id such as "1207658924", { isbn } with a valid ISBN-10 or ISBN-13, { goodreadsId } with a Goodreads book id such as "104", or both, or { openLibraryId } with a work's or an edition's id such as "OL893414W"`,
       };
     }
     parsed.push(one);
@@ -111,6 +127,8 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
     string,
     unknown
   >;
+  if ("isbn" in query || "goodreadsId" in query || "openLibraryId" in query)
+    return parseBookQuery(query);
   if ("letterboxdSlug" in query || "boxdCode" in query) {
     if (Object.keys(query).length !== 1) return undefined;
     const { letterboxdSlug, boxdCode } = query as Record<string, unknown>;
@@ -164,13 +182,46 @@ function parseQuery(query: unknown): CatalogQuery | undefined {
   return { title: trimmed, year };
 }
 
+/** A book's query, its ISBN as an ISBN-13, or undefined when it is malformed. */
+function parseBookQuery(query: object): CatalogQuery | undefined {
+  const { isbn, goodreadsId, openLibraryId, ...others } = query as Record<
+    string,
+    unknown
+  >;
+  if (Object.keys(others).length > 0) return undefined;
+  if (openLibraryId !== undefined)
+    return isbn === undefined &&
+      goodreadsId === undefined &&
+      typeof openLibraryId === "string" &&
+      (OPEN_LIBRARY_WORK_ID.test(openLibraryId) ||
+        OPEN_LIBRARY_EDITION_ID.test(openLibraryId))
+      ? { openLibraryId }
+      : undefined;
+  const id =
+    typeof goodreadsId === "string" && GOODREADS_BOOK_ID.test(goodreadsId)
+      ? goodreadsId
+      : undefined;
+  if (goodreadsId !== undefined && id === undefined) return undefined;
+  if (isbn === undefined)
+    return id === undefined ? undefined : { goodreadsId: id };
+  const isbn13 = typeof isbn === "string" ? isbn13Of(isbn) : undefined;
+  if (isbn13 === undefined) return undefined;
+  return { isbn: isbn13, ...(id === undefined ? {} : { goodreadsId: id }) };
+}
+
 /**
  * The metadata cache key of a query. `match:` is no §5.2 prefix, so these keys never equal a
- * preview's. They hold only a public title or id, never whose list it came from (ADR 0002).
+ * preview's. They hold only a public title or id, never whose list it came from (ADR 0002). An ISBN's
+ * leaves out a Goodreads id beside it, which is a query of its own (`matchCatalog`).
  */
 export function matchKey(query: CatalogQuery): string {
   if (isSteamAppQuery(query)) return `match:igdb:steam:${query.steamAppId}`;
   if (isGogProductQuery(query)) return `match:igdb:gog:${query.gogProductId}`;
+  if (isIsbnQuery(query)) return `match:openlibrary:isbn:${query.isbn}`;
+  if (isGoodreadsQuery(query))
+    return `match:openlibrary:goodreads:${query.goodreadsId}`;
+  if (isOpenLibraryQuery(query))
+    return `match:openlibrary:id:${query.openLibraryId}`;
   if (isLetterboxdSlugQuery(query))
     return `match:tmdb:letterboxd:${query.letterboxdSlug}`;
   if (isBoxdCodeQuery(query)) return `match:tmdb:boxd:${query.boxdCode}`;
@@ -186,17 +237,45 @@ interface PendingMatch {
 }
 
 /**
- * The match for every query, in request order.
+ * The match for every query, in request order. A book whose ISBN gives no match, and only then, is looked up
+ * by its Goodreads book id (§5.5.4), as a query of its own with its own cache entry.
+ */
+export async function matchCatalog(
+  queries: readonly CatalogQuery[],
+  services: CatalogServices,
+): Promise<CatalogMatch[]> {
+  const matches = await matchEach(queries, services);
+  const again = queries.flatMap((query, index) =>
+    matches[index] === null &&
+    isIsbnQuery(query) &&
+    query.goodreadsId !== undefined
+      ? [{ index, query: { goodreadsId: query.goodreadsId } }]
+      : [],
+  );
+  if (again.length === 0) return matches;
+  const byGoodreadsId = await matchEach(
+    again.map(({ query }) => query),
+    services,
+  );
+  again.forEach(({ index }, i) => {
+    matches[index] = byGoodreadsId[i] as CatalogMatch;
+  });
+  return matches;
+}
+
+/**
+ * The match for every query, in request order, a Goodreads id beside an ISBN ignored.
  *
  * Each distinct key is answered from the cache or looked up once, even when several queries or several
  * concurrent requests share it. Each TMDB lookup is one task on the `tmdb` queue; IGDB's misses are
  * looked up together, up to `IGDB_MAX_ROWS` store ids in one task on the `igdb` queue, and Letterboxd's, up
- * to `WIKIDATA_MAX_SLUGS` slugs in one task on the `wikidata` queue. Answers are
+ * to `WIKIDATA_MAX_SLUGS` slugs in one task on the `wikidata` queue. Books are looked up together too, by
+ * `BookLookup`, which queues its own requests. Answers are
  * cached, "no match" included. As in previews (F2), a miss over `MAX_MATCH_MISSES_PER_REQUEST`, a miss refused by a
  * full queue, a failure about this server (no token, a refused token) and a passing failure of TMDB are
  * not cached, and answer `retryLater`.
  */
-export async function matchCatalog(
+async function matchEach(
   queries: readonly CatalogQuery[],
   services: CatalogServices,
 ): Promise<CatalogMatch[]> {
@@ -204,10 +283,17 @@ export async function matchCatalog(
   const igdbWaiting = new Map<ExternalGameSource, Map<string, PendingMatch>>();
   const slugsWaiting = new Map<string, PendingMatch>();
   const codesWaiting = new Map<string, PendingMatch>();
+  const isbnsWaiting = new Map<string, PendingMatch>();
+  const goodreadsWaiting = new Map<string, PendingMatch>();
   let misses = 0;
   for (const query of queries) {
     const key = matchKey(query);
     if (byKey.has(key)) continue;
+    const named = entryOfCatalogQuery(query);
+    if (named !== undefined) {
+      byKey.set(key, Promise.resolve(named));
+      continue;
+    }
     // A miss here may already be in flight for another request; it still counts, as in previews.
     if (services.matchCache.get(key) === undefined) {
       if (misses >= MAX_MATCH_MISSES_PER_REQUEST) {
@@ -222,6 +308,8 @@ export async function matchCatalog(
     // `getOrFetch` calls `load` at once, and only for a key neither cached nor in flight, so
     // the waiting maps end up holding exactly the ids this request must look up.
     const entry = services.matchCache.getOrFetch(key, () => {
+      if (isOpenLibraryQuery(query))
+        return lookUpEdition(query.openLibraryId, services);
       const { promise, resolve, reject } = Promise.withResolvers<CachedMatch>();
       if (isLetterboxdSlugQuery(query)) {
         slugsWaiting.set(query.letterboxdSlug, { resolve, reject });
@@ -229,6 +317,14 @@ export async function matchCatalog(
       }
       if (isBoxdCodeQuery(query)) {
         codesWaiting.set(query.boxdCode, { resolve, reject });
+        return promise;
+      }
+      if (isIsbnQuery(query)) {
+        isbnsWaiting.set(query.isbn, { resolve, reject });
+        return promise;
+      }
+      if (isGoodreadsQuery(query)) {
+        goodreadsWaiting.set(query.goodreadsId, { resolve, reject });
         return promise;
       }
       const store = storeIdOf(query);
@@ -255,6 +351,18 @@ export async function matchCatalog(
     services,
   );
   void lookUpCodes(codesWaiting, services);
+  if (isbnsWaiting.size > 0)
+    void settleBooks(
+      services.books.byIsbn([...isbnsWaiting.keys()]),
+      isbnsWaiting,
+      services,
+    );
+  if (goodreadsWaiting.size > 0)
+    void settleBooks(
+      services.books.byGoodreadsId([...goodreadsWaiting.keys()]),
+      goodreadsWaiting,
+      services,
+    );
   return Promise.all(
     queries.map((query) => byKey.get(matchKey(query)) as Promise<CatalogMatch>),
   );
@@ -333,6 +441,45 @@ async function lookUpExternalGames(
     const found = [...(games.get(uid)?.values() ?? [])];
     pending.resolve(found.length === 1 ? (found[0] as CatalogEntry) : null);
   }
+}
+
+/**
+ * Settles each book's wait with the entry of the work found, whose preview, which came with it, goes into the
+ * previews' cache: the web app asks for it next. Never rejects.
+ */
+async function settleBooks(
+  lookup: Promise<Books>,
+  waiting: ReadonlyMap<string, PendingMatch>,
+  services: CatalogServices,
+): Promise<void> {
+  try {
+    const books = await lookup;
+    for (const [id, pending] of waiting) {
+      const book = books.get(id) ?? null;
+      if (book instanceof Error) {
+        pending.reject(book);
+        continue;
+      }
+      if (book !== null)
+        services.cache.put(OPEN_LIBRARY_WORK_KEY_PREFIX + book.workId, {
+          ok: true,
+          preview: book.preview,
+        });
+      pending.resolve(book === null ? null : openLibraryEntry(book.workId));
+    }
+  } catch (error) {
+    // Those settled already ignore it.
+    for (const pending of waiting.values()) pending.reject(failureOf(error));
+  }
+}
+
+/** The work an Open Library edition's page names, or `null` when it names none or several. */
+async function lookUpEdition(
+  editionId: string,
+  services: CatalogServices,
+): Promise<CachedMatch> {
+  const workId = (await services.books.edition(editionId))?.workId;
+  return workId === undefined ? null : openLibraryEntry(workId);
 }
 
 /** What a batch's waits are rejected with: a full queue passes, so it isn't cached. */

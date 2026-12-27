@@ -148,11 +148,11 @@ test("a Steam and a GOG game show their time on the Card and in the Pile row's t
   await expect(facts(page, "Hearts")).toHaveText("Steam · ★ 90");
   await expect(rowTitle(page, "Portal 2")).toHaveAttribute(
     "title",
-    `Portal 2 · Steam · ★ 98 · 10 h\n${PORTAL_TIMES}`,
+    `Portal 2 · Steam · ★\u00a098 · 10 h\n${PORTAL_TIMES}`,
   );
   await expect(rowTitle(page, "Hearts")).toHaveAttribute(
     "title",
-    "Hearts of Iron IV · Steam · ★ 90",
+    "Hearts of Iron IV · Steam · ★\u00a090",
   );
   expect([...asked].sort()).toEqual(["15894", "1877", "72"]);
 

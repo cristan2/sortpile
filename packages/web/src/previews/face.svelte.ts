@@ -1,8 +1,10 @@
 import {
+  GOODREADS_BOOK_KEY_PREFIX,
   formatCompletionTime,
   itemSite,
   metadataUrl,
   normalizeUrl,
+  SITE_NAMES,
   shownCompletionTime,
   type Item,
   type Preview,
@@ -11,17 +13,34 @@ import { completionTimeNote } from "./completionTime.ts";
 
 /** How a preview shows on a Card and a Pile row (§7.2, §7.3). */
 
+/** Most authors named; a book with more names the first and says how many others there are. */
+const MAX_NAMED_AUTHORS = 2;
+
+function authorsText(authors: readonly string[]): string {
+  return authors.length <= MAX_NAMED_AUTHORS
+    ? authors.join(", ")
+    : `${authors[0]} and ${authors.length - 1} others`;
+}
+
+/** The year that starts an ISO date, or is all there is of it. */
+const YEAR = /^\d+/;
+
 /**
- * The site label, the rating and the completion time, as one run of text, such as "Steam · ★ 93 · 73 h".
- * Empty when there is none. The site is the one the item's title opens (`itemSite`); the rating is its
- * preview's, whatever its source; the completion time is the Item's own (§5.8).
+ * The site label, a book's authors and year, the rating and the completion time, as one run of text, such as
+ * "Steam · ★ 93 · 73 h" or "Goodreads · Frank Herbert · 1965 · ★ 87". Empty when there is none. The site is
+ * the one the item's title opens (`itemSite`); the rating is its preview's, whatever its source; the
+ * completion time is the Item's own (§5.8). A no-break space keeps the star with its number.
  */
 export function previewFacts(item: Item, preview: Partial<Preview>): string {
-  const { rating } = preview;
+  const { authors, rating, releaseDate } = preview;
   const time = shownCompletionTime(item);
   return [
     itemSite(item),
-    rating === undefined ? undefined : `★ ${rating}`,
+    authors && authorsText(authors),
+    item.type === "book"
+      ? releaseDate && YEAR.exec(releaseDate)?.[0]
+      : undefined,
+    rating === undefined ? undefined : `★\u00a0${rating}`,
     time && formatCompletionTime(time.seconds),
   ]
     .filter((part) => part !== undefined && part !== "")
@@ -104,19 +123,42 @@ export function noPreviewReason(
     : undefined;
 }
 
-/** What a bare Letterboxd Item says while its catalog lookup still has an answer to wait for (§7.3). */
+/** What a bare Item of an unreadable site says while its catalog lookup still has an answer to wait for (§7.3). */
 export const FETCHING_PREVIEW = "Fetching preview…";
 
-/** What a bare Letterboxd Item tells the user (§7.3): its page can't be read (ADR 0004) and its film has no TMDB match, so how to get the film in. */
-export const LETTERBOXD_ADVICE =
-  "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview.";
+/** A site whose pages can't be read (ADR 0004), so an Item of it shows only what its catalog entry gives. */
+export interface UnreadableSite {
+  readonly name: string;
+  /** What a bare Item of it tells the user (§7.3): why it has no preview, and how to get it one. */
+  readonly advice: string;
+}
+
+/** The unreadable sites, by the start of their pages' keys (§5.2). */
+const UNREADABLE_SITES: readonly (readonly [string, UnreadableSite])[] = [
+  [
+    "letterboxd:",
+    {
+      name: SITE_NAMES.letterboxd,
+      advice:
+        "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview.",
+    },
+  ],
+  [
+    GOODREADS_BOOK_KEY_PREFIX,
+    {
+      name: SITE_NAMES.goodreads,
+      advice:
+        "Goodreads pages can't be read, so this book is looked up on Open Library, which has no match for this link. Paste the book's Open Library link instead, or set a manual preview.",
+    },
+  ],
+];
 
 /**
- * Whether an Item is a Letterboxd page with nothing to show (§7.3): no preview, no manual preview and no
- * catalog entry. Items of a Letterboxd Source always have their row's preview, so in practice only
- * hand-added ones that Wikidata has no TMDB id for (§5.5.4).
+ * The unreadable site of an Item with nothing to show (§7.3): no preview, no manual preview and no catalog
+ * entry. Undefined for any other Item. Items of a Letterboxd Source always have their row's preview, so in
+ * practice only hand-added ones whose link has no match (§5.5.4).
  */
-export function isBareLetterboxd(item: Item): boolean {
+export function bareUnreadableSite(item: Item): UnreadableSite | undefined {
   // The cheap facts first: almost every Item has a preview or no Target URL, and normalizing a URL costs.
   if (
     item.targetUrl === undefined ||
@@ -124,8 +166,9 @@ export function isBareLetterboxd(item: Item): boolean {
     item.manualPreview !== undefined ||
     item.catalogEntry !== undefined
   )
-    return false;
-  return normalizeUrl(item.targetUrl)?.startsWith("letterboxd:") === true;
+    return undefined;
+  const key = normalizeUrl(item.targetUrl);
+  return UNREADABLE_SITES.find(([prefix]) => key?.startsWith(prefix))?.[1];
 }
 
 /**

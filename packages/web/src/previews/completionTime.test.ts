@@ -33,17 +33,17 @@ describe("the completion time in the facts (§7.3)", () => {
     const item = game({ completionTimes: times });
     const preview = { rating: 98, ratingLabel: "Very Positive" };
     const facts = previewFacts(item, preview);
-    expect(facts).toBe("Steam · ★ 98 · 10 h");
+    expect(facts).toBe("Steam · ★\u00a098 · 10 h");
     expect(factsNotes(item, preview, facts)).toEqual({
       tooltip: `Very Positive\n${NOTE}`,
-      label: `Steam · ★ 98 · 10 h. Very Positive. ${NOTE}`,
+      label: `Steam · ★\u00a098 · 10 h. Very Positive. ${NOTE}`,
     });
   });
 
   it("leaves an Item without one as it was", () => {
     const preview = { rating: 98, ratingLabel: "Very Positive" };
     const facts = previewFacts(game(), preview);
-    expect(facts).toBe("Steam · ★ 98");
+    expect(facts).toBe("Steam · ★\u00a098");
     expect(factsNotes(game(), preview, facts)).toEqual({
       tooltip: "Very Positive",
       label: undefined,

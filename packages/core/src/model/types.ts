@@ -108,7 +108,7 @@ export const itemTypes = ["game", "film", "book", "product", "other"] as const;
 export type ItemType = (typeof itemTypes)[number];
 
 /** The Catalogs of §5.5. */
-export const catalogs = ["igdb", "tmdb"] as const;
+export const catalogs = ["igdb", "tmdb", "openlibrary"] as const;
 export type Catalog = (typeof catalogs)[number];
 
 /** Where an Item's preview comes from (§5.4): its Target URL, its catalog entry's URL, or `customMetadataUrl`. */
@@ -181,11 +181,14 @@ export interface StoreFacts {
 export interface Preview {
   readonly title: string;
   readonly site: string;
+  /** A book's authors, in the provider's order. Missing for anything else. */
+  readonly authors?: readonly string[];
   readonly imageUrl?: string;
   /** 0 to 100. */
   readonly rating?: number;
   /** The rating in the provider's words, such as Steam's "Very Positive". */
   readonly ratingLabel?: string;
+  /** An ISO date, or only a year, as for a book. */
   readonly releaseDate?: string;
   readonly description?: string;
   readonly price?: Price;
@@ -219,8 +222,27 @@ export interface GogProductQuery {
   readonly gogProductId: string;
 }
 
-/** What an Item keeps to look its catalog entry up with: a film's title and year, or a GOG product id. */
-export type ItemCatalogQuery = TitleYearQuery | GogProductQuery;
+/**
+ * A book's ISBN, as an ISBN-13 (`isbn13Of`), and its Goodreads book id when known, which is asked for only
+ * when the ISBN gives no match (§5.5.4).
+ */
+export interface IsbnQuery {
+  readonly isbn: string;
+  readonly goodreadsId?: string;
+}
+
+/** A Goodreads book id, the number in `goodreads.com/book/show/<id>`: an edition's (§5.5.4). */
+export interface GoodreadsQuery {
+  readonly goodreadsId: string;
+  readonly isbn?: never;
+}
+
+/**
+ * What an Item keeps to look its catalog entry up with: a film's title and year, a GOG product id, or a
+ * book's ISBN, Goodreads book id or both.
+ */
+export type ItemCatalogQuery =
+  TitleYearQuery | GogProductQuery | IsbnQuery | GoodreadsQuery;
 
 export interface CatalogEntry {
   readonly catalog: Catalog;
@@ -293,7 +315,7 @@ interface ItemFields extends Entity {
   readonly manualCompletionTime?: number;
   /**
    * What its Source row gave, or a GOG page, to look up its catalog entry with (§5.5.4): a film's title
-   * and year, or a GOG game's product id.
+   * and year, a GOG game's product id, or a book's ISBN and Goodreads book id.
    */
   readonly catalogQuery?: ItemCatalogQuery;
   readonly providerTags: readonly string[];

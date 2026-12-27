@@ -4,7 +4,7 @@ import type { ApiErrorResponse, LetterboxdDiaryResponse } from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { MetadataCache } from "../cache.ts";
-import { offlineFilmLinks } from "../../test/offline-film-links.ts";
+import { offlineLookups } from "../../test/offline-lookups.ts";
 import { USER_AGENT } from "../net/safe-fetch.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
@@ -315,7 +315,7 @@ describe("GET /api/letterboxd/diary", () => {
       matchCache,
       timesCache,
       igdb: createIgdbClient({ env: {} }),
-      ...offlineFilmLinks,
+      ...offlineLookups,
       tmdb: createTmdbClient({
         env: {},
         fetch: () => Promise.reject(new Error("offline")),

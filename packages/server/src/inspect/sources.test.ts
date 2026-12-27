@@ -8,7 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MetadataCache } from "../cache.ts";
 import { createIgdbClient } from "../providers/igdb/client.ts";
-import { offlineFilmLinks } from "../../test/offline-film-links.ts";
+import { offlineLookups } from "../../test/offline-lookups.ts";
 import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
 import { createGogSources } from "../sources/gog.ts";
@@ -104,7 +104,7 @@ function setup(
     queues: new ProviderQueues(),
     providers: [],
     matchCache: memoryCache(),
-    ...offlineFilmLinks,
+    ...offlineLookups,
     tmdb: createTmdbClient({ env: {}, fetch: fake.fetch }),
     igdb: createIgdbClient({ env: {}, fetch: fake.fetch }),
     steam: createSteamSources({ fetch: fake.fetch, env }),

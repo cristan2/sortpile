@@ -16,7 +16,7 @@ import { fetchCatalogMatches } from "../../web/src/catalog/client.ts";
 import { CatalogMatcher } from "../../web/src/catalog/matcher.ts";
 import { fetchPreviews } from "../../web/src/previews/client.ts";
 import { PreviewLoader } from "../../web/src/previews/loader.ts";
-import { offlineFilmLinks } from "../test/offline-film-links.ts";
+import { offlineLookups } from "../test/offline-lookups.ts";
 import { createApp } from "./app.ts";
 import { MetadataCache } from "./cache.ts";
 import type { CachedMatch } from "./catalog.ts";
@@ -85,13 +85,14 @@ async function load(limiter: RequestLimiter<Context>) {
         letterboxd: NO_LIMIT,
         itad: NO_LIMIT,
         gog: NO_LIMIT,
+        openlibrary: NO_LIMIT,
         generic: NO_LIMIT,
       }),
       providers: [steam],
       steam: createSteamSources({ fetch: offline, env: {} }),
       letterboxd: createLetterboxdSources({ fetch: offline }),
       gog: createGogSources({ fetch: offline }),
-      ...offlineFilmLinks,
+      ...offlineLookups,
       tmdb: createTmdbClient({ env: {}, fetch: offline }),
       igdb: {
         query: async (_endpoint, body) =>

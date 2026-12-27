@@ -192,7 +192,7 @@ export function countryKey(key: string, country: string): string {
   return `country:${country}|${key}`;
 }
 
-/** Fetches one batch on the provider's queue and settles each key's wait. Never rejects. */
+/** Fetches one batch on the provider's queue, unless it queues its own requests, and settles each key's wait. Never rejects. */
 async function runBatch(
   provider: Provider,
   batch: ReadonlyMap<string, Waiting>,
@@ -200,9 +200,10 @@ async function runBatch(
   country: string | undefined,
 ): Promise<void> {
   try {
-    const fetched = await queues
-      .for(provider.name)
-      .run(() => provider.fetchMany([...batch.keys()], country));
+    const fetch = () => provider.fetchMany([...batch.keys()], country);
+    const fetched = await (provider.queuesRequests === true
+      ? fetch()
+      : queues.for(provider.name).run(fetch));
     for (const [key, w] of batch) {
       const result = fetched.get(key);
       if (result === undefined) {

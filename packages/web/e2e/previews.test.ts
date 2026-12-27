@@ -131,7 +131,10 @@ test("Cards show the fetched title, site, rating and image, and a failing URL ke
     "Celeste",
     "nowhere.example/missing-page",
   ]);
-  await expect(rows.first()).toHaveAttribute("title", "Hades · Store · ★ 93");
+  await expect(rows.first()).toHaveAttribute(
+    "title",
+    "Hades · Store · ★\u00a093",
+  );
   await expect(page.locator(".items > .item img")).toHaveCount(1);
 });
 

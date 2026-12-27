@@ -1,4 +1,8 @@
-import { PRICE_MAX_AGE_MS, type FetchedPreview } from "@sortpile/core";
+import {
+  BOOK_PREVIEW_MAX_AGE_MS,
+  PRICE_MAX_AGE_MS,
+  type FetchedPreview,
+} from "@sortpile/core";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -81,6 +85,24 @@ describe("MetadataCache", () => {
     expect(cache.get("priced")).toBeUndefined();
     expect(cache.get("unpriced")).toBeUndefined();
     expect(cache.get("plain")).toBeDefined();
+  });
+
+  it("keeps a book's preview for 90 days, under its Open Library key only", () => {
+    let time = 1_000_000;
+    const cache = new MetadataCache<FetchedPreview>({
+      path: ":memory:",
+      now: () => time,
+      freshMsOf: previewFreshMs,
+    });
+    const preview = { title: "Dune", site: "Open Library", fetchedAt: time };
+    cache.put("openlibrary:work:OL893414W", { ok: true, preview });
+    cache.put("url:openlibrary.org/about", { ok: true, preview });
+    time += FRESH_MS;
+    expect(cache.get("url:openlibrary.org/about")).toBeUndefined();
+    time += BOOK_PREVIEW_MAX_AGE_MS - FRESH_MS - 1;
+    expect(cache.get("openlibrary:work:OL893414W")).toBeDefined();
+    time += 1;
+    expect(cache.get("openlibrary:work:OL893414W")).toBeUndefined();
   });
 
   it("keeps a failure for a shorter time than a preview", () => {

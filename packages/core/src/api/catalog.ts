@@ -3,6 +3,8 @@
 import type {
   CatalogEntry,
   GogProductQuery,
+  GoodreadsQuery,
+  IsbnQuery,
   ItemCatalogQuery,
   TitleYearQuery,
 } from "../model/types.ts";
@@ -64,6 +66,27 @@ export const LETTERBOXD_SLUG = /^[a-z0-9:_-]{1,200}$/;
 /** The code of a `boxd.it` short link, such as `2bg8`. Its case matters. */
 export const BOXD_CODE = /^[A-Za-z0-9]{1,20}$/;
 
+/**
+ * Most digits in the id of an Open Library work or edition, or of a Goodreads book. Theirs have up to 8 and
+ * 9 today; this leaves room, and bounds Open Library's query and the cache key.
+ */
+export const MAX_BOOK_ID_DIGITS = 12;
+
+/** An Open Library work's id, such as `OL893414W`. */
+export const OPEN_LIBRARY_WORK_ID = new RegExp(
+  `^OL[1-9]\\d{0,${MAX_BOOK_ID_DIGITS - 1}}W$`,
+);
+
+/** An Open Library edition's id, such as `OL17952222M`. */
+export const OPEN_LIBRARY_EDITION_ID = new RegExp(
+  `^OL[1-9]\\d{0,${MAX_BOOK_ID_DIGITS - 1}}M$`,
+);
+
+/** A Goodreads book id, such as `104`: digits, no leading zero. */
+export const GOODREADS_BOOK_ID = new RegExp(
+  `^[1-9]\\d{0,${MAX_BOOK_ID_DIGITS - 1}}$`,
+);
+
 /** An IMDb title id: TMDB's `/find` (§5.5.4). */
 export interface ImdbQuery {
   readonly imdbId: string;
@@ -84,6 +107,14 @@ export interface BoxdCodeQuery {
   readonly boxdCode: string;
 }
 
+/**
+ * An Open Library work's or edition's id: the work itself, which needs no lookup (`entryOfCatalogQuery`), or
+ * the one the edition's page names (§5.5.4).
+ */
+export interface OpenLibraryQuery {
+  readonly openLibraryId: string;
+}
+
 /** Every query the catalog match takes. A GOG product id asks IGDB's `external_games` with source 5, GOG. */
 export type CatalogQuery =
   | TitleYearQuery
@@ -91,7 +122,10 @@ export type CatalogQuery =
   | LetterboxdSlugQuery
   | BoxdCodeQuery
   | SteamAppQuery
-  | GogProductQuery;
+  | GogProductQuery
+  | IsbnQuery
+  | GoodreadsQuery
+  | OpenLibraryQuery;
 
 export interface CatalogMatchRequest {
   readonly queries: readonly CatalogQuery[];
@@ -146,6 +180,53 @@ export function isGogProductQuery(
   query: CatalogQuery | ItemCatalogQuery,
 ): query is GogProductQuery {
   return "gogProductId" in query;
+}
+
+/** Tells a film's title and year from the other queries an Item may hold. */
+export function isTitleYearQuery(
+  query: CatalogQuery | ItemCatalogQuery,
+): query is TitleYearQuery {
+  return "title" in query;
+}
+
+/** Tells a query with an ISBN, with or without a Goodreads book id, from the others. */
+export function isIsbnQuery(
+  query: CatalogQuery | ItemCatalogQuery,
+): query is IsbnQuery {
+  return "isbn" in query;
+}
+
+/** Tells a query with only a Goodreads book id from the others. */
+export function isGoodreadsQuery(
+  query: CatalogQuery | ItemCatalogQuery,
+): query is GoodreadsQuery {
+  return "goodreadsId" in query && !("isbn" in query);
+}
+
+/** Tells an Open Library id query from the others. */
+export function isOpenLibraryQuery(
+  query: CatalogQuery,
+): query is OpenLibraryQuery {
+  return "openLibraryId" in query;
+}
+
+/** The catalog entry of an Open Library work (§5.5.4). */
+export function openLibraryEntry(workId: string): CatalogEntry {
+  return {
+    catalog: "openlibrary",
+    id: workId,
+    url: `https://openlibrary.org/works/${workId}`,
+  };
+}
+
+/** The catalog entry a query names by itself, with nothing to look up: an Open Library work's. */
+export function entryOfCatalogQuery(
+  query: CatalogQuery,
+): CatalogEntry | undefined {
+  return isOpenLibraryQuery(query) &&
+    OPEN_LIBRARY_WORK_ID.test(query.openLibraryId)
+    ? openLibraryEntry(query.openLibraryId)
+    : undefined;
 }
 
 /** The page of an IGDB game: a catalog entry's `url`, whose key is `igdb:game:<slug>` (§5.2). */

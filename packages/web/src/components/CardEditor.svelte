@@ -29,9 +29,8 @@
   import { showBeside } from "../dialogPlace.ts";
   import { catalogLabels, typeLabels } from "../names.ts";
   import {
-    isBareLetterboxd,
+    bareUnreadableSite,
     FETCHING_PREVIEW,
-    LETTERBOXD_ADVICE,
   } from "../previews/face.svelte.ts";
   import {
     completionTimesText,
@@ -196,6 +195,8 @@
   const catalogLabel = $derived(
     catalog === undefined ? "Catalog" : catalogLabels[catalog],
   );
+  /** The site whose pages can't be read, when the Item has nothing to show (§7.3). */
+  const bareSite = $derived(bareUnreadableSite(item));
   let problem = $state("");
   let dialog: HTMLDialogElement | undefined = $state();
 
@@ -509,11 +510,11 @@
           </button>
         </fieldset>
       {/if}
-      {#if isBareLetterboxd(item)}
+      {#if bareSite !== undefined}
         {#if store.isCatalogWaiting(item)}
           <p class="fetching">{FETCHING_PREVIEW}</p>
         {:else}
-          <p>{LETTERBOXD_ADVICE}</p>
+          <p>{bareSite.advice}</p>
         {/if}
       {/if}
       <!-- A time typed here is saved whatever the Type, so the field stays while it holds one. -->

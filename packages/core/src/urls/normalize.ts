@@ -1,5 +1,6 @@
 // URL normalization (SPEC §5.2): a stable key per page, used as the metadata cache key and as Item
 // identity within a Source.
+import { isbn13Of } from "../model/isbn.ts";
 import { isHttpProtocol, siteOfHost } from "./http.ts";
 
 /** Starts every key of a URL that no known service claims, so it can never equal a service's key. */
@@ -20,12 +21,20 @@ const DIGITS = /^\d+$/;
 const TMDB_SEGMENT = /^(\d+)(-|$)/;
 /** An IGDB game slug: lower-case letters, digits and hyphens (`portal-2`, `hades--1`). */
 const IGDB_SLUG = /^[a-z0-9-]+$/;
+/** An Open Library work's or edition's id in a path, in either case. */
+const OPEN_LIBRARY_WORK = /^OL[1-9]\d*W$/i;
+const OPEN_LIBRARY_EDITION = /^OL[1-9]\d*M$/i;
+/** Goodreads' language segment, as in `goodreads.com/en/book/show/...`. */
+const GOODREADS_LANGUAGE = /^[a-z]{2}$/;
+/** A Goodreads book's path segment: the id, optionally followed by a title (`104.Dune`, `104-dune`). */
+const GOODREADS_BOOK = /^([1-9]\d*)(?:[.-]|$)/;
 
 /**
  * The key of an `http` or `https` URL, or undefined for anything else.
  *
  * Known services get their own key: `steam:app:<id>`, `gog:slug:<slug>`, `letterboxd:<code-or-slug>`,
- * `tmdb:movie:<id>`, `igdb:game:<slug>`. Any other URL becomes `url:` followed by its host without `www.`, its port when
+ * `tmdb:movie:<id>`, `igdb:game:<slug>`, `openlibrary:work:<id>`, `openlibrary:edition:<id>`,
+ * `openlibrary:isbn:<ISBN-13>`, `goodreads:book:<id>`. Any other URL becomes `url:` followed by its host without `www.`, its port when
  * not the default, its path without trailing slashes, and its query without tracking parameters. The
  * fragment and any user name or password are dropped.
  *
@@ -72,6 +81,15 @@ export const STEAM_APP_KEY_PREFIX = "steam:app:";
 
 /** Starts the key of an IGDB game page, `igdb:game:<slug>` (§5.2). */
 export const IGDB_GAME_KEY_PREFIX = "igdb:game:";
+
+/** Starts the key of an Open Library work's page, `openlibrary:work:<OL…W>` (§5.2). */
+export const OPEN_LIBRARY_WORK_KEY_PREFIX = "openlibrary:work:";
+/** Starts the key of an Open Library edition's page, `openlibrary:edition:<OL…M>` (§5.2). */
+export const OPEN_LIBRARY_EDITION_KEY_PREFIX = "openlibrary:edition:";
+/** Starts the key of an Open Library ISBN page, `openlibrary:isbn:<ISBN-13>` (§5.2). */
+export const OPEN_LIBRARY_ISBN_KEY_PREFIX = "openlibrary:isbn:";
+/** Starts the key of a Goodreads book page, `goodreads:book:<id>` (§5.2), which is never fetched (ADR 0004). */
+export const GOODREADS_BOOK_KEY_PREFIX = "goodreads:book:";
 
 /** Starts every key of a GOG game known only by its slug (§5.2). */
 const GOG_SLUG_KEY_PREFIX = "gog:slug:";
@@ -180,6 +198,28 @@ function serviceKey(
         IGDB_SLUG.test(slug)
         ? `${IGDB_GAME_KEY_PREFIX}${slug}`
         : undefined;
+    }
+    case "openlibrary.org": {
+      if (second === undefined) return undefined;
+      if (first === "works" && OPEN_LIBRARY_WORK.test(second))
+        return `${OPEN_LIBRARY_WORK_KEY_PREFIX}${second.toUpperCase()}`;
+      if (first === "books" && OPEN_LIBRARY_EDITION.test(second))
+        return `${OPEN_LIBRARY_EDITION_KEY_PREFIX}${second.toUpperCase()}`;
+      const isbn = first === "isbn" ? isbn13Of(second) : undefined;
+      return isbn === undefined
+        ? undefined
+        : `${OPEN_LIBRARY_ISBN_KEY_PREFIX}${isbn}`;
+    }
+    case "goodreads.com": {
+      const [book, show, title] =
+        first !== undefined && GOODREADS_LANGUAGE.test(first)
+          ? segments.slice(1)
+          : segments;
+      const id =
+        book === "book" && show === "show" && title !== undefined
+          ? GOODREADS_BOOK.exec(title)?.[1]
+          : undefined;
+      return id === undefined ? undefined : `${GOODREADS_BOOK_KEY_PREFIX}${id}`;
     }
     default:
       return undefined;

@@ -1,6 +1,7 @@
 import {
   apply,
   emptyState,
+  openLibraryEntry,
   sequentialIds,
   type CatalogEntry,
   type CatalogMatch,
@@ -368,6 +369,18 @@ describe("CatalogMatcher", () => {
     });
     await matcher.load();
     expect(onchange).toHaveBeenCalledTimes(2);
+  });
+
+  it("knows the entry of an Open Library work without asking", async () => {
+    const work = (id: string): SourceRow => ({
+      targetUrl: `https://openlibrary.org/works/${id}`,
+    });
+    const { matcher, requests, stored } = setup(
+      stateWith([work("OL893414W")], "book"),
+    );
+    await matcher.load();
+    expect(requests).toEqual([]);
+    expect([...stored.values()]).toEqual([openLibraryEntry("OL893414W")]);
   });
 
   it("waits out a request limit, then carries on with every query", async () => {

@@ -34,8 +34,8 @@ const KINDS_OF_HAND_WRITTEN_LINKS: ReadonlySet<SourceKind> = new Set([
  * its URL implies; and `metadataMode = catalog` when the Source uses shared metadata. That mode holds
  * before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
  * match changes the preview without rewriting the mode. A Plain-text Item has no Metadata URL, so it
- * stays `target`. Without shared metadata, the film links of a text file still take `catalog`, as the same
- * links added by hand do.
+ * stays `target`. Without shared metadata, the film and Goodreads links of a text file still take
+ * `catalog`, as the same links added by hand do.
  */
 export function importedOptions(
   source: Source,

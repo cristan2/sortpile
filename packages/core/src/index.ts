@@ -8,6 +8,7 @@ export * from "./model/state.ts";
 export * from "./model/ids.ts";
 export * from "./model/item.ts";
 export * from "./model/catalog.ts";
+export * from "./model/isbn.ts";
 export * from "./model/countries.ts";
 export * from "./model/currencies.ts";
 export * from "./model/price.ts";
@@ -52,6 +53,10 @@ export {
   gogPackGameUrl,
   gogGameUrl,
   GOG_PRODUCT_KEY_PREFIX,
+  GOODREADS_BOOK_KEY_PREFIX,
+  OPEN_LIBRARY_EDITION_KEY_PREFIX,
+  OPEN_LIBRARY_ISBN_KEY_PREFIX,
+  OPEN_LIBRARY_WORK_KEY_PREFIX,
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";

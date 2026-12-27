@@ -29,9 +29,11 @@ import {
   type Source,
   type StoreFacts,
   type GogProductQuery,
+  type GoodreadsQuery,
+  type IsbnQuery,
   type TitleYearQuery,
 } from "../model/types.ts";
-import { GOG_PRODUCT_ID } from "../api/catalog.ts";
+import { GOG_PRODUCT_ID, GOODREADS_BOOK_ID } from "../api/catalog.ts";
 import { isCountryCode } from "../model/countries.ts";
 import { isKnownCurrency } from "../model/currencies.ts";
 import { isCompletionTime } from "../model/completion-time.ts";
@@ -145,9 +147,23 @@ const gogProductQuery = object<GogProductQuery>({
   gogProductId: is((v) => typeof v === "string" && GOG_PRODUCT_ID.test(v)),
 });
 
-/** A film's title and year, or a GOG product id: told apart by `gogProductId`. */
+const goodreadsId = is(
+  (v) => typeof v === "string" && GOODREADS_BOOK_ID.test(v),
+);
+const isbnQuery = object<IsbnQuery>({
+  isbn: string,
+  goodreadsId: optional(goodreadsId),
+});
+const goodreadsQuery = object<Pick<GoodreadsQuery, "goodreadsId">>({
+  goodreadsId,
+});
+
+/** A film's title and year, a GOG product id, or a book's ISBN or Goodreads book id: told apart by their fields. */
 const catalogQuery: Check = (value, path) => {
   if (isObject(value) && "gogProductId" in value) gogProductQuery(value, path);
+  else if (isObject(value) && "isbn" in value) isbnQuery(value, path);
+  else if (isObject(value) && "goodreadsId" in value)
+    goodreadsQuery(value, path);
   else titleYearQuery(value, path);
 };
 const ids = array(string);
@@ -234,6 +250,7 @@ const itemFields = object<Item>({
     object<Preview>({
       title: string,
       site: string,
+      authors: optional(array(string)),
       imageUrl: optional(string),
       rating: optional(number),
       ratingLabel: optional(string),
