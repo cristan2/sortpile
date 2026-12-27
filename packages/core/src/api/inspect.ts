@@ -4,6 +4,7 @@ import type { Catalog, ItemType, SourceKind } from "../model/types.ts";
 import { siteOfHost, isHttpProtocol } from "../urls/http.ts";
 import type { CatalogMatch, CatalogQuery } from "./catalog.ts";
 import { LETTERBOXD_USERNAME } from "./letterboxd.ts";
+import { openLibraryShelfOfPath } from "./open-library.ts";
 import type { PreviewResult } from "./previews.ts";
 
 export const INSPECT_PATH = "/api/inspect";
@@ -290,7 +291,7 @@ export function profileUrlOf(link: string): URL | undefined {
 
 /**
  * The Source kinds a profile link supports (§16.2.2): a Steam profile's wishlist and library, a GOG
- * profile's library and wishlist, a Letterboxd member's diary. A member's list or watchlist link is
+ * profile's library and wishlist, a Letterboxd member's diary, a shelf of an Open Library reading log. A member's list or watchlist link is
  * `letterboxd-zip`, which nothing fetches. Empty for any other link, a film or game page included.
  */
 export function sourceKindsOfLink(link: string): SourceKind[] {
@@ -334,5 +335,9 @@ export function sourceKindsOfLink(link: string): SourceKind[] {
       ? ["letterboxd-zip"]
       : ["letterboxd-diary"];
   }
+  if (host === "openlibrary.org")
+    return openLibraryShelfOfPath(segments) === undefined
+      ? []
+      : ["openlibrary-shelf"];
   return [];
 }

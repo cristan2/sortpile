@@ -13,6 +13,8 @@ import { createTmdbClient } from "../providers/tmdb/client.ts";
 import { ProviderQueues } from "../queue.ts";
 import { createGogSources } from "../sources/gog.ts";
 import { createLetterboxdSources } from "../sources/letterboxd.ts";
+import { createOpenLibraryClient } from "../providers/openlibrary/client.ts";
+import { createOpenLibrarySources } from "../sources/open-library.ts";
 import { createSteamSources } from "../sources/steam.ts";
 import { inspect, isInspectRefusal, type InspectServices } from "./inspect.ts";
 import { LETTERBOXD_EXPORT_ONLY } from "./sources.ts";
@@ -109,6 +111,12 @@ function setup(
     igdb: createIgdbClient({ env: {}, fetch: fake.fetch }),
     steam: createSteamSources({ fetch: fake.fetch, env }),
     gog: createGogSources({ fetch: fake.fetch }),
+    openLibrary: createOpenLibrarySources({
+      client: createOpenLibraryClient({
+        queues: new ProviderQueues(),
+        fetch: fake.fetch,
+      }),
+    }),
     letterboxd: createLetterboxdSources({ fetch: fake.fetch }),
   };
   return { services, urls: fake.urls };
@@ -374,6 +382,56 @@ describe("inspect: a Letterboxd link", () => {
     ]);
     expect(urls).toEqual([]);
     expect(inspection.requests).toEqual([]);
+  });
+});
+
+describe("inspect: an Open Library reading log", () => {
+  const LOG = { "/people/": () => json("openlibrary/reading-log.json") };
+
+  it.each([
+    ["https://openlibrary.org/people/Book-Fan", "want-to-read"],
+    ["openlibrary.org/people/Book-Fan/books/already-read", "already-read"],
+  ])("reads the shelf of %s", async (url, shelf) => {
+    const { services, urls } = setup(LOG);
+    const inspection = await inspected({ url }, services);
+    expect(sections(inspection)).toMatchObject([
+      {
+        kind: "openlibrary-shelf",
+        delivered: 2,
+        rows: [
+          {
+            itemUrl: "https://openlibrary.org/works/OL893414W",
+            row: { title: "Dune" },
+          },
+          { itemUrl: "https://openlibrary.org/works/OL103123W" },
+        ],
+      },
+    ]);
+    expect(urls).toEqual([
+      `https://openlibrary.org/people/Book-Fan/books/${shelf}.json?page=1`,
+    ]);
+    expect(inspection.requests).toMatchObject([
+      { sourceKind: "openlibrary-shelf", status: 200 },
+    ]);
+    expect(jsonBlocks(inspection)).toHaveLength(1);
+  });
+
+  it("shows the error a Pile would for a private one", async () => {
+    const { services } = setup({
+      "/people/": () =>
+        typed(
+          fixture("openlibrary/reading-log-private.json"),
+          "application/json",
+          403,
+        ),
+    });
+    const inspection = await inspected(
+      { url: "https://openlibrary.org/people/book-fan" },
+      services,
+    );
+    expect(sections(inspection)).toMatchObject([
+      { error: expect.stringContaining("is private") },
+    ]);
   });
 });
 

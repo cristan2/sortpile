@@ -197,8 +197,8 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
         actions: [
           {
             action: "lists",
-            support: "no",
-            note: "No Open Library Source yet: add books by their links.",
+            support: "yes",
+            note: "The three shelves of a public reading log: Want to Read, Currently Reading and Already Read. Your own lists aren't imported.",
           },
           {
             action: "link",

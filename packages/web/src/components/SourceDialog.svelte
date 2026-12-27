@@ -18,6 +18,7 @@
   import {
     PartialFetchError,
     type SourceAdapter,
+    type SourceField,
     type SourceFile,
   } from "../sources/adapter.ts";
   import { adapterFor, sourceAdapters } from "../sources/adapters.ts";
@@ -37,7 +38,8 @@
    * A Source read from a file (§4.4) is added from one the user picks, whose name it takes. An export that
    * holds several Sources (Letterboxd's or Goodreads', §6) offers them instead: each part ticked becomes its own Source,
    * named for them, in one step. A part that is a Source already is offered only when the export doesn't say
-   * whose it is, and says so.
+   * whose it is, and says so. A kind whose field has options (Open Library's shelves) adds a Source for each one
+   * ticked in the same way.
    */
   const store = getStore();
 
@@ -62,6 +64,8 @@
   let ticked: ReadonlySet<string> = $state.raw(new Set());
   /** What `picked` did when it was uploaded to a Pile, which it then already refreshed. */
   let refreshed: ExportUpload | null = $state.raw(null);
+  /** The values ticked of the kind's field with options, when adding: each becomes its own Source. */
+  let tickedOptions: ReadonlySet<string> = $state.raw(new Set());
   /** Set by "Save and apply to all Items", so that the submit also applies the import options. */
   let applyToAll = false;
   /** How many Items of the edited Source's Pile are also in other Piles. */
@@ -70,7 +74,7 @@
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
   );
-  /** Whether the kind offers "Include prices": the Letterboxd kinds and Goodreads don't (§5.7.5). */
+  /** Whether the kind offers "Include prices": the Letterboxd kinds and the book kinds don't (§5.7.5). */
   const pricesOffered = $derived(
     kind !== undefined && offersIncludePrices(kind),
   );
@@ -82,6 +86,12 @@
   );
   const description = $derived(
     editing === null ? undefined : adapter?.describe?.(editing.config),
+  );
+  /** The kind's field whose values are ticked, when adding. */
+  const optionsField = $derived(
+    editing === null
+      ? adapter?.fields.find((field) => field.options !== undefined)
+      : undefined,
   );
   /** The parts the file offers. */
   const parts = $derived(
@@ -97,6 +107,10 @@
   const nothingPicked = $derived(
     reader !== undefined &&
       (picked === null || (picked.holds === "several" && ticked.size === 0)),
+  );
+  /** How many Sources the dialog adds. */
+  const adding = $derived(
+    optionsField === undefined ? ticked.size : tickedOptions.size,
   );
   /** The kinds the select offers: those that can be added, and the kind of the Source being edited. */
   const kinds = $derived(
@@ -115,6 +129,7 @@
 
   export function edit(source: Source): void {
     editing = source;
+    tickedOptions = new Set();
     kind = source.kind;
     config = { ...source.config };
     name = source.name;
@@ -159,6 +174,12 @@
       profile !== undefined && adapter?.fields.includes(STEAM_PROFILE_FIELD)
         ? { [STEAM_ID_KEY]: profile }
         : {};
+    // The first of a field's options starts ticked.
+    const options = adapter?.fields.find((field) => field.options);
+    const firstOption = options?.options?.[0]?.value;
+    tickedOptions = new Set(firstOption === undefined ? [] : [firstOption]);
+    if (options !== undefined && firstOption !== undefined)
+      config[options.key] = firstOption;
     nameTyped = false;
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
@@ -194,6 +215,24 @@
   function setTicked(partId: string, on: boolean): void {
     const others = [...ticked].filter((other) => other !== partId);
     ticked = new Set(on ? [...others, partId] : others);
+  }
+
+  /** Ticks or unticks a value of `optionsField`. The config holds the first one ticked, which the name follows. */
+  function setOption(field: SourceField, value: string, on: boolean): void {
+    const values = (field.options ?? [])
+      .map((option) => option.value)
+      .filter((v) => (v === value ? on : tickedOptions.has(v)));
+    tickedOptions = new Set(values);
+    config[field.key] = values[0] ?? "";
+    suggestName();
+  }
+
+  /** The fields as typed: one config, or one for each value ticked. */
+  function configsToAdd(): Record<string, string>[] {
+    const field = optionsField;
+    return field === undefined
+      ? [{ ...config }]
+      : [...tickedOptions].map((value) => ({ ...config, [field.key]: value }));
   }
 
   /** Adds the Source of the picked file, or one for each ticked part, in one step, and opens the first one's Pile. */
@@ -312,36 +351,60 @@
         if (done !== undefined) dialog.close();
         return;
       }
-      const next = await resolved(current, trimmed);
-      // A partial first fetch (the GOG wishlist's first page alone) still adds the Source, with its message.
-      let rows: SourceRow[];
-      let partial: string | undefined;
-      try {
-        rows = await current.fetch({ ...next.config });
-      } catch (error) {
-        if (!(error instanceof PartialFetchError)) throw error;
-        rows = error.rows;
-        partial = error.message;
+      const configs = configsToAdd();
+      // Every fetch must work before anything is added, so a failure adds nothing.
+      const operations: Operation[] = [];
+      const partials: (string | undefined)[] = [];
+      for (const typed of configs) {
+        const next =
+          configs.length === 1
+            ? await resolved(current, trimmed)
+            : ((await current.resolve?.(typed)) ?? {
+                config: typed,
+                name: current.defaultName(typed),
+              });
+        // A partial first fetch (the GOG wishlist's first page alone) still adds the Source, with its message.
+        let rows: SourceRow[];
+        let partial: string | undefined;
+        try {
+          rows = await current.fetch({ ...next.config });
+        } catch (error) {
+          if (!(error instanceof PartialFetchError)) throw error;
+          rows = error.rows;
+          partial = error.message;
+        }
+        partials.push(partial);
+        operations.push({
+          kind: "addSource",
+          source: {
+            kind: current.kind,
+            name: next.name,
+            config: { ...next.config },
+            type,
+            useSharedMetadata,
+            ...pricesOption,
+            autoRefresh,
+          },
+          rows,
+        });
       }
-      const done = store.do({
-        kind: "addSource",
-        source: {
-          kind: current.kind,
-          name: next.name,
-          config: { ...next.config },
-          type,
-          useSharedMetadata,
-          ...pricesOption,
-          autoRefresh,
-        },
-        rows,
-      });
-      const sourceId = done?.createdIds[0];
-      if (sourceId !== undefined) {
+      const [only, ...others] = operations;
+      if (only === undefined) return;
+      const before = new Set(Object.keys(store.state.sources));
+      const done = store.do(
+        others.length === 0 ? only : { kind: "batch", operations },
+      );
+      if (done === undefined) return;
+      // In the order of the operations.
+      const sourceIds = done.createdIds.filter(
+        (id) => !before.has(id) && done.state.sources[id] !== undefined,
+      );
+      sourceIds.forEach((sourceId, i) => {
+        const partial = partials[i];
         if (partial !== undefined) store.setSourceError(sourceId, partial);
-        store.openPile(sourceId);
-        dialog.close();
-      }
+      });
+      if (sourceIds[0] !== undefined) store.openPile(sourceIds[0]);
+      dialog.close();
     } catch (error) {
       failed(error);
     } finally {
@@ -382,30 +445,61 @@
       </p>
     {/if}
     {#each adapter?.fields ?? [] as field (field.key)}
-      <label>
-        {field.label}
-        {#if field.multiline}
-          <textarea
-            rows="6"
-            placeholder={field.placeholder ?? ""}
-            disabled={busy}
-            value={config[field.key] ?? ""}
-            oninput={(event) => {
-              config[field.key] = event.currentTarget.value;
-              suggestName();
-            }}></textarea>
-        {:else}
-          <input
-            placeholder={field.placeholder ?? ""}
-            disabled={busy}
-            value={config[field.key] ?? ""}
-            oninput={(event) => {
-              config[field.key] = event.currentTarget.value;
-              suggestName();
-            }}
-          />
-        {/if}
-      </label>
+      {#if field.options !== undefined && editing === null}
+        <fieldset>
+          <legend>{field.label}</legend>
+          {#each field.options as option (option.value)}
+            <label class="check">
+              <input
+                type="checkbox"
+                checked={tickedOptions.has(option.value)}
+                disabled={busy}
+                onchange={(event) =>
+                  setOption(field, option.value, event.currentTarget.checked)}
+              />
+              {option.label}
+            </label>
+          {/each}
+        </fieldset>
+      {:else}
+        <label>
+          {field.label}
+          {#if field.options !== undefined}
+            <select
+              disabled={busy}
+              value={config[field.key] ?? ""}
+              onchange={(event) => {
+                config[field.key] = event.currentTarget.value;
+                suggestName();
+              }}
+            >
+              {#each field.options as option (option.value)}
+                <option value={option.value}>{option.label}</option>
+              {/each}
+            </select>
+          {:else if field.multiline}
+            <textarea
+              rows="6"
+              placeholder={field.placeholder ?? ""}
+              disabled={busy}
+              value={config[field.key] ?? ""}
+              oninput={(event) => {
+                config[field.key] = event.currentTarget.value;
+                suggestName();
+              }}></textarea>
+          {:else}
+            <input
+              placeholder={field.placeholder ?? ""}
+              disabled={busy}
+              value={config[field.key] ?? ""}
+              oninput={(event) => {
+                config[field.key] = event.currentTarget.value;
+                suggestName();
+              }}
+            />
+          {/if}
+        </label>
+      {/if}
     {/each}
     {#if reader !== undefined}
       <!-- A new input for another kind, so that it doesn't show the last one's file. -->
@@ -457,7 +551,7 @@
         {/each}
       </fieldset>
     {/if}
-    {#if reader === undefined || picked?.holds === "one"}
+    {#if reader === undefined ? tickedOptions.size < 2 : picked?.holds === "one"}
       <label>
         Name
         <input
@@ -530,11 +624,14 @@
       {/if}
       <button
         type="submit"
-        disabled={busy || adapter === undefined || nothingPicked}
+        disabled={busy ||
+          adapter === undefined ||
+          nothingPicked ||
+          (optionsField !== undefined && adding === 0)}
       >
         {#if busy}{reader !== undefined
             ? "Reading…"
-            : "Fetching…"}{:else if editing !== null}Save{:else if ticked.size > 1}Add
+            : "Fetching…"}{:else if editing !== null}Save{:else if adding > 1}Add
           sources{:else}Add source{/if}
       </button>
     </div>

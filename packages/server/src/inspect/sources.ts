@@ -5,6 +5,8 @@ import {
   gogPackGameUrl,
   gogPackSlugs,
   MAX_INSPECTION_ROWS,
+  openLibraryEntry,
+  openLibraryShelfOfPath,
   profileUrlOf,
   steamAppUrl,
   type GogGame,
@@ -17,6 +19,7 @@ import {
 import { SourceError } from "../sources/errors.ts";
 import type { GogSources } from "../sources/gog.ts";
 import type { LetterboxdSources } from "../sources/letterboxd.ts";
+import type { OpenLibrarySources } from "../sources/open-library.ts";
 import type { SteamSources } from "../sources/steam.ts";
 import { challengeVerdict } from "./challenge.ts";
 import { withRecorder, withSourceKind, type Recorder } from "./recorder.ts";
@@ -25,6 +28,7 @@ export interface SourceServices {
   readonly steam: SteamSources;
   readonly letterboxd: LetterboxdSources;
   readonly gog: GogSources;
+  readonly openLibrary: OpenLibrarySources;
 }
 
 /** What a Letterboxd list or watchlist link answers: nothing of it is fetched (ADR 0004). */
@@ -120,6 +124,19 @@ async function readerOf(
         const user = profileUrlOf(url)?.pathname.split("/").find(Boolean) ?? "";
         const { items } = await services.letterboxd.diary(user);
         return reading(items, (entry) => entry.url);
+      }
+      case "openlibrary-shelf": {
+        const path = profileUrlOf(url)?.pathname.toLowerCase() ?? "";
+        const shelf = openLibraryShelfOfPath(path.split("/").filter(Boolean));
+        const { items, total } = await services.openLibrary.shelf(
+          url,
+          shelf ?? "",
+        );
+        return reading(
+          items,
+          ({ workId }) => openLibraryEntry(workId).url,
+          total,
+        );
       }
       case "letterboxd-zip":
         return { error: LETTERBOXD_EXPORT_ONLY, rows: [] };

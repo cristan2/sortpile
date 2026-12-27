@@ -351,24 +351,24 @@ function editionOf(body: object, editionId: string): Edition | null {
 }
 
 /** The id at the end of an Open Library key such as `/works/OL893414W`. */
-function idIn(key: unknown, form: RegExp): string | undefined {
+export function idIn(key: unknown, form: RegExp): string | undefined {
   const id = typeof key === "string" ? key.split("/").at(-1) : undefined;
   return id !== undefined && form.test(id) ? id : undefined;
 }
 
 /** The address of a cover. Open Library writes -1 for a cover that was taken away. */
-function coverUrl(id: unknown): string | undefined {
+export function coverUrl(id: unknown): string | undefined {
   return typeof id === "number" && Number.isInteger(id) && id > 0
     ? `${OPEN_LIBRARY_COVER_URL}${id}${COVER_SUFFIX}`
     : undefined;
 }
 
-function textIn(value: unknown): string | undefined {
+export function textIn(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
 /** The strings of a list, or none for anything else. */
-function list(value: unknown): string[] {
+export function list(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((v): v is string => typeof v === "string" && v !== "")
     : [];
