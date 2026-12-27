@@ -1,0 +1,50 @@
+{
+  "page": 1,
+  "numFound": 2,
+  "reading_log_entries": [
+    {
+      "work": {
+        "title": "The Picture of Dorian Gray",
+        "key": "/works/OL8193416W",
+        "author_keys": [
+          "/authors/OL20646A"
+        ],
+        "author_names": [
+          "Oscar Wilde"
+        ],
+        "first_publish_year": 1890,
+        "lending_edition_s": "OL59768704M",
+        "edition_key": [
+          "OL63988908M",
+          "OL62694670M"
+        ],
+        "cover_id": 14314858,
+        "cover_edition_key": null
+      },
+      "logged_edition": "/books/OL46984115M",
+      "logged_date": "2026/03/02, 10:00:00"
+    },
+    {
+      "work": {
+        "title": "Tools for Conviviality",
+        "key": "/works/OL2848898W",
+        "author_keys": [
+          "/authors/OL428194A"
+        ],
+        "author_names": [
+          "Ivan Illich"
+        ],
+        "first_publish_year": 1973,
+        "lending_edition_s": "OL5289380M",
+        "edition_key": [
+          "OL19519308M",
+          "OL35614926M"
+        ],
+        "cover_id": 8341881,
+        "cover_edition_key": "OL5289380M"
+      },
+      "logged_edition": "/books/OL5289380M",
+      "logged_date": "2026/01/05, 09:30:00"
+    }
+  ]
+}

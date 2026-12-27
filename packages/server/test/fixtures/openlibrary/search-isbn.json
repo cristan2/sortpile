@@ -1,0 +1,349 @@
+{
+  "numFound": 18,
+  "start": 0,
+  "numFoundExact": true,
+  "num_found": 18,
+  "documentation_url": "https://openlibrary.org/dev/docs/api/search",
+  "q": "isbn:(9780441013593 OR 9780852291634 OR 9780261102217 OR 9781451673319 OR 9780000000002)",
+  "offset": null,
+  "docs": [
+    {
+      "author_key": [
+        "OL26320A"
+      ],
+      "author_name": [
+        "J.R.R. Tolkien"
+      ],
+      "cover_i": 14627509,
+      "edition_count": 483,
+      "first_publish_year": 1937,
+      "isbn": [
+        "9780261102217",
+        "5550277689",
+        "9781782010333"
+      ],
+      "key": "/works/OL27482W",
+      "title": "The Hobbit",
+      "ratings_average": 4.3044314,
+      "ratings_count": 519
+    },
+    {
+      "author_key": [
+        "OL24137A"
+      ],
+      "author_name": [
+        "Ray Bradbury"
+      ],
+      "cover_i": 12993656,
+      "edition_count": 266,
+      "first_publish_year": 1953,
+      "isbn": [
+        "9781451673319",
+        "9780557076390",
+        "6053757810"
+      ],
+      "key": "/works/OL103123W",
+      "title": "Fahrenheit 451",
+      "ratings_average": 3.9978678,
+      "ratings_count": 469
+    },
+    {
+      "author_key": [
+        "OL79034A"
+      ],
+      "author_name": [
+        "Frank Herbert"
+      ],
+      "cover_i": 11481354,
+      "edition_count": 156,
+      "first_publish_year": 1965,
+      "isbn": [
+        "9780441013593",
+        "057501864X",
+        "0450011844"
+      ],
+      "key": "/works/OL893414W",
+      "title": "Dune",
+      "ratings_average": 4.327044,
+      "ratings_count": 477
+    },
+    {
+      "author_key": [
+        "OL23135A"
+      ],
+      "author_name": [
+        "Niccolò Machiavelli"
+      ],
+      "cover_i": 12726168,
+      "edition_count": 1415,
+      "first_publish_year": 1515,
+      "isbn": [
+        "9780852291634",
+        "9500305909",
+        "9789507396892"
+      ],
+      "key": "/works/OL1089297W",
+      "title": "Il principe",
+      "ratings_average": 3.878049,
+      "ratings_count": 123
+    },
+    {
+      "author_key": [
+        "OL18404A"
+      ],
+      "author_name": [
+        "Ὅμηρος"
+      ],
+      "cover_i": 7083790,
+      "edition_count": 1084,
+      "first_publish_year": 1505,
+      "isbn": [
+        "9780852291634",
+        "1556514255",
+        "0821407090"
+      ],
+      "key": "/works/OL61981W",
+      "title": "Ἰλιάς",
+      "ratings_average": 4.0842104,
+      "ratings_count": 95
+    },
+    {
+      "author_key": [
+        "OL22242A"
+      ],
+      "author_name": [
+        "Фёдор Достоевский"
+      ],
+      "cover_i": 8272336,
+      "edition_count": 397,
+      "first_publish_year": 1880,
+      "isbn": [
+        "9780852291634",
+        "9784334751234",
+        "9511051431"
+      ],
+      "key": "/works/OL10432709W",
+      "title": "Братья Карамазовы",
+      "ratings_average": 4.263889,
+      "ratings_count": 72
+    },
+    {
+      "author_key": [
+        "OL90792A"
+      ],
+      "author_name": [
+        "Ἡρόδοτος"
+      ],
+      "cover_i": 9829028,
+      "edition_count": 285,
+      "first_publish_year": 1494,
+      "isbn": [
+        "9780852291634",
+        "0192824252",
+        "880432760X"
+      ],
+      "key": "/works/OL15678068W",
+      "title": "Ἱστορίαι",
+      "ratings_average": 3.9411764,
+      "ratings_count": 17
+    },
+    {
+      "author_key": [
+        "OL12823A"
+      ],
+      "author_name": [
+        "Plato"
+      ],
+      "cover_i": 14574079,
+      "edition_count": 7,
+      "first_publish_year": 1952,
+      "isbn": [
+        "9780852291634",
+        "0852291639"
+      ],
+      "key": "/works/OL15100036W",
+      "title": "The Dialogues of Plato / The Seventh Letter",
+      "ratings_average": 3.8,
+      "ratings_count": 5
+    },
+    {
+      "author_key": [
+        "OL348127A"
+      ],
+      "author_name": [
+        "James Boswell"
+      ],
+      "cover_i": 5785491,
+      "edition_count": 238,
+      "first_publish_year": 1776,
+      "isbn": [
+        "9780852291634",
+        "9781853267970",
+        "9781414283821"
+      ],
+      "key": "/works/OL16234621W",
+      "title": "Life of Samuel Johnson",
+      "ratings_average": 4.25,
+      "ratings_count": 4
+    },
+    {
+      "author_key": [
+        "OL4274775A"
+      ],
+      "author_name": [
+        "P. Cornelius Tacitus"
+      ],
+      "cover_i": 6995052,
+      "edition_count": 63,
+      "first_publish_year": 1598,
+      "isbn": [
+        "9780852291634",
+        "9780872205598",
+        "0872205584"
+      ],
+      "key": "/works/OL16200777W",
+      "title": "-- Annales"
+    },
+    {
+      "author_key": [
+        "OL45265A"
+      ],
+      "author_name": [
+        "Ptolemy"
+      ],
+      "cover_i": 8423713,
+      "edition_count": 13,
+      "first_publish_year": 1948,
+      "isbn": [
+        "9780852291634",
+        "0691002606",
+        "0852295316"
+      ],
+      "key": "/works/OL158177W",
+      "title": "Ptolemy's Almagest",
+      "ratings_average": 5,
+      "ratings_count": 1
+    },
+    {
+      "author_key": [
+        "OL24137A"
+      ],
+      "author_name": [
+        "Ray Bradbury"
+      ],
+      "cover_i": 15265557,
+      "edition_count": 4,
+      "first_publish_year": 1956,
+      "isbn": [
+        "9781451673319",
+        "9789512610051",
+        "1451673310"
+      ],
+      "key": "/works/OL39527276W",
+      "title": "Fahrenheit 451"
+    },
+    {
+      "author_key": [
+        "OL109602A"
+      ],
+      "author_name": [
+        "William James"
+      ],
+      "cover_i": 6819309,
+      "edition_count": 1,
+      "first_publish_year": 1955,
+      "isbn": [
+        "9780852291634",
+        "0852291639"
+      ],
+      "key": "/works/OL15856475W",
+      "title": "The principles of psychology"
+    },
+    {
+      "author_key": [
+        "OL77200A",
+        "OL108000A",
+        "OL29349A"
+      ],
+      "author_name": [
+        "John Locke",
+        "George Berkeley",
+        "David Hume"
+      ],
+      "cover_i": 14621868,
+      "edition_count": 5,
+      "first_publish_year": 1952,
+      "isbn": [
+        "9780852291634",
+        "0852291639"
+      ],
+      "key": "/works/OL15141157W",
+      "title": "Great books of the Western World"
+    },
+    {
+      "author_key": [
+        "OL28294A"
+      ],
+      "author_name": [
+        "Publius Vergilius Maro"
+      ],
+      "cover_i": 6506899,
+      "edition_count": 1,
+      "first_publish_year": 1986,
+      "isbn": [
+        "9780852291634",
+        "0852291639"
+      ],
+      "key": "/works/OL16481239W",
+      "title": "Great books of the Western World",
+      "ratings_average": 0,
+      "ratings_count": 0
+    },
+    {
+      "author_key": [
+        "OL79034A"
+      ],
+      "author_name": [
+        "Frank Herbert"
+      ],
+      "cover_i": 15265842,
+      "edition_count": 1,
+      "first_publish_year": 2005,
+      "isbn": [
+        "9780441013593",
+        "0441013597"
+      ],
+      "key": "/works/OL46110345W",
+      "title": "Dune"
+    },
+    {
+      "author_key": [
+        "OL35839A"
+      ],
+      "author_name": [
+        "Charles Darwin"
+      ],
+      "cover_i": 7253372,
+      "edition_count": 1,
+      "first_publish_year": 1986,
+      "isbn": [
+        "9780852291634",
+        "0852291639"
+      ],
+      "key": "/works/OL15696804W",
+      "title": "Great books of the Western World Volume 49",
+      "ratings_average": 0,
+      "ratings_count": 0
+    },
+    {
+      "edition_count": 1,
+      "first_publish_year": 1985,
+      "isbn": [
+        "9780000000002",
+        "0000000000"
+      ],
+      "key": "/works/OL31967309W",
+      "title": "The three voices of poetry"
+    }
+  ]
+}
