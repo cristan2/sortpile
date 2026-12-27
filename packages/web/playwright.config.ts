@@ -11,11 +11,12 @@ const PERFORMANCE_TESTS = "**/performance.test.ts";
 /**
  * User-flow tests of the web app (SPEC §14.3). Run them with `npm run e2e`.
  *
- * The browser is Microsoft Edge, which Windows ships with, so no browser download is needed. To
- * use another one, set `SORTPILE_E2E_CHANNEL` (for example `chrome`), or `bundled` for the
- * Chromium that `npx playwright install chromium` fetches.
+ * The browser is Playwright's headless shell of Chromium, which `npm run e2e` downloads when it's
+ * missing. Not Microsoft Edge: even headless, a run in it made Windows' explorer.exe leak about 1,700
+ * GDI handles, and explorer.exe crashes at about 9,000. To use an installed browser anyway, such as
+ * for `--headed`, set `SORTPILE_E2E_CHANNEL` (for example `msedge` or `chrome`).
  */
-const channel = process.env["SORTPILE_E2E_CHANNEL"] ?? "msedge";
+const channel = process.env["SORTPILE_E2E_CHANNEL"] ?? "bundled";
 
 export default defineConfig({
   testDir: "./e2e",

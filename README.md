@@ -13,7 +13,7 @@ npm install
 npm run dev     # the web app
 npm run dev:debug  # the same, in debug mode: the server's POST /api/inspect is on
 npm run check   # typecheck, lint, tests
-npm run e2e     # browser tests (Microsoft Edge)
+npm run e2e     # browser tests (downloads a headless Chromium the first time)
 ```
 
 The build plan is in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
