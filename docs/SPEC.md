@@ -494,6 +494,7 @@ Recorded so nothing is forgotten. None of it is planned yet:
 - named filter views
 - Board groups (word to be decided)
 - user accounts with Postgres, and Sync beyond §17 (milestone Y)
+- separate data for each person who uses the same browser, without accounts
 - short share links
 - a browser extension's "Add this page to sortpile" button, once Sync (§17) is built
 - revisiting "once per Board"
