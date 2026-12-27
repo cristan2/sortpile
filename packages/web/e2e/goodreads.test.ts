@@ -5,7 +5,7 @@ import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of K3: Goodreads shelves from the library export (SPEC §6 `goodreads-csv`), with Open Library's
- * answers mocked, and their refresh by a newer export, which is confirmed first (§4.4).
+ * answers mocked, and their refresh by a newer export, whose Piles the person chooses (§4.4, K6).
  */
 
 const EXPORT = readFileSync(
@@ -49,7 +49,9 @@ async function addShelves(page: Page, ...shelves: string[]) {
   const dialog = await openDialog(page);
   await dialog.getByLabel("Library export CSV").setInputFiles(csv(EXPORT));
   for (const shelf of shelves)
-    await dialog.getByRole("checkbox", { name: shelf }).check();
+    await dialog
+      .getByRole("checkbox", { name: new RegExp(`^${shelf} \\(`) })
+      .check();
   await dialog
     .getByRole("button", {
       name: shelves.length > 1 ? "Add sources" : "Add source",
@@ -194,60 +196,269 @@ test("adds the chosen shelves with covers, the row's titles and tags, and sends 
   ).toEqual([]);
 });
 
-test("a newer export says which Piles it changes, and refreshes them only once agreed", async ({
+/** The Hobbit is now first, Gatsby read, one book new, and no book is on the shelf favourites. */
+const NEWER = (() => {
+  const [header, ...lines] = EXPORT.trimEnd().split("\n");
+  return [
+    header,
+    ...lines.map((line) =>
+      line.startsWith("104,")
+        ? line.replace(', favourites"', '"').replace(', favourites (#1)"', '"')
+        : line.startsWith("1885,")
+          ? line
+              .replace(', favourites"', '"')
+              .replace(', favourites (#2)"', '"')
+          : line.startsWith("5907,")
+            ? line.replace("to-read (#2)", "to-read (#1)")
+            : line.startsWith("4671,")
+              ? line.replace("to-read,to-read (#1),to-read", ",,read")
+              : line,
+    ),
+    '11,A New Book,Ann Author,"Author, Ann",,"=""""","=""""",0,,Paperback,,,,,2026/04/01,to-read,to-read (#2),to-read,,,,0,0',
+  ].join("\n");
+})();
+
+const refreshDialog = (page: Page) =>
+  page.getByRole("dialog", { name: "Refresh from this export?" });
+
+/** Everything stored: what must not change is compared whole, times included. */
+const stored = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open("sortpile");
+        open.onerror = () => reject(open.error!);
+        open.onsuccess = () => {
+          const all = open.result
+            .transaction("sources")
+            .objectStore("sources")
+            .getAll();
+          all.onsuccess = () => {
+            open.result.close();
+            resolve(JSON.stringify(all.result));
+          };
+        };
+      }),
+  );
+
+/** A List with a Card for the first Item of the open Pile. */
+async function placeFirst(page: Page) {
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  await field.fill("Next");
+  await field.press("Enter");
+  await field.press("Escape");
+  const next = page.getByRole("region", { name: "Next", exact: true });
+  await dragTo(page, rows(page).first(), next.getByRole("textbox"));
+  await expect(page.locator(".cards > .card")).toHaveCount(1);
+}
+
+const openPile = (page: Page, name: string) =>
+  pile(page, name).locator("button.header").click();
+
+test("a newer export refreshes only the Piles left ticked, in one undo step", async ({
   page,
 }) => {
-  await addShelves(page, "Want to Read", "Currently Reading", "sand");
+  await addShelves(page, "Want to Read", "Currently Reading", "favourites");
   const name = "Goodreads: Want to Read";
   const before = ["The Great Gatsby", "The Hobbit, or There and Back Again"];
   await expect(rowTitles(page)).toHaveText(before);
+  const untouched = await stored(page);
 
-  // The Hobbit is now first, Gatsby read, one book new, and no book is on the shelf sand.
-  const [header, ...lines] = EXPORT.trimEnd().split("\n");
-  const newer = [
-    header,
-    ...lines
-      .filter((line) => !line.startsWith("104,"))
-      .map((line) =>
-        line.startsWith("5907,")
-          ? line.replace("to-read (#2)", "to-read (#1)")
-          : line.startsWith("4671,")
-            ? line.replace("to-read,to-read (#1),to-read", ",,read")
-            : line,
-      ),
-    '11,A New Book,Ann Author,"Author, Ann",,"=""""","=""""",0,,Paperback,,,,,2026/04/01,to-read,to-read (#2),to-read,,,,0,0',
-  ].join("\n");
-
-  await refreshFrom(page, name, newer);
-  const dialog = page.getByRole("dialog", {
-    name: "Refresh from this export?",
-  });
-  await expect(dialog.getByRole("listitem")).toHaveText([
-    `${name}: 1 added, 1 removed`,
-    "Goodreads: Currently Reading: no Items added or removed",
-    /Goodreads: sand: This export has no books on the shelf sand/,
-  ]);
+  await refreshFrom(page, name, NEWER);
+  const dialog = refreshDialog(page);
+  const box = (shelf: string) =>
+    dialog.getByRole("checkbox", { name: `Goodreads: ${shelf}`, exact: true });
+  await expect(dialog.getByRole("checkbox")).toHaveCount(3);
+  await expect(box("Want to Read")).toBeChecked();
+  await expect(box("Want to Read")).toHaveAccessibleDescription(
+    "1 added, 1 removed",
+  );
+  await expect(box("Currently Reading")).toBeChecked();
+  await expect(box("Currently Reading")).toHaveAccessibleDescription(
+    "no Items added or removed",
+  );
+  await expect(box("favourites")).not.toBeChecked();
+  await expect(box("favourites")).toHaveAccessibleDescription(
+    "not in this export: deleted or renamed at Goodreads?",
+  );
+  await expect(
+    dialog.getByRole("button", { name: "Refresh 2 Piles", exact: true }),
+  ).toBeEnabled();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(rowTitles(page)).toHaveText(before);
   await expect(pile(page, name)).not.toContainText("The export refreshed");
 
-  await refreshFrom(page, name, newer);
+  await refreshFrom(page, name, NEWER);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(rowTitles(page)).toHaveText(before);
+  expect(await stored(page)).toBe(untouched);
 
-  await refreshFrom(page, name, newer);
-  await dialog.getByRole("button", { name: "Refresh 2 Piles" }).click();
+  // By keyboard: the first checkbox has the focus. With nothing ticked there is nothing to do.
+  await refreshFrom(page, name, NEWER);
+  await expect(box("Want to Read")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(box("Currently Reading")).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(
+    dialog.getByRole("button", { name: "Refresh 1 Pile", exact: true }),
+  ).toBeEnabled();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Space");
+  await expect(
+    dialog.getByRole("button", { name: "Refresh", exact: true }),
+  ).toBeDisabled();
+  await page.keyboard.press("Space");
+  await dialog.getByRole("button", { name: "Refresh 1 Pile" }).click();
   await expect(rowTitles(page)).toHaveText([
     "The Hobbit, or There and Back Again",
     "A New Book",
   ]);
   await expect(pile(page, name)).toContainText(
-    "The export refreshed 2 Piles · 2 shelves in it aren't Sources yet",
+    "The export refreshed 1 Pile and left 2 as they were · 2 shelves in it aren't Sources yet",
   );
+  // The Piles left out are as they were, their last refresh time and the lack of an error included.
+  const others = (all: string) =>
+    (JSON.parse(all) as { name: string }[]).filter(
+      (source) => source.name !== name,
+    );
+  expect(others(await stored(page))).toEqual(others(untouched));
+
   await page.keyboard.press("Control+z");
   await expect(rowTitles(page)).toHaveText(before);
+  await expect(pile(page, name)).not.toContainText("The export refreshed");
+});
+
+test("a Pile whose shelf the export lacks is emptied once ticked, and its Card stays", async ({
+  page,
+}) => {
+  await addShelves(page, "Want to Read", "favourites");
+  const name = "Goodreads: favourites";
+  await openPile(page, name);
+  const before = ["Dune (Dune, #1)", "Pride and Prejudice"];
+  await expect(rowTitles(page)).toHaveText(before);
+  await placeFirst(page);
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+
+  await refreshFrom(page, name, NEWER);
+  const dialog = refreshDialog(page);
+  await dialog.getByRole("checkbox", { name: "Want to Read" }).uncheck();
+  const box = dialog.getByRole("checkbox", { name });
+  await box.check();
+  await expect(
+    dialog.getByRole("button", { name: "Empty 1 Pile", exact: true }),
+  ).toBeEnabled();
+  await dialog.getByRole("checkbox", { name: "Want to Read" }).check();
+  const button = dialog.getByRole("button", {
+    name: "Refresh 1 Pile, empty 1",
+    exact: true,
+  });
+  await expect(button).toBeEnabled();
+  await expect(dialog.getByRole("status")).toHaveText(
+    "Removes all 2 Items; the 1 with a Card moves to My pile.",
+  );
+
+  // The data changes behind the dialog, as Sync can: the words follow it.
+  const behind = (key: string) =>
+    page.evaluate(
+      (pressed) =>
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: pressed,
+            ctrlKey: true,
+            bubbles: true,
+          }),
+        ),
+      key,
+    );
+  await behind("z");
+  await expect(dialog.getByRole("status")).toHaveText("Removes all 2 Items.");
+  await behind("y");
+  await expect(dialog.getByRole("status")).toContainText("the 1 with a Card");
+
+  await button.click();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(pile(page, name)).toContainText(
+    "The export refreshed 1 Pile and emptied 1 ·",
+  );
+  await expect(page.locator(".cards > .card .title")).toHaveText(
+    "Dune (Dune, #1)",
+  );
+  await openPile(page, "My pile");
+  await expect(rowTitles(page)).toHaveText(["Dune (Dune, #1)"]);
+
+  // One undo brings both Piles back.
+  await page.keyboard.press("Control+z");
+  await expect(rows(page)).toHaveCount(0);
+  await openPile(page, name);
+  await expect(rowTitles(page)).toHaveText(before);
+  await openPile(page, "Goodreads: Want to Read");
+  await expect(rowTitles(page)).toHaveText([
+    "The Great Gatsby",
+    "The Hobbit, or There and Back Again",
+  ]);
+});
+
+test("one shelf can be two people's Piles, and a refresh of one leaves the other", async ({
+  page,
+}) => {
+  await addShelves(page, "Want to Read");
+  const mine = "Goodreads: Want to Read";
+  const theirs = `${mine} (2)`;
+  const dialog = await openDialog(page);
+  await dialog.getByLabel("Library export CSV").setInputFiles(csv(NEWER));
+  const again = dialog.getByRole("checkbox", {
+    name: "Want to Read (2 books), already a Pile",
+  });
+  await expect(again).not.toBeChecked();
+  await expect(
+    dialog.getByRole("checkbox", { name: "sand (1 book)", exact: true }),
+  ).toBeVisible();
+  await again.check();
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(dialog).toHaveCount(0);
+  const newer = ["The Hobbit, or There and Back Again", "A New Book"];
+  await expect(pile(page, theirs)).toBeVisible();
+  await expect(rowTitles(page)).toHaveText(newer);
+
+  // From the Pile that is left out: its note goes with the refresh it tells of.
+  await refreshFrom(page, theirs, EXPORT);
+  const choose = refreshDialog(page);
+  await choose.getByRole("checkbox", { name: theirs }).uncheck();
+  await choose.getByRole("button", { name: "Refresh 1 Pile" }).click();
+  await expect(rowTitles(page)).toHaveText(newer);
+  await expect(pile(page, theirs)).toContainText(
+    "The export refreshed 1 Pile and left 1 as it was · 4 shelves in it aren't Sources yet",
+  );
+  await pile(page, theirs).getByRole("button", { name: "Add…" }).click();
+  await expect(page.getByRole("dialog")).toContainText(
+    "The Piles you chose are already refreshed from this export.",
+  );
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.keyboard.press("Control+z");
+  await expect(pile(page, theirs)).not.toContainText("The export refreshed");
+});
+
+test("a refresh offers no shelf to add once each is a Pile", async ({
+  page,
+}) => {
+  await addShelves(
+    page,
+    "Want to Read",
+    "Currently Reading",
+    "Read",
+    "favourites",
+    "sand",
+  );
+  const name = "Goodreads: Want to Read";
+  await refreshFrom(page, name, EXPORT);
+  await refreshDialog(page)
+    .getByRole("button", { name: "Refresh 5 Piles" })
+    .click();
+  await expect(pile(page, name)).toContainText("The export refreshed 5 Piles");
+  await expect(
+    pile(page, name).getByRole("button", { name: "Add…" }),
+  ).toHaveCount(0);
 });
 
 test("refuses another CSV file and an empty one, and keeps the Pile", async ({

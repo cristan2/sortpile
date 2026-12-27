@@ -9,7 +9,11 @@ import {
   type State,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import type { MultiSourceFile } from "./adapter.ts";
+import {
+  newParts,
+  type MultiSourceFile,
+  type SourceFilePart,
+} from "./adapter.ts";
 import { goodreadsAdapter } from "./goodreads.ts";
 import {
   CUT_SHORT,
@@ -125,12 +129,12 @@ describe("shelfRows", () => {
     });
   });
 
-  it("gives nothing for an empty built-in shelf, and throws for a missing one of the user's", () => {
+  it("gives nothing for a shelf that no book is on", () => {
     const one = parseGoodreadsExport(
       exportOf({ "Book Id": "7", Title: "A", "Exclusive Shelf": "read" }),
     );
     expect(shelfRows(one, "to-read")).toEqual([]);
-    expect(() => shelfRows(one, "sand")).toThrow(/no books on the shelf sand/);
+    expect(shelfRows(one, "sand")).toEqual([]);
   });
 });
 
@@ -158,7 +162,7 @@ describe("goodreadsAdapter", () => {
     await expect(read(text)).rejects.toThrow(message);
   });
 
-  it("imports the shelves, refreshes them all from a newer export, and stores nothing private", async () => {
+  it("imports the shelves, refreshes the chosen ones from a newer export, and stores nothing private", async () => {
     let clock = 0;
     const ctx: Context = { newId: sequentialIds("id"), now: () => ++clock };
     let state: State = emptyState();
@@ -175,8 +179,7 @@ describe("goodreadsAdapter", () => {
     };
 
     const file = await read(EXPORT);
-    for (const part of file.newParts(state)) {
-      if (part.id === "sand") continue;
+    const add = (part: SourceFilePart) =>
       run({
         kind: "addSource",
         source: {
@@ -188,7 +191,7 @@ describe("goodreadsAdapter", () => {
         },
         rows: part.rows(),
       });
-    }
+    for (const part of newParts(file, state)) if (part.id !== "sand") add(part);
     expect(titles("to-read")).toEqual([
       "The Great Gatsby",
       "The Hobbit, or There and Back Again",
@@ -197,7 +200,7 @@ describe("goodreadsAdapter", () => {
       "Dune (Dune, #1)",
       "Pride and Prejudice",
     ]);
-    expect(file.newParts(state).map((part) => part.id)).toEqual(["sand"]);
+    expect(newParts(file, state).map((part) => part.id)).toEqual(["sand"]);
     expect(toBackup(state)).not.toMatch(/made-up|quotes/i);
 
     // Newer: Gatsby read, nothing being read, and no book on favourites any more.
@@ -214,24 +217,48 @@ describe("goodreadsAdapter", () => {
       ),
     );
     const before = state;
-    const anyId = Object.keys(state.sources)[0]!;
-    const plan = newer.refresh(state, anyId);
-    expect(newer.confirmRefresh).toBe(true);
-    expect(plan.accepted).toBe(true);
+    const plan = newer.refresh(state, Object.keys(state.sources)[0]!);
+    if (!("choices" in plan)) throw new Error("The person chooses the Piles.");
     expect(
-      plan.errors.map(({ sourceId }) => state.sources[sourceId]!.name),
-    ).toEqual(["Goodreads: favourites"]);
+      plan.choices.map(({ sourceId, rows, missing }) => [
+        state.sources[sourceId]!.name,
+        rows.length,
+        missing,
+      ]),
+    ).toEqual([
+      ["Goodreads: Want to Read", 1, undefined],
+      ["Goodreads: Currently Reading", 0, "this export has no books on it"],
+      ["Goodreads: Read", 1, undefined],
+      [
+        "Goodreads: favourites",
+        0,
+        "not in this export: deleted or renamed at Goodreads?",
+      ],
+    ]);
     const { inverse } = run({
       kind: "batch",
-      operations: plan.refreshes.map((refresh) => ({
-        kind: "refreshSource",
-        ...refresh,
-      })),
+      operations: plan.choices
+        .filter(({ missing }) => missing === undefined)
+        .map(({ sourceId, rows }) => ({
+          kind: "refreshSource",
+          sourceId,
+          rows,
+        })),
     });
     expect(titles("to-read")).toEqual(["The Hobbit"]);
-    expect(titles("currently-reading")).toEqual([]);
+    expect(titles("currently-reading")).toHaveLength(1);
     expect(titles("read")).toEqual(["Gatsby"]);
     expect(titles("favourites")).toHaveLength(2);
     expect(apply(state, inverse, ctx).state).toEqual(before);
+
+    // A shelf that is a Pile already can be another person's: its next Pile has the first name that is free.
+    const readPart = () =>
+      file.parts(state).find((part) => part.id === "read")!;
+    expect(readPart()).toMatchObject({
+      added: true,
+      name: "Goodreads: Read (2)",
+    });
+    add(readPart());
+    expect(readPart().name).toBe("Goodreads: Read (3)");
   });
 });
