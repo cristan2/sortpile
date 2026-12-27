@@ -23,12 +23,12 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready | 17/18 |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready | 7/8 |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | ready | 4/9* |
-| [U: Usability](milestones/usability.md) | ready | 24/25 |
+| [U: Usability](milestones/usability.md) | ready | 24/26 |
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
 | [M: More Sources](milestones/more-sources.md) | ready | 0/4* |
-| [K: Books](milestones/books.md) | ready | 0/5 |
+| [K: Books](milestones/books.md) | ready | 1/5 |
 | [Y: Sync](milestones/sync.md) | done | 2/2 |
 | [A: After the prototype](milestones/after-the-prototype.md) | unrefined | — |
 
