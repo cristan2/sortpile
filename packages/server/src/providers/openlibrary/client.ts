@@ -1,5 +1,5 @@
 // The Open Library client (SPEC §12.4): JSON from Open Library's public API, each request a task on the
-// `openlibrary` queue, so lookups, previews and later Sources together keep to its rate.
+// `openlibrary` queue, so lookups, previews and reading logs together keep to its rate.
 import { UncachedError } from "../../cache.ts";
 import { recordingFetch } from "../../inspect/recorder.ts";
 import { USER_AGENT } from "../../net/safe-fetch.ts";

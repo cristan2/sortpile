@@ -138,6 +138,9 @@ export function createOpenLibrarySources(
         if (page.entries === 0) break;
         total = Math.max(total, page.total);
       }
+      // Fewer books than the shelf held at the start: a page came short, repeated another, or had an entry that
+      // couldn't be read. What is missing may still be on the shelf.
+      if (books.size < first.total) complete = false;
       const items = [...books.values()];
       return complete ? { items } : { items, total };
     },
@@ -160,7 +163,7 @@ export interface ShelfPage {
   readonly books: readonly OpenLibraryShelfBook[];
 }
 
-/** A page's answer, or undefined when it isn't the measured shape. An entry without a work's id is skipped. */
+/** A page's answer, or undefined when it isn't the measured shape. An entry without a work's id is left out of `books`. */
 export function shelfPage(body: object): ShelfPage | undefined {
   const { numFound, reading_log_entries: entries } = body as {
     numFound?: unknown;

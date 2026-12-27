@@ -291,8 +291,9 @@ export function profileUrlOf(link: string): URL | undefined {
 
 /**
  * The Source kinds a profile link supports (§16.2.2): a Steam profile's wishlist and library, a GOG
- * profile's library and wishlist, a Letterboxd member's diary, a shelf of an Open Library reading log. A member's list or watchlist link is
- * `letterboxd-zip`, which nothing fetches. Empty for any other link, a film or game page included.
+ * profile's library and wishlist, a Letterboxd member's diary, a shelf of an Open Library reading log. A
+ * Letterboxd list or watchlist link is `letterboxd-zip`, which nothing fetches. Empty for any other link, a
+ * film or game page included.
  */
 export function sourceKindsOfLink(link: string): SourceKind[] {
   const url = profileUrlOf(link);

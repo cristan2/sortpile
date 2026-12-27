@@ -19,7 +19,7 @@ primary_region = "fra"
   min_machines_running = 0
 
   # A long shelf of an Open Library reading log is one request that may take minutes (SPEC §12.2), with
-  # nothing sent until it is read.
+  # nothing sent until it is read. In seconds; fly.io's default is 300.
   [http_service.http_options]
     idle_timeout = 600
 

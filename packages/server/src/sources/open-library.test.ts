@@ -151,16 +151,16 @@ describe("a shelf", () => {
     expect(await settled(sources.shelf(USER, SHELF))).toEqual({ items: [] });
   });
 
-  it("skips an entry that names no work", async () => {
+  it("leaves out an entry that names no work, and says a book is missing", async () => {
     const { sources } = setup(() =>
       Response.json({
         numFound: 3,
         reading_log_entries: [{ work: null }, null, entry(7)],
       }),
     );
-    expect((await settled(sources.shelf(USER, SHELF))).items).toMatchObject([
-      { workId: "OL7W" },
-    ]);
+    const answer = await settled(sources.shelf(USER, SHELF));
+    expect(answer.items).toMatchObject([{ workId: "OL7W" }]);
+    expect(answer.total).toBe(3);
   });
 });
 
@@ -176,6 +176,16 @@ describe("a shelf that doesn't come whole", () => {
       () => Response.json({ numFound: 250, reading_log_entries: [] }),
       100,
     ],
+    ["repeats page 1", () => pageOf(ids, 1), 150],
+    [
+      "comes short",
+      () =>
+        Response.json({
+          numFound: 250,
+          reading_log_entries: ids.slice(100, 160).map(entry),
+        }),
+      210,
+    ],
   ])("says how many it holds when page 2 %s", async (_, second, came) => {
     const { sources } = setup((page) =>
       page === 2 ? second() : pageOf(ids, page),
@@ -183,6 +193,15 @@ describe("a shelf that doesn't come whole", () => {
     const answer = await settled(sources.shelf(USER, SHELF));
     expect(answer.items).toHaveLength(came);
     expect(answer.total).toBe(250);
+  });
+
+  it("says so when its only page comes short", async () => {
+    const { sources } = setup(() =>
+      Response.json({ numFound: 90, reading_log_entries: [entry(1)] }),
+    );
+    const answer = await settled(sources.shelf(USER, SHELF));
+    expect(answer.items).toHaveLength(1);
+    expect(answer.total).toBe(90);
   });
 
   it("says so when a book left the shelf meanwhile, which hides another", async () => {

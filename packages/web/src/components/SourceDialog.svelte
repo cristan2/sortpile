@@ -109,7 +109,7 @@
       (picked === null || (picked.holds === "several" && ticked.size === 0)),
   );
   /** How many Sources the dialog adds. */
-  const adding = $derived(
+  const addCount = $derived(
     optionsField === undefined ? ticked.size : tickedOptions.size,
   );
   /** The kinds the select offers: those that can be added, and the kind of the Source being edited. */
@@ -238,7 +238,6 @@
   /** Adds the Source of the picked file, or one for each ticked part, in one step, and opens the first one's Pile. */
   function addFromFile(file: SourceFile): void {
     if (file.holds === "one" && name.trim() === "") return;
-    const before = new Set(Object.keys(store.state.sources));
     const added =
       file.holds === "one"
         ? kind === undefined
@@ -260,13 +259,23 @@
       rows: source.rows,
     }));
     if (operations.length === 0) return;
-    const done = store.do({ kind: "batch", operations });
-    if (done === undefined) return;
-    const first: Id | undefined = done.createdIds.find(
+    addAndOpen({ kind: "batch", operations });
+  }
+
+  /**
+   * Does the operation that adds Sources, opens the first one's Pile and closes the dialog. Gives the ids of the
+   * Sources added, in the order they were added, or none when it did nothing: the dialog then stays open.
+   */
+  function addAndOpen(operation: Operation): Id[] {
+    const before = new Set(Object.keys(store.state.sources));
+    const done = store.do(operation);
+    if (done === undefined) return [];
+    const added = done.createdIds.filter(
       (id) => !before.has(id) && done.state.sources[id] !== undefined,
     );
-    if (first !== undefined) store.openPile(first);
+    if (added[0] !== undefined) store.openPile(added[0]);
     dialog.close();
+    return added;
   }
 
   function suggestName(): void {
@@ -319,7 +328,8 @@
     }
     const trimmed = name.trim();
     const current = adapter;
-    if (current === undefined || trimmed === "") return;
+    // Several Sources are named for their options, and the hidden Name field may have been left empty.
+    if (current === undefined || (trimmed === "" && addCount < 2)) return;
     busy = true;
     problem = "";
     try {
@@ -390,21 +400,13 @@
       }
       const [only, ...others] = operations;
       if (only === undefined) return;
-      const before = new Set(Object.keys(store.state.sources));
-      const done = store.do(
+      const sourceIds = addAndOpen(
         others.length === 0 ? only : { kind: "batch", operations },
-      );
-      if (done === undefined) return;
-      // In the order of the operations.
-      const sourceIds = done.createdIds.filter(
-        (id) => !before.has(id) && done.state.sources[id] !== undefined,
       );
       sourceIds.forEach((sourceId, i) => {
         const partial = partials[i];
         if (partial !== undefined) store.setSourceError(sourceId, partial);
       });
-      if (sourceIds[0] !== undefined) store.openPile(sourceIds[0]);
-      dialog.close();
     } catch (error) {
       failed(error);
     } finally {
@@ -627,11 +629,11 @@
         disabled={busy ||
           adapter === undefined ||
           nothingPicked ||
-          (optionsField !== undefined && adding === 0)}
+          (optionsField !== undefined && addCount === 0)}
       >
         {#if busy}{reader !== undefined
             ? "Reading…"
-            : "Fetching…"}{:else if editing !== null}Save{:else if adding > 1}Add
+            : "Fetching…"}{:else if editing !== null}Save{:else if addCount > 1}Add
           sources{:else}Add source{/if}
       </button>
     </div>

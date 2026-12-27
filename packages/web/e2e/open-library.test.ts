@@ -104,8 +104,9 @@ test("each shelf ticked becomes a Pile of its books, with covers, in one step", 
     dialog.getByRole("button", { name: "Add source" }),
   ).toBeDisabled();
   await want.check();
+  // Each is named for its shelf, whatever was in the Name field.
+  await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("");
   await dialog.getByRole("checkbox", { name: "Already Read" }).check();
-  // Each is named for its shelf.
   await expect(
     dialog.getByRole("textbox", { name: "Name", exact: true }),
   ).toHaveCount(0);
