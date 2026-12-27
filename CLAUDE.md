@@ -48,7 +48,7 @@ All of these work.
 ```
 npm install
 npm run check          # typecheck + lint + tests: must pass before asking for a merge
-npm run e2e            # Playwright tests of the web app (uses Edge; not part of check)
+npm run e2e            # Playwright tests of the web app (headless Chromium; not part of check)
 npm run dev            # the web app on Vite (T1 adds the server)
 npm run dev:debug      # the same in debug mode (SPEC §16.1): a random SORTPILE_DEBUG_TOKEN mounts POST /api/inspect
 npm run format         # prettier --write
@@ -59,4 +59,4 @@ Releases: the owner types `/release`, which opens a pull request with the change
 
 ## Environment
 
-Windows 10. Node 26 runs `.ts` files directly. The e2e tests use Microsoft Edge; set `SORTPILE_E2E_CHANNEL` to use another browser.
+Windows 10. Node 26 runs `.ts` files directly. The e2e tests use Playwright's headless shell of Chromium, which `npm run e2e` downloads when it's missing. Don't run them in Edge (`SORTPILE_E2E_CHANNEL=msedge`) without a reason: each run leaks handles in Windows' explorer.exe, which crashes after a few.

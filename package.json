@@ -23,7 +23,7 @@
     "precheck": "node scripts/install.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
     "format": "prettier --write .",
-    "pree2e": "node scripts/install.ts",
+    "pree2e": "node scripts/install.ts && playwright install chromium --only-shell",
     "e2e": "npm run e2e --workspace @sortpile/web",
     "build": "npm run build -w @sortpile/web",
     "start": "node --env-file-if-exists=.env packages/server/src/main.ts"
