@@ -1,7 +1,6 @@
 <script lang="ts">
   import {
     filterMatcher,
-    isCustomCardColor,
     knownFilterFields,
     MY_PILE_ID,
     sortItems,
@@ -13,7 +12,6 @@
     type Sort,
   } from "@sortpile/core";
   import { tick } from "svelte";
-  import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { getDrag } from "../drag/context.ts";
   import { pileCount } from "../names.ts";
@@ -29,6 +27,7 @@
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
   import Menu from "./Menu.svelte";
+  import PileHeader from "./PileHeader.svelte";
   import PileItem from "./PileItem.svelte";
   import SearchBox from "./SearchBox.svelte";
   import TextField from "./TextField.svelte";
@@ -285,33 +284,19 @@
     disabled: !movable,
   }}
 >
-  <div
-    class="header-row"
-    class:movable
-    class:colored={color !== null}
-    class:custom={isCustomCardColor(color)}
-    style={colorStyle("pile", color)}
+  <PileHeader
+    name={pile.name}
+    {color}
+    expanded={open}
+    count={pile.items.length}
+    detail={open
+      ? `${pile.items.length} ${pile.items.length === 1 ? "item" : "items"} · ${unplacedItems.length} unplaced`
+      : undefined}
+    {movable}
+    sticky={open ? "phone" : undefined}
+    onclick={open ? onclose : onopen}
+    onkeydown={onheaderkeydown}
   >
-    <button
-      class="plain header"
-      aria-expanded={open}
-      aria-keyshortcuts={movable ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-      title={pile.name}
-      onclick={open ? onclose : onopen}
-      onkeydown={onheaderkeydown}
-    >
-      {#if open}
-        <span class="name">{pile.name}</span>
-        <span class="counts">
-          {pile.items.length}
-          {pile.items.length === 1 ? "item" : "items"} · {unplacedItems.length} unplaced
-        </span>
-      {:else}
-        <!-- Closed: one line, the name cut with an ellipsis and the count always shown (§7.2). -->
-        <span class="name closed-name">{pile.name}</span>
-        <span class="counts closed-count">({pile.items.length})</span>
-      {/if}
-    </button>
     {#if open}
       {#if source !== undefined && reader !== undefined}
         <input
@@ -415,7 +400,7 @@
         {/snippet}
       </Menu>
     {/if}
-  </div>
+  </PileHeader>
   {#if open}
     <!-- Always this tall, so the rows below don't jump when the bar comes and goes. -->
     <div class="loading">
@@ -559,90 +544,6 @@
     height: 0.5rem;
   }
 
-  .header-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-1);
-  }
-
-  .header-row :global(.menu) {
-    flex: none;
-  }
-
-  /* The whole row tints, its menu too, as a List's header does; the name adds no highlight of its own. */
-  .header-row:hover {
-    box-shadow: var(--draggable-hover-shadow);
-  }
-
-  .header-row .header:hover {
-    background: none;
-  }
-
-  /* The Pile colour (§7.7). The drag ghost is a copy of the row, so it has the colour too. */
-  .header-row.colored {
-    background: var(--pile-bg);
-  }
-
-  /* A custom colour: the row, its menu included, takes its black or white text, as a List's header does
-     (see `ListView`). A hovered menu button keeps the colour, so a border is its cue. */
-  .header-row.custom {
-    --color-text: var(--pile-fg);
-    --color-text-muted: var(--pile-fg);
-    --color-accent: var(--pile-fg);
-    --color-danger: var(--pile-fg);
-    --color-surface: var(--pile-bg);
-    --color-surface-hover: var(--pile-bg);
-    color: var(--pile-fg);
-  }
-
-  .header-row.custom :global(.menu button:hover) {
-    border-color: var(--hover-control-border);
-  }
-
-  /* Inside the button: around it, the outline would be on the panel's surface, where white can vanish. */
-  .header-row.custom :global(:focus-visible) {
-    outline-color: var(--pile-fg);
-    outline-offset: -2px;
-  }
-
-  /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */
-  .header-row.custom:hover {
-    box-shadow: inset 0 0 0 100vmax
-      color-mix(in srgb, var(--pile-fg) var(--card-hover-tint-mix), transparent);
-  }
-
-  /* The row drags the Pile (§8.10): its name, which a click opens and closes, shows it too. */
-  .header-row.movable,
-  .movable .header {
-    cursor: grab;
-  }
-
-  .header {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2);
-    text-align: start;
-  }
-
-  .header:has(.closed-name) {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-  }
-
-  .closed-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .closed-count {
-    flex: none;
-  }
-
   .status {
     margin: 0;
     padding-inline: var(--space-2);
@@ -671,10 +572,6 @@
     display: block;
     width: 100%;
     text-align: start;
-  }
-
-  .name {
-    font-weight: var(--font-weight-bold);
   }
 
   .counts {
@@ -711,20 +608,12 @@
     list-style: none;
   }
 
-  /* On a phone (§7.2) the open Pile is as tall as all its Items, and its header stays at the top while
-     they scroll by, so that a tap closes it from anywhere in it. */
+  /* On a phone (§7.2) the open Pile is as tall as all its Items; its header stays at the top. */
   :global([data-phone]) .pile.open {
     flex: none;
   }
 
   :global([data-phone]) .items {
     overflow-y: visible;
-  }
-
-  :global([data-phone]) .pile.open .header-row {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    background: var(--pile-bg, var(--color-surface));
   }
 </style>

@@ -3,11 +3,12 @@
   import { tick } from "svelte";
   import { searchPiles, searchRowLimit, type Pile } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import PileHeader from "./PileHeader.svelte";
   import PileItem from "./PileItem.svelte";
 
   /**
    * What the search of every Pile and its filter found (§7.2), in place of the Piles: the Items that match
-   * both, under each Pile's name, which collapses them. The Piles' own filters have no part in it. A row
+   * both, under each Pile's header row, which collapses them. The Piles' own filters have no part in it. A row
    * does what it does in its open Pile.
    */
   let {
@@ -16,12 +17,18 @@
     filter,
     placed,
     showPlaced,
+    collapsed = $bindable(),
+    inFull = $bindable(),
   }: {
     all: readonly Pile[];
     query: string;
     filter: Filter;
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
+    /** The Piles collapsed to their header rows. The panel keeps it, as this component goes when the panel is hidden. */
+    collapsed: ReadonlySet<Id>;
+    /** The Piles whose "Show all" was clicked. The panel keeps it too. */
+    inFull: ReadonlySet<Id>;
   } = $props();
 
   const store = getStore();
@@ -37,14 +44,6 @@
     ),
   );
 
-  /** Kept while the text or the filter changes: this component goes once both are clear. */
-  let collapsed: ReadonlySet<Id> = $state.raw(new Set());
-  /** The Piles whose "Show all" was clicked, until the text or the filter changes. */
-  let inFull: ReadonlySet<Id> = $derived.by(() => {
-    void query;
-    void filter;
-    return new Set<Id>();
-  });
   const rowLimit = (pileId: Id) =>
     searchRowLimit(result.found, inFull.has(pileId));
 
@@ -62,7 +61,7 @@
         : [...collapsed].filter((id) => id !== pileId),
     );
     if (!collapsing) return;
-    // Its name was held at the top while its rows scrolled by: without them it would be above the view.
+    // Its header row was held at the top while its rows scrolled by: without them it would be above the view.
     await tick();
     sectionOf(pileId)?.scrollIntoView({ block: "nearest" });
   }
@@ -92,14 +91,20 @@
     const rows = result.groups
       .filter(({ pile }) => !collapsed.has(pile.id))
       .flatMap(({ pile, rows }) =>
-        rows.map((item) => ({ pileId: pile.id, itemId: item.id })),
+        rows.map((item, i) => ({
+          pileId: pile.id,
+          itemId: item.id,
+          shown: i < rowLimit(pile.id),
+        })),
       );
     const index = rows.findIndex(
       (row) => row.pileId === pileId && row.itemId === itemId,
     );
     // The Item may be in several Piles, and leaves them all.
     const other = (row: { itemId: Id }) => row.itemId !== itemId;
-    const next = rows.slice(index).find(other) ?? rows.findLast(other);
+    const next =
+      rows.slice(index).find(other) ??
+      rows.findLast((row) => row.shown && other(row));
     store.do({ kind: "deleteItem", itemId });
     await tick();
     const button =
@@ -109,14 +114,21 @@
       );
     (button ?? results)?.focus();
   }
+
+  /** "Show all" and a delete move the focus to a row's ✕, where an Enter still held down would delete. */
+  function ignoreHeldEnter(event: KeyboardEvent): void {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  }
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="results"
   role="region"
   aria-label="Search results"
   tabindex="-1"
   bind:this={results}
+  onkeydown={ignoreHeldEnter}
 >
   <p class="note" role="status">
     {result.found} found{result.hiddenPlaced > 0
@@ -127,18 +139,14 @@
     {@const open = !collapsed.has(pile.id)}
     {@const limit = rowLimit(pile.id)}
     <section aria-label="Found in {pile.name}" data-found-pile={pile.id}>
-      <h2>
-        <button
-          class="plain header"
-          aria-expanded={open}
-          title={pile.name}
-          onclick={() => toggle(pile.id)}
-        >
-          <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-          <span class="name">{pile.name}</span>
-          <span class="count">({found})</span>
-        </button>
-      </h2>
+      <PileHeader
+        name={pile.name}
+        color={store.state.settings.pileColors[pile.id] ?? null}
+        expanded={open}
+        count={found}
+        sticky="always"
+        onclick={() => toggle(pile.id)}
+      />
       {#if open}
         <ul class="items">
           {#each rows.slice(0, limit) as item (item.id)}
@@ -173,22 +181,9 @@
     font-size: var(--font-size-small);
   }
 
-  /* At the top while its rows scroll by, so that a click collapses them from anywhere in them. */
-  h2 {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0;
-    background: var(--color-surface);
-    font-size: inherit;
-  }
-
-  .header {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-    width: 100%;
-    text-align: start;
+  /* The line that divides the Piles, as in the panel. */
+  section {
+    border-bottom: 1px solid var(--color-border);
   }
 
   .show-all {
@@ -198,23 +193,16 @@
     text-decoration: underline;
   }
 
-  .name {
-    overflow: hidden;
-    font-weight: var(--font-weight-bold);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .count {
-    flex: none;
-    color: var(--color-text-muted);
-    font-size: var(--font-size-small);
-    font-weight: normal;
-  }
-
   .items {
     margin: 0;
     padding: var(--space-1);
     list-style: none;
+  }
+
+  /* A control that takes the focus scrolls clear of the Pile's header row (`PileHeader`), which would cover
+     it. More than that row's one line of text, so that the top of the control's own row shows too. */
+  .items :global(:is(button, select)),
+  .show-all {
+    scroll-margin-top: 3em;
   }
 </style>
