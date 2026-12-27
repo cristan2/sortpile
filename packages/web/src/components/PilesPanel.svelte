@@ -138,6 +138,18 @@
   const searching = $derived(
     hasSources && (query.trim() !== "" || filter !== null),
   );
+  /** The Piles collapsed in the results, until the text and the filter are both clear (§7.2). Here, not in
+   * the results, so that hiding the panel keeps it. */
+  let collapsedResults: ReadonlySet<Id> = $derived.by(() => {
+    void searching;
+    return new Set<Id>();
+  });
+  /** The Piles whose results show in full, until the text or the filter changes. */
+  let fullResults: ReadonlySet<Id> = $derived.by(() => {
+    void query;
+    void filter;
+    return new Set<Id>();
+  });
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
   let refreshDialog: ConfirmRefreshDialog;
@@ -210,7 +222,15 @@
       {/if}
     {/if}
     {#if searching}
-      <PilesSearchResults {all} {query} {filter} {placed} {showPlaced} />
+      <PilesSearchResults
+        {all}
+        {query}
+        {filter}
+        {placed}
+        {showPlaced}
+        bind:collapsed={collapsedResults}
+        bind:inFull={fullResults}
+      />
     {/if}
     <!-- Hidden, not removed, by a search or its filter, so that the open Pile keeps its own search, its
          scroll position, a half-typed add and an upload's note. -->

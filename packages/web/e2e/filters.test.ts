@@ -404,9 +404,9 @@ test("a filter of all Piles shows every Pile's matches, whatever the Piles' own 
     "Bravo",
     "Alpha",
   ]);
-  await expect(foundIn(page, "Wishlist").getByRole("heading")).toHaveText(
-    /Wishlist\s*\(3\)/,
-  );
+  await expect(
+    foundIn(page, "Wishlist").getByRole("button", { name: "Wishlist (3)" }),
+  ).toBeVisible();
   await expect(foundTitles(page, "Library")).toHaveText(["Golf"]);
   await expect(foundIn(page, "Sales")).toHaveCount(0);
   await expect(status(page)).toHaveText("4 found");

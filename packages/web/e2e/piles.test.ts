@@ -749,3 +749,96 @@ test("each Pile found collapses by its name, and stays so until the search is cl
   await searchAll(page).fill("doom");
   await expect(foundTitles(page, "Wishlist")).toHaveCount(60);
 });
+
+test("hiding the panel keeps what is collapsed and shown in full in the search of all Piles", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(150));
+  await addSource(page, "Library", numbered(60, "Doom film"));
+  await searchAll(page).fill("doom");
+  await foundHeader(page, "Wishlist").click();
+  await showAll(page, "Library").click();
+  await expect(foundTitles(page, "Library")).toHaveCount(60);
+
+  await page.getByTitle("Hide piles").click();
+  await expect(searchAll(page)).toHaveCount(0);
+  await page.getByTitle("Show piles").click();
+  await expect(searchAll(page)).toHaveValue("doom");
+  await expect(foundHeader(page, "Wishlist")).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(foundTitles(page, "Library")).toHaveCount(60);
+});
+
+test("in the search of all Piles, a row that takes the focus is in view, below its Pile's header row", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(210));
+  await addSource(page, "Library", ["Doom 500"]);
+  await searchAll(page).fill("doom");
+
+  // The next row is none, and the previous one is the last that shows, not one of the hidden 180.
+  const only = foundIn(page, "Library").locator(".item");
+  await only.hover();
+  await only.getByRole("button", { name: "Delete item" }).click();
+  await expect(foundIn(page, "Library")).toHaveCount(0);
+  const wishlist = foundIn(page, "Wishlist").locator(".item");
+  await expect(wishlist).toHaveCount(30);
+  await expect(wishlist.last().getByRole("button")).toBeFocused();
+
+  // Back up through the rows, which scroll under the header row.
+  const header = (await foundHeader(page, "Wishlist").boundingBox())!;
+  for (let i = 28; i >= 0; i -= 1) {
+    await page.keyboard.press("Shift+Tab");
+    const button = wishlist.nth(i).getByRole("button");
+    await expect(button).toBeFocused();
+    const box = await button.boundingBox();
+    expect(box?.y, `row ${i + 1}`).toBeGreaterThanOrEqual(
+      header.y + header.height,
+    );
+  }
+});
+
+test("Enter held down on Show all deletes none of the rows it adds", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(210));
+  await searchAll(page).fill("doom");
+  await showAll(page, "Wishlist").focus();
+  await page.keyboard.down("Enter");
+  const added = foundIn(page, "Wishlist").locator(".item").nth(30);
+  await expect(added.getByRole("button")).toBeFocused();
+  // Each further `down` is a key repeat.
+  await page.keyboard.down("Enter");
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(panel(page).getByRole("status")).toHaveText("210 found");
+
+  // A new press does delete.
+  await page.keyboard.press("Enter");
+  await expect(panel(page).getByRole("status")).toHaveText("209 found");
+});
+
+test("in the search of all Piles, Show all scrolls clear of its Pile's header row when it takes the focus", async ({
+  page,
+}) => {
+  await addSource(page, "Wishlist", numbered(180));
+  await addSource(page, "Library", numbered(60, "Doom film"));
+  await searchAll(page).fill("doom");
+  const button = showAll(page, "Wishlist");
+  // Under the header row, with the next Pile's right below.
+  await button.evaluate((element) => {
+    const results = element.closest(".results")!;
+    results.scrollTop +=
+      element.getBoundingClientRect().top - results.getBoundingClientRect().top;
+  });
+  await foundHeader(page, "Library").evaluate((element: HTMLElement) =>
+    element.focus({ preventScroll: true }),
+  );
+  await page.keyboard.press("Shift+Tab");
+  await expect(button).toBeFocused();
+  const header = (await foundHeader(page, "Wishlist").boundingBox())!;
+  const box = (await button.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(header.y + header.height);
+});
