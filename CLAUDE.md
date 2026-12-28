@@ -23,10 +23,7 @@ Follow "How to work a step" in `docs/WORKFLOW.md`:
 - Never merge your own branch. Don't start a step that isn't Ready.
 - Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its area's table.
 - One step per session: stop when its pull request is open.
-- Right after opening a step's pull request, start the review yourself: a fresh session, on a model at least as strong, that runs `/code-review` against `main` and pushes its fixes to the pull request's branch. Don't wait to be asked, unless a decision is still the owner's to make; then ask first.
-  - Start it in the step's own worktree (`use_worktree: false`): it is already on the branch and installed, so the review needs no new install and pushes straight to the branch.
-  - Size the review to the change. For a small one (a Fix step, or a diff of a few files), tell it to review both axes itself in one pass, without sub-agents. Keep the two parallel sub-agents for larger steps.
-  - Tell it to run `npm run check` and `npm run e2e` once, before it pushes, and only if it changed code.
+- Review a step before its pull request is opened, so that an open pull request is always ready to merge. Follow "Reviewing a step" in `docs/WORKFLOW.md`: commit, have sub-agents review the branch with `/code-review`, fix, run the final tests, then open the pull request. These sub-agents are asked for here: don't wait to be told.
 
 ## Rules that are easy to break
 
@@ -49,7 +46,7 @@ All of these work.
 ```
 npm install
 npm run check          # typecheck + lint + tests: must pass before asking for a merge
-npm run e2e            # Playwright tests of the web app (headless Chromium; not part of check)
+npm run e2e            # Playwright tests of the web app (headless Chromium; not part of check). WORKFLOW.md says when to run all of them
 npm run dev            # the web app on Vite (T1 adds the server)
 npm run dev:debug      # the same in debug mode (SPEC §16.1): a random SORTPILE_DEBUG_TOKEN mounts POST /api/inspect
 npm run format         # prettier --write
