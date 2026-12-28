@@ -75,6 +75,11 @@ export interface Board extends Entity {
   readonly showPrices: boolean;
   /** Locked against changes to its name, Lists and Cards (§3.6), missing otherwise. */
   readonly locked?: true;
+  /**
+   * The Piles the Piles panel leaves out while this Board is open (§7.2), by Pile id (a Source id or
+   * `MY_PILE_ID`), each once. Missing when it shows them all. The hidden ones, so that a new Pile shows.
+   */
+  readonly hiddenPileIds?: readonly Id[];
   /** Hides Cards in every List (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;

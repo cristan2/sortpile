@@ -10,7 +10,7 @@ import {
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import type { Drop } from "../drag/types.ts";
-import { dropOperation, gapToIndex } from "./drops.ts";
+import { dropOperation, gapToIndex, movePileTo } from "./drops.ts";
 
 describe("gapToIndex", () => {
   const order = ["a", "b", "c"];
@@ -72,6 +72,66 @@ function setup() {
   const [d] = cardIds(two) as [Id];
   return { state, board, other, one, two, far, a, b, c, d, cardIds };
 }
+
+describe("movePileTo", () => {
+  /** My pile and the Piles a, b, c and d, in that order. */
+  const state = ["a", "b", "c", "d"].reduce(
+    (state, id, index) =>
+      apply(
+        state,
+        {
+          kind: "addSource",
+          source: { kind: "fake", name: id, config: {} },
+          rows: [],
+        },
+        { newId: () => id, now: () => index + 1 },
+      ).state,
+    emptyState(),
+  );
+  /** The full order after moving a Pile to a place among the shown ones, or null for no move. */
+  const moved = (shown: Id[], pileId: Id, to: number) => {
+    const operation = movePileTo(state, shown, pileId, to);
+    return operation === null
+      ? null
+      : apply(state, operation, { newId: () => "", now: () => 9 }).state
+          .settings.pilesPanelOrder;
+  };
+
+  it("moves a Pile past hidden ones, and past none that it needn't", () => {
+    // b is hidden, then c is.
+    expect(moved([MY_PILE_ID, "a", "c", "d"], "a", 2)).toEqual([
+      MY_PILE_ID,
+      "b",
+      "c",
+      "a",
+      "d",
+    ]);
+    expect(moved([MY_PILE_ID, "a", "b", "d"], "a", 2)).toEqual([
+      MY_PILE_ID,
+      "b",
+      "a",
+      "c",
+      "d",
+    ]);
+    expect(moved(["a", "c", "d"], "c", 0)).toEqual([
+      MY_PILE_ID,
+      "c",
+      "a",
+      "b",
+      "d",
+    ]);
+  });
+
+  it("moves nothing to where it is, past an end, or for a Pile that is hidden or gone", () => {
+    const shown = ["a", "c"];
+    expect(moved(shown, "a", 0)).toBeNull();
+    expect(moved(shown, "a", -1)).toBeNull();
+    expect(moved(shown, "c", 2)).toBeNull();
+    expect(moved(shown, "b", 0)).toBeNull();
+    expect(moved(["gone", "a"], "gone", 1)).toBeNull();
+    expect(moved(["gone", "a"], "a", 0)).toBeNull();
+  });
+});
 
 describe("dropOperation", () => {
   it("moves a Card within its List, and makes nothing for a drop where it was", () => {
@@ -289,6 +349,28 @@ describe("dropOperation", () => {
     });
     expect(drop(1)).toBeNull();
     expect(drop(2)).toBeNull();
+  });
+
+  it("ignores a Pile dropped beside itself when a hidden one is next to it", () => {
+    const { state } = apply(
+      emptyState(),
+      {
+        kind: "addSource",
+        source: { kind: "fake", name: "Wishlist", config: {} },
+        rows: [],
+      },
+      { newId: () => "wishlist", now: () => 1 },
+    );
+    // My pile is hidden, above the only Pile shown.
+    for (const gap of [0, 1])
+      expect(
+        dropOperation(state, {
+          source: { kind: "pile", pileId: "wishlist" },
+          target: { kind: "piles" },
+          gap,
+          shownIds: ["wishlist"],
+        }),
+      ).toBeNull();
   });
 
   it("ignores a drop on a target of the wrong kind", () => {

@@ -36,6 +36,29 @@ export function gapToIndex(
   return moving !== undefined && order.indexOf(moving) === index ? null : index;
 }
 
+/**
+ * Moves a Pile to position `to` among `shown`, the Piles the open Board shows (§7.2), or returns null when it is
+ * there already or can't be. In the full order it lands right past the last shown Pile it passed, and so passes
+ * no hidden Pile beyond that one. Not `gapToIndex`, which can pass hidden ones when nothing shown moves.
+ */
+export function movePileTo(
+  state: State,
+  shown: readonly Id[],
+  pileId: Id,
+  to: number,
+): Operation | null {
+  const from = shown.indexOf(pileId);
+  const passed = shown[to];
+  if (from === -1 || passed === undefined || to === from) return null;
+  const order = pileIdsInOrder(state);
+  const rest = order.filter((id) => id !== pileId);
+  const place = rest.indexOf(passed);
+  // Either is gone, as a Source deleted meanwhile is.
+  if (place === -1 || !order.includes(pileId)) return null;
+  const toIndex = to > from ? place + 1 : place;
+  return { kind: "reorderPiles", pileId, toIndex };
+}
+
 /** The id of the first Card an Item has on a Board, in reading order, if any: the one `placeItem` moves (§3.4). */
 function cardOfItemOnBoard(
   state: State,
@@ -148,12 +171,13 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
     }
     case "pile": {
       if (target.kind !== "piles") return null;
-      const order = pileIdsInOrder(state);
-      if (!order.includes(source.pileId)) return null;
-      const toIndex = gapToIndex(order, shownIds, gap, source.pileId);
-      return toIndex === null
-        ? null
-        : { kind: "reorderPiles", pileId: source.pileId, toIndex };
+      const from = shownIds.indexOf(source.pileId);
+      return movePileTo(
+        state,
+        shownIds,
+        source.pileId,
+        from !== -1 && gap > from ? gap - 1 : gap,
+      );
     }
   }
 }

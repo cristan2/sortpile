@@ -172,6 +172,10 @@ _Avoid_: Label, highlight, tag colour (User tags have no colour)
 Said of a Card the user ticked, such as a gift bought or a film watched. It turns grey with its text struck through, and its Price leaves the List total. It belongs to the Card, so the same Item can be Checked on one Board and not on another.
 _Avoid_: Done, completed, archived
 
+**Hidden Pile**:
+A Pile the user chose not to show on one Board. The Piles panel, its search and the add boxes' suggestions leave it out while that Board is open; its Cards stay, and other Boards still show it. A Board shows every Pile until the user hides one.
+_Avoid_: Disabled, removed, archived, closed (an open Pile that was collapsed), filtered
+
 **Placed**:
 Said of an Item that has a Card on the current Board, or whose Duplicate has one. Unplaced Items are what a Pile offers by default.
 _Avoid_: Used, assigned

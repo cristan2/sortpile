@@ -34,6 +34,7 @@ import {
   omit,
   removeCard,
   removeItems,
+  withHiddenPiles,
   without,
 } from "./helpers.ts";
 import { checkLockedBoards } from "./locked.ts";
@@ -159,6 +160,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "setBoardLocked": {
       const rest = omit(tx.require("boards", op.boardId), "locked");
       tx.update("boards", op.locked ? { ...rest, locked: true } : rest);
+      return;
+    }
+    case "setBoardHiddenPiles": {
+      const board = tx.require("boards", op.boardId);
+      for (const id of op.pileIds)
+        if (id !== MY_PILE_ID) tx.require("sources", id);
+      tx.update("boards", withHiddenPiles(board, op.pileIds));
       return;
     }
     case "setBoardFilter": {

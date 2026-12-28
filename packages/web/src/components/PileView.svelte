@@ -36,9 +36,9 @@
    * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7),
    * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. My
    * pile has an add box on top, and its Items get no Card (§4.6, §7.4). A Source's Pile also has the time
-   * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour, rename,
-   * refresh, settings and delete (§7.2). A Source read from a file refreshes from a newer file (§4.4), and
-   * the Letterboxd diary from its RSS feed or from an export.
+   * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour and
+   * hiding it on the open Board, rename, refresh, settings and delete (§7.2). A Source read from a file
+   * refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
    * After an upload of an export of several Sources, a note says how many Piles it refreshed, emptied and left
    * as they were and, when it holds files that aren't Sources yet, offers them through `onexport`, which opens
    * no dialog by itself. When it is `movable`, the Pile drags by its header row (§8.5). On a phone its Items don't scroll by themselves: the panel
@@ -54,6 +54,7 @@
     onopen,
     onclose,
     onheaderkeydown,
+    onhide,
     onsettings,
     ondeletesource,
     onexport,
@@ -70,6 +71,8 @@
     onclose: () => void;
     /** A key pressed on the Pile's name. */
     onheaderkeydown: (event: KeyboardEvent) => void;
+    /** Hides the Pile on the open Board. None when there is no Board, or no other Pile. */
+    onhide: (() => void) | undefined;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
     onexport: (upload: ExportUpload) => void;
@@ -386,6 +389,17 @@
             >
               Colour…
             </button>
+            {#if onhide !== undefined}
+              <button
+                class="plain command"
+                onclick={() => {
+                  close();
+                  onhide();
+                }}
+              >
+                Hide on this board
+              </button>
+            {/if}
             {#if source !== undefined}
               <button
                 class="plain command danger"

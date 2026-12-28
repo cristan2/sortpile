@@ -17,7 +17,7 @@ import {
   type SourceRow,
 } from "../sources/rows.ts";
 import { OperationError } from "./errors.ts";
-import { omit, removeItems, without } from "./helpers.ts";
+import { omit, removeItems, withHiddenPiles, without } from "./helpers.ts";
 import { importedOptions, withImportedOptions } from "./itemOptions.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -498,6 +498,12 @@ export function deleteSource(
   tx.setSettings({
     pilesPanelOrder: without(tx.settings.pilesPanelOrder, source.id),
   });
+  for (const board of tx.all("boards"))
+    if (board.hiddenPileIds?.includes(source.id))
+      tx.update(
+        "boards",
+        withHiddenPiles(board, without(board.hiddenPileIds, source.id)),
+      );
   release(
     tx,
     source.id,
