@@ -1,5 +1,7 @@
 # B4a · Board shell: Boards and Lists
 
+**Done:** 2026-12-07
+
 - **Goal:** the owner can create, rename, delete, reorder and switch Boards, and add, rename and delete Lists, with undo. It all survives a reload (§3.1, §3.2, §7.1, §7.5).
 - **Model:** Opus. This sets the web app's structure (state wiring, components, CSS conventions) that every later UI step follows.
 - **Where to look:**

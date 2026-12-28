@@ -7,7 +7,7 @@ disable-model-invocation: true
 
 # Draft a release
 
-Opens a pull request that holds only the version and its changelog entry. The owner's merge approves it, and the owner then publishes with `npm run release` (SPEC §12.9). A release is not a step of the build plan: claim nothing.
+Opens a pull request that holds only the version and its changelog entry. The owner's merge approves it, and the owner then publishes with `npm run release` (SPEC §12.9). A release is not a step of the backlog: claim nothing.
 
 1. **Branch.** With a clean working tree, run `git fetch --tags origin main`. The last release is the newest `v*` tag that has a GitHub release (`gh release list`).
 

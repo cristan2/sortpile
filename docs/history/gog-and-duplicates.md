@@ -1,8 +1,8 @@
 # GOG and duplicates
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `G`.
+Its steps' IDs started with `G`.
 
 GOG library and wishlist Sources, IGDB catalog entries for games, and Duplicates. SPEC: §3.4, §5.2, §5.5.4, §5.6, §6 (`gog-*`), §7.2, §7.4, §8.4. ADR 0006.
 
@@ -18,5 +18,5 @@ G1, G2 and G3 can run in parallel (Server, Shared, Core). G4 waits for G3, G5 fo
 | G4 | [Placed Items on screen: no drag, find the Card, the duplicate marker, and the add box's question](../build-log/G4.md) | Web | Agent | G3 | Done |
 | G5 | [GOG library and wishlist Sources](../build-log/G5.md) | Shared | Agent | G1, G2 | Done |
 | G6 | [GOG Prices in the Store country](../build-log/G6.md) | Server | Agent | G1 | Done |
-| G7 | [Owner trial with GOG and Duplicates](../build-log/G7.md) | Human | Human | G4, G5 | Ready |
+| G7 | [Owner trial with GOG and Duplicates](../build-log/G7.md) | Human | Human | G4, G5 | Done |
 | G8 | [Fix - A GOG wishlist loads when GOG gives the user id as a string](../build-log/G8.md) | Server | Agent | G5 | Done |

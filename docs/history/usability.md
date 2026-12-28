@@ -1,8 +1,8 @@
 # Usability
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `U`.
+Its steps' IDs started with `U`.
 
 Small UI and UX improvements and additions that stand on their own. Unlike the other milestones, this one is outside the roadmap's order: no other milestone waits on it, and it waits on none, so a step is taken whenever it is Ready. A standalone UI or UX improvement or fix planned from now on gets a U step here, not a step in whichever milestone is open. SPEC: §3.3, §3.6, §7.2, §7.4, §7.5, §7.6, §7.7, §7.8, §7.9, §7.11, §11.5, §13.1.
 
@@ -15,7 +15,7 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U3 | [Checked Cards: struck through, muted, and out of the List total](../build-log/U3.md) | Shared | Agent | U2, V4 | Done |
 | U4 | [Help: every shortcut and gesture, from the boards menu or `?`](../build-log/U4.md) | Web | Agent | U1, U3, U5 | Done |
 | U5 | [Improvement - A Card's `<` moves it back to its Pile, and says what Ctrl+click deletes](../build-log/U5.md) | Web | Agent | U3 | Done |
-| U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Ready |
+| U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Moved to [UI/UX](../areas/ui-ux.md) |
 | U7 | [Improvement - The Piles panel gets a title bar that collapses it](../build-log/U7.md) | Web | Agent | B4b | Done |
 | U8 | [The main menu: renamed, regrouped, and a Source support list](../build-log/U8.md) | Web | Agent | U4, U7 | Done |
 | U9 | [Improvement - Hover cues and a grab cursor show what can be dragged](../build-log/U9.md) | Web | Agent | — | Done |

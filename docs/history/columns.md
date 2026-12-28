@@ -1,12 +1,12 @@
 # Columns
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `C`.
+Its steps' IDs started with `C`.
 
 A Board's Lists sit in **Columns**: a Column holds one or more Lists, top to bottom, and the user picks each Column's width. A Column works like the Piles panel: each List can collapse to its header, the open Lists share the Column's height and each scrolls its own Cards, and the Column itself never scrolls. SPEC: §3.2, §7.1, §7.5, §7.6, §8, §9, §10.4, §11.
 
-Planned on 2026-12-21 with the owner, from the "Stacked Lists" idea of [After the prototype](after-the-prototype.md) and the owner's request for resizable widths. C1 changes the model, and the Board looks the same afterwards. C2 and C3 both wait for C1 and can run in parallel, but both touch `BoardView.svelte`, so the second to finish merges the first. C4 waits for C3, so that a stacked List already has its share of the height. C5 waits for C4.
+Planned on 2026-12-21 with the owner, from the "Stacked Lists" idea of [After the prototype](README.md) and the owner's request for resizable widths. C1 changes the model, and the Board looks the same afterwards. C2 and C3 both wait for C1 and can run in parallel, but both touch `BoardView.svelte`, so the second to finish merges the first. C4 waits for C3, so that a stacked List already has its share of the height. C5 waits for C4.
 
 The owner's decisions:
 - "Column" is the domain word. "Stack" is not a term: it only describes two or more Lists in one Column.

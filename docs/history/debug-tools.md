@@ -1,8 +1,8 @@
 # Debug tools
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `X`.
+Its steps' IDs started with `X`.
 
 The **Inspector**, a panel shown only in debug mode, where the owner pastes a link and sees everything the server got for it: the requests and their statuses, bot walls, the Preview or error, and every piece of metadata a page or API gave. It tells a store's problem from the app's, and gives raw material for milestone V's filter fields. SPEC: §16, §12.2.
 

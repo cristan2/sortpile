@@ -236,11 +236,11 @@ _Avoid_: Backup, dump
 What a Board, a Pile or the search of all Piles hides by facts about its Items, such as "has a demo". Each of its fields is Off, Include (show only the Items known to have it) or Exclude (hide the Items known to have it). It hides Items and never moves or removes them.
 _Avoid_: Search (that is by text), query, view
 
-**Section** *(after the prototype)*:
+**Section** *(not built)*:
 A header row inside a List that groups the Cards below it until the next Section. Lists stay flat: a Section is not a List.
 _Avoid_: Sublist, nested list, group
 
-**Board link** *(after the prototype)*:
+**Board link** *(not built)*:
 A Card that opens another Board instead of a web page.
 _Avoid_: Sub-board, nested board
 
