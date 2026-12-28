@@ -46,7 +46,7 @@ An idea that is still vague gets a planning session with the owner first, which 
 3. Read the step's file (`build-log/<ID>.md`) and its § references in SPEC.md, then do the work.
 4. If the step turns out too big for one session (roughly one focused change, a few hundred lines plus tests), stop and split it into sub-steps (`B11a`, `B11b`) before continuing: a file and a table row for each.
 
-**One step per session.** End the session when the step's pull request is open. The review and its fixes go in a fresh session: the pull request and the step's file hold everything it needs.
+**One step per session.** End the session when the step's pull request is open. Its review comes before that, in the same session, by sub-agents that haven't seen the work being done.
 
 **Writing a step's file:**
 
@@ -62,15 +62,38 @@ An idea that is still vague gets a planning session with the owner first, which 
   - Leave out what the code, its doc comments or the pull request already say: what was built, how it works, measurements, and review findings that were fixed. Put an explanation of how something works in a doc comment, where it stays next to the code.
 - **Words:** only the terms of `GLOSSARY.md`, the same word for the same thing every time.
 
-**Done checklist**, for every step before asking for a merge:
+**Done checklist**, for every step, in this order:
 
-- [ ] `npm run check` passes (typecheck, lint, tests). Run it once at the end. While working, run only the tests of the code you changed.
 - [ ] Spec coverage: re-read every § reference of the step in SPEC.md. In the pull request, list each requirement with where it's met, or why it isn't. Every *(default)* number must be a named constant or a setting.
 - [ ] `GLOSSARY.md` updated if a domain term was added or changed.
 - [ ] An ADR in `docs/adr/` if a decision is hard to reverse, surprising without context, *and* a real trade-off.
 - [ ] `SPEC.md` updated if the design changed.
 - [ ] Any deviation (a swapped library, a changed default, a dropped detail) written in the **Notes** of the step's file.
+- [ ] The step reviewed, as "Reviewing a step" below says, with each finding fixed or left with a reason.
+- [ ] `npm run check` passes (typecheck, lint, tests). Run it once at the end, after the review's fixes. While working, run only the tests of the code you changed.
+- [ ] The e2e tests that the change needs pass, by "Which e2e tests to run" below. The pull request says which ran.
 - [ ] `npm run step -- done <ID>` run, and its change to the area file and the step's file included in the step's last commit.
-- [ ] The pull request opened. Then, in a fresh session on a model at least as strong as the one that implemented the step, `/code-review` against `main`, with its findings fixed or listed in the pull request with a reason. The review runs in the step's worktree, and is sized to the change: one pass without sub-agents for a small one (see `CLAUDE.md`).
+- [ ] The pull request opened, last of all. It lists what the review found, and what was fixed or left and why.
+
+**Reviewing a step**, once its work is committed and before its pull request is opened:
+
+1. If a decision is still the owner's to make, ask first, so that the review doesn't cover work that will change.
+2. Have the branch reviewed with `/code-review` against `origin/main`, by sub-agents that start fresh, not as forks of the session: a fork has seen the work and shares its blind spots. Run them on a model at least as strong as the session's. The owner asks for that here, also when it costs more.
+   - For a small change (a Fix step, or a diff of a few files), use one sub-agent that reviews both axes, Standards and Spec, in one pass and starts none of its own.
+   - For a larger one, use the skill's two parallel sub-agents.
+3. Give each the step's ID and file, the branch and what to compare it with, and what you already know is open. Tell it to report its findings, and to edit nothing and run no test suite.
+4. Check each finding yourself, then fix it, or write down why not.
+5. Run the final checks once, on the fixed code. If the fixes changed the design or a large part of the code, have those changes reviewed too.
+
+If the session can't start a sub-agent, open the pull request as a draft (`gh pr create --draft`), which GitHub won't merge, and say in its first line that it isn't reviewed. Run `gh pr ready` once the review's fixes are pushed.
+
+**Which e2e tests to run**, for a step or a fix:
+
+- **None** when no code of the app or the server changed, such as docs, plans and skills.
+- **The affected files** for a change that stays within one feature: the test files of that feature, and of whatever else shows or uses it. For example, `npm run e2e -- --no-deps lock.test.ts phone.test.ts`, where `--no-deps` leaves out the performance tests.
+- **The full suite**, `npm run e2e`, once at the end, when the change reaches further than you can list: startup (`main.ts`), the store, storage or Sync, operations in `core`, dragging, a component or style that several features share, the e2e setup, or a dependency. Also when you aren't sure.
+- **The performance tests**, `npm run e2e -- --project=performance`, as well as the affected files, when the change adds work to rendering Cards or Pile rows, or to a drag (SPEC §14.1).
+
+A step's "Done when" names the tests by this rule, not the full suite by habit. The full suite also runs before every release, on everything merged since the last one.
 
 The human owner reviews the branch and merges it into `main`. Agents don't merge their own branches.

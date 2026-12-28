@@ -31,6 +31,6 @@ Opens a pull request that holds only the version and its changelog entry. The ow
    - When everything is internal, write one line, with no headings, saying that this version changes nothing visible.
    - Leave the older entries as they are, including those without headings.
 
-4. **Set the version** in `packages/core/src/index.ts`, and run `npm run check`, which fails when it and the changelog's newest entry differ.
+4. **Set the version** in `packages/core/src/index.ts`, and run `npm run check`, which fails when it and the changelog's newest entry differ. Then run the full `npm run e2e`: steps run only the e2e tests they need, so this is where everything merged since the last release is tested together. When a test fails, run it again alone. If it still fails, stop and tell the owner.
 
-5. **Open the pull request**, titled `Release <version>`, with these two files as its only changes. Its body lists every item of step 2: the visible ones with the bullet each went into, and the internal ones left out. That is how the owner checks that nothing is missing. Give the owner the entry's text and the pull request's link, and say that after merging it, `npm run release` publishes it. The review is the owner's own: start no `/code-review` session.
+5. **Open the pull request**, titled `Release <version>`, with these two files as its only changes. Its body lists every item of step 2: the visible ones with the bullet each went into, and the internal ones left out. That is how the owner checks that nothing is missing. Give the owner the entry's text and the pull request's link, and say that after merging it, `npm run release` publishes it. The review is the owner's own: run no `/code-review`.
