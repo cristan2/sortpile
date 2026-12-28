@@ -18,6 +18,12 @@ import { pointAt, startDrag } from "./pointer.ts";
 
 /** From the data being loaded to the Board on screen (§14.1). */
 const RENDER_BUDGET_MS = 200;
+/**
+ * Reloads before the ones that are measured. In traces, the second always held a major garbage
+ * collection of the pages before it, and the third often an extra minor one, so neither shows what the
+ * Board's own code costs (U40).
+ */
+const SETTLING_RELOADS = 3;
 /** The median of this many loads is held to the budget, so one slow load doesn't fail it. */
 const RENDER_RUNS = 3;
 /** 60 fps is a frame every 16.7 ms; this share of a drag's frames must come within the budget. */
@@ -127,11 +133,12 @@ for (const [name, query] of [
     page,
   }) => {
     await openSeededBoard(page, query);
-    const times: number[] = [];
-    for (let run = 0; run < RENDER_RUNS; run++) {
+    const loads: number[] = [];
+    for (let run = 0; run < SETTLING_RELOADS + RENDER_RUNS; run++) {
       await page.reload();
-      times.push(await renderTime(page));
+      loads.push(await renderTime(page));
     }
+    const times = loads.slice(SETTLING_RELOADS);
     const median = [...times].sort((a, b) => a - b)[
       Math.floor(RENDER_RUNS / 2)
     ]!;
