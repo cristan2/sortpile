@@ -41,7 +41,7 @@ The initial order of a Pile: the Source's own ranking if it has one (e.g. Steam 
 _Avoid_: Priority
 
 **Own rating**:
-The user's own rating of an Item at a Source, such as their Letterboxd or Goodreads stars. It belongs to the Source that delivered it, like the Source's rank, and is on the same 0 to 100 scale as a preview's rating, so ½ star is 10 and 5 stars are 100. An unrated Item has none, never 0.
+The user's own rating of an Item at a Source, such as their Letterboxd or Goodreads stars or their IMDb points. It belongs to the Source that delivered it, like the Source's rank, and is on the same 0 to 100 scale as a preview's rating, so ½ star or 1 IMDb point is 10, and 5 stars or 10 points are 100. An unrated Item has none, never 0.
 _Avoid_: Rating (that is the provider's, in the preview), score, user rating
 
 **Liked**:

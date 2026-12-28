@@ -208,6 +208,19 @@ describe("needsPreview for books", () => {
     expect(needsPreview(book(goodreads), 0, PREVIEW_MAX_AGE_MS)).toBe(false);
   });
 
+  it("never fetches an IMDb title page, on either of its hosts", () => {
+    for (const host of ["www.imdb.com", "imdb.com", "m.imdb.com"])
+      expect(
+        needsPreview(
+          book(`https://${host}/title/tt0052520/?ref_=x`),
+          0,
+          PREVIEW_MAX_AGE_MS,
+        ),
+      ).toBe(false);
+    const person = "https://www.imdb.com/name/nm0000134/";
+    expect(needsPreview(book(person), 0, PREVIEW_MAX_AGE_MS)).toBe(true);
+  });
+
   it("asks for an Open Library preview again only once the server's is old", () => {
     const work = "https://openlibrary.org/works/OL893414W";
     const needs = (url: string, age: number) =>

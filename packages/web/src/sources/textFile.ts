@@ -40,7 +40,7 @@ export const textFileAdapter: SourceAdapter = {
       if (rows.length === 0) throw new Error(NO_LINES);
       return {
         holds: "one",
-        name: sourceName(file.name),
+        name: () => sourceName(file.name),
         config: { [TEXT_FILE_NAME_KEY]: file.name },
         rows,
       };

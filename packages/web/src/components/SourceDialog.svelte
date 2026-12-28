@@ -35,7 +35,7 @@
    * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
    *
-   * A Source read from a file (§4.4) is added from one the user picks, whose name it takes. An export that
+   * A Source read from a file (§4.4) is added from one the user picks, which suggests its name. An export that
    * holds several Sources (Letterboxd's or Goodreads', §6) offers them instead: each part ticked becomes its own Source,
    * named for them, in one step. A part that is a Source already is offered only when the export doesn't say
    * whose it is, and says so. A kind whose field has options (Open Library's shelves) adds a Source for each one
@@ -201,7 +201,7 @@
     busy = true;
     try {
       picked = await reader.read(file);
-      if (picked.holds === "one" && !nameTyped) name = picked.name;
+      if (picked.holds === "one" && !nameTyped) name = picked.name(store.state);
     } catch (error) {
       failed(error);
       // Picking the same file again, once it is fixed, is then a change the input tells about.
@@ -522,6 +522,7 @@
     {/if}
     {#if picked?.holds === "one"}
       <p class="hint" role="status">
+        {picked.detected ?? ""}
         {itemCount}
         {itemCount === 1 ? "Item" : "Items"} in this file
       </p>

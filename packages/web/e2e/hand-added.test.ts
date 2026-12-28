@@ -20,6 +20,8 @@ const KNOWN = {
   review: "https://letterboxd.com/cristan/film/heat/",
   rewatch: "https://letterboxd.com/cristan/film/heat/1/",
 };
+/** An IMDb link of a TV series, which the mocked Catalog has no film for. */
+const SERIES = "https://www.imdb.com/title/tt0052520/";
 const TMDB_HEAT = "https://www.themoviedb.org/movie/949";
 /** A Goodreads link the mocked Catalog knows, the Open Library page its preview comes from, and an unknown one. */
 const GOODREADS = "https://www.goodreads.com/book/show/104.Dune";
@@ -228,6 +230,28 @@ test('a Letterboxd link Wikidata doesn\'t know says "Fetching preview…" and th
   await expect(
     bare.getByRole("img", { name: /Letterboxd page can't be read/ }),
   ).toBeVisible();
+});
+
+test("an IMDb link of a TV series says why it has no preview, and its page isn't asked for", async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/previews"))
+      asked.push(request.postData() ?? "");
+  });
+  await addCard(page, SERIES);
+  const bare = card(page, "imdb.com");
+  const chip = bare.getByRole("img", { name: /IMDb page can't be read/ });
+  await expect(chip).toHaveAttribute(
+    "title",
+    "IMDb pages can't be read, so this title is looked up on TMDB, which has no film for this link. It may be a TV series or an episode. Paste the title's TMDB link instead, or set a manual preview.",
+  );
+  await addCard(page, OTHER);
+  await expect
+    .poll(() => asked.some((urls) => urls.includes(OTHER)))
+    .toBe(true);
+  expect(asked.filter((urls) => urls.includes("imdb"))).toEqual([]);
 });
 
 test("editing the Target URL to a film link and away from it changes where the metadata comes from", async ({

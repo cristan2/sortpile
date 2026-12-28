@@ -147,13 +147,18 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
         actions: [
           {
             action: "lists",
-            support: "no",
-            note: "No IMDb Source: add films by their links.",
+            support: "partly",
+            note: "Your watchlist, lists and ratings from their CSV exports, with your ratings. Films get TMDB's preview. A TV series or episode shows only its title, with no image. Only a newer export refreshes them. Your notes on a list aren't imported.",
           },
           {
             action: "link",
             support: "partly",
-            note: "A film shows TMDB's preview. A TV series or episode shows no preview.",
+            note: "A film shows TMDB's preview. A TV series or episode shows no preview. IMDb title pages are never read.",
+          },
+          {
+            action: "file",
+            support: "yes",
+            note: "Your IMDb export of a watchlist, a list or your ratings, a CSV file each.",
           },
         ],
       },
@@ -238,7 +243,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "file",
             support: "partly",
-            note: "A text file, one link or title per line. A newer file refreshes its Pile. Other CSV files than a Goodreads export aren't supported yet.",
+            note: "A text file, one link or title per line. A newer file refreshes its Pile. Other CSV files than a Goodreads or an IMDb export aren't supported yet.",
           },
         ],
       },

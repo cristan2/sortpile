@@ -25,7 +25,7 @@ M1 comes first: it makes the upload path, which only the Letterboxd export uses 
 | M2 | [CSV Source with a column mapping](../build-log/M2.md) | Shared | Agent | M1 | Ready |
 | M3 | [Spike: the Epic library, from Legendary's list or Epic's own pages](../build-log/M3.md) | Shared | Agent, Human review | — | Ready |
 | M4 | [Epic library Source](../build-log/M4.md) | Shared | Agent | M1, M3 | Blocked |
-| M5 | [IMDb Source, from its CSV exports](../build-log/M5.md) | Shared | Agent | M1 | Ready |
+| M5 | [IMDb Source, from its CSV exports](../build-log/M5.md) | Shared | Agent | M1 | Done |
 
 Intended steps, not yet planned:
 - Previews of TV series, from TMDB. Its `/find` already answers with the series of an IMDb id, but only films are accepted, so a series from M5 or from an IMDb link shows no image. Settle whether series get a Type of their own.

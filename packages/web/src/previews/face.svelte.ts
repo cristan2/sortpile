@@ -1,6 +1,7 @@
 import {
   GOODREADS_BOOK_KEY_PREFIX,
   formatCompletionTime,
+  imdbIdOfUrl,
   itemSite,
   metadataUrl,
   normalizeUrl,
@@ -133,7 +134,13 @@ export interface UnreadableSite {
   readonly advice: string;
 }
 
-/** The unreadable sites, by the start of their pages' keys (§5.2). */
+const IMDB: UnreadableSite = {
+  name: SITE_NAMES.imdb,
+  advice:
+    "IMDb pages can't be read, so this title is looked up on TMDB, which has no film for this link. It may be a TV series or an episode. Paste the title's TMDB link instead, or set a manual preview.",
+};
+
+/** The other unreadable sites, by the start of their pages' keys (§5.2). */
 const UNREADABLE_SITES: readonly (readonly [string, UnreadableSite])[] = [
   [
     "letterboxd:",
@@ -155,7 +162,7 @@ const UNREADABLE_SITES: readonly (readonly [string, UnreadableSite])[] = [
 
 /**
  * The unreadable site of an Item with nothing to show (§7.3): no preview, no manual preview and no catalog
- * entry. Undefined for any other Item. Items of a Letterboxd Source always have their row's preview, so in
+ * entry. Undefined for any other Item. Items of a Letterboxd or IMDb Source have their row's preview, so in
  * practice only hand-added ones whose link has no match (§5.5.4).
  */
 export function bareUnreadableSite(item: Item): UnreadableSite | undefined {
@@ -167,6 +174,8 @@ export function bareUnreadableSite(item: Item): UnreadableSite | undefined {
     item.catalogEntry !== undefined
   )
     return undefined;
+  // IMDb links have no key of their own (§5.2).
+  if (imdbIdOfUrl(item.targetUrl) !== undefined) return IMDB;
   const key = normalizeUrl(item.targetUrl);
   return UNREADABLE_SITES.find(([prefix]) => key?.startsWith(prefix))?.[1];
 }

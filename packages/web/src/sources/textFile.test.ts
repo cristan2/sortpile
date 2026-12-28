@@ -1,3 +1,4 @@
+import { emptyState } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import type { SingleSourceFile } from "./adapter.ts";
 import { NO_LINES, NOT_A_TEXT_FILE, textFileAdapter } from "./textFile.ts";
@@ -64,9 +65,9 @@ describe("textFileAdapter", () => {
 
   it("suggests the file's name without its extension, and keeps the whole name", async () => {
     const file = await read("a", "To read. 2026.txt");
-    expect(file.name).toBe("To read. 2026");
+    expect(file.name(emptyState())).toBe("To read. 2026");
     expect(file.config).toEqual({ file: "To read. 2026.txt" });
-    expect((await read("a", "wishlist")).name).toBe("wishlist");
-    expect((await read("a", ".txt")).name).toBe("Text file");
+    expect((await read("a", "wishlist")).name(emptyState())).toBe("wishlist");
+    expect((await read("a", ".txt")).name(emptyState())).toBe("Text file");
   });
 });

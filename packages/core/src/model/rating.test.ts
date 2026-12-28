@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isOwnRating, ownRatingFromStars, starsOfOwnRating } from "./rating.ts";
+import {
+  isOwnRating,
+  ownRatingFromPoints,
+  ownRatingFromStars,
+  starsOfOwnRating,
+} from "./rating.ts";
 
 describe("Own ratings", () => {
   it("reads Letterboxd's half stars onto the 0 to 100 scale", () => {
@@ -23,6 +28,14 @@ describe("Own ratings", () => {
       undefined,
     ])
       expect(ownRatingFromStars(stars)).toBeUndefined();
+  });
+
+  it("reads IMDb's whole points from 1 to 10, and anything else as unrated", () => {
+    expect(ownRatingFromPoints("1")).toBe(10);
+    expect(ownRatingFromPoints(" 7 ")).toBe(70);
+    expect(ownRatingFromPoints("10")).toBe(100);
+    for (const points of ["", " ", "0", "11", "7.5", "-1", "ten", undefined])
+      expect(ownRatingFromPoints(points)).toBeUndefined();
   });
 
   it("shows every rating again as the half stars it came from", () => {
