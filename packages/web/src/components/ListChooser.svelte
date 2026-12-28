@@ -4,12 +4,13 @@
   import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
   import { keyDirection } from "../keyboard.ts";
   import { displayName } from "../names.ts";
+  import { refocusRow } from "../shownRows.ts";
   import { getStore } from "../state/store.svelte.ts";
 
   /**
    * The popup that asks which List of a Column a Card or an Item goes to (§7.5), beside its Card or row, which
    * stays highlighted. ↑/↓ or W/S and Enter pick a List, 1 to 9 pick one by its place, and so does a click.
-   * Esc, Tab or a click outside cancels. It is a popover, over everything, as the Board clips what sticks
+   * Esc, Tab, a click outside or a change to the Boards, such as an undo, cancels. It is a popover, over everything, as the Board clips what sticks
    * out of it.
    */
 
@@ -23,19 +24,31 @@
     readonly anchor: HTMLElement;
     readonly listIds: readonly Id[];
     readonly answer: (listId: Id | undefined) => void;
+    /** What the Lists were worked out from. */
+    readonly boards: readonly unknown[];
   } | null = $state.raw(null);
   let popup: HTMLElement | undefined = $state();
   let style = $state("");
+  /** Whether Enter went down in the popup and is still held. */
+  let enterHeld = false;
+
+  /** All that says which Lists are beside the anchor. Not the Items, whose previews arrive at any time. */
+  const boards = $derived([
+    store.state.settings.activeBoardId,
+    store.state.boards,
+    store.state.lists,
+    store.state.cards,
+  ]);
 
   /** Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after. */
   export function ask(
     anchor: HTMLElement,
     listIds: readonly Id[],
   ): Promise<Id | undefined> {
-    closeByPress();
+    cancel();
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, listIds, answer };
+      asking = { anchor, listIds, answer, boards };
       place();
     });
   }
@@ -52,8 +65,8 @@
     answer(listId);
   }
 
-  /** A press outside cancels. It may be on something that takes the focus itself; otherwise the anchor does. */
-  function closeByPress(): void {
+  /** Cancels. A press outside may be on something that takes the focus itself; otherwise the anchor does. */
+  function cancel(): void {
     if (asking === null) return;
     const { anchor, answer } = asking;
     asking = null;
@@ -61,8 +74,7 @@
     answer(undefined);
     // Once the press has moved the focus, which it does after its events.
     setTimeout(() => {
-      if (document.activeElement === document.body)
-        anchor.focus({ preventScroll: true });
+      if (document.activeElement === document.body) refocusRow(anchor);
     });
   }
 
@@ -72,12 +84,30 @@
 
   $effect(() => (asking === null ? undefined : onBoxMoved(place)));
 
+  // An undo, or another tab, may have moved the Card or the Lists, so the question no longer holds.
+  $effect(() => {
+    if (asking?.boards.some((part, index) => part !== boards[index])) cancel();
+  });
+
   function show(node: HTMLElement): void {
     node.showPopover();
     node.querySelector("button")?.focus();
   }
 
+  /**
+   * Enter still held down after it picked a List does nothing more: the focus is by then on a Card, which it
+   * would edit, or on a title, which it would press.
+   */
+  function ignoreHeldEnter(event: KeyboardEvent): void {
+    if (!event.repeat) enterHeld = false;
+    else if (enterHeld && event.key === "Enter") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+
   function onkeydown(event: KeyboardEvent): void {
+    if (event.key === "Enter") enterHeld = true;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const buttons = [...(popup?.querySelectorAll("button") ?? [])];
     const direction = keyDirection(event.key);
@@ -98,14 +128,15 @@
   /** The focus left, by a press outside. Not when the whole window lost it. */
   function onfocusout(event: FocusEvent): void {
     if (popup?.contains(event.relatedTarget as Node | null)) return;
-    if (document.hasFocus()) closeByPress();
+    if (document.hasFocus()) cancel();
   }
 </script>
 
 <!-- Not by the focus leaving alone: on a touch screen, a press may leave it in the popup. -->
 <svelte:window
+  onkeydowncapture={ignoreHeldEnter}
   onpointerdowncapture={(event) => {
-    if (!popup?.contains(event.target as Node)) closeByPress();
+    if (!popup?.contains(event.target as Node)) cancel();
   }}
 />
 

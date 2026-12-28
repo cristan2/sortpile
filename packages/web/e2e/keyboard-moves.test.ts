@@ -308,6 +308,77 @@ test("keys held down move one Card only and don't open the editor of the next", 
   expect((await layout(page))[0]).toBe("Next: Bee Cat Yak");
 });
 
+test("Enter held down on the last Card's popup doesn't press the title that takes the focus", async ({
+  page,
+}) => {
+  await open(page);
+  await card(page, "Fox").focus();
+  await press(page, "ArrowLeft");
+  await page.keyboard.down("Enter");
+  const title = list(page, "Done").getByRole("button", {
+    name: "Done",
+    exact: true,
+  });
+  await expect(title).toBeFocused();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(title).toBeFocused();
+  // A press of its own renames the List.
+  await press(page, "Enter");
+  await expect(list(page, "Done").locator("header input")).toBeFocused();
+});
+
+test("a focused Card that an undo or a redo moves keeps the focus", async ({
+  page,
+}) => {
+  await open(page);
+  const bee = card(page, "Bee");
+  await bee.focus();
+  for (const key of ["Shift+ArrowUp", "Shift+ArrowDown"]) {
+    for (const each of [key, "Control+z", "Control+y", "Control+z"]) {
+      await press(page, each);
+      await expect(bee).toBeFocused();
+    }
+    expect(await layout(page)).toEqual(START);
+  }
+  // To another List, where another element shows it.
+  await card(page, "Elk").focus();
+  await press(page, "ArrowRight");
+  await card(page, "Elk").focus();
+  await press(page, "Control+z");
+  expect(await layout(page)).toEqual(START);
+  await expect(card(page, "Elk")).toBeFocused();
+});
+
+test("an undo or a redo cancels the popup, whose Lists may no longer be beside the Card", async ({
+  page,
+}) => {
+  await open(page);
+  await card(page, "Ape").focus();
+  await press(page, "Shift+ArrowDown", "ArrowRight");
+  await expect(popup(page)).toBeVisible();
+  await press(page, "Control+z");
+  await expect(popup(page)).toHaveCount(0);
+  await expect(card(page, "Ape")).toBeFocused();
+  expect(await highlighted(page)).toEqual(["Ape"]);
+  await press(page, "Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await press(page, "Escape");
+  expect(await layout(page)).toEqual(START);
+
+  // A redo that locks the Board.
+  await page.getByRole("button", { name: "Lock board" }).click();
+  await press(page, "Control+z");
+  await card(page, "Ape").focus();
+  await press(page, "ArrowRight");
+  await expect(popup(page)).toBeVisible();
+  await press(page, "Control+y");
+  await expect(popup(page)).toHaveCount(0);
+  await press(page, "1");
+  expect(await layout(page)).toEqual(START);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
 test("a search is respected: Shift+arrows pass the next Card shown", async ({
   page,
 }) => {

@@ -303,11 +303,11 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 - ↑/↓ go from the last Card of a List to the first of the next open List of its Column that shows one, and back. In the search of all Piles they go from Pile to Pile.
 - ←/→ move the Card to the end of a List in the Column beside its own. A Pile Item goes, with → only, to the Board's first Column. With no Column on that side, nothing happens. A collapsed List takes the Card and stays collapsed (§8.3). A key held down moves only one.
-- When that Column holds several Lists, a popup beside the Card or row names them, top to bottom. ↑/↓ or W/S and Enter pick one, 1 to 9 pick by position, and so does a click or a tap. Esc, Tab or a click outside cancels and gives the focus back, unless the click was on something that takes it.
+- When that Column holds several Lists, a popup beside the Card or row names them, top to bottom. ↑/↓ or W/S and Enter pick one, 1 to 9 pick by position, and so does a click or a tap. Esc, Tab or a click outside cancels and gives the focus back, unless the click was on something that takes it. An undo, or any other change to the Boards while it is open, cancels it too.
 - After such a move, the next Card or row where the moved one was takes the focus, or the previous one when it was the last, so that a Pile can be sorted by pressing → again and again. A Placed row is passed over while one that isn't follows. When none is left, the List's title or the Pile's name takes it.
 - Shift+↑/↓ move the Card past the next one shown, whatever the search and the filter hide in between, and it keeps the focus. They do nothing on a Pile row, as a Pile's order comes from its Source.
 - Shift+←/→ skip a Column that shows no Card, and take the Card or row nearest in height.
-- Each move is one operation (§9).
+- Each move is one operation (§9). A focused Card that an undo or a redo moves keeps the focus.
 - These keys are ignored while typing, in a dialog, during a drag, with Ctrl, Cmd or Alt held, and on a control with its own use for them. On a locked Board (§3.6) they move only the focus.
 
 ### §7.6 List header

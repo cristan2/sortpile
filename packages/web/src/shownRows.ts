@@ -105,6 +105,19 @@ export function focusRow(row: HTMLElement): void {
   row.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
+/** Gives the focus back to a Card or row that lost it, or to the one that now shows the same Card or Item. */
+export function refocusRow(row: HTMLElement): void {
+  const { cardId, itemId } = row.dataset;
+  const same =
+    cardId === undefined
+      ? `[data-item-id="${CSS.escape(itemId ?? "")}"]`
+      : `[data-card-id="${CSS.escape(cardId)}"]`;
+  const again = row.isConnected
+    ? row
+    : document.querySelector<HTMLElement>(same);
+  if (again !== null) focusRow(again);
+}
+
 /**
  * Notes where a Card or row is before it moves away. Call what it returns once the page has changed: it gives
  * the focus to the next Card or row there, or to the previous one when it was the last. With none left, the

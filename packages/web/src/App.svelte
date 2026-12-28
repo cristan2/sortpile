@@ -14,12 +14,14 @@
     historyShortcut,
     isHelpShortcut,
     isSearchShortcut,
+    type HistoryShortcut,
   } from "./keyboard.ts";
   import { phone } from "./phone.ts";
+  import { refocusRow, rowOf } from "./shownRows.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
   import type { Inspector } from "./inspector/inspector.svelte.ts";
   import { setSync, type Sync } from "./sync/sync.svelte.ts";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
 
   /** The whole app (§7.1). It provides the store to every component below it. */
   let {
@@ -110,8 +112,17 @@
     const shortcut = historyShortcut(event);
     if (shortcut === null) return;
     event.preventDefault();
+    void changeHistory(shortcut);
+  }
+
+  /** Undoes or redoes. A focused Card that this moves would lose the focus, and the keys of §7.5 with it. */
+  async function changeHistory(shortcut: HistoryShortcut): Promise<void> {
+    const row = rowOf(document.activeElement);
     if (shortcut === "undo") store.undo();
     else store.redo();
+    await tick();
+    if (row !== null && document.activeElement === document.body)
+      refocusRow(row);
   }
 </script>
 

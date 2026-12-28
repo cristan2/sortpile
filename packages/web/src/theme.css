@@ -42,7 +42,7 @@
   --color-refresh-old: light-dark(#94581a, #d6a067);
   --color-refresh-very-old: light-dark(#a03e3a, #de8f89);
   --color-error-bg: light-dark(#fce8e6, #4a1c1a);
-  /* The Card a Placed Pile row found (SPEC §7.2): its tinted background. */
+  /* The focused Card or Pile row, and the Card a Placed row found (SPEC §7.2): the tinted background. */
   --color-found-bg: light-dark(#e3ecfb, #263449);
   /* SPEC §7.7: the Card colour presets, muted, named as core's CARD_COLOR_PRESETS. Both the text and
      the muted text meet AA on each, in each theme (checked by card-colors.test.ts). */
@@ -105,7 +105,7 @@
   --stacked-image-ratio: 3 / 1;
   /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
   --placed-image-opacity: 0.4;
-  /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */
+  /* SPEC §7.2: the thick accent outline of the focused Card or Pile row, and of the Card a Placed row found. */
   --found-outline-width: 3px;
   --search-width: 260px;
   /* The ✕ that clears a search box (SPEC §7.1). */

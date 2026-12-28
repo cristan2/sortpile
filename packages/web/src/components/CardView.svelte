@@ -193,8 +193,7 @@
       if (!event.repeat) toggleChecked();
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
-      // Not from an Enter still held down after it picked a List (§7.5), which moved the focus here.
-      if (!event.repeat) onedit();
+      onedit();
     }
   }
 
@@ -413,7 +412,7 @@
   /*
    * The Card a Placed row found, and the one that has the focus, which the next key acts on (§7.2). The
    * second also shows after a click, where `:focus-visible` doesn't, and while the Card's popup of Lists
-   * has the focus (`data-choosing`, set by `CardMoves`). No transition (§1): it comes and goes at once.
+   * has the focus (`data-choosing`, set by `ListChooser`). No transition (§1): it comes and goes at once.
    */
   .card:is(.found, :focus-within, :global([data-choosing])) {
     outline: var(--found-outline-width) solid var(--color-accent);

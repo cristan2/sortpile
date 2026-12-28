@@ -1,6 +1,6 @@
 /**
- * Where a dropdown opens: the suggestions of a List's add box (SPEC §7.4) and the filters (§10.2). It is a
- * popover, over everything, so that nothing it sits in can clip it.
+ * Where a dropdown opens: the suggestions of a List's add box (SPEC §7.4), the filters (§10.2) and the popup
+ * that asks which List a Card goes to (§7.5). It is a popover, over everything, so that nothing it sits in can clip it.
  */
 
 /** The most a dropdown takes of the window's height, in px, where there is room for it (default). */

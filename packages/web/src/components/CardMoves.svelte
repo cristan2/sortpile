@@ -15,6 +15,7 @@
     moveWithinList,
     targetLists,
     type MoveSource,
+    type Side,
   } from "../state/cardMoves.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ListChooser from "./ListChooser.svelte";
@@ -64,10 +65,7 @@
     focusRow(row);
   }
 
-  async function moveSideways(
-    row: HTMLElement,
-    side: "left" | "right",
-  ): Promise<void> {
+  async function moveSideways(row: HTMLElement, side: Side): Promise<void> {
     const { cardId, itemId } = row.dataset;
     if (board === undefined) return;
     if (cardId !== undefined) {
