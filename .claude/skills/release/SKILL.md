@@ -19,11 +19,17 @@ Opens a pull request that holds only the version and its changelog entry. The ow
 
 3. **Write** the entry at the top of `CHANGELOG.md`, under `## <version> (<today, YYYY-MM-DD>)`, for a *casual reader*: someone who uses sortpile and has never seen its code.
    - One bullet for each thing the reader can now do or will notice, not for each pull request: several that built one feature make one bullet, and a fix to something new in this version belongs to that feature's bullet.
-   - Start with what matters most to the reader. Put fixes last, each named by the problem the reader saw.
+   - Sort the bullets under these headings, in this order, and leave out a heading with no bullets:
+     - `### New features`: something the reader couldn't do before.
+     - `### Sources`: a new place to import from, then changes to what an existing one can do.
+     - `### Improvements`: something the reader already had that now looks or works differently. Visual changes come first. Start a bullet with "Changed:" when something moved or works in a way the reader must relearn, or was removed.
+     - `### Fixes`: something that was broken, a Source included, named by the problem the reader saw.
+   - Give each bullet one heading only, and start each section with what matters most to the reader.
    - Use the app's own words for things, as its menus and Help do. Say where to find a new feature when it isn't obvious.
    - Leave out step IDs, pull request numbers, file names and how it was built.
-   - Say when the reader must do something, or when something they relied on changed or went away.
-   - When everything is internal, write one line saying that this version changes nothing visible.
+   - When the reader must do something, such as reload every browser that syncs, say so in a short paragraph above the first heading, starting with "**Before you update:**". Otherwise leave it out.
+   - When everything is internal, write one line, with no headings, saying that this version changes nothing visible.
+   - Leave the older entries as they are, including those without headings.
 
 4. **Set the version** in `packages/core/src/index.ts`, and run `npm run check`, which fails when it and the changelog's newest entry differ.
 
