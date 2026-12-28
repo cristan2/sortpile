@@ -24,6 +24,12 @@ export const FLICK_MIN_SPEED_PX_PER_MS = 0.5;
 /** §8.11: how many times further sideways than up or down a flick goes (default). */
 export const FLICK_SIDEWAYS_RATIO = 2;
 
+/**
+ * §8.11: how far sideways a finger must still go within `FLICK_WINDOW_MS` for auto-scroll to wait (default).
+ * Less than `TOUCH_HOLD_TOLERANCE_PX`, so that the first moves of a flick, once past that, already hold it.
+ */
+export const FLICK_AUTO_SCROLL_WAIT_PX = 5;
+
 /** §8.6: how near an edge of a scroller the pointer must be to auto-scroll it (default). */
 export const AUTO_SCROLL_EDGE_PX = 40;
 

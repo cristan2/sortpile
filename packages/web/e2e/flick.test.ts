@@ -297,6 +297,47 @@ test("the Board doesn't auto-scroll while a finger goes sideways to its edge, on
   expect(resting).toBeGreaterThan(before);
 });
 
+test("a flick that starts slowly by the Board's edge doesn't scroll it", async ({
+  page,
+}) => {
+  await hidePiles(page);
+  await scrollTo(page, 100);
+  const { before, after } = await card(page, "Bee").evaluate(
+    async (node, holdMs) => {
+      const board = node.closest(".board")!;
+      const box = node.getBoundingClientRect();
+      const start = {
+        x: board.getBoundingClientRect().left + 30,
+        y: (box.top + box.bottom) / 2,
+      };
+      const send = (type: string, dx = 0, dy = 0) =>
+        node.dispatchEvent(
+          new PointerEvent(type, {
+            pointerType: "touch",
+            pointerId: 99,
+            isPrimary: true,
+            bubbles: true,
+            clientX: start.x + dx,
+            clientY: start.y + dy,
+          }),
+        );
+      const before = board.scrollLeft;
+      send("pointerdown");
+      await new Promise((done) => setTimeout(done, holdMs));
+      // Past the tolerance, but less than that sideways.
+      send("pointermove", -9, 5);
+      // The callback of the frame that the move asked for runs before this one.
+      await new Promise(requestAnimationFrame);
+      const after = board.scrollLeft;
+      send("pointercancel");
+      return { before, after };
+    },
+    REST_MS,
+  );
+  expect(before).toBeGreaterThan(0);
+  expect(after).toBe(before);
+});
+
 test("a flick changes nothing on a locked Board", async ({ page }) => {
   const finger = await touch(page);
   await page.getByRole("button", { name: "Lock board" }).tap();

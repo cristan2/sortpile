@@ -80,9 +80,7 @@
     answer(undefined);
     // Once the press has moved the focus, which it does after its events.
     setTimeout(() => {
-      if (document.activeElement !== document.body) return;
-      if (scrolls) refocusRow(anchor);
-      else anchor.focus({ preventScroll: true });
+      if (document.activeElement === document.body) refocusRow(anchor, scrolls);
     });
   }
 

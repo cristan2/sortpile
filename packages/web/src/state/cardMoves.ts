@@ -8,7 +8,7 @@ import {
 import type { DragSource, Side } from "../drag/types.ts";
 import { dropOperation } from "./drops.ts";
 
-/** A Card or a Pile's Item, moved without a drag (§7.5). */
+/** A Card or a Pile's Item, moved by a key (§7.5) or a flick (§8.11). */
 export type MoveSource = Extract<DragSource, { kind: "card" | "item" }>;
 
 /**
