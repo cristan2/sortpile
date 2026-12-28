@@ -3,6 +3,7 @@ import {
   pileIdsInOrder,
   sortItems,
   textMatcher,
+  type Board,
   type Card,
   type Id,
   type Item,
@@ -42,6 +43,17 @@ export function piles(state: State): Pile[] {
           source,
         };
   });
+}
+
+/** The Piles that the panel shows while `board` is open (§7.2): all of them when none is. */
+export function shownPiles(
+  all: readonly Pile[],
+  board: Board | undefined,
+): readonly Pile[] {
+  const hidden = board?.hiddenPileIds;
+  return hidden === undefined
+    ? all
+    : all.filter((pile) => !hidden.includes(pile.id));
 }
 
 /** Up to this many matches, the search of every Pile shows them all (§7.2): one letter can match thousands. */

@@ -5,6 +5,7 @@ import {
   MY_PILE_ID,
   placedItemIds,
   sequentialIds,
+  type Board,
   type Context,
   type Operation,
   type State,
@@ -17,6 +18,7 @@ import {
   PILES_SEARCH_SHOW_ALL_MAX,
   searchPiles,
   searchRowLimit,
+  shownPiles,
   type Pile,
 } from "./piles.ts";
 
@@ -39,6 +41,16 @@ function twoBoards() {
   const listB = ids[0]!;
   return { state, a, b, listA, listB };
 }
+
+describe("shownPiles", () => {
+  it("leaves out the Board's hidden Piles, and none without a Board or a choice", () => {
+    const all = piles(emptyState());
+    const board = { hiddenPileIds: [MY_PILE_ID] } as unknown as Board;
+    expect(shownPiles(all, undefined)).toEqual(all);
+    expect(shownPiles(all, {} as Board)).toEqual(all);
+    expect(shownPiles(all, board)).toEqual([]);
+  });
+});
 
 describe("piles", () => {
   it("shows My pile even when it is empty", () => {

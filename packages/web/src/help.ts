@@ -123,6 +123,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "On a Pile's name in the Piles panel, move the Pile up or down",
         },
         {
+          keys: "Choose piles…",
+          does: "In the Piles panel, choose the Piles that show while this Board is open",
+        },
+        {
           keys: "Click a Pile's name",
           does: "Open or close the Pile; in the results of the search of all Piles, collapse or expand what was found there",
         },

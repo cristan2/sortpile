@@ -23,7 +23,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [I: Files and generic Items](milestones/files-and-generic-items.md) | ready | 17/18 |
 | [G: GOG and duplicates](milestones/gog-and-duplicates.md) | ready | 7/8 |
 | [V: Filtering and sorting](milestones/filtering-and-sorting.md) | blocked | 8/9* |
-| [U: Usability](milestones/usability.md) | ready | 37/39 |
+| [U: Usability](milestones/usability.md) | ready | 38/39 |
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |

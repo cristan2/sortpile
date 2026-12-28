@@ -50,6 +50,13 @@ export type Operation =
       readonly locked: boolean;
     }
   | {
+      /** Chooses the Piles that the Piles panel leaves out while the Board is open (§7.2); none shows them all. */
+      readonly kind: "setBoardHiddenPiles";
+      readonly boardId: Id;
+      /** All of them, not only the newly hidden: Source ids, and `MY_PILE_ID` for My pile. */
+      readonly pileIds: readonly Id[];
+    }
+  | {
       /** The Board's filter (§10.3), which hides Cards in every List; `null` shows them all. */
       readonly kind: "setBoardFilter";
       readonly boardId: Id;
