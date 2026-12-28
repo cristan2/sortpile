@@ -13,6 +13,7 @@
     ADD_BOX_MAX_SUGGESTIONS,
     piles,
     searchPiles,
+    shownPiles,
   } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import SuggestionRow from "./SuggestionRow.svelte";
@@ -49,7 +50,7 @@
   const nothingHidden: ReadonlySet<Id> = new Set();
   const result = $derived(
     searchPiles(
-      piles(store.state),
+      shownPiles(piles(store.state), board),
       query,
       nothingHidden,
       store.state.settings.pileSorts,

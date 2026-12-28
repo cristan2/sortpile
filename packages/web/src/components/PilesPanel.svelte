@@ -19,8 +19,10 @@
   } from "../stackedFace.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
-  import { piles } from "../state/piles.ts";
+  import { movePileTo } from "../state/drops.ts";
+  import { piles, shownPiles } from "../state/piles.ts";
   import { sourceAdapters } from "../sources/adapters.ts";
+  import ChoosePiles from "./ChoosePiles.svelte";
   import ConfirmRefreshDialog from "./ConfirmRefreshDialog.svelte";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
@@ -33,40 +35,52 @@
   /**
    * The Piles panel of §7.2, left of the Board: a header row per Pile, and the Items of the one open
    * Pile. A Pile drags by its header row to reorder (§8.5), or moves with Alt+↑/↓. The panel collapses to a
-   * narrow strip. `board` is the current Board, which decides what is placed.
+   * narrow strip. `board` is the current Board, which decides what is placed and which Piles show.
    */
   let { board }: { board: Board | undefined } = $props();
 
   const store = getStore();
   const drag = getDrag();
   const settings = $derived(store.state.settings);
+  /** Every Pile, for what isn't the open Board's to choose, such as "Refresh all". */
   const all = $derived(piles(store.state));
+  const shown = $derived(shownPiles(all, board));
   const placed = $derived(placedItemIds(store.state, board));
-  /** The open Pile: the stored one, or My pile when none is stored or it is gone; none once it was closed. */
-  const openId: Id | null = $derived(
+  /** The stored open Pile, or My pile when none is stored or it is gone; none once it was closed. */
+  const storedOpenId: Id | null = $derived(
     settings.openPileId === NO_OPEN_PILE_ID
       ? null
       : all.some((pile) => pile.id === settings.openPileId)
         ? (settings.openPileId as Id)
         : MY_PILE_ID,
   );
+  /** The open Pile: none while the open Board hides the stored one, which a Board that shows it opens again. */
+  const openId: Id | null = $derived(
+    shown.some((pile) => pile.id === storedOpenId) ? storedOpenId : null,
+  );
+
+  const shownIds = $derived(shown.map((pile) => pile.id));
+  /** One Pile alone has its own search and no other place to go, so the search of all Piles and moving a Pile
+   * start at the second one shown. */
+  const severalShown = $derived(shown.length > 1);
 
   /** Not stored: off again on every start (§7.2). */
   let showPlaced = $state(false);
 
   /** The search of every Pile (§7.2) and its filter (§10.3): never stored, and cleared when another Pile
-   * opens or closes. */
+   * opens or closes, or fewer than two show. */
   let query = $state("");
   let filter: Filter = $state.raw(null);
   $effect(() => {
     void openId;
+    void severalShown;
     query = "";
     filter = null;
   });
-  /** From every Pile's Items, each counted once, whatever is Placed. */
+  /** From the Items of every Pile shown, each counted once, whatever is Placed. */
   const knownFields = $derived(
     knownFilterFields(
-      [...new Set(all.flatMap((pile) => pile.items))],
+      [...new Set(shown.flatMap((pile) => pile.items))],
       store.state.sources,
     ),
   );
@@ -87,7 +101,7 @@
 
   async function showPile(id: Id): Promise<void> {
     await tick();
-    const pile = scroller?.children[all.findIndex((p) => p.id === id)];
+    const pile = scroller?.children[shown.findIndex((p) => p.id === id)];
     if (!phone.current || scroller === undefined || pile === undefined) return;
     const view = scroller.getBoundingClientRect();
     const { top } = pile.getBoundingClientRect();
@@ -97,7 +111,7 @@
 
   // A Pile that changes places has its element moved, which scrolls its Items back to the top: whatever
   // moved it (a drag, a key, an undo), the open Pile keeps its scroll position.
-  const order = $derived(all.map((pile) => pile.id).join());
+  const order = $derived(shownIds.join());
   $effect.pre(() => {
     void order;
     const items = scroller?.querySelector(".items");
@@ -111,9 +125,11 @@
     if (step === null) return;
     event.preventDefault();
     const toIndex = index + step;
-    const pile = all[index];
-    if (pile === undefined || toIndex < 0 || toIndex >= all.length) return;
-    store.do({ kind: "reorderPiles", pileId: pile.id, toIndex });
+    const pile = shown[index];
+    const operation =
+      pile && movePileTo(store.state, shownIds, pile.id, toIndex);
+    if (!operation) return;
+    store.do(operation);
     await tick();
     scroller?.children[toIndex]
       ?.querySelector<HTMLElement>("button.header")
@@ -140,9 +156,8 @@
   }
 
   const hasSources = $derived(all.length > 1);
-  /** My pile alone has its own search, so this one shows from the second Pile on. */
   const searching = $derived(
-    hasSources && (query.trim() !== "" || filter !== null),
+    severalShown && (query.trim() !== "" || filter !== null),
   );
   /** The Piles collapsed in the results, until the text and the filter are both clear (§7.2). Here, not in
    * the results, so that hiding the panel keeps it. */
@@ -156,6 +171,7 @@
     void filter;
     return new Set<Id>();
   });
+  let choosePiles: ChoosePiles | undefined = $state();
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
   let refreshDialog: ConfirmRefreshDialog;
@@ -197,8 +213,11 @@
         <input type="checkbox" bind:checked={showPlaced} />
         Show placed
       </label>
+      {#if board !== undefined}
+        <ChoosePiles bind:this={choosePiles} {all} {board} />
+      {/if}
     </div>
-    {#if hasSources}
+    {#if severalShown}
       <div class="search">
         <div class="find">
           <SearchBox
@@ -229,7 +248,7 @@
     {/if}
     {#if searching}
       <PilesSearchResults
-        {all}
+        all={shown}
         {query}
         {filter}
         {placed}
@@ -237,6 +256,9 @@
         bind:collapsed={collapsedResults}
         bind:inFull={fullResults}
       />
+    {/if}
+    {#if shown.length === 0}
+      <p class="none">Every pile is hidden on this board.</p>
     {/if}
     <!-- Hidden, not removed, by a search or its filter, so that the open Pile keeps its own search, its
          scroll position, a half-typed add and an upload's note. -->
@@ -246,17 +268,20 @@
       bind:this={scroller}
       use:drag.autoscroll={{ axis: "vertical" }}
     >
-      {#each all as pile, index (pile.id)}
+      {#each shown as pile, index (pile.id)}
         <PileView
           {pile}
           {placed}
           {showPlaced}
           open={pile.id === openId}
-          movable={hasSources}
+          movable={severalShown}
           loading={store.loading.get(pile.id)}
           onopen={() => store.openPile(pile.id)}
           onclose={() => store.closePile()}
           onheaderkeydown={(event) => movePile(event, index)}
+          onhide={board !== undefined && hasSources
+            ? () => choosePiles?.hide(pile.id)
+            : undefined}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
           onexport={(upload) => sourceDialog.addFromExport(upload)}
@@ -366,8 +391,15 @@
     font-weight: var(--font-weight-bold);
   }
 
+  .none {
+    margin: 0;
+    padding: var(--space-2);
+    color: var(--color-text-muted);
+  }
+
   .bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     color: var(--color-text-muted);

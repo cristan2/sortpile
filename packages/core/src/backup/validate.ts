@@ -43,6 +43,7 @@ import { isOwnRating } from "../model/rating.ts";
 import { isCardColor } from "../model/card-color.ts";
 import { damaged } from "./errors.ts";
 import { boardListIds } from "../model/columns.ts";
+import { withHiddenPiles } from "../ops/helpers.ts";
 
 /**
  * Checks that a Backup's data, already migrated to today's schema, really has the shape of `State`.
@@ -54,7 +55,22 @@ export function checkState(data: unknown): State {
   // The cast is safe: `state` has checked every field.
   const checked = data as State;
   checkReferences(checked);
-  return withOpenPile(checked);
+  return withKnownHiddenPiles(withOpenPile(checked));
+}
+
+/** Drops the hidden Piles that name no Source: like the open Pile, they only choose what to show. */
+function withKnownHiddenPiles(state: State): State {
+  const known = (id: string) =>
+    id === MY_PILE_ID || Object.hasOwn(state.sources, id);
+  const boards = Object.fromEntries(
+    Object.entries(state.boards).map(([id, board]) => [
+      id,
+      board.hiddenPileIds === undefined
+        ? board
+        : withHiddenPiles(board, board.hiddenPileIds.filter(known)),
+    ]),
+  );
+  return { ...state, boards };
 }
 
 /**
@@ -217,6 +233,7 @@ const board = object<Board>({
   compact: boolean,
   showPrices: boolean,
   locked: optional(is((value): value is true => value === true)),
+  hiddenPileIds: optional(ids),
   filter: nullable(activeFilter),
   sort: nothing,
 });

@@ -1,5 +1,5 @@
 import { boardListIds } from "../model/columns.ts";
-import type { Card, Id } from "../model/types.ts";
+import type { Board, Card, Id } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -111,6 +111,13 @@ export function removeItemsInNoPile(
   }
   removeItems(tx, doomed);
   return doomed;
+}
+
+/** The Board with these Piles hidden and no others, kept in one order so that equal choices are equal data. */
+export function withHiddenPiles(board: Board, pileIds: readonly Id[]): Board {
+  const rest = omit(board, "hiddenPileIds");
+  const hiddenPileIds = [...new Set(pileIds)].sort();
+  return hiddenPileIds.length === 0 ? rest : { ...rest, hiddenPileIds };
 }
 
 /** A copy of an object without some of its keys. */
