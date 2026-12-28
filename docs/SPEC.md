@@ -37,7 +37,7 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `originalSourceId?`: the first Source that delivered the Item, kept when it becomes an Orphan.
   - `inMyPile` (boolean).
 - **Source**:
-  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `letterboxd-diary` | `gog-wishlist` | `gog-library` | `text-file` | `goodreads-csv` | `imdb-csv` | `openlibrary-shelf`, later `csv-file` | `epic-library` (milestone M), and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
+  - `kind`: `steam-wishlist` | `steam-library` | `letterboxd-zip` | `letterboxd-diary` | `gog-wishlist` | `gog-library` | `text-file` | `goodreads-csv` | `imdb-csv` | `openlibrary-shelf`, later `csv-file` | `epic-library` (not built), and `fake`, offered in development builds only (for trying Sources out and for the e2e tests).
   - `name` (e.g. "Steam wishlist: Ana").
   - `config`: kind-specific, e.g. a profile identifier or the original file name.
   - Import options: `type` (one of the Item types, or `mixed`), `useSharedMetadata`, `includePrices` (§5.7). The Type implies the Catalog (§5.5.2).
@@ -138,7 +138,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 
 ### §5.5 Types, Catalogs and catalog entries
 
-1. Types: `game`, `film`, `book`, `product`, `other`, a fixed set (user-made Types come after the prototype). A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film, Open Library and Goodreads books → book) or stays unset.
+1. Types: `game`, `film`, `book`, `product`, `other`, a fixed set (user-made Types are an idea for later). A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film, Open Library and Goodreads books → book) or stays unset.
 
    A hand-added Item with a URL takes the Type its URL implies, by the same rule as a `mixed` Source's Items, when the line is added, and a Plain-text Item with no Type does when it is given a Target URL (§3.3); any other URL, and plain text, has none. An Item with no Type then takes one from its page's JSON-LD type through a table in core (`Product`, `ProductGroup`, `IndividualProduct` → product; `VideoGame`, `VideoGameSeries` → game; `Movie` → film; `Book` → book), then through the user's own mappings (`Settings.typeMappings`). A Type already set, by the user or a Source, is never changed. When the page's type is in neither, the Item's Pile row and Card show a small "Type?" chip, with no dialog; choosing a Type there sets it and remembers the mapping, so later pages of that type need no asking. A page with no JSON-LD type gets no chip.
 2. Catalogs: **IGDB** for games, **TMDB** for films, **Open Library** for books. `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
@@ -166,7 +166,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
    Anything else has no catalog entry. "Hades" typed by hand is a Plain-text Item.
 5. Catalog data never silently replaces a Source's preview. It shows only when `metadataMode = catalog`. A book from a file keeps its row's title and author even then (`rowTitle`), and takes the rest from its entry: an Open Library work often has its title in the original language (K1). They are kept apart from the preview, show with none, and give way to a manual preview's title and to the preview of a custom Metadata URL. Another Target URL drops them.
 
-### §5.6 Duplicates (milestone G)
+### §5.6 Duplicates
 
 1. **Duplicates** are Items with the same `catalogEntry`, or the same normalized Target URL (§5.2), in different Piles or in the same one: two Items added by hand with one URL are Duplicates too. The relation carries through: when one Item shares a catalog entry with a second, and the second a Target URL with a third, all three are Duplicates. A Plain-text Item has none.
 2. Duplicates are **never merged** (ADR 0006). Every Pile holds exactly what its Source delivers, and each Item keeps its own preview, Price, origins and tags.
@@ -209,10 +209,10 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 | `gog-library` | Server: `gog.com/u/<user>/games/stats?page=N` (public profile), every page up to its `pages` (measurements/G1.md §1) | delivery order (GOG's `recent_playtime` sort) | 50 per page. The user enters their GOG profile in the Add Source dialog, as for Steam. Each row gives the product id (`game.id`), a store path (`game.url`, `/en/game/<slug>`), title and cover. Items get `gog:slug:` keys and their product id (§5.2). `total` can exceed the games delivered, so no "N of M" is shown. A game sold inside a pack points at the pack's page, shared with other games: a store path that rows of one delivery share gives `gog:product:<id>` keys instead, with the row's title and cover as the preview, never fetched (§5.2). Some pages no longer exist and redirect to `https://www.gog.com/games`: every GOG row keeps its title and cover as its fallback preview for them. The row's playtime `stats` are keyed by the user's Galaxy id and are not kept |
 | `gog-wishlist` | Server: the `gogData` JSON in the public `gog.com/u/<user>/wishlist` page (page 1, `totalPages`, the user's numeric id), then `gog.com/public_wishlist/<id>/search?mediaType=0&page=N&sortBy=date_added` for the later pages, the JSON GOG's own wishlist page calls (measurements/G1.md §2) | delivery order (date added) | 100 per page. Each row gives `id` (the product id) and `slug`. Otherwise as `gog-library`. If the later pages fail, show "GOG returned only 100 of N". Reading `gogData` from the page is allowed by ADR 0004 here only: the profile is public, nothing blocks the fetch, only that one JSON assignment is read, and it is the only way to the first page and to the id GOG's own JSON endpoint needs. It is no precedent for reading data embedded in other stores' pages |
 | `text-file` | Browser: one Item per non-empty line, a URL or plain text, read as a multi-line paste is (§7.4) | line order | UTF-8, with or without a byte order mark, or UTF-16 with one. NUL characters after the text, which some downloads and copies pad a file with, are left out; anywhere else they mean the file isn't text. The dialog says how many Items the file holds, and suggests its name without the extension. A repeated line gives one Item (§4.3). An IMDb or Letterboxd film link shows its TMDB preview, as in an add box (§5.5.3). `config` keeps the name of the file the Source was added from |
-| `csv-file` | Milestone M. Browser: the user maps columns (URL, title, rank, tags, price) in a preview dialog | rank column, otherwise row order | A row's title is its preview until a fetched one arrives |
+| `csv-file` | Not built (M2). Browser: the user maps columns (URL, title, rank, tags, price) in a preview dialog | rank column, otherwise row order | A row's title is its preview until a fetched one arrives |
 | `goodreads-csv` | Browser: the user uploads their Goodreads library export (My Books → Import and export → Export Library), and each shelf they pick becomes its own Source, `Goodreads: <shelf>`. The dialog lists the shelves that hold a book, each with its count, those that are already a Pile too. A refresh asks which Piles it is for (§4.8) | the shelf's position in `Bookshelves with positions`; books without one, as on the read shelf, by `Date Added`, newest first | Columns and forms in measurements/K1.md §7. The built-in shelf is `Exclusive Shelf`; `Bookshelves` holds the custom ones and `to-read`, but not `read`. Target URL `goodreads.com/book/show/<Book Id>`, never fetched. The catalog entry is found by `ISBN13`, or `ISBN` without it, and then by the Book Id (§5.5.4); the row's `Title` and `Author` show over it, and alone for a book with no match (§5.5.5). `My Rating` is the Own rating, 0 meaning unrated, and the custom shelves are the book's User tags (§4.3). `My Review`, `Spoiler`, `Private Notes` and `Owned Copies` are never stored. A file with another header, with no book, or whose last row is cut short (a partial download) is refused. NUL characters after the last row are left out, as in a `text-file`. No top-up: Goodreads retired its RSS feeds in October 2026, and the updates on a public profile are HTML behind a bot check (ADR 0004) |
 | `openlibrary-shelf` | Server: `openlibrary.org/people/<user>/books/<shelf>.json?page=N`, a shelf of a public reading log, every page (measurements/K1.md §6), through Open Library's queue (§12.4). `<shelf>` is `want-to-read`, `currently-reading` or `already-read` | delivery order (`logged_date`, newest first) | 100 per page, 3 to 11 s each, at most 50 pages *(default)*. The user enters a username or the URL of the person's page, and ticks the shelves; each becomes its own Source, `Open Library <shelf>: <user>`. Target URL `openlibrary.org/works/<OL…W>`, which names the catalog entry (§5.5.4). The row's title, authors, year and cover are its fallback preview. `logged_date` is `addedToSourceAt`. A private log and an unknown user each have their own message. An empty shelf (`numFound` 0) empties its Pile. When a later page fails or comes empty, there are more pages than are read, fewer books come than `numFound` says, or a book leaves the shelf while it is read, what came tops the Pile up (§4.3) with "Open Library returned only N of M books", so nothing is removed |
-| `epic-library` | Milestone M. Browser: the user uploads the JSON list that Legendary, an open-source Epic client, writes on their own machine | delivery order | Epic has no public profile to read. What identifies its Items, and whether they get catalog entries, is for the M3 spike to settle |
+| `epic-library` | Not built (M4). Browser: the user uploads the JSON list that Legendary, an open-source Epic client, writes on their own machine | delivery order | Epic has no public profile to read. What identifies its Items, and whether they get catalog entries, is for the M3 spike to settle |
 | `imdb-csv` | Browser: the user uploads the CSV export of their IMDb watchlist, one of their lists or their ratings; each file is its own Source. The header tells a list from the ratings, as the file's name is random; a watchlist looks like any list, so the user names it. The dialog says which kind it found, and suggests "IMDb list" or "IMDb ratings", with a number when that name is taken. `config` keeps the kind, and a refresh with the other kind is refused | a list's `Position`; the ratings in row order | Target URL `imdb.com/title/<tt-id>/`, never fetched (ADR 0004). A film's catalog entry is found by its IMDb id (§5.5.4). A TV series, or a film with no match, shows the row's title and year, which a newer export updates. `Your Rating` (1–10, 10 points each) is the Own rating and `Date Rated` its `ownRatedAt`; `IMDb Rating`, the site's average, is not used. A list's `Created`, and `Date Rated` in the ratings, is when the Item was added to the Source. A row that isn't a title's, such as a person's, is skipped. `Description`, the user's notes, is never stored. A file with another header, with no title, or whose last row is cut short is refused, though a cut in that row's last field shows only when the field is quoted. Columns in build-log/M5.md |
 
 **The user's credentials for other services never reach sortpile**: it asks for no password, sign-in code or token, not even to pass it on. A service that needs the user's sign-in is read from a file the user makes on their own machine, which the browser parses and never sends to the server.
@@ -409,7 +409,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, a Pile's sort and filter, the Piles panel's state) are not operations either: they are stored at once but never undone.
 3. A multi-line paste, a List delete and a Source delete are each one operation.
 
-## §10 Filtering and sorting (milestone V)
+## §10 Filtering and sorting
 
 ### §10.1 Fields
 
@@ -450,7 +450,7 @@ For the fields still to come, which have several values or a range:
 
 The text searches (§10.1) aren't saved. An open Pile's clears when another Pile opens.
 
-List filters come later (V's outline), and with them a "reset all" that clears the Board's filter and its Lists'. The filter of a Board, a List or a Pile is saved with it and survives reloads. Named views come after the prototype.
+List filters come later, and with them a "reset all" that clears the Board's filter and its Lists'. The filter of a Board, a List or a Pile is saved with it and survives reloads. Named views are an idea for later.
 
 ### §10.4 Sorting
 
@@ -475,7 +475,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - The Lists come in reading order (§3.2). Columns are layout, not content, so an Export doesn't show them.
    - **Markdown**: `# Board`, `## List`, then `- [Title](target URL) — note` (plain text without a link), struck through for a Checked Card (`- ~~[Title](target URL) — note~~`);
    - **Text**: the same without markdown syntax, with `✓ ` before a Checked Card's title;
-   - **CSV**: after the prototype.
+   - **CSV**: not built.
 
    Exports cannot be restored.
 
@@ -518,7 +518,7 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - `npm run release` then releases what `main` sets: it runs the checks, tags the commit that set the version as `v<version>`, deploys that commit to fly.io, waits until the app answers with the version, and publishes the GitHub release with the entry as its text. The GitHub release is last, so that it never announces a version that isn't live. What is already done is skipped, so a release that stopped continues when it is run again.
    - What is merged after the release's pull request waits for the next version.
 
-## §13 Share links (milestone D)
+## §13 Share links (not built)
 
 1. The link carries the Board's name, its Lists with their List colours, and its Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
 2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
@@ -534,25 +534,11 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - Playwright for user flows in `web`.
 4. Accessibility basics: real buttons and inputs, visible focus, labels on icon buttons, and colour contrast that meets WCAG AA in both themes.
 
-## §15 After the prototype
+## §15 Not built yet
 
-Recorded so nothing is forgotten. None of it is planned yet:
-- Sections and Board links (GLOSSARY)
-- book Sources and lookups beyond milestone K
-- named filter views
-- Board groups (word to be decided)
-- user accounts with Postgres, and Sync beyond §17 (milestone Y)
-- separate data for each person who uses the same browser, without accounts
-- short share links
-- a browser extension's "Add this page to sortpile" button, once Sync (§17) is built
-- revisiting "once per Board"
-- a full drag mode (an app-wide setting): the Cards or Lists under the ghost move aside to make room, as in Nullboard, instead of the drop indicator (needs a new §8.8)
-- a Letterboxd diary refresh that removes films deleted from the diary, not only the top-up of §4.3
-- CSV Export (§11.5)
-- user-made Types
-- IsThereAnyDeal or store-specific providers for Prices, if the I6 spike leaves them out
+This file describes the app as it is, along with some parts that are designed but not built, which say so. What may come later is in the [backlog](BACKLOG.md): each area's file holds its open steps and its ideas.
 
-## §16 Debug mode and the Inspector (milestone X)
+## §16 Debug mode and the Inspector
 
 A developer tool for the owner: paste a link and see everything the server got for it, to tell a store's problem from the app's, and to find fields worth filtering on (§10.1). It is not part of the product, so GLOSSARY has no entry for it.
 
@@ -585,7 +571,7 @@ A developer tool for the owner: paste a link and see everything the server got f
 4. Top to bottom: the summary on one line, **Result** and **Metadata** open, then **Routing** and **Requests** collapsed. Each raw block can be collapsed. A Source's parsed rows each have an "Inspect" button that inspects that row's Item link. "Copy as JSON" copies the whole inspection.
 5. In debug mode, the Item editor of an Item with a Metadata URL has an "Inspect" button, and an open Pile's menu has "Inspect Source" for a Source the server fetches; both open the Inspector filled in and run it.
 
-## §17 Sync (milestone Y)
+## §17 Sync
 
 Sync keeps the same Boards and Piles in every browser where the user turns it on, through one file in their own Dropbox (ADR 0008). It is off until then, and nothing is sent to Dropbox while it is off. The browser talks to Dropbox directly: our server never sees the data or the token.
 

@@ -1,8 +1,8 @@
 # Board slice
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `B`.
+Its steps' IDs started with `B`.
 
 The first thing the owner can use: Boards, Lists and Cards made from pasted text and URLs, dragged freely, stored in IndexedDB, with undo, Backup and Export. There is no server yet, so URLs show as bare links. My pile is the only Pile. The milestone ends with the owner's trial (B9). Its findings become `Fix - ` or `Improvement - ` steps here, and they may change the course of later milestones before Steam work in the UI starts (T5 depends on B9).
 

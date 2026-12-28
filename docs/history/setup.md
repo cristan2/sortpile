@@ -1,8 +1,8 @@
 # Setup
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `S`.
+Its steps' IDs started with `S`.
 
 The repository on GitHub, and the empty monorepo every later step builds on.
 

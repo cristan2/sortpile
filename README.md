@@ -16,7 +16,7 @@ npm run check   # typecheck, lint, tests
 npm run e2e     # browser tests (downloads a headless Chromium the first time)
 ```
 
-The build plan is in [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md).
+What is left to build is in [docs/BACKLOG.md](docs/BACKLOG.md).
 
 Non-commercial. This product uses the TMDB API but is not endorsed or certified by TMDB.
 

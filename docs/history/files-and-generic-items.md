@@ -1,12 +1,12 @@
 # Files and generic Items
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `I`.
+Its steps' IDs started with `I`.
 
 Better previews and Prices for URLs added by hand, for gift lists, plus Steam Prices. It comes before Filtering and sorting (V) because gift lists need generic Items and Prices first; F12 brought V's Pile search and title sort forward. SPEC: §5.3, §5.4, §5.5.1, §5.7, §7.3.
 
-Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added by hand for now, so the text file and CSV Sources and CSV Export moved to [After the prototype](after-the-prototype.md); on 2026-12-22 the two Sources moved on to [More Sources](more-sources.md). The name stays so links keep working. The planning session's price measurements are in [measurements/prices.md](../measurements/prices.md).
+Planned on 2026-12-12 after the F8 trial. The owner cares only about URLs added by hand for now, so the text file and CSV Sources and CSV Export moved to [After the prototype](README.md); on 2026-12-22 the two Sources moved on to [More Sources](more-sources.md). The name stays so links keep working. The planning session's price measurements are in [measurements/prices.md](../measurements/prices.md).
 
 Many large stores block automated fetches, and ADR 0004 rules out getting around that, so their pages give only the URL's bare preview, or none. That is expected, not a bug; the Item editor's remedies (I2) and the Manual price (I3b) are the answer.
 
@@ -21,7 +21,7 @@ I1 and I2 can run in parallel. I3a waits for I1's `Price`, I3b for both. I4 and 
 | I4 | [Steam prices by Store country, and fresh Prices](../build-log/I4.md) | Shared | Agent | I3a | Done |
 | I5 | [Type from the page, and the "Type?" chip](../build-log/I5.md) | Shared | Agent | I1, I3a | Done |
 | I6 | [Spike: Humble prices and IsThereAnyDeal](../build-log/I6.md) | Server | Agent, Human review | I4 | Done |
-| I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Ready |
+| I7 | [Owner trial with a gift list](../build-log/I7.md) | Human | Human | I3b, I4, I5, I6, I8 | Closed |
 | I8 | [Fix - Changing the Store country refreshes every Steam game, and flags a Price from another country](../build-log/I8.md) | Shared | Agent | I4 | Done |
 | I9 | [Fix - A GOG game link gets its preview from the page until GOG has a provider](../build-log/I9.md) | Server | Agent | I1 | Done |
 | I10 | [Fix - The Manual price's pencil looks like a pencil](../build-log/I10.md) | Web | Agent | I3b | Done |

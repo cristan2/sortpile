@@ -1,5 +1,7 @@
 # I3b · Prices on screen: the Card face, the Show/Hide prices toggle and the editor
 
+**Done:** 2026-12-12
+
 - **Goal:** the owner sees Prices on Cards and Pile rows, types a Manual price, hides prices per Board, and chooses the Store country and "Include prices" (§5.7, §7.1–§7.3). The layout is the one the owner chose while planning milestone I.
 - **Model:** Opus. The Card face changes, and the B8 performance budget must hold.
 - **Where to look:**

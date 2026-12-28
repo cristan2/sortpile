@@ -1,47 +1,37 @@
 /**
- * Reads and updates the build plan's status tables, following the rules in `docs/BUILD_PLAN.md`:
- * the steps' tables in the milestone files (`docs/milestones/*.md`) and the milestones' contents
- * table in `BUILD_PLAN.md`. Pure text in, text out, so that `step.ts` stays a thin layer over git
- * and the file system, and these rules can be tested on fixture tables.
+ * Reads and updates the backlog, following the rules in `docs/WORKFLOW.md`: the open steps' tables
+ * in the area files (`docs/areas/*.md`), and the line in a step's own file (`docs/build-log/<ID>.md`)
+ * that says it is Done or Closed. Pure text in, text out, so that `step.ts` stays a thin layer over
+ * git and the file system, and these rules can be tested on fixture files.
  */
 
-/** The build plan's files by their path relative to `docs/`: `BUILD_PLAN.md` and its milestone files. */
+/** The plan's files by their path relative to `docs/`: `BACKLOG.md`, its area files and the step files. */
 export type PlanFiles = Readonly<Record<string, string>>;
 
-export const INDEX = "BUILD_PLAN.md";
+export const INDEX = "BACKLOG.md";
+export const STEP_FOLDER = "build-log";
 
+/** An open step: a row in an area file's table. */
 export interface Step {
   readonly id: string;
   readonly title: string;
-  /** The name of the step's milestone file without its folder and `.md`: `acceptance-test`. */
-  readonly group: string;
   readonly owner: string;
-  /** Step IDs and `group <milestone file name>` entries; empty for "—". */
+  /** Step IDs; empty for "—". */
   readonly dependsOn: readonly string[];
   readonly status: string;
-  /** The milestone file the row is in. */
+  /** The area file the row is in. */
   readonly file: string;
   /** The row's index in that file's lines. */
   readonly line: number;
 }
 
-export type MilestoneStatus =
-  "done" | "ready" | "blocked" | "partly refined" | "unrefined";
-
-/** The line a milestone file's intro carries while it still holds an outline of steps to plan. */
-export const PARTLY_REFINED = "**Partly refined.**";
-
-interface Milestone {
-  /** The row's first cell, the milestone's linked name. */
-  readonly name: string;
-  readonly file: string;
-  readonly status: string;
-  readonly progress: string;
-  readonly line: number;
-}
+/** How a step that left its area's table ended. */
+export type Outcome = "Done" | "Closed";
 
 const STEP_TABLE = /^\|\s*ID\s*\|\s*Step\s*\|/;
-const MILESTONE_TABLE = /^\|\s*Milestone\s*\|\s*Status\s*\|/;
+const AREA_TABLE = /^\|\s*Area\s*\|/;
+/** `**Done:** 2026-12-28`, or `**Closed:** 2026-12-28. The reason.` */
+const OUTCOME = /^\*\*(Done|Closed):\*\* /m;
 
 function cellsOf(row: string): string[] {
   return row
@@ -73,171 +63,95 @@ function rowsOf(
   return rows;
 }
 
-/** `milestones/acceptance-test.md` gives `acceptance-test`, the name "Depends on" uses for the whole milestone. */
-function groupOf(file: string): string {
-  return file.replace(/^.*\//, "").replace(/\.md$/, "");
-}
-
 function stepsOf(file: string, text: string): Step[] {
-  const group = groupOf(file);
-  const steps: Step[] = [];
-  for (const { cells, line } of rowsOf(text, STEP_TABLE)) {
+  return rowsOf(text, STEP_TABLE).flatMap(({ cells, line }) => {
     const [id, title, , owner, dependsOn, status] = cells;
-    // A row marked "Moved to …" is left out: the step lives on in its new table.
-    if (
-      id === undefined ||
-      status === undefined ||
-      status.startsWith("Moved to")
-    )
-      continue;
-    steps.push({
-      id,
-      title: titleText(title ?? ""),
-      group,
-      owner: owner ?? "",
-      dependsOn: (dependsOn ?? "")
-        .split(",")
-        .map((entry) => entry.trim())
-        .filter((entry) => entry !== "" && entry !== "—" && entry !== "-"),
-      status,
-      file,
-      line,
-    });
-  }
-  return steps;
-}
-
-/** The milestone files the contents table of `BUILD_PLAN.md` links to, relative to `docs/`. */
-export function milestoneFiles(index: string): string[] {
-  return milestonesOf(index).map((milestone) => milestone.file);
-}
-
-function milestonesOf(index: string): Milestone[] {
-  return rowsOf(index, MILESTONE_TABLE).flatMap(({ cells, line }) => {
-    const name = cells[0] ?? "";
-    const file = /\]\(([^)]+)\)/.exec(name)?.[1];
-    return file === undefined
-      ? []
-      : [
-          {
-            name,
-            file,
-            status: cells[1] ?? "",
-            progress: cells[2] ?? "",
-            line,
-          },
-        ];
+    if (id === undefined || status === undefined) return [];
+    return [
+      {
+        id,
+        title: titleText(title ?? ""),
+        owner: owner ?? "",
+        dependsOn: (dependsOn ?? "")
+          .split(",")
+          .map((entry) => entry.trim())
+          .filter((entry) => entry !== "" && entry !== "—" && entry !== "-"),
+        status,
+        file,
+        line,
+      },
+    ];
   });
 }
 
-/** Every step row of the milestone files, in the order of the contents table. */
-export function parseSteps(files: PlanFiles): Step[] {
-  return milestoneFiles(files[INDEX] ?? "").flatMap((file) =>
+/** The area files the table of `BACKLOG.md` links to, relative to `docs/`. */
+export function areaFiles(index: string): string[] {
+  return rowsOf(index, AREA_TABLE).flatMap(({ cells }) => {
+    const file = /\]\(([^)]+)\)/.exec(cells[0] ?? "")?.[1];
+    return file === undefined ? [] : [file];
+  });
+}
+
+/** Every open step, in the order of the areas and of their tables. */
+export function openSteps(files: PlanFiles): Step[] {
+  return areaFiles(files[INDEX] ?? "").flatMap((file) =>
     stepsOf(file, files[file] ?? ""),
   );
 }
 
-function findStep(steps: readonly Step[], id: string): Step {
+function stepFile(id: string): string {
+  return `${STEP_FOLDER}/${id}.md`;
+}
+
+/** How a step ended, as its file says, or `undefined` while it hasn't. */
+export function outcomeOf(files: PlanFiles, id: string): Outcome | undefined {
+  return OUTCOME.exec(files[stepFile(id)] ?? "")?.[1] as Outcome | undefined;
+}
+
+function findStep(files: PlanFiles, id: string): Step {
   const wanted = id.toLowerCase();
-  const step = steps.find((candidate) => candidate.id.toLowerCase() === wanted);
-  if (step === undefined) throw new Error(`No step ${id} in the build plan.`);
+  const step = openSteps(files).find(
+    (candidate) => candidate.id.toLowerCase() === wanted,
+  );
+  if (step === undefined) throw new Error(`No open step ${id} in the backlog.`);
   return step;
 }
 
-/** Whether one "Depends on" entry is met: a step that is Done, or a group whose every step is Done. */
-function isMet(entry: string, steps: readonly Step[]): boolean {
-  const group = /^group\s+(\S+)$/i.exec(entry)?.[1];
-  if (group !== undefined) {
-    const members = steps.filter(
-      (step) => step.group.toLowerCase() === group.toLowerCase(),
-    );
-    if (members.length === 0)
-      throw new Error(`"Depends on" names group ${group}, which has no steps.`);
-    return members.every((step) => step.status === "Done");
-  }
-  return findStep(steps, entry).status === "Done";
+/** Whether every step in "Depends on" is Done. A Closed one never is: the step must be planned again. */
+export function isReady(files: PlanFiles, step: Step): boolean {
+  return step.dependsOn.every((id) => outcomeOf(files, id) === "Done");
 }
 
-export function isReady(step: Step, steps: readonly Step[]): boolean {
-  return step.dependsOn.every((entry) => isMet(entry, steps));
-}
-
-/**
- * A milestone's status from its steps, as the contents table defines it. `partlyRefined` says its
- * file still holds an outline of steps to plan, so that its steps all being Done doesn't make it done.
- */
-export function milestoneStatus(
-  steps: readonly Step[],
-  partlyRefined = false,
-): MilestoneStatus {
-  if (steps.length === 0) return "unrefined";
-  if (steps.every((step) => step.status === "Done"))
-    return partlyRefined ? "partly refined" : "done";
-  if (
-    steps.some(
-      (step) =>
-        step.status === "Ready" || step.status.startsWith("In progress"),
-    )
-  )
-    return "ready";
-  return "blocked";
-}
-
-/**
- * A milestone's progress cell: its Done steps out of all its steps, `3/4`, with a `*` while
- * `partlyRefined` says an outline of steps is still to plan (`4/4*`). `—` when it has no steps yet.
- */
-export function milestoneProgress(
-  steps: readonly Step[],
-  partlyRefined = false,
-): string {
-  if (steps.length === 0) return "—";
-  const done = steps.filter((step) => step.status === "Done").length;
-  return `${done}/${steps.length}${partlyRefined ? "*" : ""}`;
-}
-
-/** The text with the last cell of the row at `line` set to `value`, keeping its line endings. */
-function withLastCell(text: string, line: number, value: string): string {
+/** `text` with its line at `line` replaced by `replacement`, or removed, keeping its line endings. */
+function withLine(text: string, line: number, replacement?: string): string {
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const lines = text.split(/\r?\n/);
-  const row = lines[line] ?? "";
-  const cut = row.trimEnd().replace(/\|$/, "").lastIndexOf("|");
-  lines[line] = `${row.slice(0, cut)}| ${value} |`;
+  lines.splice(line, 1, ...(replacement === undefined ? [] : [replacement]));
   return lines.join(eol);
 }
 
 function withStatus(files: PlanFiles, step: Step, status: string): PlanFiles {
+  const text = files[step.file] ?? "";
+  const row = text.split(/\r?\n/)[step.line] ?? "";
+  const cut = row.trimEnd().replace(/\|$/, "").lastIndexOf("|");
   return {
     ...files,
-    [step.file]: withLastCell(files[step.file] ?? "", step.line, status),
+    [step.file]: withLine(text, step.line, `${row.slice(0, cut)}| ${status} |`),
   };
 }
 
-/** The text with the row at `line` replaced by `cells`, keeping its line endings. */
-function withRow(text: string, line: number, cells: readonly string[]): string {
+/** Takes the step out of its area's table, and writes how it ended under its file's title. */
+function withOutcome(files: PlanFiles, step: Step, outcome: string): PlanFiles {
+  const file = stepFile(step.id);
+  const text = files[file];
+  if (text === undefined) throw new Error(`${step.id} has no file ${file}.`);
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
-  const lines = text.split(/\r?\n/);
-  lines[line] = `| ${cells.join(" | ")} |`;
-  return lines.join(eol);
-}
-
-/** The contents table with every milestone's status and progress recomputed from its steps. */
-function withMilestoneStatuses(files: PlanFiles): PlanFiles {
-  let index = files[INDEX] ?? "";
-  for (const milestone of milestonesOf(index)) {
-    const text = files[milestone.file] ?? "";
-    const steps = stepsOf(milestone.file, text);
-    const partlyRefined = text.includes(PARTLY_REFINED);
-    const status = milestoneStatus(steps, partlyRefined);
-    const progress = milestoneProgress(steps, partlyRefined);
-    if (status !== milestone.status || progress !== milestone.progress)
-      index = withRow(index, milestone.line, [
-        milestone.name,
-        status,
-        progress,
-      ]);
-  }
-  return { ...files, [INDEX]: index };
+  const [title = "", ...rest] = text.split(/\r?\n/);
+  return {
+    ...files,
+    [step.file]: withLine(files[step.file] ?? "", step.line),
+    [file]: [title, "", outcome, ...rest].join(eol),
+  };
 }
 
 /**
@@ -261,33 +175,89 @@ export function claim(
   id: string,
   branch: string,
 ): { files: PlanFiles; step: Step } {
-  const step = findStep(parseSteps(files), id);
+  const step = findStep(files, id);
   if (step.status !== "Ready")
     throw new Error(`${step.id} is "${step.status}", not Ready.`);
   return { files: withStatus(files, step, `In progress (${branch})`), step };
 }
 
 /**
- * Sets a step to Done, flips to Ready every Blocked step whose "Depends on" is now all Done, and
- * updates the milestones' statuses. Throws when the step isn't In progress or Ready.
+ * Marks a step Done on `date` in its own file, removes its row, and flips to Ready every Blocked
+ * step whose "Depends on" is now all Done. Throws when the step isn't In progress or Ready.
  */
 export function finish(
   files: PlanFiles,
   id: string,
+  date: string,
 ): { files: PlanFiles; step: Step; nowReady: string[] } {
-  const step = findStep(parseSteps(files), id);
+  const step = findStep(files, id);
   if (step.status !== "Ready" && !step.status.startsWith("In progress")) {
     throw new Error(`${step.id} is "${step.status}", not In progress.`);
   }
-  let updated = withStatus(files, step, "Done");
-  const steps = parseSteps(updated);
-  const nowReady = steps.filter(
-    (other) => other.status === "Blocked" && isReady(other, steps),
+  let updated = withOutcome(files, step, `**Done:** ${date}`);
+  const nowReady = openSteps(updated).filter(
+    (other) => other.status === "Blocked" && isReady(updated, other),
   );
   for (const other of nowReady) updated = withStatus(updated, other, "Ready");
-  return {
-    files: withMilestoneStatuses(updated),
+  return { files: updated, step, nowReady: nowReady.map((other) => other.id) };
+}
+
+/**
+ * Drops a step that won't be done: writes `reason` in its own file and removes its row. `waiting`
+ * holds the open steps that depend on it, which must be planned again. Works from any status.
+ */
+export function close(
+  files: PlanFiles,
+  id: string,
+  date: string,
+  reason: string,
+): { files: PlanFiles; step: Step; waiting: string[] } {
+  if (reason.trim() === "") throw new Error("Closing a step needs a reason.");
+  const step = findStep(files, id);
+  const updated = withOutcome(
+    files,
     step,
-    nowReady: nowReady.map((other) => other.id),
+    `**Closed:** ${date}. ${reason.trim()}`,
+  );
+  return {
+    files: updated,
+    step,
+    waiting: openSteps(updated)
+      .filter((other) => other.dependsOn.includes(step.id))
+      .map((other) => other.id),
   };
+}
+
+/** What is inconsistent between the areas' tables and the step files, one sentence each. */
+export function planProblems(files: PlanFiles): string[] {
+  const problems: string[] = [];
+  const open = openSteps(files);
+  const ids = open.map((step) => step.id);
+  for (const step of open) {
+    const { id } = step;
+    if (ids.indexOf(id) !== ids.lastIndexOf(id))
+      problems.push(`${id} has more than one row.`);
+    if (files[stepFile(id)] === undefined)
+      problems.push(`${id} has a row but no file ${stepFile(id)}.`);
+    const outcome = outcomeOf(files, id);
+    if (outcome !== undefined)
+      problems.push(`${id} is ${outcome} but still has a row in ${step.file}.`);
+    for (const needed of step.dependsOn) {
+      if (files[stepFile(needed)] === undefined)
+        problems.push(`${id} depends on ${needed}, which has no file.`);
+      else if (outcomeOf(files, needed) === "Closed")
+        problems.push(`${id} depends on ${needed}, which is Closed.`);
+    }
+    if (step.status === "Blocked" && isReady(files, step))
+      problems.push(`${id} is Blocked but its prerequisites are all Done.`);
+    if (step.status === "Ready" && !isReady(files, step))
+      problems.push(`${id} is Ready but a prerequisite isn't Done.`);
+  }
+  for (const file of Object.keys(files)) {
+    if (!file.startsWith(`${STEP_FOLDER}/`)) continue;
+    const id = file.slice(STEP_FOLDER.length + 1).replace(/\.md$/, "");
+    if (outcomeOf(files, id) === undefined && !ids.includes(id))
+      problems.push(`${id} is neither open in an area nor Done or Closed.`);
+  }
+  return problems;
 }

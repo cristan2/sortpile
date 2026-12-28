@@ -1,6 +1,6 @@
 /**
  * The domain model of SPEC §2: plain, serializable data shared by `web` and `server`.
- * Fields that later milestones fill (`catalogEntry`, `providerTags`, `filter`, …) are already here,
+ * Fields that later steps fill (`catalogEntry`, `providerTags`, `filter`, …) are already here,
  * so later steps add behaviour, not fields.
  */
 
@@ -49,7 +49,7 @@ export type Filter =
 
 export type SortDirection = "asc" | "desc";
 
-/** The sort of a Pile (§10.4): `null` is the Initial order. Milestone V adds fields, and sorts for Boards and Lists. */
+/** The sort of a Pile (§10.4): `null` is the Initial order. More fields, and sorts for Boards and Lists, are still to come. */
 export type Sort = {
   readonly field: "title";
   readonly direction: SortDirection;

@@ -1,5 +1,7 @@
 # B4b · Cards: face, add box, editor, search
 
+**Done:** 2026-12-07
+
 - **Goal:** the owner can add Cards by typing or pasting one or many lines, see them, open their links, edit the title override and note, delete them, and find them with `/` search (§3.3, §7.3, §7.4, §7.5, §10.1 text field only).
 - **Model:** Sonnet.
 - **Where to look:**

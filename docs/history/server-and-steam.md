@@ -1,8 +1,8 @@
 # Server and Steam
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `T`.
+Its steps' IDs started with `T`.
 
 The server with its metadata cache, previews on Cards, Sources and their Piles, and the two Steam Sources. T1 to T4 are server work that doesn't depend on the board slice, so it can run alongside milestone B. The UI-facing steps (T5 onwards) wait for the owner's trial of the slice (B9).
 

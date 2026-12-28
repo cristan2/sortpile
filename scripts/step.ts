@@ -1,21 +1,21 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  INDEX,
   claim,
+  close,
   finish,
-  isReady,
-  milestoneFiles,
-  parseSteps,
+  openSteps,
+  planProblems,
   slugOf,
   type PlanFiles,
 } from "./build-plan.ts";
 import { ensureInstalled } from "./install.ts";
+import { readPlan } from "./plan-files.ts";
 
 /**
- * `npm run step -- <command>`: the build plan's status bookkeeping (docs/BUILD_PLAN.md, "How to
- * work a step"), so that an agent doesn't spend turns reading the tables and editing them by hand.
+ * `npm run step -- <command>`: the backlog's status bookkeeping (docs/WORKFLOW.md, "How to work
+ * a step"), so that an agent doesn't spend turns reading the tables and editing them by hand.
  *
  *   ready                     list the Ready steps
  *   claim <ID> [--slug <s>]   mark the step In progress, commit that alone on main, and create and
@@ -24,9 +24,10 @@ import { ensureInstalled } from "./install.ts";
  *                             as a worktree while main is checked out in another, the working tree
  *                             must be clean: it commits on a detached origin/main and pushes that
  *                             to main.
- *   done <ID>                 mark the step Done, flip the steps it unblocks to Ready and update the
- *                             milestones' statuses; the change is left uncommitted, to go in the
- *                             step's last commit
+ *   done <ID>                 write in the step's file that it is Done, remove its row from its area,
+ *                             and flip the steps it unblocks to Ready; the change is left
+ *                             uncommitted, to go in the step's last commit
+ *   close <ID> "<reason>"     drop a step that won't be done: the same, with the reason in its file
  */
 
 const ROOT = join(import.meta.dirname, "..");
@@ -41,12 +42,11 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function readPlan(): PlanFiles {
-  const index = readFileSync(join(DOCS, INDEX), "utf8");
-  const files: Record<string, string> = { [INDEX]: index };
-  for (const file of milestoneFiles(index))
-    files[file] = readFileSync(join(DOCS, file), "utf8");
-  return files;
+/** Today in the machine's own time zone, `YYYY-MM-DD`. */
+function today(): string {
+  const now = new Date();
+  const two = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
 /** Writes the files that changed, and returns their paths relative to the repository. */
@@ -60,20 +60,14 @@ function writePlan(before: PlanFiles, after: PlanFiles): string[] {
 }
 
 function ready(): void {
-  const steps = parseSteps(readPlan());
-  for (const step of steps.filter(
+  const plan = readPlan(DOCS);
+  for (const step of openSteps(plan).filter(
     (candidate) => candidate.status === "Ready",
   )) {
     console.log(`${step.id}\t${step.owner}\t${step.title}\t(${step.file})`);
   }
-  // A status the tables got wrong shows up here rather than being trusted silently.
-  for (const step of steps) {
-    if (step.status === "Blocked" && isReady(step, steps)) {
-      console.log(
-        `(${step.id} is marked Blocked but its prerequisites are all Done)`,
-      );
-    }
-  }
+  // What the files got wrong shows up here rather than being trusted silently.
+  for (const problem of planProblems(plan)) console.log(`(${problem})`);
 }
 
 function claimStep(id: string, slug: string | undefined): void {
@@ -90,12 +84,12 @@ function claimStep(id: string, slug: string | undefined): void {
     git("switch", "-q", "--detach", "origin/main");
   }
 
-  const plan = readPlan();
+  const plan = readPlan(DOCS);
   const wanted = id.toLowerCase();
-  const step = parseSteps(plan).find(
+  const step = openSteps(plan).find(
     (candidate) => candidate.id.toLowerCase() === wanted,
   );
-  if (step === undefined) fail(`No step ${id} in the build plan.`);
+  if (step === undefined) fail(`No open step ${id} in the backlog.`);
   const branch = `step/${step.id}-${slug ?? slugOf(step.title)}`;
   const changed = writePlan(plan, claim(plan, step.id, branch).files);
   git("commit", "-q", "-m", `${step.id}: claim the step`, "--", ...changed);
@@ -116,8 +110,8 @@ function claimStep(id: string, slug: string | undefined): void {
 }
 
 function finishStep(id: string): void {
-  const plan = readPlan();
-  const result = finish(plan, id);
+  const plan = readPlan(DOCS);
+  const result = finish(plan, id, today());
   const changed = writePlan(plan, result.files);
   console.log(`${result.step.id} marked Done.`);
   console.log(
@@ -130,6 +124,18 @@ function finishStep(id: string): void {
   );
 }
 
+function closeStep(id: string, reason: string): void {
+  const plan = readPlan(DOCS);
+  const result = close(plan, id, today(), reason);
+  const changed = writePlan(plan, result.files);
+  console.log(`${result.step.id} Closed.`);
+  if (result.waiting.length > 0)
+    console.log(
+      `Plan again, since they depend on it: ${result.waiting.join(", ")}.`,
+    );
+  console.log(`Changed, not committed: ${changed.join(", ")}`);
+}
+
 const [command, id, ...rest] = process.argv.slice(2);
 const slugAt = rest.indexOf("--slug");
 const slug = slugAt === -1 ? undefined : rest[slugAt + 1];
@@ -138,9 +144,11 @@ try {
   if (command === "ready") ready();
   else if (command === "claim" && id !== undefined) claimStep(id, slug);
   else if (command === "done" && id !== undefined) finishStep(id);
+  else if (command === "close" && id !== undefined)
+    closeStep(id, rest.join(" "));
   else
     fail(
-      "Usage: npm run step -- ready | claim <ID> [--slug <slug>] | done <ID>",
+      'Usage: npm run step -- ready | claim <ID> [--slug <slug>] | done <ID> | close <ID> "<reason>"',
     );
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));

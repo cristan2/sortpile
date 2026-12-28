@@ -1,5 +1,7 @@
 # I3a · Prices in core: Manual price, Include prices, Show prices and the Store country
 
+**Done:** 2026-12-12
+
 - **Goal:** core holds everything §5.7 needs, so the screens (I3b) and Steam's prices (I4) can build on it: an Item's Manual price, a Source's "Include prices", a Board's "Show prices", the Store country with its currency, and the rule for which Price an Item shows.
 - **Model:** Opus. A schema migration and the rules of which Price shows leave design in it.
 - **Where to look:**

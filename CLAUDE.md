@@ -9,18 +9,19 @@ Read these in parts, as the work needs them, not whole:
 - [docs/SPEC.md](docs/SPEC.md): the current design and the source of truth. Read the § sections your step cites.
 - [GLOSSARY.md](GLOSSARY.md): the domain vocabulary. Use these terms in code, comments and docs, and avoid the words listed under _Avoid_.
 - [docs/adr/](docs/adr/): why the hard-to-reverse decisions were made. Don't undo one without a new ADR.
-- [docs/BUILD_PLAN.md](docs/BUILD_PLAN.md): the working rules and the milestones. Each milestone file in `docs/milestones/` holds its table of steps, and each step's details are in `docs/build-log/<ID>.md`.
-- `docs/grilling/` is history. Don't build from it.
+- [docs/BACKLOG.md](docs/BACKLOG.md): what is left to build, by area. Each area's file in `docs/areas/` holds its open steps and its ideas, and each step's details are in `docs/build-log/<ID>.md`.
+- [docs/WORKFLOW.md](docs/WORKFLOW.md): how to plan, pick up, work and finish a step.
+- `docs/history/` (the milestones the app was first built by) and `docs/grilling/` are history. Don't build from them.
 
 ## Working on a step
 
-Follow "How to work a step" in `docs/BUILD_PLAN.md`:
+Follow "How to work a step" in `docs/WORKFLOW.md`:
 
 - Find a Ready step with `npm run step -- ready`, and claim it with `npm run step -- claim <ID>`. From a worktree it commits the claim on `origin/main` and pushes it, so `main` needn't be checked out there.
 - Work on its branch, `step/<ID>-<slug>`.
 - Finish with the done checklist, which ends with `npm run step -- done <ID>` and an open pull request.
 - Never merge your own branch. Don't start a step that isn't Ready.
-- Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its milestone's table.
+- Planning a new step (or splitting one): create its `docs/build-log/<ID>.md` and add a row for it in its area's table.
 - One step per session: stop when its pull request is open.
 - Right after opening a step's pull request, start the review yourself: a fresh session, on a model at least as strong, that runs `/code-review` against `main` and pushes its fixes to the pull request's branch. Don't wait to be asked, unless a decision is still the owner's to make; then ask first.
   - Start it in the step's own worktree (`use_worktree: false`): it is already on the branch and installed, so the review needs no new install and pushes straight to the branch.
@@ -52,7 +53,7 @@ npm run e2e            # Playwright tests of the web app (headless Chromium; not
 npm run dev            # the web app on Vite (T1 adds the server)
 npm run dev:debug      # the same in debug mode (SPEC §16.1): a random SORTPILE_DEBUG_TOKEN mounts POST /api/inspect
 npm run format         # prettier --write
-npm run step -- ready | claim <ID> | done <ID>   # the build plan's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done
+npm run step -- ready | claim <ID> | done <ID> | close <ID> "<reason>"   # the backlog's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done, drop one
 ```
 
 Releases: the owner types `/release`, which opens a pull request with the changelog's entry and the version, merges it, and runs `npm run release`, which tags, deploys and publishes (SPEC §12.9). Only a release changes `CHANGELOG.md` and the version.

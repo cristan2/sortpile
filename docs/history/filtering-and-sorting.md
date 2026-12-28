@@ -1,10 +1,10 @@
 # Filtering and sorting
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `V`.
+Its steps' IDs started with `V`.
 
-**Partly refined.** V1–V3 were planned on 2026-12-13, ahead of the rest: they fetch and keep the data the filters will use (T2 §4 measured Steam's), and all three are Done. Milestone G was brought ahead of the rest on 2026-12-14. V6–V9, planned on 2026-12-27 at the owner's request, bring forward a first set of filters: six facts about games, on Piles, on the search of all Piles and on Boards. The outline below holds what they leave out, and gets real steps in a later planning session, once the owner has used them. Drop the `**Partly refined.**` marker once the outline is gone.
+V1–V3 were planned on 2026-12-13, ahead of the rest: they fetch and keep the data the filters will use (T2 §4 measured Steam's), and all three are Done. Milestone G was brought ahead of the rest on 2026-12-14. V6–V9, planned on 2026-12-27 at the owner's request, bring forward a first set of filters: six facts about games, on Piles, on the search of all Piles and on Boards. The outline below holds what they leave out, and gets real steps in a later planning session, once the owner has used them.
 
 SPEC: §10, §8.9.
 
@@ -20,16 +20,8 @@ V4, the List total, was planned on 2026-12-19 at the owner's request, ahead of t
 | V2 | [Letterboxd ratings and likes, kept per Source](../build-log/V2.md) | Shared | Agent | F7 | Done |
 | V3 | [User tags, first filled from Letterboxd diary Tags](../build-log/V3.md) | Shared | Agent | V2 | Done |
 | V4 | [List total in the List header](../build-log/V4.md) | Shared | Agent | I3b | Done |
-| V5 | [Filter and sort by completion time](../build-log/V5.md) | Shared | Agent | U25 | Parked |
+| V5 | [Filter and sort by completion time](../build-log/V5.md) | Shared | Agent | U25 | Closed |
 | V6 | [Steam store facts: has a demo, supports VR](../build-log/V6.md) | Shared | Agent | V1 | Done |
 | V7 | [Filter a Pile's games](../build-log/V7.md) | Shared | Agent | V6 | Done |
 | V8 | [Filter the search of all Piles](../build-log/V8.md) | Web | Agent | V7 | Done |
 | V9 | [Filter a Board](../build-log/V9.md) | Shared | Agent | V7 | Done |
-
-Intended steps, not yet planned:
-- The other fields of §10.1, with OR within a field, and ranges.
-- List filters, and the Board's "reset all".
-- Sorting and the Initial order: Pile and List sorts, Board sort of Lists, Reset, "Keep this order".
-- Drag rules while sorted (§8.9, §10.5).
-- Provider tags as a filter field (Steam store tags, TMDB genres).
-- Owner trial.

@@ -1,8 +1,8 @@
 # Films
 
-Part of the [build plan](../BUILD_PLAN.md), whose rules say how to pick up, work and finish a step.
+Frozen on 2026-12-28 as part of the [history](README.md): don't build from it. Open work is in the [backlog](../BACKLOG.md).
 
-Its steps' IDs start with `F`.
+Its steps' IDs started with `F`.
 
 Films from Letterboxd with TMDB catalog entries, plus the import options of §5.5, so that games and films can be tested side by side before filtering is built. Letterboxd gives two kinds of Source:
 
@@ -24,7 +24,7 @@ F1 to F3 are server work and a spike, and they can run alongside the end of mile
 | F7 | [Letterboxd diary top-up from RSS](../build-log/F7.md) | Shared | Agent | F4, F6 | Done |
 | F8 | [Owner trial with films](../build-log/F8.md) | Human | Human | F5, F7 | Done |
 | F9 | [Fix - Refreshing from an export no longer looks like adding Sources](../build-log/F9.md) | Web | Agent | F7 | Done |
-| F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | Parked |
+| F10 | [Fix - Letterboxd Items with a catalog entry but no preview](../build-log/F10.md) | Shared | Agent | F5 | Closed |
 | F11 | [Fix - The site label names where the title's link goes](../build-log/F11.md) | Shared | Agent | F5 | Done |
 | F12 | [Improvement - Search and sort in a Pile](../build-log/F12.md) | Shared | Agent | F5 | Done |
 | F13 | [Fix - Source settings save and apply to all Items](../build-log/F13.md) | Web | Agent | F5 | Done |
