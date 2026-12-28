@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { Board, Id } from "@sortpile/core";
-  import { tick } from "svelte";
   import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
   import { displayName } from "../names.ts";
   import { shownPiles, type Pile } from "../state/piles.ts";
@@ -58,13 +57,6 @@
   function focusFirst(): void {
     dropdown?.querySelector<HTMLElement>("input")?.focus();
   }
-
-  async function showAll(): Promise<void> {
-    setHidden([]);
-    // The button pressed is gone now, and the focus with it. Its count may have moved the other one.
-    await tick();
-    focusFirst();
-  }
 </script>
 
 {#if useful}
@@ -90,6 +82,15 @@
     }}
   >
     <p id="{id}-title">Piles shown on {displayName(board.name)}</p>
+    <div class="every-pile">
+      <button class="plain" onclick={() => setHidden([])}>Select all</button>
+      <button
+        class="plain"
+        onclick={() => setHidden(all.map((pile) => pile.id))}
+      >
+        Unselect all
+      </button>
+    </div>
     {#each all as pile (pile.id)}
       <label>
         <input
@@ -100,9 +101,6 @@
         {pile.name}
       </label>
     {/each}
-    {#if hiddenIds.length > 0}
-      <button class="plain show-all" onclick={showAll}>Show all</button>
-    {/if}
   </div>
 {/if}
 
@@ -145,13 +143,20 @@
     flex: none;
   }
 
-  .show-all {
+  .every-pile {
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-1);
+  }
+
+  .every-pile button {
     padding-inline: 0;
     text-decoration: underline;
   }
 
   /* Easier to tap, as in the filters' dropdown. */
-  :global([data-phone]) label {
+  :global([data-phone]) label,
+  :global([data-phone]) .every-pile button {
     min-height: var(--phone-filter-height);
   }
 </style>

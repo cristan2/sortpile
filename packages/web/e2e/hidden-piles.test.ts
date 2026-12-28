@@ -117,13 +117,39 @@ test("the checklist hides Piles on this Board only, through a reload, and undo b
   await page.reload();
   await expect(pileNames(page)).toHaveText(["Wishlist", "Watchlist"]);
 
-  // A new Pile shows, and Show all brings the hidden one back.
+  // A new Pile shows, and Select all brings the hidden one back.
   await addSource(page, "Shelf", ["Dune"]);
   await expect(pileNames(page)).toHaveText(["Wishlist", "Watchlist", "Shelf"]);
   await choose(page).click();
-  await checklist(page).getByRole("button", { name: "Show all" }).click();
+  await checklist(page)
+    .getByRole("button", { name: "Select all", exact: true })
+    .click();
   await expect(pileNames(page)).toHaveCount(4);
-  await expect(boxes.first()).toBeFocused();
+});
+
+test("Unselect all and Select all change every Pile in one undo step, and leave the checklist open", async ({
+  page,
+}) => {
+  await toggle(page, "Wishlist");
+  await choose(page).click();
+  const boxes = checklist(page).getByRole("checkbox");
+  const button = (name: string) =>
+    checklist(page).getByRole("button", { name, exact: true });
+  await button("Unselect all").click();
+  await expect(pileNames(page)).toHaveCount(0);
+  await expect(boxes).toHaveCount(3);
+  await expect(boxes.and(page.locator(":checked"))).toHaveCount(0);
+  await expect(button("Unselect all")).toBeFocused();
+  // Again changes nothing, so it is no step of its own to undo.
+  await button("Unselect all").click();
+  await page.keyboard.press("Control+z");
+  await expect(pileNames(page)).toHaveText(["My pile", "Watchlist"]);
+
+  await button("Select all").click();
+  await expect(boxes.and(page.locator(":checked"))).toHaveCount(3);
+  await expect(pileNames(page)).toHaveCount(3);
+  await page.keyboard.press("Control+z");
+  await expect(pileNames(page)).toHaveText(["My pile", "Watchlist"]);
 });
 
 test("a Pile's menu hides it, on a locked Board too, and its Cards stay", async ({
@@ -292,5 +318,7 @@ test.describe("on a phone", () => {
     expect(box.y + box.height).toBeLessThanOrEqual(700);
     await checklist(page).getByText("Wishlist").tap();
     await expect(pileNames(page)).toHaveText(["My pile", "Watchlist"]);
+    await checklist(page).getByRole("button", { name: "Unselect all" }).tap();
+    await expect(pileNames(page)).toHaveCount(0);
   });
 });
