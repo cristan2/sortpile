@@ -115,6 +115,8 @@
   --placed-image-opacity: 0.4;
   /* SPEC §7.2: the thick accent outline of the focused Card or Pile row, and of the Card a Placed row found. */
   --found-outline-width: 3px;
+  /* The dot of a new version (SPEC §7.1): at most --space-3, the padding of the button it sits in (default). */
+  --news-dot-size: 7px;
   --search-width: 260px;
   /* The ✕ that clears a search box (SPEC §7.1). */
   --search-clear-width: 24px;

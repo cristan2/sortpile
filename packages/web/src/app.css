@@ -61,6 +61,15 @@ button.create:hover {
   background: var(--color-create-pile-hover);
 }
 
+/* Marks the notes of a new version as not seen: on the main menu's button and on its "What's new". */
+.news-dot {
+  flex: none;
+  width: var(--news-dot-size);
+  height: var(--news-dot-size);
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
 input,
 select,
 textarea {
