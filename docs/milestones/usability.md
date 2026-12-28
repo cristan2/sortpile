@@ -48,3 +48,4 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U36 | [Improvement - A Board can be locked against changes](../build-log/U36.md) | Shared | Agent | — | Done |
 | U37 | [Fix - On a locked Board, a Card's Price reaches the Card's right edge](../build-log/U37.md) | Web | Agent | U36 | Done |
 | U38 | [Improvement - Each Board chooses which Piles show](../build-log/U38.md) | Shared | Agent | — | Done |
+| U39 | [Improvement - A shorter press picks up a Card or Pile Item on a touch screen](../build-log/U39.md) | Web | Agent | U34 | Done |
