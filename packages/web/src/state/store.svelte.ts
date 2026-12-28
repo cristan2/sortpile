@@ -48,10 +48,11 @@ import {
   fetchRows,
   needsUpload,
 } from "../sources/adapters.ts";
+import { loadNews, saveSeenVersion } from "../seenVersion.ts";
 import { movedToBoardText } from "./listToBoard.ts";
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
-import { Session } from "./session.ts";
+import { hasNoData, Session } from "./session.ts";
 import { emptiesPile, sourcesDueForAutoRefresh } from "./sources.ts";
 
 /** What uploading an export of several Sources to a Pile did (§4.4): to how many Piles, from which file. */
@@ -83,6 +84,8 @@ export class AppStore {
   access: SessionResponse = $state.raw({ access: "open" });
   /** Whether a request found the session ended: until the page is loaded again, nothing is fetched. */
   sessionEnded = $state(false);
+  /** Whether the user hasn't opened this version's notes (§7.1). Kept in this browser only. */
+  hasNews: boolean;
   /** The text search of the open Board (§7.5). Never stored, and cleared when another Board opens. */
   #search = $state("");
   /**
@@ -178,6 +181,8 @@ export class AppStore {
     );
     if (this.#collapsedLists !== collapsed)
       saveCollapsedLists(this.#collapsedLists);
+    // The State as it was loaded, before a first run gets its starter Board.
+    this.hasNews = $state(loadNews(hasNoData(state)));
     this.loading = $state.raw(NOT_LOADING);
     this.previewErrors = $state.raw(previews.failures());
     onSessionEnded(() => {
@@ -511,6 +516,12 @@ export class AppStore {
   /** Fills a missing Store country with the default (§5.7.3). */
   fillStoreCountry(): void {
     this.#session.fillStoreCountry();
+  }
+
+  /** The user opened the version's notes: no more dot, now or in a later visit (§7.1). */
+  markNewsSeen(): void {
+    this.hasNews = false;
+    saveSeenVersion();
   }
 
   /** On a first run, creates the starter Board with one empty List and opens it (§3.1). */

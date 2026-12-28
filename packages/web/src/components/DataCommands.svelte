@@ -1,12 +1,18 @@
 <script lang="ts">
-  import { exportMarkdown, exportText, toBackup } from "@sortpile/core";
+  import {
+    exportMarkdown,
+    exportText,
+    toBackup,
+    version,
+  } from "@sortpile/core";
   import { boardFileName, download, downloadBackup } from "../files.ts";
   import { getStore } from "../state/store.svelte.ts";
   import SyncCommands from "./SyncCommands.svelte";
+  import WhatsNewLink from "./WhatsNewLink.svelte";
 
   /**
    * The main menu's commands: Backup, Restore, Sync (§17), Export of the open Board (§11.4, §11.5), then, past a
-   * line, Source support (§7.11), Help (§7.9) and About.
+   * line, the new version's notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
    */
   let {
     close,
@@ -70,6 +76,12 @@
     {/each}
   {/if}
   <hr />
+  {#if store.hasNews}
+    <WhatsNewLink onopen={close}>
+      What's new in {version}
+      <span class="news-dot"></span>
+    </WhatsNewLink>
+  {/if}
   <button class="plain" onclick={() => run(onsourcesupport)}>
     Source support
   </button>
@@ -90,6 +102,22 @@
 
   button {
     text-align: start;
+  }
+
+  /* Looks like the commands around it. */
+  .commands > :global(a) {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid transparent;
+    border-radius: var(--radius);
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .commands > :global(a:hover) {
+    background: var(--color-surface-hover);
   }
 
   hr {

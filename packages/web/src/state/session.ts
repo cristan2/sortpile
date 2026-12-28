@@ -75,6 +75,13 @@ function withEntry<T>(
   return value === null ? rest : { ...rest, [pileId]: value };
 }
 
+/** Whether there are no Boards, Sources or Items, as on a first run (§3.1). */
+export function hasNoData(state: State): boolean {
+  return [state.boards, state.sources, state.items].every(
+    (records) => Object.keys(records).length === 0,
+  );
+}
+
 /**
  * The running app's data: the State in a `History`, written through to `Storage` after every change
  * (§9, §11.1). It has no Svelte in it, so it is tested without a browser; `AppStore` makes it reactive.
@@ -477,11 +484,7 @@ export class Session {
    */
   createStarterBoard(): void {
     const state = this.#history.state;
-    const isEmpty =
-      Object.keys(state.boards).length === 0 &&
-      Object.keys(state.sources).length === 0 &&
-      Object.keys(state.items).length === 0;
-    if (!isEmpty || this.#replacing > 0) return;
+    if (!hasNoData(state) || this.#replacing > 0) return;
     const board = apply(
       state,
       { kind: "createBoard", name: STARTER_BOARD_NAME },

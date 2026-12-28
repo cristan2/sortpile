@@ -3,8 +3,9 @@
   // TMDB's own logo, from its logos page, served from this app rather than from TMDB (§1.3).
   import tmdbLogo from "../assets/tmdb-logo.svg";
   import { getStore } from "../state/store.svelte.ts";
+  import WhatsNewLink from "./WhatsNewLink.svelte";
 
-  /** The About panel: the version, §11.2's notice, and TMDB's, IGDB's, Open Library's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
+  /** The About panel: the version and its notes, §11.2's notice, and TMDB's, IGDB's, Open Library's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
   const store = getStore();
   /** IsThereAnyDeal's terms ask an app to link to it (§1.3). */
   const ITAD_URL = "https://isthereanydeal.com/";
@@ -32,6 +33,8 @@
   <h2 id="about-title">About sortpile</h2>
   <p>
     Version {version}.
+    <WhatsNewLink>What's new</WhatsNewLink>
+    ·
     <a href={WELCOME_PATH} target="_blank">What sortpile is</a>
   </p>
   <p>

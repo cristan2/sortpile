@@ -24,7 +24,8 @@
    * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
    * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync and Export; Source
    * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
-   * or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted.
+   * or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
+   * user hasn't seen the version's notes.
    */
   let { onhelp }: { onhelp: () => void } = $props();
 
@@ -94,8 +95,12 @@
   }
 </script>
 
-<Menu bind:this={menu} label="Menu">
-  {#snippet trigger()}☰ Menu{/snippet}
+<Menu bind:this={menu} label={store.hasNews ? "Menu, new version" : "Menu"}>
+  {#snippet trigger()}
+    <span class="trigger">
+      ☰ Menu{#if store.hasNews}<span class="news-dot"></span>{/if}
+    </span>
+  {/snippet}
   {#snippet children(close)}
     <div class="boards">
       {#if boards.length > 0}
@@ -262,6 +267,17 @@
 <AboutDialog bind:this={aboutDialog} />
 
 <style>
+  .trigger {
+    position: relative;
+  }
+
+  /* In the button's own padding, so that the top bar doesn't shift. */
+  .trigger .news-dot {
+    position: absolute;
+    top: 0;
+    left: 100%;
+  }
+
   .boards {
     width: var(--menu-width);
     max-width: 100%;
