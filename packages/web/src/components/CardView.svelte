@@ -99,7 +99,7 @@
       factsLabel: notes.label,
       noPreview,
       bareSite,
-      /** A bare Letterboxd or Goodreads Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+      /** A bare Item of an unreadable site whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
       fetchingBare: bareSite !== undefined && store.isCatalogWaiting(item),
       unknownPageType,
       note,

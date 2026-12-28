@@ -12,7 +12,7 @@ import {
   type SourceRow,
   type Timestamp,
 } from "@sortpile/core";
-import { isBlank, parseCsv, withHeader } from "../csv.ts";
+import { isCutShort, parseCsv, withHeader } from "../csv.ts";
 import { parseDate } from "../date.ts";
 
 /** Goodreads' own shelves, in the order it lists them, with the names its site shows. */
@@ -122,9 +122,7 @@ export function parseGoodreadsExport(text: string): GoodreadsBook[] {
   const header = first.map((column) => column.trim());
   if (!REQUIRED_COLUMNS.every((column) => header.includes(column)))
     throw new Error(NOT_A_GOODREADS_EXPORT);
-  const last = records.findLast((record) => !isBlank(record));
-  if (last !== undefined && last.length < header.length)
-    throw new Error(CUT_SHORT);
+  if (isCutShort(header, records)) throw new Error(CUT_SHORT);
   const books = withHeader(header, records)
     .map(parseBook)
     .filter((book) => book !== undefined);

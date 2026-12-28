@@ -18,6 +18,10 @@ describe("siteNameOfUrl", () => {
     expect(siteNameOfUrl("https://www.igdb.com/games/portal-2")).toBe(
       SITE_NAMES.igdb,
     );
+    for (const host of ["www.imdb.com", "m.imdb.com"])
+      expect(siteNameOfUrl(`https://${host}/title/tt0113277/`)).toBe(
+        SITE_NAMES.imdb,
+      );
   });
 
   it("names a known site's other pages the same", () => {

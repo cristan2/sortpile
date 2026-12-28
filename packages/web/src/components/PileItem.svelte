@@ -40,7 +40,7 @@
   const title = $derived(itemTitle(item));
   const preview = $derived(itemPreview(item));
   const bareSite = $derived(bareUnreadableSite(item));
-  /** A bare Letterboxd or Goodreads Item whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
+  /** A bare Item of an unreadable site whose lookup still has an answer to wait for says so, instead of warning (§7.3). */
   const fetchingBare = $derived(
     bareSite !== undefined && store.isCatalogWaiting(item),
   );

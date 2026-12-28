@@ -50,6 +50,18 @@ describe("bareUnreadableSite", () => {
     );
   });
 
+  it("is IMDb for a title page, on either of its hosts, and none for its other pages", () => {
+    for (const host of ["www.imdb.com", "m.imdb.com"])
+      expect(
+        bareUnreadableSite(
+          item({ targetUrl: `https://${host}/title/tt0052520/` }),
+        )?.name,
+      ).toBe("IMDb");
+    expect(
+      bareUnreadableSite(item({ targetUrl: "https://www.imdb.com/name/nm1/" })),
+    ).toBeUndefined();
+  });
+
   it("is none for another URL, or none", () => {
     expect(
       bareUnreadableSite(item({ targetUrl: "https://example.com/" })),

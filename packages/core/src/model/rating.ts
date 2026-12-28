@@ -32,6 +32,22 @@ export function ownRatingFromStars(
   return isOwnRating(rating) ? rating : undefined;
 }
 
+/** The points an IMDb rating gives at most. */
+const MAX_IMDB_POINTS = 10;
+
+/**
+ * A rating as IMDb's exports write it, a whole number from 1 to 10, as an Own rating, or undefined when it is blank
+ * or anything else.
+ */
+export function ownRatingFromPoints(
+  points: string | undefined,
+): number | undefined {
+  const text = points?.trim() ?? "";
+  if (!/^\d{1,2}$/.test(text)) return undefined;
+  const rating = Number(text) * (RATING_SCALE / MAX_IMDB_POINTS);
+  return isOwnRating(rating) ? rating : undefined;
+}
+
 /** An Own rating as stars, ½ to 5, for showing it as Letterboxd does. */
 export function starsOfOwnRating(rating: number): number {
   return rating / (2 * OWN_RATING_PER_HALF_STAR);

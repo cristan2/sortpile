@@ -10,6 +10,7 @@ export const SITE_NAMES = {
   igdb: "IGDB",
   openlibrary: "Open Library",
   goodreads: "Goodreads",
+  imdb: "IMDb",
 } as const;
 
 type KnownSite = keyof typeof SITE_NAMES;
@@ -27,6 +28,8 @@ const SERVICE_HOSTS: Readonly<Record<string, KnownSite>> = {
   "igdb.com": "igdb",
   "openlibrary.org": "openlibrary",
   "goodreads.com": "goodreads",
+  "imdb.com": "imdb",
+  "m.imdb.com": "imdb",
 };
 
 /**

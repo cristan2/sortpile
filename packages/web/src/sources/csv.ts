@@ -1,4 +1,4 @@
-// CSV as Letterboxd (docs/measurements/F1.md §2) and Goodreads (K1.md §7) export it: comma-separated, CRLF
+// CSV as Letterboxd (docs/measurements/F1.md §2), Goodreads (K1.md §7) and IMDb (docs/build-log/M5.md) export it: comma-separated, CRLF
 // or LF line ends, and a field quoted when it holds a comma, a doubled quote or a line break.
 
 /**
@@ -44,6 +44,18 @@ export function parseCsv(text: string): string[][] {
     records.push(record);
   }
   return records;
+}
+
+/**
+ * Whether the last of a file's records has fewer fields than its header, as in a partial download. A cut between
+ * two rows can't be told.
+ */
+export function isCutShort(
+  header: readonly string[],
+  records: readonly (readonly string[])[],
+): boolean {
+  const last = records.findLast((record) => !isBlank(record));
+  return last !== undefined && last.length < header.length;
 }
 
 /** Whether a record is a blank line. */

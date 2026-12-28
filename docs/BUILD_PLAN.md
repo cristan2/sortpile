@@ -27,7 +27,7 @@ Read a step's file only for the step you are working on, a step it depends on, o
 | [X: Debug tools](milestones/debug-tools.md) | done | 3/3 |
 | [D: Deploy and share](milestones/deploy-and-share.md) | ready | 6/8* |
 | [C: Columns](milestones/columns.md) | done | 5/5 |
-| [M: More Sources](milestones/more-sources.md) | ready | 1/5* |
+| [M: More Sources](milestones/more-sources.md) | ready | 2/5* |
 | [K: Books](milestones/books.md) | ready | 5/6 |
 | [Y: Sync](milestones/sync.md) | done | 2/2 |
 | [L: Bulk operations](milestones/bulk-operations.md) | partly refined | 1/1* |

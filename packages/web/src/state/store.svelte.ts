@@ -409,8 +409,15 @@ export class AppStore {
         const message = error instanceof Error ? error.message : String(error);
         return { refreshes: [], errors: [{ sourceId, message }] };
       }
-      if (file.holds === "one")
-        return { refreshes: [{ sourceId, rows: file.rows }], errors: [] };
+      if (file.holds === "one") {
+        // As the Source is now: a synced copy may have deleted it while the file was read.
+        const current = this.state.sources[sourceId];
+        const message =
+          current === undefined ? undefined : file.refusal?.(current.config);
+        return message === undefined
+          ? { refreshes: [{ sourceId, rows: file.rows }], errors: [] }
+          : { refreshes: [], errors: [{ sourceId, message }] };
+      }
       const plan = file.refresh(this.state, sourceId);
       if (!("choices" in plan)) {
         if (plan.accepted)

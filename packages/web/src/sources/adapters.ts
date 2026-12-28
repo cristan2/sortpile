@@ -3,6 +3,7 @@ import type { FetchOperation, SourceAdapter } from "./adapter.ts";
 import { fakeAdapter } from "./fake.ts";
 import { goodreadsAdapter } from "./goodreads.ts";
 import { gogLibraryAdapter, gogWishlistAdapter } from "./gog.ts";
+import { imdbAdapter } from "./imdb.ts";
 import { letterboxdDiaryAdapter, letterboxdZipAdapter } from "./letterboxd.ts";
 import { openLibraryAdapter } from "./openLibrary.ts";
 import { steamLibraryAdapter } from "./steamLibrary.ts";
@@ -17,6 +18,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      imdbAdapter,
       goodreadsAdapter,
       openLibraryAdapter,
       textFileAdapter,
@@ -28,6 +30,7 @@ export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
       gogWishlistAdapter,
       gogLibraryAdapter,
       letterboxdZipAdapter,
+      imdbAdapter,
       goodreadsAdapter,
       openLibraryAdapter,
       textFileAdapter,

@@ -45,8 +45,8 @@ export interface SourceAdapter {
   /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. The default of the Type import option. */
   readonly itemType?: ItemType;
   /**
-   * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds and
-   * Goodreads, whose pages are never fetched, off (unset) for the others.
+   * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds,
+   * Goodreads and IMDb, whose pages are never fetched, off (unset) for the others.
    */
   readonly sharedMetadata?: boolean;
   /**
@@ -104,9 +104,16 @@ export type SourceFile = SingleSourceFile | MultiSourceFile;
 export interface SingleSourceFile {
   readonly holds: "one";
   /** The name the dialog suggests. */
-  readonly name: string;
+  name(state: State): string;
+  /** What the file turned out to be, as a sentence the dialog shows, for a kind that reads several kinds of file. */
+  readonly detected?: string;
   readonly config: Source["config"];
   readonly rows: readonly SourceRow[];
+  /**
+   * Why the file can't refresh a Source with this config, as a message to show as is, or undefined when it can.
+   * Missing for a kind any of whose files can refresh any of its Sources.
+   */
+  refusal?(config: Source["config"]): string | undefined;
 }
 
 /** An export whose parts each become a Source of their own, and which refreshes them together. */
