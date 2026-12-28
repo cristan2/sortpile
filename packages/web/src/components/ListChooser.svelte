@@ -161,6 +161,8 @@
     {onfocusout}
     {@attach show}
   >
+    <!-- For the eye only: the popup's name says it already. -->
+    <div class="heading" aria-hidden="true">Move to</div>
     {#each asking.listIds as listId, index (listId)}
       <button
         class="plain"
@@ -189,10 +191,18 @@
     padding: var(--space-2);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: 1px solid var(--color-border);
+    /* Apart from the Cards it covers, which have its surface and a thin grey border (§7.5). */
+    border: var(--popup-border-width) solid var(--color-accent);
     border-radius: var(--radius);
     background: var(--color-surface);
+    box-shadow: var(--popup-shadow);
     color: var(--color-text);
+  }
+
+  .heading {
+    padding: var(--space-1) var(--space-3) var(--space-2);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-bold);
   }
 
   button {

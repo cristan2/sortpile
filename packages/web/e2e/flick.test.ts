@@ -153,6 +153,12 @@ test("a flick to a Column of several Lists asks which, and a tap outside cancels
 
   await finger.flick(card(page, "Fox"), "left", REST_MS);
   await expect(popup(page).getByRole("menuitem")).toHaveText([/Soon/, /Later/]);
+  // It stands out from the Cards it covers, whose surface it has.
+  await expect(popup(page)).toContainText("Move to");
+  await expect(popup(page)).not.toHaveCSS("box-shadow", "none");
+  const edge = (one: Locator) =>
+    one.evaluate((node) => getComputedStyle(node).borderTopColor);
+  expect(await edge(popup(page))).not.toBe(await edge(card(page, "Dog")));
   await page.locator(".top-bar, header").first().tap();
   await expect(popup(page)).toHaveCount(0);
   await expect.poll(() => layout(page)).toEqual(START);
