@@ -22,6 +22,7 @@
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
    * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6). A Placed
    * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
+   * It takes the focus, for the keys that `CardMoves` handles for every row and Card (§7.5).
    * On a phone, or in a narrow panel, the image, the title and the Price are under each other.
    */
   let {
@@ -143,9 +144,12 @@
 <svelte:window onkeydown={dismissOnEscape} onpointerdown={dismissOnOutside} />
 
 <!-- The title's button is the keyboard's way to find the Card; the row's click is a larger target. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions, a11y_no_noninteractive_tabindex -->
 <li
   class="item"
+  tabindex="0"
+  aria-label={title}
+  data-item-id={item.id}
   class:placed
   class:chip-at-edge={chipAtEdge}
   title={tooltip}
@@ -209,7 +213,13 @@
     </button>
     {#if confirming !== null}
       <!-- The empty title keeps the row's tooltip off the question. -->
-      <div class="confirm" title="" data-no-drag {@attach focusFirst}>
+      <div
+        class="confirm"
+        title=""
+        data-no-drag
+        data-own-keys
+        {@attach focusFirst}
+      >
         <p>
           Also removes {confirming}
           {confirming === 1 ? "Card" : "Cards"}
@@ -244,6 +254,14 @@
   /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */
   .item:not(.placed):hover {
     box-shadow: var(--draggable-hover-shadow);
+  }
+
+  /* The row that the next key acts on (§7.2): the highlight of a focused Card. */
+  .item:is(:focus-within, :global([data-choosing])) {
+    outline: var(--found-outline-width) solid var(--color-accent);
+    /* Inside the row, so that the scrolling box around it doesn't cut it. */
+    outline-offset: calc(-1 * var(--found-outline-width));
+    background: var(--color-found-bg);
   }
 
   .image {
@@ -311,6 +329,10 @@
   .item:hover .delete,
   .item:focus-within .delete {
     opacity: 1;
+  }
+
+  .item:focus-within .delete {
+    background: var(--color-found-bg);
   }
 
   /* As on a Card: a border, and the row's hover tint, which a Placed row hasn't, so that it isn't a

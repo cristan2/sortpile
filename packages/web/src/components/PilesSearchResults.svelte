@@ -125,6 +125,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="results"
+  data-rows
   role="region"
   aria-label="Search results"
   tabindex="-1"
@@ -200,9 +201,9 @@
     list-style: none;
   }
 
-  /* A control that takes the focus scrolls clear of the Pile's header row (`PileHeader`), which would cover
-     it. More than that row's one line of text, so that the top of the control's own row shows too. */
-  .items :global(:is(button, select)),
+  /* A row or control that takes the focus scrolls clear of the Pile's header row (`PileHeader`), which would cover
+     it. More than that row's one line of text, so that the top of a control's own row shows too. */
+  .items :global(:is(.item, button, select)),
   .show-all {
     scroll-margin-top: 3em;
   }

@@ -63,6 +63,59 @@ export function reorderShortcut(
   return null;
 }
 
+/** A way the arrow keys or WASD point. */
+export type Direction = "up" | "down" | "left" | "right";
+
+/** What a key does on a focused Card or Pile row (§7.5): moves it, or only the focus. */
+export interface MoveShortcut {
+  readonly moves: "card" | "focus";
+  readonly direction: Direction;
+}
+
+const directionKeys: Readonly<Record<string, Direction>> = {
+  arrowup: "up",
+  arrowdown: "down",
+  arrowleft: "left",
+  arrowright: "right",
+  w: "up",
+  s: "down",
+  a: "left",
+  d: "right",
+};
+
+/** Which way an arrow key, or its twin among WASD, points. */
+export function keyDirection(key: string): Direction | undefined {
+  return directionKeys[key.toLowerCase()];
+}
+
+/**
+ * What a key asks for on a focused Card or Pile row (§7.5): ↑/↓ move the focus and ←/→ the Card, and with
+ * Shift the reverse; WASD mirror the arrows. Null for any other key, with another modifier, while typing, in
+ * a dialog, and on what has a use of its own for these keys.
+ */
+export function moveShortcut(event: KeyInfo): MoveShortcut | null {
+  if (event.ctrlKey || event.metaKey || event.altKey) return null;
+  const direction = keyDirection(event.key);
+  if (direction === undefined) return null;
+  const { target } = event;
+  if (isTyping(target) || inDialog(target) || hasOwnKeys(target)) return null;
+  const vertical = direction === "up" || direction === "down";
+  return { moves: vertical === event.shiftKey ? "card" : "focus", direction };
+}
+
+/**
+ * Whether an element uses the arrow keys or letters itself: a list, whose letters pick an option, a radio
+ * button or a slider, or what says so with `data-own-keys`, such as a question asked inside a row.
+ */
+function hasOwnKeys(target: EventTarget | null): boolean {
+  if (target === null || !("closest" in target)) return false;
+  return (
+    (target as Element).closest(
+      'select, input, [role="separator"], [role="slider"], [data-own-keys]',
+    ) !== null
+  );
+}
+
 /** What deleting from a Card deletes (§3.3): only the Card, or its Item everywhere. */
 export type DeleteScope = "card" | "item";
 

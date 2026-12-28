@@ -193,7 +193,8 @@
       if (!event.repeat) toggleChecked();
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
-      onedit();
+      // Not from an Enter still held down after it picked a List (§7.5), which moved the focus here.
+      if (!event.repeat) onedit();
     }
   }
 
@@ -345,7 +346,7 @@
     box-shadow: var(--draggable-hover-shadow);
   }
 
-  /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */
+  /* The Card colour (§7.7). Before the highlight below, which replaces it while it lasts. */
   .card.color-gray {
     background: var(--color-card-gray);
   }
@@ -375,9 +376,9 @@
    * A custom colour: every text and icon of the Card takes the black or white of `--card-fg`. The
    * colour tokens are redefined on the Card rather than each of its parts restyled, so that the Price
    * and anything added later follow. A hovered button keeps the Card's colour, since the theme's hover
-   * grey can be the very colour of the text; a focus ring inside the Card takes the text's colour.
+   * grey can be the very colour of the text. The highlight below replaces it while it lasts.
    */
-  .card.custom:not(.found) {
+  .card.custom:not(.found, :focus-within, :global([data-choosing])) {
     --color-text: var(--card-fg);
     --color-text-muted: var(--card-fg);
     --color-accent: var(--card-fg);
@@ -395,7 +396,7 @@
   }
 
   /* Checked on a custom colour: the Card's colour moved towards its black or white text, so it recedes. */
-  .card.custom.checked:not(.found) {
+  .card.custom.checked:not(.found, :focus-within, :global([data-choosing])) {
     --card-checked-fg: color-mix(
       in srgb,
       var(--card-fg) var(--card-checked-mix),
@@ -409,12 +410,12 @@
     color: var(--card-checked-fg);
   }
 
-  .card.custom:not(.found) :global(:focus-visible) {
-    outline-color: var(--card-fg);
-  }
-
-  /* No transition (§1): the highlight comes and goes at once. */
-  .card.found {
+  /*
+   * The Card a Placed row found, and the one that has the focus, which the next key acts on (§7.2). The
+   * second also shows after a click, where `:focus-visible` doesn't, and while the Card's popup of Lists
+   * has the focus (`data-choosing`, set by `CardMoves`). No transition (§1): it comes and goes at once.
+   */
+  .card:is(.found, :focus-within, :global([data-choosing])) {
     outline: var(--found-outline-width) solid var(--color-accent);
     /* Inside the Card, so that the List's scrolling box doesn't cut it. */
     outline-offset: calc(-1 * var(--found-outline-width));
@@ -572,7 +573,7 @@
     top: var(--space-1);
     right: var(--space-1);
     padding-block: 0;
-    /* The Card's own background, whether plain, a Card colour or the found highlight. */
+    /* The Card's own background, whether plain, a Card colour or the highlight. */
     background: inherit;
     /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
     opacity: 0;

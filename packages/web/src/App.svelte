@@ -1,5 +1,6 @@
 <script lang="ts">
   import BoardView from "./components/BoardView.svelte";
+  import CardMoves from "./components/CardMoves.svelte";
   import HelpDialog from "./components/HelpDialog.svelte";
   import NoBoards from "./components/NoBoards.svelte";
   import PilesPanel from "./components/PilesPanel.svelte";
@@ -91,6 +92,7 @@
 
   let topBar: TopBar | undefined = $state();
   let helpDialog: HelpDialog;
+  let cardMoves: CardMoves;
 
   function onkeydown(event: KeyboardEvent): void {
     // Esc ends a found Card's highlight (§7.2), and still does whatever else it does there.
@@ -159,7 +161,14 @@
       </div>
     {/if}
   </div>
-  <div class="main-area" class:board-locked={board?.locked}>
+  <!-- The keys of a focused Card or Pile row (§7.5), handled here once for all of them. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div
+    class="main-area"
+    class:board-locked={board?.locked}
+    onkeydown={(event) => cardMoves.handleKey(event)}
+    onfocusin={(event) => cardMoves.handleFocus(event)}
+  >
     <PilesPanel {board} />
     <main>
       {#if board !== undefined}
@@ -173,6 +182,7 @@
     {/if}
   </div>
 </div>
+<CardMoves bind:this={cardMoves} {board} />
 <SyncDialog />
 <HelpDialog bind:this={helpDialog} />
 

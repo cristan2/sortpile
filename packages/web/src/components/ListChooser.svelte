@@ -1,0 +1,192 @@
+<script lang="ts">
+  import type { Id } from "@sortpile/core";
+  import { tick } from "svelte";
+  import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
+  import { keyDirection } from "../keyboard.ts";
+  import { displayName } from "../names.ts";
+  import { getStore } from "../state/store.svelte.ts";
+
+  /**
+   * The popup that asks which List of a Column a Card or an Item goes to (§7.5), beside its Card or row, which
+   * stays highlighted. ↑/↓ or W/S and Enter pick a List, 1 to 9 pick one by its place, and so does a click.
+   * Esc, Tab or a click outside cancels. It is a popover, over everything, as the Board clips what sticks
+   * out of it.
+   */
+
+  /** The popup's width in px (default). */
+  const WIDTH_PX = 240;
+  /** How many Lists have a digit that picks them. */
+  const DIGITS = 9;
+
+  const store = getStore();
+  let asking: {
+    readonly anchor: HTMLElement;
+    readonly listIds: readonly Id[];
+    readonly answer: (listId: Id | undefined) => void;
+  } | null = $state.raw(null);
+  let popup: HTMLElement | undefined = $state();
+  let style = $state("");
+
+  /** Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after. */
+  export function ask(
+    anchor: HTMLElement,
+    listIds: readonly Id[],
+  ): Promise<Id | undefined> {
+    closeByPress();
+    anchor.toggleAttribute("data-choosing", true);
+    return new Promise((answer) => {
+      asking = { anchor, listIds, answer };
+      place();
+    });
+  }
+
+  /** Closes the popup and gives its anchor the focus back, for `ask`'s caller to move on. */
+  async function close(listId: Id | undefined): Promise<void> {
+    if (asking === null) return;
+    const { anchor, answer } = asking;
+    // First, as removing the popup takes the focus from it, which would cancel.
+    asking = null;
+    anchor.removeAttribute("data-choosing");
+    await tick();
+    anchor.focus({ preventScroll: true });
+    answer(listId);
+  }
+
+  /** A press outside cancels. It may be on something that takes the focus itself; otherwise the anchor does. */
+  function closeByPress(): void {
+    if (asking === null) return;
+    const { anchor, answer } = asking;
+    asking = null;
+    anchor.removeAttribute("data-choosing");
+    answer(undefined);
+    // Once the press has moved the focus, which it does after its events.
+    setTimeout(() => {
+      if (document.activeElement === document.body)
+        anchor.focus({ preventScroll: true });
+    });
+  }
+
+  function place(): void {
+    if (asking !== null) style = dropdownStyle(asking.anchor, WIDTH_PX);
+  }
+
+  $effect(() => (asking === null ? undefined : onBoxMoved(place)));
+
+  function show(node: HTMLElement): void {
+    node.showPopover();
+    node.querySelector("button")?.focus();
+  }
+
+  function onkeydown(event: KeyboardEvent): void {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const buttons = [...(popup?.querySelectorAll("button") ?? [])];
+    const direction = keyDirection(event.key);
+    if (event.key === "Escape" || event.key === "Tab") {
+      // Esc closes only the popup, not a question or a found Card too.
+      event.stopPropagation();
+      void close(undefined);
+    } else if (direction === "up" || direction === "down") {
+      const at = buttons.findIndex((b) => b === document.activeElement);
+      const step = direction === "up" ? -1 : 1;
+      buttons[(at + step + buttons.length) % buttons.length]?.focus();
+    } else if (/^[1-9]$/.test(event.key)) {
+      buttons[Number(event.key) - 1]?.click();
+    } else if (direction === undefined) return;
+    event.preventDefault();
+  }
+
+  /** The focus left, by a press outside. Not when the whole window lost it. */
+  function onfocusout(event: FocusEvent): void {
+    if (popup?.contains(event.relatedTarget as Node | null)) return;
+    if (document.hasFocus()) closeByPress();
+  }
+</script>
+
+<!-- Not by the focus leaving alone: on a touch screen, a press may leave it in the popup. -->
+<svelte:window
+  onpointerdowncapture={(event) => {
+    if (!popup?.contains(event.target as Node)) closeByPress();
+  }}
+/>
+
+{#if asking !== null}
+  <!-- A press on its edge or scrollbar leaves the focus where it is. -->
+  <div
+    class="chooser"
+    popover="manual"
+    role="menu"
+    tabindex="-1"
+    aria-label="Move to which list?"
+    {style}
+    bind:this={popup}
+    onmousedown={(event) => event.preventDefault()}
+    {onkeydown}
+    {onfocusout}
+    {@attach show}
+  >
+    {#each asking.listIds as listId, index (listId)}
+      <button
+        class="plain"
+        role="menuitem"
+        tabindex="-1"
+        onclick={() => close(listId)}
+      >
+        <span class="digit" aria-hidden="true">
+          {index < DIGITS ? index + 1 : ""}
+        </span>
+        <span class="title">
+          {displayName(store.state.lists[listId]?.title ?? "")}
+        </span>
+      </button>
+    {/each}
+  </div>
+{/if}
+
+<style>
+  /* Placed by `place`, in place of the browser's centring of a popover. */
+  .chooser {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    text-align: start;
+  }
+
+  /* Shown after a click or a tap opened the popup too, as Enter acts on it. */
+  button:focus {
+    outline: 2px solid var(--color-focus);
+    outline-offset: -2px;
+    background: var(--color-surface-hover);
+  }
+
+  .digit {
+    flex: none;
+    min-width: 1ch;
+    color: var(--color-text-muted);
+  }
+
+  .title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Tall enough for a finger. */
+  :global([data-phone]) button {
+    min-height: var(--phone-row-min-height);
+  }
+</style>

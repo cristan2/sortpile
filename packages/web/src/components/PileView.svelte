@@ -492,7 +492,7 @@
         onadd={add}
       />
     {/if}
-    <ul class="items" bind:this={itemList}>
+    <ul class="items" data-rows bind:this={itemList}>
       {#each shown as item (item.id)}
         <PileItem
           {item}
@@ -616,5 +616,10 @@
 
   :global([data-phone]) .items {
     overflow-y: visible;
+  }
+
+  /* A row that takes the focus scrolls clear of the header, which would cover it. */
+  :global([data-phone]) .items :global(.item) {
+    scroll-margin-top: 3em;
   }
 </style>

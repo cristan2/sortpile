@@ -39,6 +39,9 @@ async function openListColour(page: Page): Promise<Locator> {
   return listDialog(page);
 }
 
+/** Takes the focus off the Card, which a closed dialog gives back: its highlight replaces the colour (§7.2). */
+const leaveCard = (page: Page) => card(page).evaluate((e) => e.blur());
+
 async function openCard(page: Page): Promise<Locator> {
   await card(page).dblclick();
   await expect(cardDialog(page)).toBeVisible();
@@ -102,10 +105,10 @@ test("a custom List colour gets readable header text, on its drag ghost too, and
   expect(await background(addBox(page))).toBe(WHITE);
   expect(await css(addBox(page), "color")).toBe("rgb(26, 26, 26)");
 
-  // A focused Card's outline is on the List's colour, not on the Card.
-  await page.keyboard.press("Tab");
+  // A focused Card's outline is inside it, on its own tint, so it keeps the theme's accent.
   await card(page).focus();
-  expect(await css(card(page), "outline-color")).toBe(WHITE);
+  expect(await css(card(page), "outline-color")).toBe("rgb(11, 87, 208)");
+  expect(await css(card(page), "outline-offset")).toBe("-3px");
 
   // By the count: a press on a button isn't a drag of the header.
   await startDrag(page, header.locator(".count"));
@@ -151,6 +154,7 @@ test("a picked Card colour shows at once, Cancel and Esc take it back, and a dou
     if (leave === "Esc") await page.keyboard.press("Escape");
     else await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
+    await leaveCard(page);
     await expect(card(page)).toHaveCSS("background-color", WHITE);
   }
 
@@ -159,6 +163,7 @@ test("a picked Card colour shows at once, Cancel and Esc take it back, and a dou
   await dialog.getByLabel("Title override").fill("Hades II");
   await swatch(dialog, "Green").dblclick();
   await expect(dialog).toBeHidden();
+  await leaveCard(page);
   await expect(card(page)).toHaveCSS("background-color", GREEN);
   await expect(card(page)).toContainText("Hades II");
   await page.keyboard.press("Control+z");
@@ -174,6 +179,7 @@ test("a double-click saves nothing while another field has a problem", async ({
   await swatch(dialog, "Green").dblclick();
   await expect(dialog.getByRole("alert")).toContainText("A price is");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await leaveCard(page);
   await expect(card(page)).toHaveCSS("background-color", WHITE);
 });
 

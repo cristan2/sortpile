@@ -70,6 +70,31 @@ export function helpGroups(platform: string): HelpGroup[] {
       ],
     },
     {
+      title: "Moving with the keyboard, from a focused Card or Pile row",
+      rows: [
+        {
+          keys: "↑ / ↓ or W / S",
+          does: "Go to the Card or row above or below",
+        },
+        {
+          keys: "← / → or A / D",
+          does: "Move the Card to the end of a List in the Column on that side; → or D puts a Pile's Item on a List of the first Column",
+        },
+        {
+          keys: "↑ / ↓ and Enter, or 1 to 9",
+          does: "Choose the List, when that Column has several; Esc cancels",
+        },
+        {
+          keys: "Shift+↑ / Shift+↓ or Shift+W / Shift+S",
+          does: "Move the Card up or down within its List",
+        },
+        {
+          keys: "Shift+← / Shift+→ or Shift+A / Shift+D",
+          does: "Go to the Column on that side, or from the first one to the open Pile and back, without moving the Card",
+        },
+      ],
+    },
+    {
       title: "Boards, Lists and Piles",
       rows: [
         {

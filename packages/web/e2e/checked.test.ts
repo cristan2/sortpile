@@ -213,6 +213,8 @@ test("on a custom colour, a Checked Card's text sits halfway between the colour 
   await expect(dialog).toHaveCount(0);
   await card(page, "Hades").focus();
   await page.keyboard.press("Space");
+  // The highlight of a focused Card replaces its colours (§7.2).
+  await card(page, "Hades").evaluate((element) => element.blur());
 
   const colour = await style(card(page, "Hades").locator(".title"), "color");
   // `color-mix()` computes to `color(srgb r g b)`, its parts from 0 to 1.
