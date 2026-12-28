@@ -9,7 +9,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | U6 | [Improvement - Checked Cards recede: dimmer text on a grey background](../build-log/U6.md) | Shared | Agent | U3, U5 | Ready |
-| U41 | [Improvement - A dot on the main menu when there is a new version](../build-log/U41.md) | Web | Agent | — | Ready |
+| U41 | [Improvement - A dot on the main menu when there is a new version](../build-log/U41.md) | Web | Agent | — | In progress (step/U41-a-dot-on-the) |
 
 ## Ideas
 
