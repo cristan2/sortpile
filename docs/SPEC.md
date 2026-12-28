@@ -64,7 +64,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 5. Board names and List titles are plain text, at most 200 characters *(default)*.
 6. **Locked.** A Board can be locked with a button beside its name (§7.1), so that a Board seldom touched isn't changed by accident.
    - While it is locked, its name, Lists and Cards can't change: nothing on it is added, moved, renamed, coloured, checked, edited or deleted, no List moves to it from another Board, and the Board can't be deleted.
-   - Its controls for those are gone, and its Cards, its Lists and the Piles' rows don't drag while it is open. A Card there shows no "Type?" chip (§5.5.1), and its "no preview" mark (§5.4) is no button.
+   - Its controls for those are gone, and its Cards, its Lists and the Piles' rows don't drag while it is open. A Card there shows no "Type?" chip (§5.5.1), and its "no preview" mark (§5.4) is no button. With no control to leave room for, its Price, or its title when it has none, reaches the Card's right edge.
    - A change from elsewhere that would reach it is refused with a message naming the Board: deleting an Item that has a Card there, or a Source together with its Cards there. "Keep Cards" works.
    - What only chooses how it shows still works: the search, the filter, compact, Show/Hide prices, collapsing a List, a Column's width, and its place in the main menu. So do Links, Exports, and refreshes and previews, which never add or remove a Card. An Item is shared (§2), so an edit of it on another Board shows here too.
    - Locking and unlocking are operations (§9), so undo unlocks a Board before it takes back any change made there before the lock.

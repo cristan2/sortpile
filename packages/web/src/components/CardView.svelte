@@ -542,10 +542,11 @@
     line-clamp: var(--card-title-lines);
   }
 
-  /* Clear of the control: the Price when there is one, otherwise the title. */
+  /* Clear of the control: the Price when there is one, otherwise the title. A locked Board, which has no
+     control, sets the room to none. */
   .card:not(.priced) .title,
   .card > :global(.price) {
-    padding-inline-end: var(--space-4);
+    padding-inline-end: var(--card-control-room, var(--space-4));
   }
 
   a {
@@ -627,7 +628,7 @@
 
   /* The control is in the corner: over the image, or else clear of the title. */
   :global(.board:not(.compact) .stacked-face) .card > .body > .title {
-    padding-inline-end: var(--space-4);
+    padding-inline-end: var(--card-control-room, var(--space-4));
   }
 
   :global(.board:not(.compact) .stacked-face) .card > .image ~ .body > .title {
