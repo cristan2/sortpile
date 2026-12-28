@@ -39,7 +39,7 @@ async function openListColour(page: Page): Promise<Locator> {
   return listDialog(page);
 }
 
-/** Takes the focus off the Card, which a closed dialog gives back: its highlight replaces the colour (§7.2). */
+/** Takes the focus off the Card, which a closed dialog gives back: focused, one with no colour is tinted (§7.2). */
 const leaveCard = (page: Page) => card(page).evaluate((e) => e.blur());
 
 async function openCard(page: Page): Promise<Locator> {
@@ -163,10 +163,12 @@ test("a picked Card colour shows at once, Cancel and Esc take it back, and a dou
   await dialog.getByLabel("Title override").fill("Hades II");
   await swatch(dialog, "Green").dblclick();
   await expect(dialog).toBeHidden();
-  await leaveCard(page);
+  // The Card has the focus again, and shows its new colour.
+  await expect(card(page)).toBeFocused();
   await expect(card(page)).toHaveCSS("background-color", GREEN);
   await expect(card(page)).toContainText("Hades II");
   await page.keyboard.press("Control+z");
+  await leaveCard(page);
   await expect(card(page)).toHaveCSS("background-color", WHITE);
   await expect(card(page)).not.toContainText("Hades II");
 });

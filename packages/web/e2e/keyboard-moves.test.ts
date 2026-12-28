@@ -537,14 +537,13 @@ const color = (page: Page, token: string) =>
   }, token);
 
 for (const theme of ["light", "dark"] as const) {
-  test(`the focused Card or row is highlighted in place of its colour, alone, in the ${theme} theme`, async ({
+  test(`the focused Card or row is highlighted, alone, and a Card keeps its colour, in the ${theme} theme`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme: theme });
     await open(page, true);
     const accent = await color(page, "--color-accent");
     const tint = await color(page, "--color-found-bg");
-    const text = await color(page, "--color-text");
 
     // Yellow by a custom colour, red by a preset, and none, all on a dark blue List; then a row.
     for (const [one, title] of [
@@ -554,26 +553,37 @@ for (const theme of ["light", "dark"] as const) {
       [row(page, "Yak"), "Yak"],
     ] as const) {
       const before = await css(one, "background-color");
+      const textBefore = await css(one, "color");
+      const coloured = title === "Ape" || title === "Bee";
       // A click, after which `:focus-visible` doesn't match.
       await one.click();
       await expect(one).toBeFocused();
       expect(await highlighted(page)).toEqual([title]);
-      expect(await css(one, "outline-color")).toBe(accent);
-      expect(await css(one, "background-color")).toBe(tint);
-      expect(await css(one, "color")).toBe(text);
+      expect(await css(one, "outline-color")).toBe(
+        title === "Ape" ? textBefore : accent,
+      );
+      // On a custom colour a band of it is left around the outline, which could vanish into the List.
+      expect(await css(one, "outline-offset")).toBe(
+        title === "Ape" ? "-5px" : "-3px",
+      );
+      expect(await css(one, "background-color")).toBe(coloured ? before : tint);
+      expect(await css(one, "color")).toBe(textBefore);
       await page.mouse.move(0, 0);
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
       expect(await highlighted(page)).toEqual([]);
       expect(await css(one, "background-color")).toBe(before);
     }
 
-    // The Card's popup keeps its highlight, on the custom colour too.
+    // The Card's popup keeps its outline, and its custom colour.
+    const custom = await css(card(page, "Ape"), "background-color");
+    const customText = await css(card(page, "Ape"), "color");
     await card(page, "Ape").focus();
     await press(page, "ArrowRight");
     await expect(popup(page)).toBeVisible();
     expect(await highlighted(page)).toEqual(["Ape"]);
-    expect(await css(card(page, "Ape"), "background-color")).toBe(tint);
-    expect(await css(card(page, "Ape"), "color")).toBe(text);
+    expect(await css(card(page, "Ape"), "background-color")).toBe(custom);
+    expect(await css(card(page, "Ape"), "color")).toBe(customText);
+    expect(await css(card(page, "Ape"), "outline-color")).toBe(customText);
   });
 }
 
@@ -585,6 +595,9 @@ test("a found Card's highlight ends when the keys go to another Card", async ({
   await row(page, "Bee").click();
   await expect(card(page, "Bee")).toBeFocused();
   await expect(card(page, "Bee")).toHaveClass(/found/);
+  // Found, it has the tint in place of its colour, which a focused Card keeps.
+  const tint = await color(page, "--color-found-bg");
+  expect(await css(card(page, "Bee"), "background-color")).toBe(tint);
   await press(page, "ArrowDown");
   expect(await highlighted(page)).toEqual(["Cat"]);
 });

@@ -27,13 +27,12 @@ async function leave(page: Page): Promise<void> {
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
 }
 
-/** Opens the Card editor, picks a colour by its radio's name, saves, and leaves the Card, as a focused one shows
- * the highlight in place of its colour (§7.2). */
+/** Opens the Card editor, picks a colour by its radio's name, and saves. */
 async function pick(page: Page, name: string): Promise<void> {
   await card(page).dblclick();
   await dialog(page).getByRole("radio", { name, exact: true }).check();
   await dialog(page).getByRole("button", { name: "Save" }).click();
-  await leave(page);
+  await expect(dialog(page)).toBeHidden();
 }
 
 test.beforeEach(async ({ page }) => {
@@ -68,6 +67,8 @@ test("a preset fills the Card in both faces and both themes, and undo takes it b
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
   await pick(page, "None");
+  // Focused, a Card with no colour has the highlight's tint (§7.2).
+  await leave(page);
   expect(await background(card(page))).toBe(await uncoloured(page));
   expect(await card(page).getAttribute("class")).not.toMatch(/color-|custom/);
   expect(await card(page).getAttribute("style")).toBeNull();
@@ -108,15 +109,12 @@ test("the < control sits on the Card's colour, and hovered on a custom colour ke
 }) => {
   await pick(page, "Blue");
   const remove = card(page).getByRole("button", { name: "Move to Pile" });
-  expect(await background(remove)).toBe(BLUE.light);
-  // The highlight of a focused Card replaces its colour, under the control too.
   await card(page).focus();
-  expect(await background(remove)).toBe(await background(card(page)));
+  expect(await background(remove)).toBe(BLUE.light);
 
   await card(page).dblclick();
   await dialog(page).getByLabel("Custom colour").fill("#1a2b3c");
   await dialog(page).getByRole("button", { name: "Save" }).click();
-  await leave(page);
   await remove.hover();
   expect(await background(remove)).toBe("rgb(26, 43, 60)");
   expect(await color(remove)).toBe("rgb(255, 255, 255)");
