@@ -117,6 +117,9 @@
 
   function confirmDelete(): void {
     confirming = null;
+    // The question goes, and its button with it. The row takes the focus on when it goes too, but stays
+    // when the deletion is refused (§3.6).
+    deleteBox?.querySelector("button")?.focus();
     ondelete();
   }
 
@@ -229,6 +232,13 @@
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     cursor: grab;
+  }
+
+  /* With a locked Board open, no row drags (§3.6), so none says it can (§8.10). A Placed row still finds
+     its Card, and keeps its pointing hand. */
+  :global(.board-locked) .item:not(.placed) {
+    --draggable-hover-shadow: none;
+    cursor: default;
   }
 
   /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */

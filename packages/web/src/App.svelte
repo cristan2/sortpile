@@ -41,7 +41,10 @@
   setInspector(inspector);
 
   /** The one drag controller (§8): a drop becomes an operation in the store. */
-  const drag = new DragController((drop) => store.drop(drop));
+  const drag = new DragController(
+    (drop) => store.drop(drop),
+    (source) => store.canDrag(source),
+  );
   setDrag(drag);
   onDestroy(() => drag.destroy());
 
@@ -156,7 +159,7 @@
       </div>
     {/if}
   </div>
-  <div class="main-area">
+  <div class="main-area" class:board-locked={board?.locked}>
     <PilesPanel {board} />
     <main>
       {#if board !== undefined}

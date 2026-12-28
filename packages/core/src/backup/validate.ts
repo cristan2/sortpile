@@ -216,6 +216,7 @@ const board = object<Board>({
   columns: array(object<Column>({ id: nonEmptyString, listIds: ids })),
   compact: boolean,
   showPrices: boolean,
+  locked: optional(is((value): value is true => value === true)),
   filter: nullable(activeFilter),
   sort: nothing,
 });

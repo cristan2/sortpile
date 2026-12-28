@@ -38,6 +38,15 @@ describe("otherBoards", () => {
       s.to,
     ]);
   });
+
+  it("leaves out a locked Board (§3.6)", () => {
+    const s = setup();
+    s.step({ kind: "setBoardLocked", boardId: s.to, locked: true });
+    const state = s.get();
+    expect(otherBoards(state, state.lists[s.rpgs]!).map((b) => b.id)).toEqual([
+      s.third,
+    ]);
+  });
 });
 
 describe("movedToBoardText", () => {

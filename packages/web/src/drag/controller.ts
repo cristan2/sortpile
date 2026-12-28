@@ -152,6 +152,7 @@ function zoneBox(zone: Zone, scrollers: readonly MeasuredScroller[]): Box {
  */
 export class DragController {
   readonly #ondrop: (drop: Drop) => void;
+  readonly #canDrag: (source: DragSource) => boolean;
   readonly #zones = new Set<Zone>();
   readonly #scrollers = new Set<Scroller>();
   #pending: Pending | null = null;
@@ -159,8 +160,13 @@ export class DragController {
   /** What waits for the drag to end: work that would move what the drag measured. */
   #afterDrag: (() => void)[] = [];
 
-  constructor(ondrop: (drop: Drop) => void) {
+  /** `canDrag` is asked as a drag is about to begin, so that what it depends on costs each draggable nothing. */
+  constructor(
+    ondrop: (drop: Drop) => void,
+    canDrag: (source: DragSource) => boolean = () => true,
+  ) {
     this.#ondrop = ondrop;
+    this.#canDrag = canDrag;
   }
 
   /** Whether a drag is in progress (past the threshold or the hold). */
@@ -261,6 +267,7 @@ export class DragController {
     if (this.#active !== null || this.#pending?.event === event) return;
     if (event.button !== 0 || !event.isPrimary || options.disabled === true)
       return;
+    if (!this.#canDrag(options.source)) return;
     const target = event.target as Element;
     const blocker = target.closest(NO_DRAG_SELECTOR);
     if (blocker !== null && node.contains(blocker)) return;

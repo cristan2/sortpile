@@ -73,6 +73,10 @@ export function helpGroups(platform: string): HelpGroup[] {
       title: "Boards, Lists and Piles",
       rows: [
         {
+          keys: "🔓 Lock",
+          does: "Beside the Board's name, lock the Board, so that nothing on it changes by accident; click it again to unlock",
+        },
+        {
           keys: "Alt+↑ / Alt+↓",
           does: "On a Board's name in the main menu, move the Board up or down",
         },

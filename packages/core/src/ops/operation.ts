@@ -44,6 +44,12 @@ export type Operation =
       readonly showPrices: boolean;
     }
   | {
+      /** Locks the Board against changes to its name, Lists and Cards, or unlocks it (§3.6). */
+      readonly kind: "setBoardLocked";
+      readonly boardId: Id;
+      readonly locked: boolean;
+    }
+  | {
       /** The Board's filter (§10.3), which hides Cards in every List; `null` shows them all. */
       readonly kind: "setBoardFilter";
       readonly boardId: Id;

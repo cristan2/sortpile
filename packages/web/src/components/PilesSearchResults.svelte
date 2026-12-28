@@ -105,7 +105,8 @@
     const next =
       rows.slice(index).find(other) ??
       rows.findLast((row) => row.shown && other(row));
-    store.do({ kind: "deleteItem", itemId });
+    // Refused, for its Card on a locked Board (§3.6): the row stays.
+    if (store.do({ kind: "deleteItem", itemId }) === undefined) return;
     await tick();
     const button =
       next &&

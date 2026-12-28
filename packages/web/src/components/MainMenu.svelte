@@ -24,7 +24,7 @@
    * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
    * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync and Export; Source
    * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
-   * or moves with Alt+↑/↓.
+   * or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted.
    */
   let { onhelp }: { onhelp: () => void } = $props();
 
@@ -141,20 +141,31 @@
                 >
                   {displayName(board.name)}
                 </button>
-                <button
-                  class="plain"
-                  aria-label="Rename {board.name}"
-                  onclick={() => (renaming = board.id)}
-                >
-                  ✎
-                </button>
-                <button
-                  class="plain danger"
-                  aria-label="Delete {board.name}"
-                  onclick={() => (confirmingDelete = board.id)}
-                >
-                  ✕
-                </button>
+                {#if board.locked}
+                  <span
+                    class="locked"
+                    role="img"
+                    aria-label="Locked"
+                    title="Locked: unlock the board to rename or delete it"
+                  >
+                    🔒
+                  </span>
+                {:else}
+                  <button
+                    class="plain"
+                    aria-label="Rename {board.name}"
+                    onclick={() => (renaming = board.id)}
+                  >
+                    ✎
+                  </button>
+                  <button
+                    class="plain danger"
+                    aria-label="Delete {board.name}"
+                    onclick={() => (confirmingDelete = board.id)}
+                  >
+                    ✕
+                  </button>
+                {/if}
               {/if}
             </li>
           {/each}
@@ -288,6 +299,11 @@
 
   .name[aria-current="true"] {
     font-weight: var(--font-weight-bold);
+  }
+
+  .locked {
+    flex: none;
+    padding-inline: var(--space-3);
   }
 
   .question {
