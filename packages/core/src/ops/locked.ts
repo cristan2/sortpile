@@ -8,7 +8,8 @@ import type { RestorePatch } from "./operation.ts";
  * Refuses an operation that changed a Board that was locked before it (§3.6): the Board's name, its
  * Columns and Lists, or its Cards. Checked on what changed rather than per operation, so that one that
  * reaches the Board from elsewhere (deleting an Item or a Source, a List moved there) is refused too.
- * What only chooses how the Board shows (compact, prices, the filter, its hidden Piles) and the lock itself may change.
+ * What only chooses how the Board shows (compact, prices, the filter, its hidden Piles) and the lock
+ * itself may change.
  */
 export function checkLockedBoards(
   before: State,

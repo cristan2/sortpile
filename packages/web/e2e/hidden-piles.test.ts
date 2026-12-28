@@ -195,6 +195,22 @@ test("the search of all Piles and the add box's suggestions leave a hidden Pile 
   await expect(searchAll(page)).toHaveValue("");
 });
 
+test("hiding the open Pile, or a Board that hides it, keeps the search of all Piles", async ({
+  page,
+}) => {
+  const results = rowTitles(page).filter({ visible: true });
+  await addBoard(page, "Films");
+  await openBoard(page, "To play");
+  await searchAll(page).fill("doom");
+  // Watchlist is the open one.
+  await toggle(page, "Watchlist");
+  await expect(searchAll(page)).toHaveValue("doom");
+  await expect(results).toHaveText(["Doom 2", "Doom 3"]);
+  await openBoard(page, "Films");
+  await expect(searchAll(page)).toHaveValue("doom");
+  await expect(results).toHaveText(["Doom 2", "Doom 3", "Doom"]);
+});
+
 test("text added on a List goes to My pile while it is hidden", async ({
   page,
 }) => {

@@ -68,11 +68,11 @@
   let showPlaced = $state(false);
 
   /** The search of every Pile (§7.2) and its filter (§10.3): never stored, and cleared when another Pile
-   * opens or closes, or fewer than two show. */
+   * opens or closes, or fewer than two show. The stored open Pile, so that hiding it here clears neither. */
   let query = $state("");
   let filter: Filter = $state.raw(null);
   $effect(() => {
-    void openId;
+    void storedOpenId;
     void severalShown;
     query = "";
     filter = null;
