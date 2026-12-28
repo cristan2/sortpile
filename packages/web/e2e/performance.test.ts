@@ -19,8 +19,9 @@ import { pointAt, startDrag } from "./pointer.ts";
 /** From the data being loaded to the Board on screen (§14.1). */
 const RENDER_BUDGET_MS = 200;
 /**
- * Reloads before the ones that are measured. The second always holds a major garbage collection of the
- * pages before it, and the third often an extra minor one: the browser's work, not the Board's (U40).
+ * Reloads before the ones that are measured. In traces, the second always held a major garbage
+ * collection of the pages before it, and the third often an extra minor one, so neither shows what the
+ * Board's own code costs (U40).
  */
 const SETTLING_RELOADS = 3;
 /** The median of this many loads is held to the budget, so one slow load doesn't fail it. */
