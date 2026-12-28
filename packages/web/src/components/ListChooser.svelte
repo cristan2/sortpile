@@ -191,12 +191,16 @@
     padding: var(--space-2);
     overflow-y: auto;
     overscroll-behavior: contain;
-    /* Apart from the Cards it covers, which have its surface and a thin grey border (§7.5). */
-    border: var(--popup-border-width) solid var(--color-accent);
+    border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
-    box-shadow: var(--popup-shadow);
     color: var(--color-text);
+  }
+
+  /* Dims the page as a dialog does, as the Cards behind have the popup's surface and border (§7.5). A press
+     goes through it, to what is under it. */
+  .chooser::backdrop {
+    background: var(--color-backdrop);
   }
 
   .heading {

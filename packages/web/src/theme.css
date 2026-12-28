@@ -115,10 +115,6 @@
   --placed-image-opacity: 0.4;
   /* SPEC §7.2: the thick accent outline of the focused Card or Pile row, and of the Card a Placed row found. */
   --found-outline-width: 3px;
-  /* SPEC §7.5: the popup of Lists, which stands out from the Cards it covers by its accent border and its
-     shadow (default). */
-  --popup-border-width: 2px;
-  --popup-shadow: 0 4px 16px light-dark(#00000059, #000000cc);
   --search-width: 260px;
   /* The ✕ that clears a search box (SPEC §7.1). */
   --search-clear-width: 24px;
