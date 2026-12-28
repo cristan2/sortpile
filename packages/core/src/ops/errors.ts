@@ -6,6 +6,8 @@ export type OperationErrorCode =
   | "name-too-long"
   /** A Card may only move between Lists of its own Board (§3.3). */
   | "other-board"
+  /** It would change a locked Board (§3.6). */
+  | "locked"
   /** The operation's fields contradict each other. */
   | "invalid";
 

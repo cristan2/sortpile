@@ -49,6 +49,7 @@
     alsoIn,
     alsoOnBoard,
     prices,
+    locked,
     onedit,
     ondelete,
   }: {
@@ -62,6 +63,8 @@
     alsoOnBoard: string | undefined;
     /** What a Price is worked out from, or undefined while the Board hides prices (§5.7). */
     prices: PriceContext | undefined;
+    /** Whether the Board is locked (§3.6): the Card then takes no change. */
+    locked: boolean;
     onedit: () => void;
     ondelete: (scope: DeleteScope) => void;
   } = $props();
@@ -166,11 +169,18 @@
   }
 
   function toggleChecked(): void {
+    if (locked) return;
     store.do({ kind: "editCard", cardId: card.id, checked: !card.checked });
   }
 
   function onkeydown(event: KeyboardEvent): void {
-    if (event.key === "Delete") {
+    if (event.key === "Escape" && store.search !== "") {
+      event.preventDefault();
+      store.clearSearch();
+    } else if (locked) {
+      // The keys below change the Card. Left alone, Space scrolls the List.
+      return;
+    } else if (event.key === "Delete") {
       event.preventDefault();
       ondelete(deleteScope(event));
     } else if (
@@ -184,9 +194,6 @@
     } else if (event.key === "Enter" && !fromControl(event)) {
       event.preventDefault();
       onedit();
-    } else if (event.key === "Escape" && store.search !== "") {
-      event.preventDefault();
-      store.clearSearch();
     }
   }
 
@@ -226,8 +233,11 @@
     role="checkbox"
     tabindex="-1"
     aria-checked={card.checked === true}
+    aria-disabled={locked}
     aria-label="#{rank} Check off {face.title}"
-    title="Rank on list. Click or press Space to check off"
+    title={locked
+      ? "Rank on list. The board is locked"
+      : "Rank on list. Click or press Space to check off"}
     data-no-drag
     onclick={toggleChecked}
   >
@@ -316,7 +326,7 @@
     /* Cards out of view skip their layout and paint, keeping their last height (§14.1). */
     content-visibility: auto;
     contain-intrinsic-size: auto var(--card-estimated-height);
-    cursor: grab;
+    cursor: var(--draggable-cursor, grab);
   }
 
   /* The cue that the Card can be dragged: a tint over its background, whatever its colour (§8.10).
@@ -444,6 +454,20 @@
   .card:hover .rank[aria-checked="true"]::after,
   .card:focus-within .rank[aria-checked="true"]::after {
     content: "✓";
+  }
+
+  /* On a locked Board (§3.6) the badge stays the Rank, and the control below is gone. */
+  :global(.board.locked) .card .rank {
+    color: var(--color-text-muted);
+    cursor: inherit;
+  }
+
+  :global(.board.locked) .card .rank::after {
+    content: none;
+  }
+
+  :global(.board.locked) .delete {
+    display: none;
   }
 
   /*

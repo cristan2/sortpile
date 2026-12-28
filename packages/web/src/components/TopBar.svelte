@@ -15,7 +15,7 @@
   import SearchBox from "./SearchBox.svelte";
 
   /**
-   * The top bar of §7.1: the main menu, the Board name, the text search with the Board's filter beside it,
+   * The top bar of §7.1: the main menu, the Board name and its lock (§3.6), the text search with the Board's filter beside it,
    * and the compact and Show prices toggles; under it, the active filters' chips (§10.2).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
@@ -43,9 +43,9 @@
     );
   }
 
-  /** The Filter button is gone. Not the search box: Ctrl+Z would be the field's own there. */
+  /** The Filter button is gone. A locked Board's name takes no focus, so its lock does. Not the search box: Ctrl+Z would be the field's own there. */
   function focusName(): void {
-    header?.querySelector<HTMLElement>(".board-name .name")?.focus();
+    header?.querySelector<HTMLElement>("button.name, .lock")?.focus();
   }
 
   export function focusSearch(): void {
@@ -60,10 +60,27 @@
       <InlineEdit
         value={board.name}
         label="Board name"
+        locked={board.locked === true}
         onsave={(name) =>
           store.do({ kind: "renameBoard", boardId: board.id, name })}
       />
     </h1>
+    <button
+      class="lock"
+      aria-label="Lock board"
+      aria-pressed={board.locked === true}
+      title={board.locked
+        ? "This board is locked: its lists and cards can't change. Click to unlock"
+        : "Lock this board, so that its lists and cards can't change by accident"}
+      onclick={() =>
+        store.do({
+          kind: "setBoardLocked",
+          boardId: board.id,
+          locked: !board.locked,
+        })}
+    >
+      {board.locked ? "🔒 Locked" : "🔓 Lock"}
+    </button>
     <div class="search">
       <SearchBox
         bind:this={searchBox}

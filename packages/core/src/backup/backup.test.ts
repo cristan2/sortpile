@@ -404,6 +404,10 @@ describe("Backup", () => {
       (f: any) => (first(f.data.cards).checked = false),
     ],
     [
+      "a Board locked that isn't true",
+      (f: any) => (first(f.data.boards).locked = false),
+    ],
+    [
       "a Board without showPrices",
       (f: any) => delete first(f.data.boards).showPrices,
     ],

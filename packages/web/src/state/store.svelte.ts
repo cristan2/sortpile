@@ -34,7 +34,7 @@ import {
 } from "../catalog/client.ts";
 import { CompletionTimesLoader } from "../catalog/completionTimes.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
-import type { Drop } from "../drag/types.ts";
+import type { DragSource, Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
 import type {
@@ -535,6 +535,20 @@ export class AppStore {
         ? undefined
         : this.state.boards[activeBoardId]?.showPrices) ?? true
     );
+  }
+
+  /** Whether the open Board is locked (§3.6). */
+  get boardLocked(): boolean {
+    const { activeBoardId } = this.state.settings;
+    return (
+      activeBoardId !== null &&
+      this.state.boards[activeBoardId]?.locked === true
+    );
+  }
+
+  /** Whether a drag may start: on a locked Board, not one that could only end in a change to it (§3.6). */
+  canDrag({ kind }: DragSource): boolean {
+    return kind === "board" || kind === "pile" || !this.boardLocked;
   }
 
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries, previews and completion times its Items lack. */

@@ -136,6 +136,10 @@ _Avoid_: Label, category
 A named workspace made of Lists, arranged in Columns. A Board takes any Item once; only a List moved from another Board can bring a second Card of one.
 _Avoid_: Project, workspace, page
 
+**Locked**:
+Of a Board: protected against any change to its name, Lists and Cards until it is unlocked. Its search, filter and other view choices still work.
+_Avoid_: frozen, read-only, archived
+
 **Column**:
 A vertical slot on a Board that holds one or more Lists, top to bottom. A new List gets a Column of its own. In conversation, "stack" may mean a Column, or two or more Lists in one. As a verb or description it is fine ("stack a List under another", "stacked Lists"); as the name of the thing, use Column.
 _Avoid_: Stack (as a term), lane

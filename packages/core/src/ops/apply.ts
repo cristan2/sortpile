@@ -36,6 +36,7 @@ import {
   removeItems,
   without,
 } from "./helpers.ts";
+import { checkLockedBoards } from "./locked.ts";
 import type {
   CardMove,
   MoveListOperation,
@@ -85,6 +86,9 @@ export function apply(state: State, op: Operation, ctx: Context): ApplyResult {
   const createdIds: Id[] = [];
   run(tx, op, createdIds);
   const { state: next, inverse } = tx.finish();
+  // Undo and redo need no check: locking is in the history too, so they unlock a Board before they reach
+  // the changes made before it was locked.
+  if (op.kind !== "restore") checkLockedBoards(state, next, inverse.patch);
   return {
     state: next,
     inverse,
@@ -150,6 +154,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         ...tx.require("boards", op.boardId),
         showPrices: op.showPrices,
       });
+      return;
+    }
+    case "setBoardLocked": {
+      const rest = omit(tx.require("boards", op.boardId), "locked");
+      tx.update("boards", op.locked ? { ...rest, locked: true } : rest);
       return;
     }
     case "setBoardFilter": {

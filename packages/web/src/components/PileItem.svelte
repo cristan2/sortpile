@@ -231,6 +231,12 @@
     cursor: grab;
   }
 
+  /* With a locked Board open, no row drags (§3.6), so none says it can (§8.10). */
+  :global(.board-locked) .item {
+    --draggable-hover-shadow: none;
+    cursor: default;
+  }
+
   /* The cue that the row can be dragged, as on a Card. A Placed row can't be, so it has none. */
   .item:not(.placed):hover {
     box-shadow: var(--draggable-hover-shadow);

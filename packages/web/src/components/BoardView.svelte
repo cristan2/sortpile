@@ -244,7 +244,7 @@
   click goes to the Board above.
 -->
 <div class="board-area">
-  {#if noCards}
+  {#if noCards && !board.locked}
     <div class="tips">
       <div>
         <p><strong>Things you can try</strong></p>
@@ -267,6 +267,7 @@
     bind:this={boardElement}
     class="board"
     class:compact={board.compact}
+    class:locked={board.locked}
     style:--compact-card-scale={cardScale}
     data-drag-host
     use:drag.dropzone={{
@@ -318,7 +319,9 @@
       {#if columns.length === 0 && !adding}
         <p class="empty">This board has no lists yet.</p>
       {/if}
-      {#if adding}
+      {#if board.locked}
+        <!-- Nothing can be added (§3.6). -->
+      {:else if adding}
         <TextField
           label="New list title"
           placeholder="List title"
@@ -345,6 +348,13 @@
     height: 100%;
     padding: var(--space-3);
     overflow-x: auto;
+  }
+
+  /* Nothing on a locked Board drags (§3.6), so nothing says it can (§8.10). */
+  .board.locked {
+    --draggable-cursor: default;
+    --draggable-hover-shadow: none;
+    --card-hover-tint-mix: 0%;
   }
 
   /*

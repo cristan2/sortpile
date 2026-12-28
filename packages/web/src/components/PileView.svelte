@@ -249,7 +249,8 @@
   async function remove(itemId: Id): Promise<void> {
     const index = shown.findIndex((item) => item.id === itemId);
     const nextId = (shown[index + 1] ?? shown[index - 1])?.id;
-    store.do({ kind: "deleteItem", itemId });
+    // Refused, for its Card on a locked Board (§3.6): the row stays.
+    if (store.do({ kind: "deleteItem", itemId }) === undefined) return;
     await tick();
     if (nextId === undefined) focusHeader();
     else

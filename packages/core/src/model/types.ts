@@ -73,6 +73,8 @@ export interface Board extends Entity {
   readonly compact: boolean;
   /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
   readonly showPrices: boolean;
+  /** Locked against changes to its name, Lists and Cards (§3.6), missing otherwise. */
+  readonly locked?: true;
   /** Hides Cards in every List (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;

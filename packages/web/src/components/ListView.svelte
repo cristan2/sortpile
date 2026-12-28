@@ -66,6 +66,8 @@
   const store = getStore();
   const drag = getDrag();
   const title = $derived(displayName(list.title));
+  /** On a locked Board (§3.6) the List only shows, collapses and scrolls. */
+  const locked = $derived(store.state.boards[list.boardId]?.locked === true);
 
   const sources = $derived(store.state.sources);
   const matches = $derived(textMatcher(store.search));
@@ -118,7 +120,7 @@
   let choosingColor = $state(false);
   let choosingBoard = $state(false);
   const hasOtherBoard = $derived(otherBoards(store.state, list).length > 0);
-  let menu: Menu;
+  let menu: Menu | undefined = $state();
 
   interface Row {
     readonly card: Card;
@@ -360,7 +362,7 @@
   function onheaderkeydown(event: KeyboardEvent): void {
     const side = reorderShortcut(event, "horizontal");
     const vertical = reorderShortcut(event, "vertical");
-    if (side === null && vertical === null) return;
+    if (locked || (side === null && vertical === null)) return;
     // Not from the open List menu's entries: the menu would stay open over a List that moved away.
     if ((event.target as Element).closest(".menu .panel") !== null) return;
     event.preventDefault();
@@ -376,6 +378,7 @@
     { id: cardId, itemId }: Card,
     scope: DeleteScope,
   ): Promise<void> {
+    if (locked) return;
     const index = shown.findIndex(({ card }) => card.id === cardId);
     const nextId = (shown[index + 1] ?? shown[index - 1])?.card.id;
     const focused = document.activeElement?.closest("[data-card-id]");
@@ -442,6 +445,7 @@
           value={list.title}
           label="List title"
           keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown"
+          {locked}
           onsave={(title) =>
             store.do({ kind: "renameList", listId: list.id, title })}
         />
@@ -452,58 +456,60 @@
       {#if total !== ""}
         <span class="total" title={totalTitle}>{total}</span>
       {/if}
-      <Menu bind:this={menu} label="List menu: {title}" align="end">
-        {#snippet trigger()}⋯{/snippet}
-        {#snippet children(close)}
-          {#each menuMoves as entry (entry.label)}
-            {#if entry.op !== undefined}
-              {@const op = entry.op}
+      {#if !locked}
+        <Menu bind:this={menu} label="List menu: {title}" align="end">
+          {#snippet trigger()}⋯{/snippet}
+          {#snippet children(close)}
+            {#each menuMoves as entry (entry.label)}
+              {#if entry.op !== undefined}
+                {@const op = entry.op}
+                <button
+                  class="plain"
+                  onclick={() => {
+                    close();
+                    void moveTo(op);
+                  }}
+                >
+                  {entry.label}
+                </button>
+              {/if}
+            {/each}
+            {#if hasOtherBoard}
               <button
                 class="plain"
                 onclick={() => {
                   close();
-                  void moveTo(op);
+                  // For the dialog to give the focus back to, once the entry is gone.
+                  menu?.focus();
+                  choosingBoard = true;
                 }}
               >
-                {entry.label}
+                Move to another board…
               </button>
             {/if}
-          {/each}
-          {#if hasOtherBoard}
             <button
               class="plain"
               onclick={() => {
                 close();
                 // For the dialog to give the focus back to, once the entry is gone.
-                menu.focus();
-                choosingBoard = true;
+                menu?.focus();
+                choosingColor = true;
               }}
             >
-              Move to another board…
+              Colour…
             </button>
-          {/if}
-          <button
-            class="plain"
-            onclick={() => {
-              close();
-              // For the dialog to give the focus back to, once the entry is gone.
-              menu.focus();
-              choosingColor = true;
-            }}
-          >
-            Colour…
-          </button>
-          <button
-            class="plain danger"
-            onclick={() => {
-              close();
-              store.do({ kind: "deleteList", listId: list.id });
-            }}
-          >
-            Delete list
-          </button>
-        {/snippet}
-      </Menu>
+            <button
+              class="plain danger"
+              onclick={() => {
+                close();
+                store.do({ kind: "deleteList", listId: list.id });
+              }}
+            >
+              Delete list
+            </button>
+          {/snippet}
+        </Menu>
+      {/if}
     </div>
   </header>
   <!-- A collapsed List renders no Cards. A shrunk one keeps them, hidden, so its Column can measure them. -->
@@ -524,26 +530,31 @@
               {alsoIn}
               {alsoOnBoard}
               {prices}
-              onedit={() => (editingId = card.id)}
+              {locked}
+              onedit={() => {
+                if (!locked) editingId = card.id;
+              }}
               ondelete={(scope) => remove(card, scope)}
             />
           {/each}
         </ul>
       </div>
       <div class="foot" use:observe>
-        <AddBox
-          label="Add card to {title}"
-          onadd={add}
-          board={store.state.boards[list.boardId]}
-          onpick={pick}
-        />
-        {#if question !== null}
-          <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
-          <div class="question" data-no-drag>
-            <p role="status">{questionText}</p>
-            <button onclick={() => (question = null)}>Keep it there</button>
-            <button onclick={moveHere}>Move it here</button>
-          </div>
+        {#if !locked}
+          <AddBox
+            label="Add card to {title}"
+            onadd={add}
+            board={store.state.boards[list.boardId]}
+            onpick={pick}
+          />
+          {#if question !== null}
+            <!-- Inline under the box, not a dialog (§7.4): the other lines have their Cards already. -->
+            <div class="question" data-no-drag>
+              <p role="status">{questionText}</p>
+              <button onclick={() => (question = null)}>Keep it there</button>
+              <button onclick={moveHere}>Move it here</button>
+            </div>
+          {/if}
         {/if}
       </div>
     </div>
@@ -649,7 +660,7 @@
 
   header {
     display: flex;
-    cursor: grab;
+    cursor: var(--draggable-cursor, grab);
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
