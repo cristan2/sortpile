@@ -67,6 +67,8 @@ test("a preset fills the Card in both faces and both themes, and undo takes it b
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
 
   await pick(page, "None");
+  // Focused, a Card with no colour has the highlight's tint (§7.2).
+  await leave(page);
   expect(await background(card(page))).toBe(await uncoloured(page));
   expect(await card(page).getAttribute("class")).not.toMatch(/color-|custom/);
   expect(await card(page).getAttribute("style")).toBeNull();
@@ -116,6 +118,13 @@ test("the < control sits on the Card's colour, and hovered on a custom colour ke
   await remove.hover();
   expect(await background(remove)).toBe("rgb(26, 43, 60)");
   expect(await color(remove)).toBe("rgb(255, 255, 255)");
+
+  // Its focus ring is in the text's white: the theme's blue could vanish into the colour.
+  await card(page).focus();
+  await page.keyboard.press("Tab");
+  const focused = card(page).locator(":focus-visible");
+  await expect(focused).toHaveCount(1);
+  await expect(focused).toHaveCSS("outline-color", "rgb(255, 255, 255)");
 });
 
 test("the drag ghost copies the colour", async ({ page }) => {

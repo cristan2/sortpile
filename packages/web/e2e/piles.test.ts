@@ -790,6 +790,9 @@ test("in the search of all Piles, a row that takes the focus is in view, below i
   // Back up through the rows, which scroll under the header row.
   const header = (await foundHeader(page, "Wishlist").boundingBox())!;
   for (let i = 28; i >= 0; i -= 1) {
+    // From a row's button to the row, then to the button of the one above.
+    await page.keyboard.press("Shift+Tab");
+    await expect(wishlist.nth(i + 1)).toBeFocused();
     await page.keyboard.press("Shift+Tab");
     const button = wishlist.nth(i).getByRole("button");
     await expect(button).toBeFocused();

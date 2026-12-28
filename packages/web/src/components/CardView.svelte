@@ -345,7 +345,16 @@
     box-shadow: var(--draggable-hover-shadow);
   }
 
-  /* The Card colour (§7.7). Before `.found`, which replaces it while it lasts. */
+  /*
+   * The Card that has the focus, which the next key acts on (§7.2): also after a click, where
+   * `:focus-visible` doesn't show, and while the Card's popup of Lists has the focus (`data-choosing`, set by
+   * `ListChooser`). Before the Card colours, which keep their place over this tint. No transition (§1).
+   */
+  .card:is(:focus-within, :global([data-choosing])) {
+    background: var(--color-found-bg);
+  }
+
+  /* The Card colour (§7.7). Before a found Card's highlight below, which replaces it while it lasts. */
   .card.color-gray {
     background: var(--color-card-gray);
   }
@@ -375,9 +384,13 @@
    * A custom colour: every text and icon of the Card takes the black or white of `--card-fg`. The
    * colour tokens are redefined on the Card rather than each of its parts restyled, so that the Price
    * and anything added later follow. A hovered button keeps the Card's colour, since the theme's hover
-   * grey can be the very colour of the text; a focus ring inside the Card takes the text's colour.
+   * grey can be the very colour of the text. A found Card's highlight below replaces it while it lasts.
    */
   .card.custom:not(.found) {
+    /* The theme's accent can vanish into it. Checked or not, the outline takes the full black or white. */
+    --card-outline: var(--card-fg);
+    /* A band of the Card's colour around it, as its black or white can vanish into the List too. */
+    --card-outline-gap: var(--space-1);
     --color-text: var(--card-fg);
     --color-text-muted: var(--card-fg);
     --color-accent: var(--card-fg);
@@ -392,6 +405,11 @@
       color-mix(in srgb, var(--card-fg) var(--card-hover-tint-mix), transparent);
     color: var(--card-fg);
     background: var(--card-bg);
+  }
+
+  /* The band is of the Card's colour up to its edge. */
+  .card.custom:not(.found):is(:focus-within, :global([data-choosing])) {
+    border-color: transparent;
   }
 
   /* Checked on a custom colour: the Card's colour moved towards its black or white text, so it recedes. */
@@ -409,15 +427,23 @@
     color: var(--card-checked-fg);
   }
 
+  /* The focus ring of a link or button in the Card: the theme's colour can vanish into a custom one. */
   .card.custom:not(.found) :global(:focus-visible) {
     outline-color: var(--card-fg);
   }
 
-  /* No transition (§1): the highlight comes and goes at once. */
-  .card.found {
-    outline: var(--found-outline-width) solid var(--color-accent);
+  /* The outline of the focused Card, and of the one a Placed row found (§7.2). */
+  .card:is(.found, :focus-within, :global([data-choosing])) {
+    outline: var(--found-outline-width) solid
+      var(--card-outline, var(--color-accent));
     /* Inside the Card, so that the List's scrolling box doesn't cut it. */
-    outline-offset: calc(-1 * var(--found-outline-width));
+    outline-offset: calc(
+      -1 * var(--found-outline-width) - var(--card-outline-gap, 0px)
+    );
+  }
+
+  /* The found Card's tint replaces its colour while it lasts, unlike the focused Card's above. */
+  .card.found {
     background: var(--color-found-bg);
   }
 
@@ -572,7 +598,7 @@
     top: var(--space-1);
     right: var(--space-1);
     padding-block: 0;
-    /* The Card's own background, whether plain, a Card colour or the found highlight. */
+    /* The Card's own background, whether plain, a Card colour or the highlight. */
     background: inherit;
     /* Hidden by opacity, not `visibility`, so that Tab still reaches it. */
     opacity: 0;

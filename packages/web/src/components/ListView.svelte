@@ -651,11 +651,6 @@
     outline-color: var(--list-fg);
   }
 
-  /* A focused Card's outline is drawn around it, on the List's colour. A found Card's is inside it. */
-  .custom > .body > .scroller :global(.card:focus-visible:not(.found)) {
-    outline-color: var(--list-fg);
-  }
-
   /* The theme's tint can vanish into a custom colour, so it goes towards the text's black or white. */
   .list.custom:has(> header:hover) {
     box-shadow: inset 0 0 0 100vmax

@@ -5,6 +5,7 @@ import {
   historyShortcut,
   isHelpShortcut,
   isSearchShortcut,
+  moveShortcut,
   reorderShortcut,
 } from "./keyboard.ts";
 
@@ -171,5 +172,70 @@ describe("isHelpShortcut", () => {
     expect(press(null, { ctrlKey: true })).toBe(false);
     expect(press(null, { metaKey: true })).toBe(false);
     expect(press(null, { altKey: true })).toBe(false);
+  });
+});
+
+describe("moveShortcut", () => {
+  const none = {
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    target: null,
+  };
+  /** An element of which `closest` finds itself for the selectors that name `part`. */
+  const within = (part: string, tagName = "DIV") =>
+    ({
+      tagName,
+      isContentEditable: false,
+      closest: (selector: string) => (selector.includes(part) ? {} : null),
+    }) as unknown as EventTarget;
+
+  it.each([
+    ["ArrowUp", "w", "up"],
+    ["ArrowDown", "s", "down"],
+    ["ArrowLeft", "a", "left"],
+    ["ArrowRight", "d", "right"],
+  ])("reads %s and %s as %s", (arrow, letter, direction) => {
+    const sideways = direction === "left" || direction === "right";
+    // With Shift, a letter comes as a capital.
+    for (const [plain, shifted] of [
+      [arrow, arrow],
+      [letter, letter.toUpperCase()],
+    ] as const) {
+      expect(moveShortcut({ ...none, key: plain })).toEqual({
+        moves: sideways ? "card" : "focus",
+        direction,
+      });
+      expect(moveShortcut({ ...none, key: shifted, shiftKey: true })).toEqual({
+        moves: sideways ? "focus" : "card",
+        direction,
+      });
+    }
+  });
+
+  it("ignores other keys and other modifiers", () => {
+    expect(moveShortcut({ ...none, key: "e" })).toBeNull();
+    expect(moveShortcut({ ...none, key: "Enter" })).toBeNull();
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"])
+      expect(
+        moveShortcut({ ...none, key: "ArrowLeft", [modifier]: true }),
+      ).toBeNull();
+  });
+
+  it("is ignored while typing, in a dialog and on what uses the keys itself", () => {
+    for (const target of [
+      input("text"),
+      element("TEXTAREA"),
+      element("DIV", true),
+      within("dialog"),
+      within("select", "SELECT"),
+      within("separator"),
+      within("data-own-keys", "BUTTON"),
+    ])
+      expect(moveShortcut({ ...none, key: "d", target })).toBeNull();
+    expect(
+      moveShortcut({ ...none, key: "d", target: within("no such part", "LI") }),
+    ).not.toBeNull();
   });
 });
