@@ -1,5 +1,6 @@
-// CSV as Letterboxd (docs/measurements/F1.md §2), Goodreads (K1.md §7) and IMDb (docs/build-log/M5.md) export it: comma-separated, CRLF
-// or LF line ends, and a field quoted when it holds a comma, a doubled quote or a line break.
+// CSV as Letterboxd (docs/measurements/F1.md §2), Goodreads (K1.md §7) and IMDb (docs/build-log/M5.md) export
+// it: comma-separated, CRLF or LF line ends, and a field quoted when it holds a comma, a doubled quote or a line
+// break.
 
 /**
  * Parses CSV text into records of fields. A quoted field keeps its commas and line breaks, and a doubled
@@ -56,6 +57,13 @@ export function isCutShort(
 ): boolean {
   const last = records.findLast((record) => !isBlank(record));
   return last !== undefined && last.length < header.length;
+}
+
+/** Whether a file stops within a quoted field: every other quote is one of a pair. */
+export function hasOpenQuote(text: string): boolean {
+  let open = false;
+  for (const char of text) if (char === '"') open = !open;
+  return open;
 }
 
 /** Whether a record is a blank line. */

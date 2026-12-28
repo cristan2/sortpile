@@ -8,10 +8,11 @@ import {
   type SourceRow,
 } from "@sortpile/core";
 import type { SingleSourceFile, SourceAdapter } from "./adapter.ts";
-import { isCutShort, parseCsv, withHeader } from "./csv.ts";
+import { hasOpenQuote, isCutShort, parseCsv, withHeader } from "./csv.ts";
 import { parseDate } from "./date.ts";
 import { decodeText } from "./decodeText.ts";
 import { distinctName } from "./distinctName.ts";
+import { filmTitle } from "./letterboxd/export.ts";
 
 /** The config key of which kind of export a Source holds: an `ImdbExportKind`. */
 export const IMDB_EXPORT_KEY = "export";
@@ -73,8 +74,6 @@ function titleRow(
   const id = record["Const"]?.trim().toLowerCase() ?? "";
   if (!IMDB_ID.test(id)) return undefined;
   const title = record["Title"]?.trim() ?? "";
-  // Series share names, so the year tells them apart.
-  const year = record["Year"]?.trim() ?? "";
   const rank = kind === "list" ? parsePosition(record["Position"]) : undefined;
   const addedToSourceAt = parseDate(
     record[kind === "list" ? "Created" : "Date Rated"],
@@ -84,11 +83,13 @@ function titleRow(
   return {
     // From the id, as the two kinds of export spell `URL` differently.
     targetUrl: `https://www.imdb.com/title/${id}/`,
+    // The row's own preview, not a fallback one: no page is fetched to replace it, so a newer export must, as when
+    // an announced title gets its name or its year. Series share names, so the year tells them apart.
     ...(title === ""
       ? {}
       : {
-          fallbackPreview: {
-            title: year === "" ? title : `${title} (${year})`,
+          preview: {
+            title: filmTitle(title, record["Year"] ?? ""),
             site: SITE_NAMES.imdb,
           },
         }),
@@ -111,7 +112,8 @@ function refusal(
 
 /**
  * Reads an export. Throws, with a message to show as is, when it is another file, holds no title, or stops within
- * a row: a refresh from a partial download would remove the titles it lacks. A cut between two rows can't be told.
+ * a row: a refresh from a partial download would remove the titles it lacks. A cut between two rows, or
+ * in the last field of one, can't be told, unless that field is quoted.
  */
 async function read(file: File): Promise<SingleSourceFile> {
   const text = decodeText(new Uint8Array(await file.arrayBuffer()));
@@ -120,7 +122,8 @@ async function read(file: File): Promise<SingleSourceFile> {
   const header = first.map((column) => column.trim());
   const kind = exportKindOf(header);
   if (kind === undefined) throw new Error(NOT_AN_IMDB_EXPORT);
-  if (isCutShort(header, records)) throw new Error(CUT_SHORT);
+  if (hasOpenQuote(text) || isCutShort(header, records))
+    throw new Error(CUT_SHORT);
   const rows = withHeader(header, records)
     .map((record) => titleRow(record, kind))
     .filter((row) => row !== undefined);

@@ -153,7 +153,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "partly",
-            note: "A film shows TMDB's preview. A TV series or episode shows no preview. IMDb pages are never read.",
+            note: "A film shows TMDB's preview. A TV series or episode shows no preview. IMDb title pages are never read.",
           },
           {
             action: "file",

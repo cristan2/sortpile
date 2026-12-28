@@ -81,7 +81,7 @@ describe("imdbAdapter", () => {
     expect(rows).toEqual([
       {
         targetUrl: url("tt0113277"),
-        fallbackPreview: { title: "Heat (1995)", site: "IMDb" },
+        preview: { title: "Heat (1995)", site: "IMDb" },
         rank: 1,
         addedToSourceAt: day("2026-01-03"),
         ownRating: 90,
@@ -89,19 +89,19 @@ describe("imdbAdapter", () => {
       },
       {
         targetUrl: url("tt0052520"),
-        fallbackPreview: { title: "The Twilight Zone (1959)", site: "IMDb" },
+        preview: { title: "The Twilight Zone (1959)", site: "IMDb" },
         rank: 2,
         addedToSourceAt: day("2026-01-04"),
       },
       {
         targetUrl: url("tt0067023"),
-        fallbackPreview: { title: "Duel (1971)", site: "IMDb" },
+        preview: { title: "Duel (1971)", site: "IMDb" },
         rank: 3,
         addedToSourceAt: day("2026-01-06"),
       },
       {
         targetUrl: url("tt0122690"),
-        fallbackPreview: { title: "Ronin (1998)", site: "IMDb" },
+        preview: { title: "Ronin (1998)", site: "IMDb" },
         rank: 4,
         addedToSourceAt: day("2026-01-07"),
       },
@@ -117,7 +117,7 @@ describe("imdbAdapter", () => {
     expect(rows.map((row) => row.ownRating)).toEqual([70, 100, 90]);
     expect(rows[0]).toEqual({
       targetUrl: url("tt0122690"),
-      fallbackPreview: { title: "Ronin (1998)", site: "IMDb" },
+      preview: { title: "Ronin (1998)", site: "IMDb" },
       addedToSourceAt: day("2026-03-02"),
       ownRating: 70,
       ownRatedAt: day("2026-03-02"),
@@ -131,7 +131,7 @@ describe("imdbAdapter", () => {
     expect(file.rows).toEqual([
       {
         targetUrl: url("tt0113277"),
-        fallbackPreview: { title: "Heat (1995)", site: "IMDb" },
+        preview: { title: "Heat (1995)", site: "IMDb" },
         rank: 3,
       },
     ]);
@@ -148,7 +148,7 @@ describe("imdbAdapter", () => {
     expect(rows).toEqual([
       {
         targetUrl: url("tt0000001"),
-        fallbackPreview: { title: "Undated", site: "IMDb" },
+        preview: { title: "Undated", site: "IMDb" },
         rank: 2,
       },
     ]);
@@ -199,6 +199,11 @@ describe("imdbAdapter", () => {
       RATINGS.slice(0, -'Drama",700000,1995-12-15,Michael Mann\n'.length),
       CUT_SHORT,
     ],
+    [
+      "ratings cut short in a quoted last field",
+      `${exportOf(RATINGS, { Const: "tt0113277", Title: "Heat" })}"Michael Mann, Some`,
+      CUT_SHORT,
+    ],
   ])("refuses %s", async (_, content, message) => {
     await expect(read(content)).rejects.toThrow(message);
   });
@@ -216,6 +221,27 @@ describe("imdbAdapter", () => {
       expect(item.metadataMode).toBe("catalog");
       expect(needsPreview(item, Number.MAX_SAFE_INTEGER, 0)).toBe(false);
     }
+  });
+
+  it("takes a title's new name and year from a newer export", async () => {
+    const id = "tt0000001";
+    const before = added(
+      await read(exportOf(LIST, { Const: id, Title: "Untitled Project" })),
+    );
+    const { rows } = await read(
+      exportOf(LIST, { Const: id, Title: "Its Name", Year: "2027" }),
+    );
+    const { state } = apply(
+      before,
+      {
+        kind: "refreshSource",
+        sourceId: Object.keys(before.sources)[0]!,
+        rows,
+      },
+      { newId: sequentialIds("b"), now: () => day("2026-05-01") },
+    );
+    const [item] = Object.values(state.items);
+    expect(item?.preview?.title).toBe("Its Name (2027)");
   });
 
   it("makes a film a Duplicate of its Letterboxd Item once both have a catalog entry", async () => {

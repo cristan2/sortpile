@@ -48,9 +48,9 @@ export interface PriceCheck {
  * from before a store fact was kept (`lacksStoreFacts`), or, when `prices` says its Prices are included, a
  * Price older than the price age or fetched for another Store country, or a preview answered for one
  * (§5.7.6). Never for a Letterboxd page: its preview came with its Source row (§6), and fetching the page
- * would be scraping (ADR 0004). Never for a Goodreads book page or an IMDb title page, for the same reason. Never for a GOG game
- * sold in a pack (`gog:product:`), whose preview is its row's. An Item in catalog mode with a TMDB or Open
- * Library entry has that Metadata URL.
+ * would be scraping (ADR 0004). Never for a Goodreads book page or an IMDb title page, for the same reason.
+ * Never for a GOG game sold in a pack (`gog:product:`), whose preview is its row's. An Item in catalog mode with
+ * a TMDB or Open Library entry has that Metadata URL.
  */
 export function needsPreview(
   item: Item,
