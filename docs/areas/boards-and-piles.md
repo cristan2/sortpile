@@ -8,12 +8,13 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
+| B11 | [Add all the Items a Pile shows to a List](../build-log/B11.md) | Shared | Agent | — | Ready |
 
 ## Ideas
 
 Not planned, in no particular order.
 
-- Other bulk operations, as the owner thinks of them. Each acts on many Cards at once, such as a whole List, and is undone in one step (ADR 0006, SPEC §9).
+- Other bulk operations, as the owner thinks of them. Each acts on many Cards at once, such as a whole List, and is undone in one step (ADR 0006, SPEC §9). One is moving all the Cards that a Board's search or filter shows to another List, with the popup of [B11](../build-log/B11.md).
 - Sections inside Lists, and Board links (GLOSSARY).
 - User tags beyond those V3 brought in.
 - Board groups (word to be decided; not "category").
