@@ -95,6 +95,19 @@ export function helpGroups(platform: string): HelpGroup[] {
       ],
     },
     {
+      title: "On a touch screen",
+      rows: [
+        {
+          keys: "Rest a finger, then drag",
+          does: "On a Card, a Pile's Item, a List's header or a Pile's name, pick it up and drop it where you let go",
+        },
+        {
+          keys: "Rest a finger, then flick left or right",
+          does: "Send the Card to the end of a List in the Column on that side; a flick to the right puts a Pile's Item on a List of the first Column in view",
+        },
+      ],
+    },
+    {
       title: "Boards, Lists and Piles",
       rows: [
         {

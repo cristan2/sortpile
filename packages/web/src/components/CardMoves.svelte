@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Board, Id } from "@sortpile/core";
   import { tick } from "svelte";
+  import { firstShown } from "../drag/geometry.ts";
+  import type { Side } from "../drag/types.ts";
   import { moveShortcut, type Direction } from "../keyboard.ts";
   import {
     focusRow,
@@ -15,15 +17,14 @@
     moveWithinList,
     targetLists,
     type MoveSource,
-    type Side,
   } from "../state/cardMoves.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ListChooser from "./ListChooser.svelte";
 
   /**
-   * Moves Cards and Pile Items without a drag (§7.5). It handles the keys once, for every Card and Pile row:
-   * a handler on each would cost the Board render time (§14.1). It renders only the popup that asks which
-   * List. During a drag the keys never get here: the drag takes them (§8.7).
+   * Moves Cards and Pile Items without dropping them: by the keyboard (§7.5) or by a flick (§8.11). It
+   * handles the keys once, for every Card and Pile row: a handler on each would cost the Board render time
+   * (§14.1). It renders only the popup that asks which List. During a drag the keys never get here: the drag takes them (§8.7).
    */
   let { board }: { board: Board | undefined } = $props();
 
@@ -43,7 +44,31 @@
     else if (direction === "up" || direction === "down")
       void moveInList(row, direction === "up" ? -1 : 1);
     // A key held down would send a whole Pile over before it is let go.
-    else if (!event.repeat) void moveSideways(row, direction);
+    else if (!event.repeat)
+      void moveSideways(row, direction, board?.columns[0]?.id);
+  }
+
+  /**
+   * Moves a Card or Pile row that a finger flicked (§8.11). An Item starts from the first Column in view, as
+   * a phone's Board is often scrolled. The focus stays where it was, as after a drop: giving it to the next
+   * Card would scroll the Board to it, and highlight it for a next key that a phone doesn't have.
+   */
+  export async function flick(row: HTMLElement, side: Side): Promise<void> {
+    await moveSideways(row, side, columnInView(), true);
+  }
+
+  /** The leftmost Column that shows whole or, when none does, the one that shows most. */
+  function columnInView(): Id | undefined {
+    const element = document.querySelector(".board");
+    if (element === null) return undefined;
+    const columns = [
+      ...element.querySelectorAll<HTMLElement>(":scope > .column"),
+    ];
+    const at = firstShown(
+      columns.map((column) => column.getBoundingClientRect()),
+      element.getBoundingClientRect(),
+    );
+    return at === undefined ? undefined : columns[at]?.dataset["dragId"];
   }
 
   function moveFocus(row: HTMLElement, direction: Direction): void {
@@ -65,31 +90,37 @@
     focusRow(row);
   }
 
-  async function moveSideways(row: HTMLElement, side: Side): Promise<void> {
+  /** `itemColumnId` is the Column that a Pile Item goes to. */
+  async function moveSideways(
+    row: HTMLElement,
+    side: Side,
+    itemColumnId: Id | undefined,
+    flicked = false,
+  ): Promise<void> {
     const { cardId, itemId } = row.dataset;
     if (board === undefined) return;
     if (cardId !== undefined) {
       const listId = store.state.cards[cardId]?.listId;
       if (listId === undefined) return;
       const lists = targetLists(board, { kind: "card", listId }, side);
-      await send({ kind: "card", cardId }, lists, row);
-    } else if (itemId !== undefined) {
-      const columnId = board.columns[0]?.id;
-      if (columnId === undefined) return;
-      const lists = targetLists(board, { kind: "item", columnId }, side);
-      await send({ kind: "item", itemId }, lists, row);
+      await send({ kind: "card", cardId }, lists, row, flicked);
+    } else if (itemId !== undefined && itemColumnId !== undefined) {
+      const start = { kind: "item", columnId: itemColumnId } as const;
+      const lists = targetLists(board, start, side);
+      await send({ kind: "item", itemId }, lists, row, flicked);
     }
   }
 
   /**
    * Moves a Card or an Item, shown by `row`, to the end of one of `listIds`, asking which when there are
-   * several. The next Card or row takes the focus. Does nothing with no List, on a locked Board (§3.6), or for
-   * a Placed Item (§3.4).
+   * several. The next Card or row takes the focus, unless it was `flicked`. Does nothing with no List, on a
+   * locked Board (§3.6), or for a Placed Item (§3.4).
    */
-  export async function send(
+  async function send(
     source: MoveSource,
     listIds: readonly Id[],
     row: HTMLElement,
+    flicked: boolean,
   ): Promise<void> {
     const [first] = listIds;
     // Asked before the popup opens, not only when a List is picked. The answer is the same for each List.
@@ -100,12 +131,12 @@
     )
       return;
     const listId =
-      listIds.length === 1 ? first : await chooser.ask(row, listIds);
+      listIds.length === 1 ? first : await chooser.ask(row, listIds, !flicked);
     if (listId === undefined) return;
     const op = moveToEnd(store.state, source, listId);
     if (op === null) return;
     const focusNext = placeInRows(row);
-    if (store.do(op) === undefined) return;
+    if (store.do(op) === undefined || flicked) return;
     await tick();
     focusNext();
   }

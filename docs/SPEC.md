@@ -11,7 +11,7 @@ sortpile lets a person gather Items from many places (Steam wishlist and library
 3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask, and so is a link to IsThereAnyDeal, whose terms ask an app using its API to link to it or mention it, and a link to IGDB, credited as the source of game data (its API is free for non-commercial use under the Twitch Developer Services Agreement), and a link to Open Library as the source of book data. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
-6. **Desktop first.** Mouse and keyboard. Touch works through pointer events but isn't polished. A phone gets the same app with a few sizes of its own (§7.1).
+6. **Desktop first.** Mouse and keyboard. Touch works through pointer events but isn't polished: a finger that rests on a Card or a Pile Item picks it up, to drag it or to flick it to the next Column (§8.11). A phone gets the same app with a few sizes of its own (§7.1).
 
 ## §2 Domain model
 
@@ -64,7 +64,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 5. Board names and List titles are plain text, at most 200 characters *(default)*.
 6. **Locked.** A Board can be locked with a button beside its name (§7.1), so that a Board seldom touched isn't changed by accident.
    - While it is locked, its name, Lists and Cards can't change: nothing on it is added, moved, renamed, coloured, checked, edited or deleted, no List moves to it from another Board, and the Board can't be deleted.
-   - Its controls for those are gone, and its Cards, its Lists and the Piles' rows don't drag, and don't move from the keyboard (§7.5), while it is open. A Card there shows no "Type?" chip (§5.5.1), and its "no preview" mark (§5.4) is no button. With no control to leave room for, its Price, or its title when it has none, reaches the Card's right edge.
+   - Its controls for those are gone, and its Cards, its Lists and the Piles' rows don't drag, and don't move from the keyboard (§7.5) or by a flick (§8.11), while it is open. A Card there shows no "Type?" chip (§5.5.1), and its "no preview" mark (§5.4) is no button. With no control to leave room for, its Price, or its title when it has none, reaches the Card's right edge.
    - A change from elsewhere that would reach it is refused with a message naming the Board: deleting an Item that has a Card there, or a Source together with its Cards there. "Keep Cards" works.
    - What only chooses how it shows still works: the search, the filter, compact, Show/Hide prices, collapsing a List, a Column's width, and its place in the main menu. So do Links, Exports, and refreshes and previews, which never add or remove a Card. An Item is shared (§2), so an edit of it on another Board shows here too.
    - Locking and unlocking are operations (§9), so undo unlocks a Board before it takes back any change made there before the lock.
@@ -347,7 +347,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 
 ### §7.9 Help
 
-- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines, picking a suggestion (§7.4), moving Cards with the keyboard (§7.5), double-click to edit, double-click on a colour to save it (§7.7), click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
+- **Help**, in the main menu between Source support and About, opens a dialog listing every keyboard shortcut (§7.5) and the ways of adding and editing Cards: Enter, Shift+Enter and Ctrl+Enter in an add box, pasting several lines, picking a suggestion (§7.4), moving Cards with the keyboard (§7.5) and with a finger (§8.11), double-click to edit, double-click on a colour to save it (§7.7), click and Ctrl+click on a Card's `<` (§3.3) and the checkbox (§7.8). `?` outside a text field opens it too.
 - The list is one data module in `web`, which the dialog renders. On macOS it shows ⌘ where it shows Ctrl elsewhere.
 
 ### §7.10 Landing page
@@ -384,7 +384,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 ## §8 Drag
 
 1. Our own module on pointer events (ADR 0005), in `packages/web/src/drag/`, with no library.
-2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
+2. A drag starts after the pointer moves 5 px *(default)* with the button held, so clicks still work. A finger starts one by resting (item 11). The ghost is a lightweight copy of the Card, positioned with `transform`, and it has `pointer-events: none`. Calling this out because the predecessor's ghost stole clicks.
 3. Drop targets: positions between Cards in any List of the Board. A thin line, the **drop indicator**, shows the insertion point. A collapsed or shrunk List (§7.6, §7.12) is a target too, its header included: a Card dropped on it goes to the end of the List, and the List stays collapsed.
 4. Sources of a drag: Cards in Lists, and the open Pile's rows of Items that aren't Placed (§3.4). Dropping a Pile Item creates a Card.
 5. List headers drag Lists, with the same module, the ghost being the header. A List drops above or below a List of any Column, its own included, and the drop indicator runs across that Column; or, with the pointer within 40 px *(default)* of a Column's left or right side (at most a quarter of its width), or between Columns, it drops between them as a Column of its own, and the indicator runs between them. A List alone in its Column takes its Column along. Each drop is one `moveList` (or `moveColumn`), undone in one step; a drop where the List already was changes nothing. A Pile's header row drags the Pile the same way, up or down among the Piles of the panel, once there are two; each drop is one `reorderPiles`.
@@ -393,6 +393,10 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 8. A drag in progress must not re-render the Lists. Only the ghost and the indicator move.
 9. While a List is sorted (§10.5), reordering within it is disabled with a hint, and a Card dropped into it lands where the sort puts it.
 10. What can be dragged says so on hover: a Card, a Pile row that isn't Placed, and a List while its header is hovered get a slightly darker background (lighter in the dark theme; on a custom Card, List or Pile colour, moved towards its text's black or white), over whatever colour it has, with no transition (§1). A List's tint stays behind its Cards, which tint only when hovered themselves. A button shown on hover over that tint (a Card's `<` or ✕, a Pile row's ✕) takes the tint too, and a border in its own text colour, faded. A Pile's header row tints as a whole, its menu's button included, which has its own highlight too when hovered itself; the name has none of its own. Cards, Pile rows, List headers and the Piles' header rows show the grab cursor; links and buttons in them keep the pointing hand, except a Pile's name, which fills its header row. While a drag lasts, the cursor is the grabbing hand everywhere. While the open Board is locked (§3.6), its Cards and Lists and the Pile rows don't drag, so they have neither the tint nor the grab cursor.
+11. **On a touch screen**, a finger that rests 200 ms *(default)* on what can be dragged, wandering less than 10 px *(default)*, picks it up, and the ghost shows. A finger that moves sooner scrolls. What happens next depends on how it lets go:
+    - **Without having moved**, it is a slow tap: it opens a link or presses a button as any tap does, moves nothing, and nothing auto-scrolls meanwhile.
+    - **A flick**, for a Card or a Pile Item only: over its last 80 ms *(default)* the finger went sideways at 0.5 px/ms *(default)* or more on average, and at least twice *(default)* as far sideways as up or down. Whatever is under the finger, the Card goes to the end of a List in the Column on that side, by the rules and with the popup of ←/→ (§7.5). A Pile Item, flicked to the right, goes to the leftmost Column that shows whole or, when none does, to the one that shows most. With no Column on that side, or none in view for a Pile Item, or a Pile Item flicked to the left, nothing changes. It is one operation (§9), and the Board stays where it was scrolled: auto-scroll waits while the finger moves sideways. The focus stays where it was, unless the popup took it.
+    - **Otherwise**, it is a drop, as with a mouse. So a drag that slows down before the release is a drop.
 
 ## §9 Undo and redo
 

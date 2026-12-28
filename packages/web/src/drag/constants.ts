@@ -4,13 +4,25 @@
 export const DRAG_THRESHOLD_PX = 5;
 
 /**
- * On touch, a drag starts when a finger rests this long on something draggable, so that a swipe still
- * scrolls the Board and its Lists (§1.6: touch works, unpolished).
+ * §8.11: on touch, a drag starts when a finger rests this long on something draggable, so that a swipe
+ * still scrolls the Board and its Lists (default).
  */
-export const TOUCH_HOLD_MS = 300;
+export const TOUCH_HOLD_MS = 200;
 
-/** How far a resting finger may wander during the hold before it counts as a swipe. */
+/**
+ * How far a resting finger may wander before it counts as moving: during the hold it is then a swipe, and
+ * after it a drag rather than a slow tap (§8.11) (default).
+ */
 export const TOUCH_HOLD_TOLERANCE_PX = 10;
+
+/** §8.11: a flick is judged by how the finger moved in this long before it let go (default). */
+export const FLICK_WINDOW_MS = 80;
+
+/** §8.11: the least average sideways speed over that time that makes a release a flick (default). */
+export const FLICK_MIN_SPEED_PX_PER_MS = 0.5;
+
+/** §8.11: how many times further sideways than up or down a flick goes (default). */
+export const FLICK_SIDEWAYS_RATIO = 2;
 
 /** §8.6: how near an edge of a scroller the pointer must be to auto-scroll it (default). */
 export const AUTO_SCROLL_EDGE_PX = 40;

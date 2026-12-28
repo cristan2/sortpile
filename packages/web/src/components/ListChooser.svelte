@@ -24,6 +24,8 @@
     readonly anchor: HTMLElement;
     readonly listIds: readonly Id[];
     readonly answer: (listId: Id | undefined) => void;
+    /** Whether the anchor, given the focus back, is scrolled into view. */
+    readonly scrolls: boolean;
     /** What the Lists were worked out from. */
     readonly boards: readonly unknown[];
   } | null = $state.raw(null);
@@ -40,15 +42,19 @@
     store.state.cards,
   ]);
 
-  /** Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after. */
+  /**
+   * Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after,
+   * and is scrolled into view unless `scrolls` is false: a flick leaves the Board where it is (§8.11).
+   */
   export function ask(
     anchor: HTMLElement,
     listIds: readonly Id[],
+    scrolls: boolean,
   ): Promise<Id | undefined> {
     cancel();
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, listIds, answer, boards };
+      asking = { anchor, listIds, answer, scrolls, boards };
       place();
     });
   }
@@ -68,13 +74,15 @@
   /** Cancels. A press outside may be on something that takes the focus itself; otherwise the anchor does. */
   function cancel(): void {
     if (asking === null) return;
-    const { anchor, answer } = asking;
+    const { anchor, answer, scrolls } = asking;
     asking = null;
     anchor.removeAttribute("data-choosing");
     answer(undefined);
     // Once the press has moved the focus, which it does after its events.
     setTimeout(() => {
-      if (document.activeElement === document.body) refocusRow(anchor);
+      if (document.activeElement !== document.body) return;
+      if (scrolls) refocusRow(anchor);
+      else anchor.focus({ preventScroll: true });
     });
   }
 

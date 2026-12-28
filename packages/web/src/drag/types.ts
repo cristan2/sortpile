@@ -13,6 +13,9 @@ export type DragSource =
 
 export type DragSourceKind = DragSource["kind"];
 
+/** The side of a Column that a Card or an Item is sent to (§7.5, §8.11). */
+export type Side = "left" | "right";
+
 /** The id a source has among a drop zone's entries. */
 export function sourceId(source: DragSource): Id {
   switch (source.kind) {

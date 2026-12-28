@@ -72,6 +72,26 @@ export function zoneAt<Z extends { readonly box: Box }>(
   return found;
 }
 
+/**
+ * The index of the leftmost box that shows whole across the width of `view` or, when none does, of the one
+ * that shows most. Undefined when none shows at all. `boxes` run left to right.
+ */
+export function firstShown(
+  boxes: readonly Box[],
+  view: Box,
+): number | undefined {
+  let most: number | undefined;
+  let widest = 0;
+  for (const [index, box] of boxes.entries()) {
+    const { left, right } = clip(box, view);
+    const shown = right - left;
+    // A scroll can stop at a fraction of a pixel.
+    if (shown > 0 && shown > box.right - box.left - 1) return index;
+    if (shown > widest) [most, widest] = [index, shown];
+  }
+  return most;
+}
+
 /** §8.5: the widest a side strip gets, as a share of its box's width, so the box's middle half always stays. */
 export const MAX_SIDE_SHARE = 1 / 4;
 

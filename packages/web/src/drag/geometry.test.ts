@@ -3,6 +3,7 @@ import {
   autoScrollStep,
   clip,
   contains,
+  firstShown,
   indicatorBox,
   gapAt,
   pastThreshold,
@@ -156,5 +157,31 @@ describe("autoScrollStep", () => {
     expect(
       autoScrollStep(scroller, { x: 360, y: 150 }, "horizontal", 40, 20),
     ).toBe(0);
+  });
+});
+
+describe("firstShown", () => {
+  const view = box(100, 0, 400, 500);
+  const column = (left: number) => box(left, 0, left + 200, 500);
+
+  it("finds the leftmost box that shows whole, not one scrolled partly out", () => {
+    expect(firstShown([column(-60), column(150), column(360)], view)).toBe(1);
+    // Two show whole.
+    const narrow = [box(100, 0, 200, 9), box(210, 0, 310, 9)];
+    expect(firstShown(narrow, view)).toBe(0);
+  });
+
+  it("counts a box a fraction of a pixel out as whole", () => {
+    expect(firstShown([column(99.6), column(150)], view)).toBe(0);
+  });
+
+  it("finds the one that shows most when none shows whole", () => {
+    expect(firstShown([column(-50), column(160 + 60)], view)).toBe(1);
+    expect(firstShown([column(80), column(290)], view)).toBe(0);
+  });
+
+  it("finds none when none shows", () => {
+    expect(firstShown([column(-150), column(400)], view)).toBeUndefined();
+    expect(firstShown([], view)).toBeUndefined();
   });
 });

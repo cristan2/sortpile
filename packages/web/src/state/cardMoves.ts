@@ -5,13 +5,11 @@ import {
   type Operation,
   type State,
 } from "@sortpile/core";
-import type { DragSource } from "../drag/types.ts";
+import type { DragSource, Side } from "../drag/types.ts";
 import { dropOperation } from "./drops.ts";
 
 /** A Card or a Pile's Item, moved without a drag (§7.5). */
 export type MoveSource = Extract<DragSource, { kind: "card" | "item" }>;
-
-export type Side = "left" | "right";
 
 /**
  * Where a move sideways starts: at the List that holds the Card, or, for an Item, which has no place on the
