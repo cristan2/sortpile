@@ -62,55 +62,59 @@
 </script>
 
 <header class="top-bar" bind:this={header}>
-  <MainMenu {onhelp} />
-  <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
-       which would drop the focus of the button that just took the last step back. The store ignores a press
-       with nothing to do. -->
-  <div class="history">
-    <button
-      aria-label="Undo"
-      aria-disabled={!store.canUndo}
-      title="Undo ({ctrl}+Z)"
-      onclick={() => store.canUndo && store.undo()}
-    >
-      ↶
-    </button>
-    <button
-      aria-label="Redo"
-      aria-disabled={!store.canRedo}
-      title="Redo ({ctrl}+Y)"
-      onclick={() => store.canRedo && store.redo()}
-    >
-      ↷
-    </button>
+  <div class="first-line">
+    <MainMenu {onhelp} />
+    <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
+         which would drop the focus of the button that just took the last step back. So a press with nothing to
+         do is ignored here: the store's undo and redo would still clear its notice. -->
+    <div class="history">
+      <button
+        aria-label="Undo"
+        aria-disabled={!store.canUndo}
+        title="Undo ({ctrl}+Z)"
+        onclick={() => store.canUndo && store.undo()}
+      >
+        ↶
+      </button>
+      <button
+        aria-label="Redo"
+        aria-disabled={!store.canRedo}
+        title="Redo ({ctrl}+Y)"
+        onclick={() => store.canRedo && store.redo()}
+      >
+        ↷
+      </button>
+    </div>
+    {#if board !== undefined}
+      <h1 class="board-name">
+        <InlineEdit
+          value={board.name}
+          label="Board name"
+          locked={board.locked === true}
+          onsave={(name) =>
+            store.do({ kind: "renameBoard", boardId: board.id, name })}
+        />
+      </h1>
+      <button
+        class="lock"
+        aria-label="Lock board"
+        aria-pressed={board.locked === true}
+        title={board.locked
+          ? "This board is locked: its lists and cards can't change. Click to unlock"
+          : "Lock this board, so that its lists and cards can't change by accident"}
+        onclick={() =>
+          store.do({
+            kind: "setBoardLocked",
+            boardId: board.id,
+            locked: !board.locked,
+          })}
+      >
+        {board.locked ? "🔒" : "🔓"}
+        <span class="lock-word">{board.locked ? "Locked" : "Lock"}</span>
+      </button>
+    {/if}
   </div>
   {#if board !== undefined}
-    <h1 class="board-name">
-      <InlineEdit
-        value={board.name}
-        label="Board name"
-        locked={board.locked === true}
-        onsave={(name) =>
-          store.do({ kind: "renameBoard", boardId: board.id, name })}
-      />
-    </h1>
-    <button
-      class="lock"
-      aria-label="Lock board"
-      aria-pressed={board.locked === true}
-      title={board.locked
-        ? "This board is locked: its lists and cards can't change. Click to unlock"
-        : "Lock this board, so that its lists and cards can't change by accident"}
-      onclick={() =>
-        store.do({
-          kind: "setBoardLocked",
-          boardId: board.id,
-          locked: !board.locked,
-        })}
-    >
-      {board.locked ? "🔒" : "🔓"}
-      <span class="lock-word">{board.locked ? "Locked" : "Lock"}</span>
-    </button>
     <div class="search">
       <SearchBox
         bind:this={searchBox}
@@ -196,9 +200,15 @@
    * one by one, since a `:not()` would be tested on every element of the Board (§14.1).
    */
   .top-bar > :global(:is(.menu, button)),
+  .first-line > :global(:is(.menu, button)),
   .history,
   .toggle {
     flex: none;
+  }
+
+  /* A box of its own only on a phone. */
+  .first-line {
+    display: contents;
   }
 
   .history {
@@ -267,11 +277,15 @@
   }
 
   /*
-   * Undo and redo take room on the first line, so there the name is cut short rather than moved to a line of
-   * its own, and the lock is its padlock alone.
+   * The menu, undo and redo, the Board name and the lock stay on one line, the name cut short, and the lock is
+   * its padlock alone. The search joins them only where the name keeps enough room to be read.
    */
-  :global([data-phone]) .board-name {
-    flex: 1 1 4em;
+  :global([data-phone]) .first-line {
+    display: flex;
+    flex: 1 1 var(--phone-first-line-width);
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
     max-width: max-content;
   }
 

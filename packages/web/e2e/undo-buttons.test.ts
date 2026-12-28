@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SEED_DEMO_QUERY } from "../src/dev/seed.ts";
+import { PHONE_MAX_WIDTH_PX } from "../src/phone.ts";
 
 /** User flows of U35: the Undo and Redo buttons of the top bar (SPEC §7.1, §9). */
 
@@ -80,6 +81,44 @@ test("deleting the last Board can be undone by the button", async ({
   );
 });
 
+test("on a locked Board the button unlocks it before it takes back what came before", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await addCard(page, "Hades");
+  const lock = page.getByRole("button", { name: "Lock board" });
+  await lock.click();
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+
+  await undo(page).click();
+  await expect(lock).toHaveAttribute("aria-pressed", "false");
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await undo(page).click();
+  await expect(titles(page)).toHaveCount(0);
+
+  await redo(page).click();
+  await redo(page).click();
+  await expect(titles(page)).toHaveText(["Hades"]);
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a press during a rename saves it first, then takes it back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const name = page.getByRole("heading", { level: 1 });
+  await name.getByRole("button").click();
+  await page.getByRole("textbox", { name: "Board name" }).fill("Winter");
+  // Dimmed until the press takes the focus from the field. Forced, as Playwright waits for it to be enabled.
+  await expectDimmed(undo(page));
+  await undo(page).click({ force: true });
+  await expect(name).toContainText("My first board");
+  await expectDimmed(undo(page));
+
+  await redo(page).click();
+  await expect(name).toHaveText("Winter");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 740 }, hasTouch: true });
 
@@ -108,9 +147,16 @@ test.describe("on a phone", () => {
     }
 
     const lock = page.getByRole("button", { name: "Lock board" });
-    // Locked too: its button is the padlock alone there, so the name keeps its room.
-    for (const locked of [false, true]) {
-      if (locked) await lock.tap();
+    // Locked too: its button is the padlock alone there, so the name keeps its room. And on wider phones,
+    // where the search box must not take the name's room on the first line.
+    for (const [width, locked] of [
+      [375, false],
+      [375, true],
+      [430, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 740 });
+      if ((await lock.getAttribute("aria-pressed")) !== String(locked))
+        await lock.tap();
       await expect(lock).toHaveAttribute("aria-pressed", String(locked));
       const first = await box(undo(page));
       const second = await box(
@@ -126,8 +172,12 @@ test.describe("on a phone", () => {
         page.getByRole("checkbox", { name: "Show prices" }),
       );
       expect(last.y).toBeLessThan(second.y + second.height);
-      expect(last.x + last.width).toBeLessThanOrEqual(375);
+      expect(last.x + last.width).toBeLessThanOrEqual(width);
     }
+
+    // The widest phone held upright has room for the search box too, and still for the name.
+    await page.setViewportSize({ width: PHONE_MAX_WIDTH_PX, height: 740 });
+    expect((await box(name)).width).toBeGreaterThan(100);
   });
 
   test("a tap undoes and redoes", async ({ page }) => {
