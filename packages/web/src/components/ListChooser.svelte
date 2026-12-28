@@ -10,8 +10,8 @@
   /**
    * The popup that asks which List of a Column a Card or an Item goes to (§7.5), beside its Card or row, which
    * stays highlighted. ↑/↓ or W/S and Enter pick a List, 1 to 9 pick one by its place, and so does a click.
-   * Esc, Tab, a click outside or a change to the Boards, such as an undo, cancels. It is a popover, over everything, as the Board clips what sticks
-   * out of it.
+   * Esc, Tab, a click outside or a change to the Boards, such as an undo, cancels. It is in a popover as large as
+   * the window, over everything, which dims the page and takes the click outside, so that it only cancels.
    */
 
   /** The popup's width in px (default). */
@@ -24,6 +24,8 @@
     readonly anchor: HTMLElement;
     readonly listIds: readonly Id[];
     readonly answer: (listId: Id | undefined) => void;
+    /** Whether the anchor, given the focus back, is scrolled into view. */
+    readonly scrolls: boolean;
     /** What the Lists were worked out from. */
     readonly boards: readonly unknown[];
   } | null = $state.raw(null);
@@ -40,15 +42,19 @@
     store.state.cards,
   ]);
 
-  /** Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after. */
+  /**
+   * Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after,
+   * and is scrolled into view unless `scrolls` is false: a flick leaves the Board where it is (§8.11).
+   */
   export function ask(
     anchor: HTMLElement,
     listIds: readonly Id[],
+    scrolls: boolean,
   ): Promise<Id | undefined> {
     cancel();
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, listIds, answer, boards };
+      asking = { anchor, listIds, answer, scrolls, boards };
       place();
     });
   }
@@ -65,16 +71,16 @@
     answer(listId);
   }
 
-  /** Cancels. A press outside may be on something that takes the focus itself; otherwise the anchor does. */
+  /** Cancels when the Boards changed or the focus left: the anchor takes it, unless something else has. */
   function cancel(): void {
     if (asking === null) return;
-    const { anchor, answer } = asking;
+    const { anchor, answer, scrolls } = asking;
     asking = null;
     anchor.removeAttribute("data-choosing");
     answer(undefined);
-    // Once the press has moved the focus, which it does after its events.
+    // Once the change shows, or the focus is where it was going.
     setTimeout(() => {
-      if (document.activeElement === document.body) refocusRow(anchor);
+      if (document.activeElement === document.body) refocusRow(anchor, scrolls);
     });
   }
 
@@ -125,61 +131,78 @@
     event.preventDefault();
   }
 
-  /** The focus left, by a press outside. Not when the whole window lost it. */
+  /** The focus left, by code. Not when the whole window lost it. */
   function onfocusout(event: FocusEvent): void {
     if (popup?.contains(event.relatedTarget as Node | null)) return;
     if (document.hasFocus()) cancel();
   }
 </script>
 
-<!-- Not by the focus leaving alone: on a touch screen, a press may leave it in the popup. -->
-<svelte:window
-  onkeydowncapture={ignoreHeldEnter}
-  onpointerdowncapture={(event) => {
-    if (!popup?.contains(event.target as Node)) cancel();
-  }}
-/>
+<svelte:window onkeydowncapture={ignoreHeldEnter} />
 
 {#if asking !== null}
-  <!-- A press on its edge or scrollbar leaves the focus where it is. -->
+  <!-- A press on it, or on the popup's edge or scrollbar, leaves the focus where it is. It cancels by the click,
+       not the press: with it gone by then, a finger's click would go to what was under it. The keys have Esc. -->
   <div
-    class="chooser"
+    class="shade"
     popover="manual"
-    role="menu"
-    tabindex="-1"
-    aria-label="Move to which list?"
-    {style}
-    bind:this={popup}
+    role="presentation"
     onmousedown={(event) => event.preventDefault()}
-    {onkeydown}
-    {onfocusout}
+    onclick={(event) => {
+      if (event.target === event.currentTarget) void close(undefined);
+    }}
     {@attach show}
   >
-    {#each asking.listIds as listId, index (listId)}
-      <button
-        class="plain"
-        role="menuitem"
-        tabindex="-1"
-        onclick={() => close(listId)}
-      >
-        <span class="digit" aria-hidden="true">
-          {index < DIGITS ? index + 1 : ""}
-        </span>
-        <span class="title">
-          {displayName(store.state.lists[listId]?.title ?? "")}
-        </span>
-      </button>
-    {/each}
+    <div
+      class="chooser"
+      role="menu"
+      tabindex="-1"
+      aria-label="Move to which list?"
+      {style}
+      bind:this={popup}
+      {onkeydown}
+      {onfocusout}
+    >
+      <!-- For the eye only: the popup's name says it already. -->
+      <div class="heading" aria-hidden="true">Move to</div>
+      {#each asking.listIds as listId, index (listId)}
+        <button
+          class="plain"
+          role="menuitem"
+          tabindex="-1"
+          onclick={() => close(listId)}
+        >
+          <span class="digit" aria-hidden="true">
+            {index < DIGITS ? index + 1 : ""}
+          </span>
+          <span class="title">
+            {displayName(store.state.lists[listId]?.title ?? "")}
+          </span>
+        </button>
+      {/each}
+    </div>
   </div>
 {/if}
 
 <style>
-  /* Placed by `place`, in place of the browser's centring of a popover. */
+  /* Over the whole window, dimming it as a dialog does, as the Cards behind have the popup's surface and
+     border (§7.5). In place of the browser's own look and centring of a popover. */
+  .shade {
+    inset: 0;
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: var(--color-backdrop);
+  }
+
+  /* Placed by `place`. */
   .chooser {
     position: fixed;
-    inset: auto;
     box-sizing: border-box;
-    margin: 0;
     padding: var(--space-2);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -187,6 +210,12 @@
     border-radius: var(--radius);
     background: var(--color-surface);
     color: var(--color-text);
+  }
+
+  .heading {
+    padding: var(--space-1) var(--space-3) var(--space-2);
+    color: var(--color-text-muted);
+    font-weight: var(--font-weight-bold);
   }
 
   button {

@@ -99,14 +99,14 @@ export function rowBeside(
   return levelWith(row, all(pile, PILE_ROW));
 }
 
-/** Gives a Card or row the focus, in view with no animation (§1). */
-export function focusRow(row: HTMLElement): void {
+/** Gives a Card or row the focus, in view with no animation (§1) unless `scrolls` is false. */
+export function focusRow(row: HTMLElement, scrolls = true): void {
   row.focus({ preventScroll: true });
-  row.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (scrolls) row.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 /** Gives the focus back to a Card or row that lost it, or to the one that now shows the same Card or Item. */
-export function refocusRow(row: HTMLElement): void {
+export function refocusRow(row: HTMLElement, scrolls = true): void {
   const { cardId, itemId } = row.dataset;
   const same =
     cardId === undefined
@@ -115,7 +115,7 @@ export function refocusRow(row: HTMLElement): void {
   const again = row.isConnected
     ? row
     : document.querySelector<HTMLElement>(same);
-  if (again !== null) focusRow(again);
+  if (again !== null) focusRow(again, scrolls);
 }
 
 /**

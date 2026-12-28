@@ -192,6 +192,10 @@ _Avoid_: Drag image, preview (that word is for an Item's metadata)
 The thin line that shows where a dragged Card or List would land if dropped now.
 _Avoid_: Insertion line, drop line, anchor, placeholder
 
+**Flick**:
+On a touch screen, letting go of a picked-up Card or Pile Item while the finger still moves fast sideways. It sends the Card to the Column on that side, wherever the finger is.
+_Avoid_: Swipe (that scrolls), throw
+
 ## Access
 
 **Landing page**:

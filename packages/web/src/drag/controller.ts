@@ -5,11 +5,13 @@ import {
 } from "./autoscroll.ts";
 import {
   DRAG_THRESHOLD_PX,
+  FLICK_AUTO_SCROLL_WAIT_PX,
   INDICATOR_THICKNESS_PX,
   NO_DRAG_SELECTOR,
   TOUCH_HOLD_MS,
   TOUCH_HOLD_TOLERANCE_PX,
 } from "./constants.ts";
+import { extendTrail, flickSide, recentTravel, type Sample } from "./flick.ts";
 import {
   clip,
   gapAt,
@@ -28,6 +30,7 @@ import {
   type DragSourceKind,
   type Drop,
   type DropTarget,
+  type Side,
 } from "./types.ts";
 
 export interface DraggableOptions {
@@ -103,6 +106,10 @@ interface Active {
   /** Where the pointer went down: the ghost moves by the distance from here. */
   readonly start: Point;
   point: Point;
+  /** False while a finger that picked something up hasn't moved: it may only be tapping, slowly. */
+  moved: boolean;
+  /** The latest moves of a finger that may flick; null for what can't be flicked (§8.11). */
+  trail: readonly Sample[] | null;
   readonly zones: ActiveZone[];
   readonly scrollers: MeasuredScroller[];
   readonly layer: DragLayer;
@@ -148,11 +155,13 @@ function zoneBox(zone: Zone, scrollers: readonly MeasuredScroller[]): Box {
  * runs in animation frames, scheduled by a move, a scroll or an auto-scroll still under way.
  *
  * A mouse or pen starts a drag by moving past the threshold; a finger by resting on the element first,
- * after which its moves no longer scroll the page.
+ * after which its moves no longer scroll the page. A finger can also flick a Card or an Item, which calls
+ * `onflick` instead of `ondrop` (§8.11).
  */
 export class DragController {
   readonly #ondrop: (drop: Drop) => void;
   readonly #canDrag: (source: DragSource) => boolean;
+  readonly #onflick: (node: HTMLElement, side: Side) => void;
   readonly #zones = new Set<Zone>();
   readonly #scrollers = new Set<Scroller>();
   #pending: Pending | null = null;
@@ -160,13 +169,18 @@ export class DragController {
   /** What waits for the drag to end: work that would move what the drag measured. */
   #afterDrag: (() => void)[] = [];
 
-  /** `canDrag` is asked as a drag is about to begin, so that what it depends on costs each draggable nothing. */
+  /**
+   * `canDrag` is asked as a drag is about to begin, so that what it depends on costs each draggable nothing.
+   * `onflick` gets the flicked Card or Pile row.
+   */
   constructor(
     ondrop: (drop: Drop) => void,
-    canDrag: (source: DragSource) => boolean = () => true,
+    canDrag: (source: DragSource) => boolean,
+    onflick: (node: HTMLElement, side: Side) => void,
   ) {
     this.#ondrop = ondrop;
     this.#canDrag = canDrag;
+    this.#onflick = onflick;
   }
 
   /** Whether a drag is in progress (past the threshold or the hold). */
@@ -304,9 +318,9 @@ export class DragController {
   }
 
   readonly #onmove = (event: PointerEvent): void => {
-    const point = { x: event.clientX, y: event.clientY };
     const pending = this.#pending;
     if (pending !== null && event.pointerId === pending.event.pointerId) {
+      const point = { x: event.clientX, y: event.clientY };
       if (pending.hold !== undefined) {
         // A finger that moves before the hold is over is scrolling.
         if (pastThreshold(pending.start, point, TOUCH_HOLD_TOLERANCE_PX))
@@ -321,9 +335,24 @@ export class DragController {
     }
     const active = this.#active;
     if (active === null || event.pointerId !== active.pointerId) return;
-    active.point = point;
+    this.#follow(active, event);
     this.#schedule(active);
   };
+
+  /** Takes in where the pointer is now. */
+  #follow(active: Active, event: PointerEvent): void {
+    active.point = { x: event.clientX, y: event.clientY };
+    active.moved ||= pastThreshold(
+      active.start,
+      active.point,
+      TOUCH_HOLD_TOLERANCE_PX,
+    );
+    if (active.trail !== null)
+      active.trail = extendTrail(active.trail, {
+        ...active.point,
+        time: event.timeStamp,
+      });
+  }
 
   readonly #onup = (event: PointerEvent): void => {
     const active = this.#active;
@@ -333,7 +362,21 @@ export class DragController {
       return;
     }
     if (event.pointerId !== active.pointerId) return;
-    active.point = { x: event.clientX, y: event.clientY };
+    this.#follow(active, event);
+    if (!active.moved) {
+      // A slow tap: the click that follows opens a link or presses a button, as after any tap.
+      this.#end();
+      return;
+    }
+    const side =
+      active.trail === null ? null : flickSide(active.trail, event.timeStamp);
+    if (side !== null) {
+      // Whatever is under the finger.
+      this.#end();
+      suppressNextClick();
+      this.#onflick(active.node, side);
+      return;
+    }
     this.#locate(active);
     const over = active.over;
     const drop: Drop | null =
@@ -411,12 +454,18 @@ export class DragController {
 
     this.#pending = null;
     clearTimeout(pending.hold);
+    const touch = pending.hold !== undefined;
     const active: Active = {
       node,
       source: options.source,
       pointerId: pending.event.pointerId,
       start: pending.start,
       point,
+      moved: !touch,
+      trail:
+        touch && (kind === "card" || kind === "item")
+          ? [{ ...point, time: performance.now() }]
+          : null,
       zones,
       scrollers,
       layer: new DragLayer(node, shown),
@@ -457,7 +506,10 @@ export class DragController {
     active.frame = 0;
     if (this.#active !== active) return;
     // Steps from the boxes as they were, so a frame measures at most once.
-    if (autoScroll(active.scrollers, active.point)) {
+    if (this.#movingSideways(active)) {
+      // A finger that then stops sends no more moves, and the scroll must start all the same.
+      this.#schedule(active);
+    } else if (active.moved && autoScroll(active.scrollers, active.point)) {
       active.stale = true;
       // Keep scrolling while the pointer rests near the edge.
       this.#schedule(active);
@@ -479,6 +531,19 @@ export class DragController {
         over.zone.zone.options.axis,
         INDICATOR_THICKNESS_PX,
       ),
+    );
+  }
+
+  /**
+   * Whether the finger is on its way sideways, perhaps in a flick, which must leave the Board where it is
+   * scrolled (§8.11): auto-scroll waits until it all but rests.
+   */
+  #movingSideways({ moved, trail }: Active): boolean {
+    return (
+      moved &&
+      trail !== null &&
+      Math.abs(recentTravel(trail, performance.now()).x) >=
+        FLICK_AUTO_SCROLL_WAIT_PX
     );
   }
 

@@ -43,10 +43,11 @@
   // svelte-ignore state_referenced_locally
   setInspector(inspector);
 
-  /** The one drag controller (§8): a drop becomes an operation in the store. */
+  /** The one drag controller (§8): a drop becomes an operation in the store, and a flick a move of §8.11. */
   const drag = new DragController(
     (drop) => store.drop(drop),
     (source) => store.canDrag(source),
+    (row, side) => void cardMoves.flick(row, side),
   );
   setDrag(drag);
   onDestroy(() => drag.destroy());
