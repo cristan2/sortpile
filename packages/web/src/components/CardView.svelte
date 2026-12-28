@@ -427,6 +427,11 @@
     color: var(--card-checked-fg);
   }
 
+  /* The focus ring of a link or button in the Card: the theme's colour can vanish into a custom one. */
+  .card.custom:not(.found) :global(:focus-visible) {
+    outline-color: var(--card-fg);
+  }
+
   /* The outline of the focused Card, and of the one a Placed row found (§7.2). */
   .card:is(.found, :focus-within, :global([data-choosing])) {
     outline: var(--found-outline-width) solid
