@@ -22,7 +22,7 @@
    * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
    * ✕, shown on hover or focus, deletes it from My pile, asking first when it has Cards (§4.6). A Placed
    * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
-   * On a phone the image, the title and the Price are under each other, so that a finger can grab the row.
+   * On a phone, or in a narrow panel, the image, the title and the Price are under each other.
    */
   let {
     item,
@@ -46,7 +46,7 @@
   );
   const unknownPageType = $derived(hasUnknownPageType(item));
   /** An image that failed to load removes itself, leaving what a row without one has: an empty slot, or
-   * nothing on a phone. */
+   * nothing when stacked. */
   const image = new PreviewImage(() => preview.imageUrl);
   const imageUrl = $derived(image.url);
   /** Where its completion time comes from, when it has one (§5.8). */
@@ -314,34 +314,39 @@
   }
 
   /*
-   * On a phone (§7.2): three rows, each the row's full width. The marks of a missing or unread preview
-   * go before the Price: the "no preview" mark leaves the image's place for theirs. An Item with no image has no image row, rather than a large empty box.
+   * Stacked (§7.2), on a phone or in a narrow panel: three rows, each the row's full width. The marks of a
+   * missing or unread preview go before the Price: the "no preview" mark leaves the image's place for
+   * theirs. An Item with no image has no image row, rather than a large empty box.
    */
-  :global([data-phone]) .item {
+  :global(.stacked-face) .item {
     flex-wrap: wrap;
     row-gap: var(--space-2);
     box-sizing: border-box;
-    min-height: var(--phone-row-min-height);
     margin-top: var(--space-2);
     padding: var(--space-2);
   }
 
-  :global([data-phone]) .image {
-    width: 100%;
-    aspect-ratio: var(--phone-image-ratio);
+  /* Tall enough for a finger, even with no image. */
+  :global([data-phone]) .item {
+    min-height: var(--phone-row-min-height);
   }
 
-  :global([data-phone]) .image.none {
+  :global(.stacked-face) .image {
+    width: 100%;
+    aspect-ratio: var(--stacked-image-ratio);
+  }
+
+  :global(.stacked-face) .image.none {
     display: none;
   }
 
   /* After the title, and before the chips and the Price, which follow it in the markup. */
-  :global([data-phone]) .image.marked {
+  :global(.stacked-face) .image.marked {
     width: auto;
     aspect-ratio: auto;
   }
 
-  :global([data-phone]) .image.marked ~ .title {
+  :global(.stacked-face) .image.marked ~ .title {
     order: -1;
   }
 
@@ -350,7 +355,7 @@
     pointer-events: none;
   }
 
-  :global([data-phone]) .title {
+  :global(.stacked-face) .title {
     display: -webkit-box;
     flex: 0 0 100%;
     overflow-wrap: anywhere;
@@ -361,7 +366,7 @@
   }
 
   /* In the corner, over the image. */
-  :global([data-phone]) .delete {
+  :global(.stacked-face) .delete {
     top: var(--space-1);
     transform: none;
   }

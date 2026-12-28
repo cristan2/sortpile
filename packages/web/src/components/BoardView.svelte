@@ -24,6 +24,10 @@
   import { getDrag } from "../drag/context.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { phone } from "../phone.ts";
+  import {
+    COLUMN_STACKED_MAX_WIDTH,
+    STACKED_FACE_CLASS,
+  } from "../stackedFace.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ListView from "./ListView.svelte";
   import TextField from "./TextField.svelte";
@@ -77,6 +81,9 @@
     phone.current ? COLUMN_WIDTH_PHONE_DEFAULT : COLUMN_WIDTH_DEFAULT,
   );
   const widthOf = (id: string): number => widths[id] ?? defaultWidth;
+  /** Whether a Column's Cards show their parts under each other (§7.3). */
+  const isStacked = (id: string): boolean =>
+    phone.current || widthOf(id) <= COLUMN_STACKED_MAX_WIDTH;
 
   function setWidth(id: string, width: number | undefined): void {
     const rest = Object.fromEntries(
@@ -275,7 +282,7 @@
   -->
     {#each columns as column (column.id)}
       <div
-        class="column"
+        class={["column", isStacked(column.id) && STACKED_FACE_CLASS]}
         data-drag-id={column.id}
         style:width="{widthOf(column.id)}px"
         use:observe

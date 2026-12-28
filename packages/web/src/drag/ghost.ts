@@ -1,3 +1,4 @@
+import { STACKED_FACE_CLASS } from "../stackedFace.ts";
 import type { Box } from "./geometry.ts";
 
 /** Marks the element a drag's layer goes into, so the ghost keeps that element's inherited styles. */
@@ -28,7 +29,8 @@ function inertCopy(element: HTMLElement): HTMLElement {
  * `.drag-*` classes in `app.css`.
  *
  * The layer goes inside the nearest `[data-drag-host]` (the Board) or else the body, so a Card's ghost
- * keeps the Board's compact face. The host must not get a `transform`, `filter` or `contain`, or the
+ * keeps the Board's compact face. It takes the stacked face from the Column or panel the element is in,
+ * which it is outside of. The host must not get a `transform`, `filter` or `contain`, or the
  * layer's `position: fixed` would stop following the viewport.
  */
 export class DragLayer {
@@ -41,6 +43,10 @@ export class DragLayer {
     const rect = shown.getBoundingClientRect();
     this.#layer = document.createElement("div");
     this.#layer.className = "drag-layer";
+    this.#layer.classList.toggle(
+      STACKED_FACE_CLASS,
+      dragged.closest(`.${STACKED_FACE_CLASS}`) !== null,
+    );
     this.#layer.setAttribute("aria-hidden", "true");
     this.#ghost = document.createElement("div");
     this.#ghost.className = "drag-ghost";
