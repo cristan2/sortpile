@@ -355,6 +355,8 @@
     --draggable-cursor: default;
     --draggable-hover-shadow: none;
     --card-hover-tint-mix: 0%;
+    /* Its Cards have no control on the right to leave room for. */
+    --card-control-room: 0;
   }
 
   /*

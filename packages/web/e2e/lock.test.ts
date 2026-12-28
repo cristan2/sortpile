@@ -254,3 +254,34 @@ test("a locked Board's Cards offer neither the Type? chip nor the editor behind 
   await expect(noPreview).toHaveRole("img");
   await expect(noPreview).toHaveText("no preview");
 });
+
+test("a locked Board's Cards keep no room for the control they don't have", async ({
+  page,
+}) => {
+  await open(page);
+  const hades = card(page, "Hades");
+  await hades.dblclick();
+  await page.getByRole("textbox", { name: "Price", exact: true }).fill("17.99");
+  await page.getByRole("button", { name: "Save" }).click();
+
+  /** The room right of the last text of a Card: its Price, or its title when it has none. */
+  const room = (title: string, part: string) =>
+    card(page, title)
+      .locator(part)
+      .evaluate((node) => parseFloat(getComputedStyle(node).paddingRight));
+  expect(await room("Hades", ".price")).toBeGreaterThan(0);
+  expect(await room("Tunic", ".title")).toBeGreaterThan(0);
+
+  await lock(page).click();
+  expect(await room("Hades", ".price")).toBe(0);
+  expect(await room("Tunic", ".title")).toBe(0);
+
+  // The stacked face of a narrow Column too (§7.1).
+  await page.getByRole("separator", { name: "Resize column Buy" }).focus();
+  await page.keyboard.press("Home");
+  expect(await room("Hades", ".title")).toBe(0);
+  expect(await room("Hades", ".price")).toBe(0);
+
+  await lock(page).click();
+  expect(await room("Tunic", ".title")).toBeGreaterThan(0);
+});
