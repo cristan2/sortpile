@@ -55,7 +55,7 @@ async function resizeTo(
   await expect(edge).toHaveAttribute("aria-valuenow", String(width));
 }
 
-/** Picks an element up by its title and holds it a little way off. */
+/** Picks a Card or a row up by its corner and holds it a little way off. */
 async function pickUp(page: Page, face: Locator): Promise<void> {
   const { x, y, width, height } = await box(face);
   // Its bottom right corner: clear of the badge, the link and the picture.
