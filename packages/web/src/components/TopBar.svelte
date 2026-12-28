@@ -6,6 +6,7 @@
     type Filter,
   } from "@sortpile/core";
   import { getInspector } from "../debug.ts";
+  import { commandKeyName } from "../keyboard.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
   import FilterButton from "./FilterButton.svelte";
@@ -15,14 +16,16 @@
   import SearchBox from "./SearchBox.svelte";
 
   /**
-   * The top bar of §7.1: the main menu, the Board name and its lock (§3.6), the text search with the Board's
-   * filter beside it, and the compact and Show prices toggles; under it, the active filters' chips (§10.2).
+   * The top bar of §7.1: the main menu, the undo and redo buttons (§9), the Board name and its
+   * lock (§3.6), the text search with the Board's filter beside it, and the compact and Show prices toggles;
+   * under it, the active filters' chips (§10.2).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
 
   const store = getStore();
   const inspector = getInspector();
+  const ctrl = commandKeyName(navigator.platform);
   let searchBox: SearchBox | undefined = $state();
 
   const filter: Filter = $derived(board?.filter ?? null);
@@ -60,6 +63,27 @@
 
 <header class="top-bar" bind:this={header}>
   <MainMenu {onhelp} />
+  <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
+       which would drop the focus of the button that just took the last step back. The store ignores a press
+       with nothing to do. -->
+  <div class="history">
+    <button
+      aria-label="Undo"
+      aria-disabled={!store.canUndo}
+      title="Undo ({ctrl}+Z)"
+      onclick={() => store.canUndo && store.undo()}
+    >
+      ↶
+    </button>
+    <button
+      aria-label="Redo"
+      aria-disabled={!store.canRedo}
+      title="Redo ({ctrl}+Y)"
+      onclick={() => store.canRedo && store.redo()}
+    >
+      ↷
+    </button>
+  </div>
   {#if board !== undefined}
     <h1 class="board-name">
       <InlineEdit
@@ -84,7 +108,8 @@
           locked: !board.locked,
         })}
     >
-      {board.locked ? "🔒 Locked" : "🔓 Lock"}
+      {board.locked ? "🔒" : "🔓"}
+      <span class="lock-word">{board.locked ? "Locked" : "Lock"}</span>
     </button>
     <div class="search">
       <SearchBox
@@ -171,8 +196,30 @@
    * one by one, since a `:not()` would be tested on every element of the Board (§14.1).
    */
   .top-bar > :global(:is(.menu, button)),
+  .history,
   .toggle {
     flex: none;
+  }
+
+  .history {
+    display: flex;
+    gap: var(--space-1);
+  }
+
+  .history button {
+    /* Pressed several times in a row: no double-tap zoom. */
+    touch-action: manipulation;
+  }
+
+  .history button[aria-disabled="true"] {
+    opacity: var(--disabled-opacity);
+    background: var(--color-surface);
+    cursor: default;
+  }
+
+  :global([data-phone]) .history button {
+    min-width: var(--phone-button-size);
+    min-height: var(--phone-button-size);
   }
 
   .board-name {
@@ -217,5 +264,18 @@
 
   :global([data-phone]) .search {
     flex: 1 1 8em;
+  }
+
+  /*
+   * Undo and redo take room on the first line, so there the name is cut short rather than moved to a line of
+   * its own, and the lock is its padlock alone.
+   */
+  :global([data-phone]) .board-name {
+    flex: 1 1 4em;
+    max-width: max-content;
+  }
+
+  :global([data-phone]) .lock-word {
+    display: none;
   }
 </style>

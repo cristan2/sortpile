@@ -113,10 +113,13 @@ export function helpGroups(platform: string): HelpGroup[] {
     {
       title: "Everywhere",
       rows: [
-        { keys: `${ctrl}+Z`, does: "Undo, outside a text field or dialog" },
+        {
+          keys: `${ctrl}+Z`,
+          does: "Undo, outside a text field or dialog; the ↶ button beside Menu does the same",
+        },
         {
           keys: `${ctrl}+Y or ${ctrl}+Shift+Z`,
-          does: "Redo, outside a text field or dialog",
+          does: "Redo, outside a text field or dialog; the ↷ button beside Menu does the same",
         },
         { keys: "/", does: "Search the Board, outside a text field or dialog" },
         { keys: "?", does: "Open Help, outside a text field or dialog" },
