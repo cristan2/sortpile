@@ -8,6 +8,7 @@ import {
   type Operation,
 } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
+import { STACKED_FACE_CLASS } from "../src/stackedFace.ts";
 import { dragTo } from "./pointer.ts";
 
 /**
@@ -269,19 +270,34 @@ test("a locked Board's Cards keep no room for the control they don't have", asyn
     card(page, title)
       .locator(part)
       .evaluate((node) => parseFloat(getComputedStyle(node).paddingRight));
-  expect(await room("Hades", ".price")).toBeGreaterThan(0);
-  expect(await room("Tunic", ".title")).toBeGreaterThan(0);
+  /** Checks the Card with a Price and the one without, on the open Board and then on the locked one. */
+  const checkFace = async (stacked = false) => {
+    // The title of a stacked Card keeps clear of the control even when the Card has a Price under it.
+    const parts: [string, string][] = [
+      ["Hades", ".price"],
+      ["Tunic", ".title"],
+      ...(stacked ? [["Hades", ".title"] as [string, string]] : []),
+    ];
+    for (const part of parts) expect(await room(...part)).toBeGreaterThan(0);
+    await lock(page).click();
+    for (const part of parts) expect(await room(...part)).toBe(0);
+    await lock(page).click();
+    for (const part of parts) expect(await room(...part)).toBeGreaterThan(0);
+  };
 
-  await lock(page).click();
-  expect(await room("Hades", ".price")).toBe(0);
-  expect(await room("Tunic", ".title")).toBe(0);
+  await checkFace();
 
-  // The stacked face of a narrow Column too (§7.1).
-  await page.getByRole("separator", { name: "Resize column Buy" }).focus();
-  await page.keyboard.press("Home");
-  expect(await room("Hades", ".title")).toBe(0);
-  expect(await room("Hades", ".price")).toBe(0);
+  const compact = page.getByRole("checkbox", { name: "Compact" });
+  await compact.check();
+  await checkFace();
+  await compact.uncheck();
 
-  await lock(page).click();
-  expect(await room("Tunic", ".title")).toBeGreaterThan(0);
+  // The stacked face of a narrow Column (§7.1), which comes a moment after the resize.
+  await page
+    .getByRole("separator", { name: "Resize column Buy" })
+    .press("Home");
+  await expect(
+    page.locator(`.${STACKED_FACE_CLASS} .card`, { hasText: "Hades" }),
+  ).toBeVisible();
+  await checkFace(true);
 });
