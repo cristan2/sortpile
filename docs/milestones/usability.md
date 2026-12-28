@@ -44,6 +44,6 @@ Planned on 2026-12-19 with the owner. U1 and U2 can run in parallel. U3 waits fo
 | U32 | [Improvement - Narrow Lists and a narrow Piles panel stack their Cards and rows, as on a phone](../build-log/U32.md) | Web | Agent | — | Done |
 | U33 | [Improvement - The keyboard moves Cards and Pile Items between Lists](../build-log/U33.md) | Web | Agent | — | In progress (step/U33-keyboard-moves) |
 | U34 | [Improvement - On a touch screen, a picked-up Card or Pile Item can be flicked to the next List](../build-log/U34.md) | Web | Agent | U33, U35 | Blocked |
-| U35 | [Improvement - Undo and Redo buttons in the top bar](../build-log/U35.md) | Web | Agent | — | Ready |
+| U35 | [Improvement - Undo and Redo buttons in the top bar](../build-log/U35.md) | Web | Agent | — | In progress (step/U35-undo-and-redo-buttons) |
 | U36 | [Improvement - A Board can be locked against changes](../build-log/U36.md) | Shared | Agent | — | Done |
 | U37 | [Fix - On a locked Board, a Card's Price reaches the Card's right edge](../build-log/U37.md) | Web | Agent | U36 | Done |
