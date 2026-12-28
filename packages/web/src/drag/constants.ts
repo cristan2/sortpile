@@ -7,7 +7,7 @@ export const DRAG_THRESHOLD_PX = 5;
  * §8.11: on touch, a drag starts when a finger rests this long on something draggable, so that a swipe
  * still scrolls the Board and its Lists (default).
  */
-export const TOUCH_HOLD_MS = 200;
+export const TOUCH_HOLD_MS = 150;
 
 /**
  * How far a resting finger may wander before it counts as moving: during the hold it is then a swipe, and
