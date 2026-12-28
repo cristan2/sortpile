@@ -53,8 +53,11 @@
 {/if}
 
 <style>
+  /* As tall as the button it stands in for, so that locking moves nothing. */
   span.name {
     display: block;
+    padding-block: var(--space-1);
+    border: 1px solid transparent;
   }
 
   .name {

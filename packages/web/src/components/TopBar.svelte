@@ -15,8 +15,8 @@
   import SearchBox from "./SearchBox.svelte";
 
   /**
-   * The top bar of §7.1: the main menu, the Board name and its lock (§3.6), the text search with the Board's filter beside it,
-   * and the compact and Show prices toggles; under it, the active filters' chips (§10.2).
+   * The top bar of §7.1: the main menu, the Board name and its lock (§3.6), the text search with the Board's
+   * filter beside it, and the compact and Show prices toggles; under it, the active filters' chips (§10.2).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
@@ -43,9 +43,14 @@
     );
   }
 
-  /** The Filter button is gone. A locked Board's name takes no focus, so its lock does. Not the search box: Ctrl+Z would be the field's own there. */
+  /**
+   * The Filter button is gone. A locked Board's name takes no focus, so its lock does. Not the search box:
+   * Ctrl+Z would be the field's own there.
+   */
   function focusName(): void {
-    header?.querySelector<HTMLElement>("button.name, .lock")?.focus();
+    header
+      ?.querySelector<HTMLElement>(".board-name button.name, .lock")
+      ?.focus();
   }
 
   export function focusSearch(): void {

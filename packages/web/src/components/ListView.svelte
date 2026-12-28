@@ -362,10 +362,12 @@
   function onheaderkeydown(event: KeyboardEvent): void {
     const side = reorderShortcut(event, "horizontal");
     const vertical = reorderShortcut(event, "vertical");
-    if (locked || (side === null && vertical === null)) return;
+    if (side === null && vertical === null) return;
     // Not from the open List menu's entries: the menu would stay open over a List that moved away.
     if ((event.target as Element).closest(".menu .panel") !== null) return;
+    // On a locked Board too, where Alt+←/→ would otherwise leave the page, as the browser's own.
     event.preventDefault();
+    if (locked) return;
     if (side !== null) void moveTo(side < 0 ? moves.left : moves.right);
     else void moveTo(vertical! < 0 ? moves.up : moves.down);
   }
@@ -383,11 +385,13 @@
     const nextId = (shown[index + 1] ?? shown[index - 1])?.card.id;
     const focused = document.activeElement?.closest("[data-card-id]");
     const hadFocus = focused?.getAttribute("data-card-id") === cardId;
-    store.do(
+    const done = store.do(
       scope === "item"
         ? { kind: "deleteItem", itemId }
         : { kind: "deleteCard", cardId },
     );
+    // Refused, for the Item's Card on a locked Board (§3.6): the Card stays, and keeps the focus.
+    if (done === undefined) return;
     if (!hadFocus || nextId === undefined) return;
     await tick();
     cardList

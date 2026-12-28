@@ -50,6 +50,9 @@ function onlyKeepsTitle(before: State, after: State, old: Card): boolean {
   return (
     nextItem !== undefined &&
     oldItem !== undefined &&
+    oldItem.text !== undefined &&
+    nextItem.text === undefined &&
+    old.titleOverride === undefined &&
     next!.listId === old.listId &&
     next!.itemId === old.itemId &&
     next!.note === old.note &&

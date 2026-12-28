@@ -119,6 +119,14 @@ describe("a locked Board (§3.6)", () => {
       (s) => ({ kind: "editCard", cardId: s.hadesCard, titleOverride: "X" }),
     ],
     [
+      "editCard, a title override that reads the same",
+      (s) => ({
+        kind: "editCard",
+        cardId: s.hadesCard,
+        titleOverride: "Hades",
+      }),
+    ],
+    [
       "deleteItem of a Card there",
       (s) => ({ kind: "deleteItem", itemId: s.hades }),
     ],

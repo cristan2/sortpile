@@ -156,6 +156,57 @@ test("a locked Board can't be deleted, renamed or changed from elsewhere", async
     "The Board “Sale” is locked",
   );
   await expect(hades).toBeVisible();
+  await expect(
+    hades.getByRole("button", { name: "Delete item" }),
+  ).toBeFocused();
+});
+
+test("a Card keeps the focus when deleting its Item is refused", async ({
+  page,
+}) => {
+  await open(page);
+  await lock(page).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  const box = page.getByRole("textbox", { name: "Add card to There" });
+  await box.fill("Ori");
+  await box.press("Enter");
+  await dragTo(page, row(page, "Hades"), list(page, "There"), "before");
+  await expect(list(page, "There").locator(".card")).toHaveCount(2);
+
+  const hades = card(page, "Hades");
+  await hades.focus();
+  await page.keyboard.press("Control+Delete");
+  await expect(page.getByRole("alert")).toContainText(
+    "The Board “Sale” is locked",
+  );
+  await expect(hades).toBeFocused();
+});
+
+test("on a locked Board a Placed row still says that a click finds its Card, and Alt+arrows stay in the app", async ({
+  page,
+}) => {
+  await open(page);
+  await lock(page).click();
+  await page.getByRole("checkbox", { name: /show placed/i }).check();
+  await expect(row(page, "Hades")).toHaveCSS("cursor", "pointer");
+  await expect(row(page, "Celeste")).toHaveCSS("cursor", "default");
+
+  const prevented = await list(page, "Buy")
+    .getByRole("button", { name: "Collapse list" })
+    .evaluate(
+      (button) =>
+        !button.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ArrowLeft",
+            altKey: true,
+            bubbles: true,
+            cancelable: true,
+          }),
+        ),
+    );
+  expect(prevented).toBe(true);
+  expect(await lists(page)).toEqual(["Buy", "Later"]);
 });
 
 test("undo unlocks the Board before it takes back what came before", async ({
@@ -172,4 +223,34 @@ test("undo unlocks the Board before it takes back what came before", async ({
   await expect(rank).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Control+z");
   await expect(rank).toHaveAttribute("aria-checked", "false");
+});
+
+test("a locked Board's Cards offer neither the Type? chip nor the editor behind no preview", async ({
+  page,
+}) => {
+  await page.route("**/api/previews", async (route) => {
+    const { urls } = route.request().postDataJSON() as { urls: string[] };
+    const previews = Object.fromEntries(
+      urls.map((url) => [
+        url,
+        url.endsWith("/recipe")
+          ? { title: "Soup", pageType: "Recipe", fetchedAt: Date.now() }
+          : { error: "Unknown" },
+      ]),
+    );
+    await route.fulfill({ json: { previews } });
+  });
+  await open(page);
+  const box = page.getByRole("textbox", { name: "Add card to Later" });
+  await box.fill("https://page.example/recipe\nhttps://page.example/none");
+  await box.press("Enter");
+  const chip = page.locator(".board .type-chip");
+  const noPreview = page.locator(".board .nopreview");
+  await expect(chip).toHaveCount(1);
+  await expect(noPreview).toHaveRole("button");
+
+  await lock(page).click();
+  await expect(chip).toHaveCount(0);
+  await expect(noPreview).toHaveRole("img");
+  await expect(noPreview).toHaveText("no preview");
 });

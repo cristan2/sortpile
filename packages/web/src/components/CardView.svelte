@@ -279,7 +279,17 @@
         </span>
       {/if}
       {#if face.marked}
-        {#if face.noPreview !== undefined}
+        {#if face.noPreview !== undefined && locked}
+          <!-- No editor to open (§3.6), so it is a mark, as on a Pile row. -->
+          <span
+            class="nopreview"
+            role="img"
+            title={face.noPreview}
+            aria-label="No preview: {face.noPreview}"
+          >
+            no preview
+          </span>
+        {:else if face.noPreview !== undefined}
           <button
             class="plain nopreview"
             title={face.noPreview}
@@ -291,7 +301,7 @@
         {/if}
         {#if face.fetchingBare}<FetchingPreview
           />{:else if face.bareSite}<UnreadableChip site={face.bareSite} />{/if}
-        {#if face.unknownPageType}<TypeChip {item} />{/if}
+        {#if face.unknownPageType && !locked}<TypeChip {item} />{/if}
         {#if face.note !== undefined}
           <span class="note" aria-hidden="true" title={face.note}>✎</span>
           <!-- Apart from the icon, so that the compact face still reads it out. -->
