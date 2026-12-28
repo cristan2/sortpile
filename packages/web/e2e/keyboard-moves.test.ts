@@ -267,19 +267,22 @@ test("the popup is cancelled by Esc, Tab and a click outside, and takes a click"
   await expect(bee).toBeFocused();
   expect(await highlighted(page)).toEqual(["Bee"]);
 
-  // On another Card, which is then the one to act on.
+  // On another Card's badge, which it neither checks nor gives the focus.
+  const badge = card(page, "Ape").getByRole("checkbox");
+  const at = (await badge.boundingBox())!;
   await press(page, "ArrowRight");
   await expect(popup(page)).toBeVisible();
-  await card(page, "Ape").click();
+  await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
   await expect(popup(page)).toHaveCount(0);
-  await expect(card(page, "Ape")).toBeFocused();
-  expect(await highlighted(page)).toEqual(["Ape"]);
+  await expect(badge).not.toBeChecked();
+  await expect(bee).toBeFocused();
+  expect(await highlighted(page)).toEqual(["Bee"]);
   expect(await layout(page)).toEqual(START);
 
   await press(page, "ArrowRight");
   await popup(page).getByRole("menuitem", { name: "Later" }).click();
-  expect((await layout(page))[2]).toBe("Later: Elk Ape");
-  await expect(bee).toBeFocused();
+  expect((await layout(page))[2]).toBe("Later: Elk Bee");
+  await expect(card(page, "Cat")).toBeFocused();
 });
 
 test("keys held down move one Card only and don't open the editor of the next", async ({

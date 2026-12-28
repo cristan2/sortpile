@@ -157,11 +157,16 @@ test("a flick to a Column of several Lists asks which, and a tap outside cancels
   await expect(popup(page)).toContainText("Move to");
   expect(
     await popup(page).evaluate(
-      (node) => getComputedStyle(node, "::backdrop").backgroundColor,
+      (node) => getComputedStyle(node.parentElement!).backgroundColor,
     ),
   ).toBe("rgba(0, 0, 0, 0.4)");
-  await page.locator(".top-bar, header").first().tap();
+  // On Fox's badge, which the tap doesn't check.
+  const badge = card(page, "Fox").getByRole("checkbox");
+  const at = (await badge.boundingBox())!;
+  await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
   await expect(popup(page)).toHaveCount(0);
+  await page.waitForTimeout(REST_MS);
+  await expect(badge).not.toBeChecked();
   await expect.poll(() => layout(page)).toEqual(START);
   expect(await scrolled(page)).toBe(before);
 
