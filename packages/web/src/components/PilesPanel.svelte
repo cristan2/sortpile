@@ -13,6 +13,10 @@
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut } from "../keyboard.ts";
   import { phone } from "../phone.ts";
+  import {
+    PILES_STACKED_MAX_WIDTH,
+    STACKED_FACE_CLASS,
+  } from "../stackedFace.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { dragEdge, keyedWidth } from "../panelResize.ts";
   import { piles } from "../state/piles.ts";
@@ -118,6 +122,8 @@
 
   /** The open panel's width (§7.1); a collapsed panel ignores it. */
   const width = $derived(settings.pilesPanelWidth ?? PILES_WIDTH_DEFAULT);
+  /** Whether the rows show their parts under each other (§7.2). */
+  const stacked = $derived(phone.current || width <= PILES_STACKED_MAX_WIDTH);
   let aside: HTMLElement | undefined = $state();
 
   /** Drags the panel's right edge: the left one stays where it is. */
@@ -156,7 +162,7 @@
 </script>
 
 <aside
-  class="piles"
+  class={["piles", stacked && STACKED_FACE_CLASS]}
   class:collapsed={!settings.pilesPanelOpen}
   aria-label="Piles"
   style:width={settings.pilesPanelOpen ? `${width}px` : undefined}

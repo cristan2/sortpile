@@ -565,37 +565,38 @@
   }
 
   /*
-   * The normal face on a phone (§7.3): the badge in a column of its own, and beside it the image, the
-   * title, the details and the Price under each other, so that a narrow List leaves the title its width.
+   * The normal face, stacked (§7.3), on a phone or in a narrow Column: the badge in a column of its own,
+   * and beside it the image, the title, the details and the Price under each other, so that a narrow List
+   * leaves the title its width.
    */
-  :global([data-phone] .board:not(.compact)) .card {
+  :global(.board:not(.compact) .stacked-face) .card {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: var(--space-2);
-    contain-intrinsic-height: auto var(--phone-card-estimated-height);
+    contain-intrinsic-height: auto var(--stacked-card-estimated-height);
   }
 
-  :global([data-phone] .board:not(.compact)) .card > .rank {
+  :global(.board:not(.compact) .stacked-face) .card > .rank {
     grid-column: 1;
     grid-row: 1;
   }
 
-  :global([data-phone] .board:not(.compact)) .card > :is(.image, .body),
-  :global([data-phone] .board:not(.compact)) .card > :global(.price) {
+  :global(.board:not(.compact) .stacked-face) .card > :is(.image, .body),
+  :global(.board:not(.compact) .stacked-face) .card > :global(.price) {
     grid-column: 2;
   }
 
-  :global([data-phone] .board:not(.compact)) .card > .image {
+  :global(.board:not(.compact) .stacked-face) .card > .image {
     width: 100%;
-    aspect-ratio: var(--phone-image-ratio);
+    aspect-ratio: var(--stacked-image-ratio);
   }
 
   /* The control is in the corner: over the image, or else clear of the title. */
-  :global([data-phone] .board:not(.compact)) .card > .body > .title {
+  :global(.board:not(.compact) .stacked-face) .card > .body > .title {
     padding-inline-end: var(--space-4);
   }
 
-  :global([data-phone] .board:not(.compact)) .card > .image ~ .body > .title {
+  :global(.board:not(.compact) .stacked-face) .card > .image ~ .body > .title {
     padding-inline-end: 0;
   }
 

@@ -100,9 +100,9 @@
   --phone-row-min-height: 44px;
   /* The least height of a filter's chips and its Off / Include / Exclude on a phone (default). */
   --phone-filter-height: 32px;
-  /* The picture of a Pile row or a Card on a phone, as wide as its row: cut shorter than elsewhere, so that
+  /* The picture of a stacked Pile row or Card (SPEC §7.1), as wide as its row: cut shorter than elsewhere, so that
      more Items show (SPEC §7.2, §7.3) (default). */
-  --phone-image-ratio: 3 / 1;
+  --stacked-image-ratio: 3 / 1;
   /* A placed Item's image; its title uses the muted colour instead, to keep contrast. */
   --placed-image-opacity: 0.4;
   /* SPEC §7.2: the thick accent outline of the Card a Placed row found. */
@@ -125,8 +125,8 @@
   /* A Card's height before the browser has laid it out (content-visibility, SPEC §14.1): the seeded
      Board's median, a preview Card's. After that the Card keeps its last height. */
   --card-estimated-height: 60px;
-  /* The same for a phone's Card, whose parts are under each other. */
-  --phone-card-estimated-height: 110px;
+  /* The same for a stacked Card, whose parts are under each other. */
+  --stacked-card-estimated-height: 110px;
   --add-box-max-height: 8rem;
   /* A raw block of the debug Inspector (SPEC §16.3.4) scrolls past this. */
   --raw-block-max-height: 20rem;
