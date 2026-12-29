@@ -33,6 +33,16 @@ Not planned, in no particular order.
 - Merging edits made in two browsers, instead of asking which copy to keep. It needs a record of deletions, and a rule for two orders of one List.
 - Sync through our server for signed-in people, which needs an ADR that supersedes 0002.
 
+**Connection and offline**
+
+- Connection indicators (the owner's idea, 2026-12-29): the app always shows whether it is connected to our server, and to the Dropbox that Sync uses. Perhaps in a footer under the Piles panel, which doesn't exist yet.
+  - What is there: the server answers `/api/health`, but the web app never asks it. A message says when the session has ended (§7.10). Sync's status shows only in the open main menu (§17.6).
+  - The server's states could be connected, not reachable and signed out. Dropbox's could follow `SyncStatus`: synced, changes waiting, a choice needed, failed, link refused, or Sync off.
+  - To settle: where they go, on a phone and with the panel collapsed too; whether the server is asked now and then or judged by the app's own requests, as asking wakes a sleeping machine on fly.io; what a click does, such as opening Sync's choices; and whether Dropbox shows at all while Sync is off. Colour can't be the only cue (§14.4).
+- An offline version, as a single HTML file (the owner's idea, 2026-12-29): Boards, Lists and Cards work with no server, and a pasted link gets a basic title from its address alone.
+  - The data is already in the browser and most of the app works without the server, but opening the app needs it.
+  - To settle: a file the user keeps, or the site itself opening offline through a service worker, which keeps the same data; whether browsers give a page opened from a file lasting storage; and how its data gets to and from the site, such as by a Backup.
+
 **Debug tools**
 
 - Try the Inspector on the deployed app with a temporary `SORTPILE_DEBUG_TOKEN` fly secret, to see how stores answer a datacenter IP, then remove the secret.
