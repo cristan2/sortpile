@@ -156,6 +156,10 @@ _Avoid_: Column colour, theme
 The background colour the user gives a Pile's header row in the Piles panel, from the same choices as a List colour. The Pile's Items stay plain. It belongs to the Pile, so it shows whichever Board is open.
 _Avoid_: Source colour
 
+**Pile mark**:
+The small outlined logo on a Card that stands for one Pile holding the Card's Item or a Duplicate of it, in a stronger shade of the Pile's colour. A Card in three Piles has three.
+_Avoid_: Duplicate marker, Pile icon
+
 **List total**:
 The sum of the Prices a List's Cards show, one amount per currency, with the number of Cards it covers. A Checked Card is counted but its Price is left out. It covers only the Cards the List shows while a search or filter hides some.
 _Avoid_: Price calculation, sum, subtotal

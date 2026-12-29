@@ -33,6 +33,7 @@ describe("helpGroups", () => {
         "Click <",
         "Ctrl+click <",
         "Click the #N badge",
+        "Point at a pile mark",
         "Rest a finger, then drag",
         "Rest a finger, then flick left or right",
       ]),

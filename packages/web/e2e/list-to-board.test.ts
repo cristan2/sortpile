@@ -158,14 +158,14 @@ test("a List moves to the end of another Board, this one stays open, and one und
   await expect(titles(page, "RPGs")).toHaveText(["Hades", "Tunic"]);
 });
 
-test("both Cards of one Item show the marker with the other's List, also after a Backup and Restore", async ({
+test("both Cards of one Item show ⧉ with the other's List, also after a Backup and Restore", async ({
   page,
 }) => {
   await open(page);
   await moveTo(page, "RPGs", "Backlog");
   await openBoard(page, "Backlog");
   await expect(notice(page)).toBeHidden();
-  const marker = (title: string) => list(page, title).locator(".duplicate");
+  const marker = (title: string) => list(page, title).locator(".repeated");
   const check = async () => {
     await expect(marker("Old")).toHaveCount(1);
     await expect(marker("Old")).toHaveAttribute(
@@ -185,7 +185,7 @@ test("both Cards of one Item show the marker with the other's List, also after a
     expect(mark.y).toBeGreaterThanOrEqual(card.y);
     expect(mark.y + mark.height).toBeLessThanOrEqual(card.y + card.height);
     const title = (await titles(page, "Old").boundingBox())!;
-    expect(mark.x + mark.width).toBeLessThanOrEqual(title.x);
+    expect(mark.x).toBeGreaterThanOrEqual(title.x + title.width);
   };
   const phone = async () => {
     await page.setViewportSize({ width: 390, height: 780 });

@@ -230,11 +230,13 @@ test("a Plain-text Item whose text is cleared can be saved with a Target URL, an
   await expect(titles(page)).toHaveText(["example.com/gift"]);
 });
 
-test("a Target URL another Card's Item has is saved, and both Cards show the duplicate marker", async ({
+test("a Target URL another Card's Item has is saved, and both Cards say that their Pile holds a Duplicate", async ({
   page,
 }) => {
   await add(page, "https://example.com/gift\nhttps://example.com/b\nIdea");
-  const marker = page.getByRole("img", { name: "Duplicates also in: My pile" });
+  const marker = page.getByRole("img", {
+    name: "In My pile (with a Duplicate)",
+  });
   const dialog = page.getByRole("dialog", { name: "Edit card" });
   const giveUrl = async (index: number) => {
     await cards(page).nth(index).dblclick();

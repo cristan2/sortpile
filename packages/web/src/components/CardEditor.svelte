@@ -39,6 +39,7 @@
     parseHours,
   } from "../previews/completionTime.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
+  import { cardPilesOf } from "../state/pileMarks.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ColorPicker from "./ColorPicker.svelte";
   import UserTagsField from "./UserTagsField.svelte";
@@ -76,6 +77,8 @@
     return url !== undefined && isUrl(url) ? url : undefined;
   });
   const id = $props.id();
+  /** The Piles its marks stand for, by name: a phone has no tooltips (§5.6.4). */
+  const piles = $derived(cardPilesOf(store.state)(item).label);
   const isUrlItem = untrack(() => item.targetUrl !== undefined);
   const before = untrack(() => item.targetUrl ?? item.text ?? "");
 
@@ -413,6 +416,7 @@
     <fieldset aria-describedby="{id}-shared">
       <legend>Item</legend>
       <p id="{id}-shared">Changes to the Item show on every Board.</p>
+      <p class="piles">{piles}</p>
       <label>
         {isUrlItem ? "Target URL" : "Text"}
         <input bind:value={content} />
@@ -650,6 +654,10 @@
   fieldset p,
   p.fetching {
     color: var(--color-text-muted);
+  }
+
+  .piles {
+    overflow-wrap: anywhere;
   }
 
   .choice {

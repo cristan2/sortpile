@@ -265,18 +265,19 @@ test("a locked Board's Cards keep no room for the control they don't have", asyn
   await page.getByRole("textbox", { name: "Price", exact: true }).fill("17.99");
   await page.getByRole("button", { name: "Save" }).click();
 
-  /** The room right of the last text of a Card: its Price, or its title when it has none. */
+  /** The room right of the last text of a Card: its Price, or its marks when it has none. */
   const room = (title: string, part: string) =>
     card(page, title)
       .locator(part)
       .evaluate((node) => parseFloat(getComputedStyle(node).paddingRight));
   /** Checks the Card with a Price and the one without, on the open Board and then on the locked one. */
   const checkFace = async (stacked = false) => {
-    // The title of a stacked Card keeps clear of the control even when the Card has a Price under it.
+    // The title's line of a stacked Card keeps clear of the control even when the Card has a Price under it.
     const parts: [string, string][] = [
       ["Hades", ".price"],
-      ["Tunic", ".title"],
-      ...(stacked ? [["Hades", ".title"] as [string, string]] : []),
+      // A Plain-text Card: its marks, at the end of the title's line (§5.6.4).
+      ["Tunic", ".details"],
+      ...(stacked ? [["Hades", ".details"] as [string, string]] : []),
     ];
     for (const part of parts) expect(await room(...part)).toBeGreaterThan(0);
     await lock(page).click();

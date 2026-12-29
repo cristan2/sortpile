@@ -121,14 +121,17 @@ test("a Placed row doesn't drag, and a click finds its Card until a click elsewh
   await expect(card(page, HADES_TITLE)).toHaveClass(/found/);
 });
 
-test("a Card with a Duplicate shows the marker, naming its Piles", async ({
+test("a Card with a Duplicate says so on the mark of the Pile that holds both", async ({
   page,
 }) => {
-  const marker = card(page, HADES_TITLE).getByRole("img", {
-    name: "Duplicates also in: My pile",
+  const marks = card(page, HADES_TITLE).getByRole("img", {
+    name: "In My pile (with a Duplicate)",
   });
-  await expect(marker).toBeVisible();
-  await expect(marker).toHaveAttribute("title", "also in: My pile");
+  await expect(marks).toBeVisible();
+  await expect(marks.locator(".mark")).toHaveAttribute(
+    "title",
+    "In My pile (with a Duplicate)",
+  );
   await expect(
     card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicates/ }),
   ).toHaveCount(0);

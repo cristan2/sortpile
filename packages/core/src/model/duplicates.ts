@@ -43,7 +43,7 @@ export interface DuplicatesIndex {
   duplicatesOf(itemId: Id): readonly Id[];
   /** The Item and its Duplicates, the Item among them; the Item alone when it has none. */
   withDuplicates(itemId: Id): readonly Id[];
-  /** Whether the Item has at least one Duplicate: what the duplicate marker shows (§5.6.4). */
+  /** Whether the Item has at least one Duplicate. */
   hasDuplicates(itemId: Id): boolean;
 }
 

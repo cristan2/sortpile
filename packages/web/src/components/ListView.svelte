@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    duplicatesIndex,
     filterMatcher,
     formatListTotal,
     isCustomCardColor,
@@ -32,7 +31,11 @@
     stillAsked,
     type AlreadyPlaced,
   } from "../state/alreadyPlaced.ts";
-  import { pileNames } from "../state/piles.ts";
+  import {
+    cardPilesOf,
+    sameCardPiles,
+    type CardPiles,
+  } from "../state/pileMarks.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import CardEditor from "./CardEditor.svelte";
@@ -55,7 +58,7 @@
     observe,
   }: {
     list: List;
-    /** The Items with several Cards on the Board, each with those Cards, for the duplicate marker (§5.6.4). */
+    /** The Items with several Cards on the Board, each with those Cards, for the mark of a repeated Item (§5.6.4). */
     repeated: ReadonlyMap<Id, readonly Card[]>;
     /** Its share of the Column's height, once the Column was measured. */
     room: ListRoom | undefined;
@@ -127,7 +130,7 @@
     readonly item: Item;
     /** The Rank on list, from 1. */
     readonly rank: number;
-    readonly alsoIn: string | undefined;
+    readonly piles: CardPiles;
     readonly alsoOnBoard: string | undefined;
   }
   /** The titles of the Lists with the other Cards of a Card's Item, each once, or undefined when it has none. */
@@ -151,26 +154,23 @@
   const shown = $derived.by(() => {
     // Applied here and read once, not in each `CardView`, so that the other Cards don't pay for it (§14.1).
     const preview = cardPreview;
-    const duplicates = duplicatesIndex(store.state.items);
+    const pilesOf = cardPilesOf(store.state);
     const rows = list.cardIds.flatMap((id, index): Row[] => {
       const card = store.state.cards[id];
       const item = card && store.state.items[card.itemId];
       if (!card || !item || !passes(item) || !matches(card, item)) return [];
       const face = preview?.id === id ? withColor(card, preview.color) : card;
-      const piles = duplicates.hasDuplicates(item.id)
-        ? pileNames(store.state, duplicates.duplicatesOf(item.id))
-        : [];
-      const alsoIn = piles.length > 0 ? piles.join(", ") : undefined;
+      const piles = pilesOf(item);
       const alsoOnBoard = otherLists(card);
       const rank = index + 1;
       const last = lastRows.get(id);
       return last?.card === face &&
         last.item === item &&
         last.rank === rank &&
-        last.alsoIn === alsoIn &&
+        sameCardPiles(last.piles, piles) &&
         last.alsoOnBoard === alsoOnBoard
         ? [last]
-        : [{ card: face, item, rank, alsoIn, alsoOnBoard }];
+        : [{ card: face, item, rank, piles, alsoOnBoard }];
     });
     lastRows = new Map(rows.map((row) => [row.card.id, row]));
     return rows;
@@ -526,12 +526,12 @@
         use:drag.autoscroll={{ axis: "vertical" }}
       >
         <ul class="cards" bind:this={cardList} use:observe>
-          {#each shown as { card, item, rank, alsoIn, alsoOnBoard } (card.id)}
+          {#each shown as { card, item, rank, piles, alsoOnBoard } (card.id)}
             <CardView
               {card}
               {item}
               {rank}
-              {alsoIn}
+              {piles}
               {alsoOnBoard}
               {prices}
               {locked}

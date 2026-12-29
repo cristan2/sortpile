@@ -5,6 +5,7 @@ import {
   WCAG_AA_CONTRAST as AA,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
+import { HARDEST_BACKGROUND, MARK_CONTRAST, markColor } from "./markColor.ts";
 
 const css = readFileSync(new URL("./theme.css", import.meta.url), "utf8");
 
@@ -89,5 +90,52 @@ describe("List colour presets (§7.7)", () => {
         ).toBeGreaterThanOrEqual(AA);
       },
     );
+  });
+});
+
+describe("Pile marks (§5.6.4)", () => {
+  const themes = ["light", "dark"] as const;
+  /** What a mark can be on: a plain Card, a found or focused one, and each Card colour preset. */
+  const backgrounds = [
+    "color-surface",
+    "color-found-bg",
+    ...CARD_COLOR_PRESETS.map((preset) => `color-card-${preset}`),
+  ].map(token);
+
+  it.each([
+    "color-text-muted",
+    ...CARD_COLOR_PRESETS.map((preset) => `color-mark-${preset}`),
+  ])("--%s shows on every Card colour in both themes", (name) => {
+    for (const theme of themes)
+      for (const background of backgrounds)
+        expect(
+          contrastRatio(token(name)[theme], background[theme]),
+        ).toBeGreaterThanOrEqual(MARK_CONTRAST);
+  });
+
+  it.each(["#ffffff", "#000000", "#ffff00", "#0000ff", "#808080"] as const)(
+    "a Pile's custom colour %s gets a shade that shows on every Card colour",
+    (color) => {
+      const [light, dark] = markColor(color)!.match(/#[0-9a-f]{6}/g)!;
+      for (const background of backgrounds) {
+        expect(contrastRatio(light!, background.light)).toBeGreaterThanOrEqual(
+          MARK_CONTRAST,
+        );
+        expect(contrastRatio(dark!, background.dark)).toBeGreaterThanOrEqual(
+          MARK_CONTRAST,
+        );
+      }
+    },
+  );
+
+  it("a custom colour that shows already stays as it is", () => {
+    expect(markColor("#0000ff")).toMatch(/^light-dark\(#0000ff, /);
+  });
+
+  it("the hardest backgrounds are those of the theme", () => {
+    for (const theme of themes)
+      expect(backgrounds.map((background) => background[theme])).toContain(
+        HARDEST_BACKGROUND[theme],
+      );
   });
 });
