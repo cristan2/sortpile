@@ -17,13 +17,30 @@ import {
 const entity = (id: Id): Entity => ({ id, createdAt: 0, updatedAt: 0 });
 
 /**
+ * A picture's address, unless it is on our own host or isn't an address: a picture there would send our server
+ * a request with the viewer's own session, such as one that starts a sign-in (§13.4.1).
+ */
+function otherSitePicture(
+  imageUrl: string | undefined,
+  ownHost: string,
+): string | undefined {
+  if (imageUrl === undefined || !URL.canParse(imageUrl)) return undefined;
+  return new URL(imageUrl).hostname === ownHost ? undefined : imageUrl;
+}
+
+/**
  * The Item a shared Card shows. It always has a preview, whose title is what the Card would show without
  * one, so that no Card tells a viewer how to get it a preview (§5.4).
  */
-function sharedItem(id: Id, card: SharedCard, gameId: string): Item {
+function sharedItem(
+  id: Id,
+  card: SharedCard,
+  gameId: string,
+  ownHost: string,
+): Item {
   const { targetUrl, text, type, completionTimes } = card;
-  const { authors, imageUrl, rating, ratingLabel, releaseDate, storeFacts } =
-    card;
+  const { authors, rating, ratingLabel, releaseDate, storeFacts } = card;
+  const imageUrl = otherSitePicture(card.imageUrl, ownHost);
   const content = targetUrl === undefined ? { text } : { targetUrl };
   const title = [card.title, text].find((t) => t !== undefined && t.trim());
   return {
@@ -55,7 +72,8 @@ function sharedItem(id: Id, card: SharedCard, gameId: string): Item {
   };
 }
 
-export function sharedState(copy: SharedCopy): State {
+/** `ownHost` is the host name of the page, whose addresses are never shown as pictures. */
+export function sharedState(copy: SharedCopy, ownHost: string): State {
   const boardId = "board";
   const lists: Record<Id, List> = {};
   const cards: Record<Id, Card> = {};
@@ -69,7 +87,7 @@ export function sharedState(copy: SharedCopy): State {
         const n = ++count;
         const cardId = `card-${n}`;
         const itemId = `item-${n}`;
-        items[itemId] = sharedItem(itemId, card, String(n));
+        items[itemId] = sharedItem(itemId, card, String(n), ownHost);
         const { titleOverride, note, color, checked } = card;
         cards[cardId] = {
           ...entity(cardId),

@@ -15,6 +15,8 @@ import {
 } from "../previews/face.svelte.ts";
 import { sharedState } from "./sharedState.ts";
 
+const OWN_HOST = "sortpile.example";
+
 const copyOf = (...cards: SharedCard[]): SharedCopy => ({
   version: SHARED_COPY_VERSION,
   name: "Games",
@@ -47,7 +49,7 @@ const full: Required<Omit<SharedCard, "text">> & { text?: never } = {
 
 /** The Cards of a copy as the State has them, each with its Item. */
 function cardsOf(copy: SharedCopy) {
-  const state = sharedState(copy);
+  const state = sharedState(copy, OWN_HOST);
   return Object.values(state.cards).map((card) => ({
     card,
     item: state.items[card.itemId]!,
@@ -68,7 +70,7 @@ describe("sharedState", () => {
         },
       ],
     };
-    const state = sharedState(copy);
+    const state = sharedState(copy, OWN_HOST);
     const choices = { hiddenCards: true, notes: true, checked: true };
     expect(makeSharedCopy(state, "board", choices)).toEqual(copy);
     expect(state.settings.activeBoardId).toBe("board");
@@ -88,7 +90,7 @@ describe("sharedState", () => {
     expect(previewFacts(first!.item, first!.item.preview!)).toBe(
       "Example Store · An Author · ★\u00a093 · 20 h",
     );
-    const { items } = sharedState(copy);
+    const { items } = sharedState(copy, OWN_HOST);
     const index = duplicatesIndex(items);
     for (const id of Object.keys(items))
       expect(index.duplicatesOf(id)).toEqual([]);
@@ -119,9 +121,40 @@ describe("sharedState", () => {
     const copy = readSharedCopy(
       copyOf({ targetUrl: "https://", imageUrl: "http://[" }),
     );
-    const { items } = sharedState(copy);
+    const { items } = sharedState(copy, OWN_HOST);
     expect(() => duplicatesIndex(items)).not.toThrow();
     const [only] = cardsOf(copy);
     expect(cardTitle(only!.card, only!.item)).toBe("https://");
+  });
+
+  it("leaves out a picture on the page's own host, which would get the viewer's cookies", () => {
+    const pictures = [
+      "https://sortpile.example/auth/steam",
+      "HTTP://SORTPILE.example:8080/api/session",
+      "https://user@sortpile.example/",
+      "https://images.example/sortpile.example.png",
+    ];
+    const cards = cardsOf(
+      copyOf(...pictures.map((imageUrl) => ({ text: "A", imageUrl }))),
+    );
+    expect(cards.map(({ item }) => item.preview?.imageUrl)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      pictures[3],
+    ]);
+  });
+
+  it("takes an address made to be slow to read", () => {
+    const long = 1_000_000;
+    const copy = copyOf(
+      { targetUrl: `https://a${"/".repeat(long)}x` },
+      { targetUrl: `https://a/${"?".repeat(long)}\n` },
+      { targetUrl: `https://a/b${"/".repeat(long)}` },
+    );
+    // Quadratic work on these takes minutes, past the test's time limit.
+    const { items } = sharedState(copy, OWN_HOST);
+    duplicatesIndex(items);
+    expect(cardsOf(copy)[2]?.item.preview?.title).toBe("a/b");
   });
 });

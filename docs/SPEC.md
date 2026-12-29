@@ -558,11 +558,11 @@ A Share link opens a read-only copy of one Board, as it was when the link was ma
 
 ### §13.4 The view
 
-1. `/share/<id>` is a page of its own, open to everyone like the landing page (§7.10). It fetches the copy, decrypts it in the browser and keeps it in memory only. It never opens the visitor's own data, and asks the server for nothing else: no previews, matches or session. The request for the copy carries no cookie, so the server isn't told who looks.
+1. `/share/<id>` is a page of its own, open to everyone like the landing page (§7.10). It fetches the copy, decrypts it in the browser and keeps it in memory only. It never opens the visitor's own data, and asks the server for nothing else: no previews, matches or session.
 2. The Board shows as a Locked one does (§3.6), with no lock button to undo it. The page has the Board's name, the text search, the Filter button with its chips (§10.2), the compact toggle, collapsing a List, and any sort the app offers on a Board or a List (§10.4). It has no Piles panel, main menu, undo or Card editor. A Column's width can be changed, and the keys `/` and those that only move the focus (§7.5) work. What the viewer changes there isn't kept. The theme follows their system.
 3. Under the Board it says "Shared copy from <date>, available until <date and time>", in the viewer's own time, and has a small "Made with sortpile" link to the landing page and TMDB's attribution (§1.3).
 4. A link that ended, was deleted, has no key or can't be decrypted shows one message: "This link has expired or was deleted." When the server can't be reached, the page says that instead, with a way to try again.
-5. The copy is untrusted: anyone who can sign in can make one. It is checked against the format before it is shown, may take at most 10 MB *(default)* once decompressed, and all of its text shows as plain text. Only `http` and `https` addresses become links or pictures.
+5. The copy is untrusted: anyone who can sign in can make one. It is checked against the format before it is shown, may take at most 10 MB *(default)* once decompressed, and all of its text shows as plain text. Only `http` and `https` addresses become links or pictures, and a picture on our own host is left out, as asking for it would send our server the viewer's session.
 6. The page asks search engines not to list it and sends no `Referer`. In a chat its preview is a general one, "A shared sortpile Board", since the server doesn't know the name.
 
 ### §13.5 Making and deleting links

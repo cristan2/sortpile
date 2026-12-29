@@ -153,7 +153,7 @@
   }
 
   :global([data-phone]) .search {
-    flex: 1 1 8em;
+    flex: 1 1 var(--phone-search-width);
   }
 
   label {

@@ -622,5 +622,5 @@ export class AppStore {
   }
 }
 
-/** `App` provides the store; any component below it gets it with `getStore()`. */
+/** `App`, or `SharedBoard` on a Share link's page, provides the store; any component below it gets it with `getStore()`. */
 export const [getStore, setStore] = createContext<AppStore>();

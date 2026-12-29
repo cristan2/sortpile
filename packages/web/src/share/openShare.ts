@@ -54,7 +54,7 @@ export async function openShare(
   if (id === undefined || key === "") return GONE;
   let body: unknown;
   try {
-    // No cookie: the server needn't be told who is looking.
+    // The endpoint is open to everyone, so the session's cookie, if the viewer has one, has no use here.
     const response = await fetchFn(`${SHARES_PATH}/${id}`, {
       credentials: "omit",
     });

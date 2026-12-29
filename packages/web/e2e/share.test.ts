@@ -6,6 +6,8 @@ import {
   type NewShareResponse,
   type SharedCopy,
 } from "@sortpile/core";
+import { DatabaseSync } from "node:sqlite";
+import { fileURLToPath } from "node:url";
 import {
   expect,
   test,
@@ -29,6 +31,10 @@ import { startOnBoard } from "./start.ts";
  */
 
 const ORIGIN = `http://127.0.0.1:${GATED_PORT}`;
+/** Where the server keeps the links: it runs in the repository's root. */
+const SHARES_FILE = fileURLToPath(
+  new URL("../../../data/shares.db", import.meta.url),
+);
 const IMAGES = "https://images.example";
 const PHONE = { width: 390, height: 780 };
 const GONE = "This link has expired or was deleted.";
@@ -261,6 +267,7 @@ test("shows the Lists and Cards to someone with no session, and asks for nothing
   ).toEqual([]);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+  expect(await page.context().cookies()).toEqual([]);
 });
 
 test("leaves the visitor's own Boards as they were, and keeps nothing of what they chose", async ({
@@ -369,19 +376,25 @@ test("search, filter, compact and collapse work", async ({ page }) => {
   await expect(later.locator(".card")).toHaveCount(1);
 });
 
-test("a deleted, unknown, keyless or wrong-key link shows the one message", async ({
+test("an ended, deleted, unknown, keyless or wrong-key link shows the one message", async ({
   browser,
   page,
 }) => {
   const deleted = await makeLink(browser);
   await deleted.remove();
-  const page404 = `${ORIGIN}/share/`;
+  // No link is short enough to wait for, so its end is moved to the past in the server's own file.
+  const ended = await makeLink(browser);
+  const shares = new DatabaseSync(SHARES_FILE, { timeout: 5000 });
+  shares.prepare("UPDATE shares SET expires_at = 1 WHERE id = ?").run(ended.id);
+  shares.close();
+  const pages = `${ORIGIN}/share/`;
   for (const url of [
+    ended.url,
     deleted.url,
-    `${page404}nosuchlink#${link.key}`,
-    `${page404}${link.id}`,
-    `${page404}${link.id}#AAAAAAAAAAAAAAAAAAAAAA`,
-    page404,
+    `${pages}nosuchlink#${link.key}`,
+    `${pages}${link.id}`,
+    `${pages}${link.id}#AAAAAAAAAAAAAAAAAAAAAA`,
+    pages,
   ]) {
     // From another page each time, as a change after `#` alone loads nothing.
     await page.goto("about:blank");
@@ -394,7 +407,7 @@ test("a deleted, unknown, keyless or wrong-key link shows the one message", asyn
     ).toBeVisible();
   }
   // The right key, put into the address of the page that is open.
-  await page.goto(`${page404}${link.id}`);
+  await page.goto(`${pages}${link.id}`);
   await expect(page.getByRole("alert")).toHaveText(GONE);
   await page.evaluate((key) => (location.hash = key), link.key);
   await expect(titles(page)).toHaveText(ALL);

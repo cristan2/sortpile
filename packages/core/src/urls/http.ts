@@ -12,3 +12,11 @@ export function siteOfHost(hostname: string): string {
     .replace(/\.$/, "")
     .replace(/^www\./, "");
 }
+
+/**
+ * A path without its trailing slashes. The look-behind tries each run of slashes only once: without it, a long
+ * run in the middle takes quadratic time, and an address may come from someone else (SPEC §13.4.5).
+ */
+export function withoutTrailingSlashes(path: string): string {
+  return path.replace(/(?<!\/)\/+$/, "");
+}

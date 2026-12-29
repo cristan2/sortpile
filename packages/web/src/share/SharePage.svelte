@@ -20,8 +20,9 @@
   /** The width of TMDB's logo, in px: smaller than in About, as it shows under every shared Board (default). */
   const TMDB_LOGO_WIDTH = 80;
 
-  /** Undefined while the link opens. */
+  /** Undefined until the link has opened once: a try again keeps the page as it is meanwhile. */
   let opened: OpenedShare | undefined = $state.raw();
+  let opening = $state(false);
   /**
    * The app's own store, on storage that lasts as long as the page (§13.4.1). Nothing here calls what makes it
    * ask the server.
@@ -29,7 +30,7 @@
   const store = $derived(
     opened?.status === "open"
       ? new AppStore(
-          sharedState(opened.copy),
+          sharedState(opened.copy, location.hostname),
           new MemoryStorage(),
           {
             newId: createIdGenerator((count) =>
@@ -44,8 +45,10 @@
   );
 
   async function open(): Promise<void> {
-    opened = undefined;
+    if (opening) return;
+    opening = true;
     opened = await openShare(location);
+    opening = false;
   }
   void open();
 
@@ -67,15 +70,15 @@
     <SharedBoard {store} />
   {:else}
     <main>
-      {#if opened === undefined}
-        <p role="status">Opening the shared board…</p>
-      {:else if opened.status === "unreachable"}
+      <!-- Always there, so that a screen reader reads out the text put in it. -->
+      <p role="status">{opening ? "Opening the shared board…" : ""}</p>
+      {#if opened?.status === "unreachable"}
         <p role="alert">
           The sortpile server can't be reached right now, so this board can't be
           shown.
         </p>
         <button onclick={() => void open()}>Try again</button>
-      {:else}
+      {:else if opened?.status === "gone"}
         <p role="alert">This link has expired or was deleted.</p>
       {/if}
     </main>
