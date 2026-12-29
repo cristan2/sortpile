@@ -1,6 +1,6 @@
 # Logo options
 
-Every mark drawn for sortpile on 2026-12-29, kept in case the owner wants to change it. The chosen one is **G2, in one colour** ([U47](../build-log/U47.md)). The app uses none of these files.
+Every mark drawn for sortpile on 2026-12-29, kept in case the owner wants to change it. The chosen one is **G2** ([U47](../build-log/U47.md)). The app uses none of these files: its own are `packages/web/src/assets/logo.svg` (small) and `logo-large.svg`, and `node scripts/logo.ts` makes the PNG files from them.
 
 The files share a 32 × 32 grid, with a margin of 1 around it. The colours are only those they were shown in: the piles were also tried in plum (`#6a4fb3`) and blue (`#0b57d0`). On a dark background the lighter shades were brown `#cfa27f`, plum `#b8a4e6`, blue `#8ab4f8` and, for the star, gold `#f7c948`.
 
@@ -11,8 +11,9 @@ The owner's choice, 2026-12-29:
 | Version | Where |
 |---|---|
 | Two colours, flat: blue with a gold star (`g2-blue-gold-flat.svg`) | Large, as a showpiece: the landing page and the extension's store page |
-| Filled, one colour (blue, lighter on dark) | The favicon, the browser extension's button, and My pile's icon |
-| Outline, small (13 px), in the Pile's colour | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
+| Filled, one colour (blue, lighter on dark), up to 32 px (`g2-small-filled.svg`) | The favicon, the browser extension's button, the app's top bar, and My pile's icon |
+| Filled, one colour, above 32 px (`g2-leaning-sharp-tip-filled.svg`, in blue) | The icon on a phone's home screen |
+| Outline, small (13 px) (`g2-small-outline.svg`), in the Pile's colour | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
 
 The two-colour version was drawn in three finishes. The owner chose **Flat**: no shine and no gradients.
 
@@ -48,3 +49,12 @@ The owner's idea: the poop emoji, flat and without a face, with a star on top as
 | **G2** | ![](g2-leaning-sharp-tip-filled.svg) | ![](g2-leaning-sharp-tip-filled-gold-star.svg) | ![](g2-leaning-sharp-tip-outline.svg) | **Chosen, in one colour** |
 
 The outlines here are the "thin" ones, 1.05 units wide on the grid. At 16 px they turn faint. There they were drawn 2.2 units wide, with a solid star, because a hollow one fills in.
+
+## Round 4: small sizes
+
+| Filled, up to 32 px | Outline, for Cards |
+|---|---|
+| ![](g2-small-filled.svg) | ![](g2-small-outline.svg) |
+| Wider gaps, a larger star, the middle layer less tilted | As drawn, with a line of 2.2 units and a solid star |
+
+The owner turned down a filled version with level layers, which was sharper at 16 px but stiffer, and an outline without the inner lines, which was fainter at 13 px and looked like a bell.

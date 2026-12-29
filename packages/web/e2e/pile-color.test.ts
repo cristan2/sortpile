@@ -151,18 +151,19 @@ test("in the results of the search of all Piles, a header row looks as the close
   const looks = async (row: Locator) => {
     const box = (await row.boundingBox())!;
     const styles = await row.evaluate((element) =>
-      [element, ...element.querySelectorAll("button, .name, .counts")].map(
-        (part) => {
-          const css = getComputedStyle(part);
-          return [
-            css.backgroundColor,
-            css.color,
-            css.font,
-            css.padding,
-            css.border,
-          ];
-        },
-      ),
+      [
+        element,
+        ...element.querySelectorAll("button, .logo, .name, .counts"),
+      ].map((part) => {
+        const css = getComputedStyle(part);
+        return [
+          css.backgroundColor,
+          css.color,
+          css.font,
+          css.padding,
+          css.border,
+        ];
+      }),
     );
     return { x: box.x, width: box.width, height: box.height, styles };
   };
@@ -193,3 +194,49 @@ test("in the results of the search of all Piles, a header row looks as the close
     await search.fill("");
   }
 });
+
+for (const [name, viewport] of [
+  ["a desktop", { width: 1280, height: 720 }],
+  ["a phone", { width: 375, height: 740 }],
+] as const)
+  test(`My pile's row shows the logo and is no taller, on ${name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    const mine = headerRow(page, "My pile");
+    const logo = mine.locator(".logo");
+    const other = headerRow(page, "Wishlist");
+    const height = async (row: Locator) => (await row.boundingBox())!.height;
+    const openHeight = await height(other);
+    /** The gap between the logo and the name. */
+    const gap = async () => {
+      const box = (await logo.boundingBox())!;
+      const name = (await mine.locator(".name").boundingBox())!;
+      return name.x - (box.x + box.width);
+    };
+
+    // Closed, beside another closed Pile. The logo has the accent colour.
+    await page.getByRole("button", { name: /^Wishlist/ }).click();
+    for (const shown of [logo, page.getByRole("banner").locator(".logo")]) {
+      await expect(shown).toBeVisible();
+      // Without its mask it would be a plain square.
+      await expect(shown).toHaveCSS("mask-image", /^url\(.*svg/);
+    }
+    await expect(other.locator(".logo")).toHaveCount(0);
+    expect(await height(mine)).toBe(await height(other));
+    await hasBackground(logo, "rgb(11, 87, 208)");
+    const closedGap = await gap();
+
+    // Open, and on a colour, where it has the text's.
+    await page.getByRole("button", { name: /^My pile/ }).click();
+    expect(await height(mine)).toBe(openHeight);
+    expect(await gap()).toBeCloseTo(closedGap);
+    await openColour(page, "My pile");
+    await swatch(page, "Blue").click();
+    await hasBackground(mine, BLUE);
+    await hasBackground(logo, "rgb(26, 26, 26)");
+
+    // Where the system sets the colours, it has the colour of the system's text.
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+    await hasBackground(logo, WHITE);
+  });

@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { filterMatcher, type Filter, type Id } from "@sortpile/core";
+  import {
+    filterMatcher,
+    MY_PILE_ID,
+    type Filter,
+    type Id,
+  } from "@sortpile/core";
   import { tick } from "svelte";
   import { searchPiles, searchRowLimit, type Pile } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
@@ -143,6 +148,7 @@
     <section aria-label="Found in {pile.name}" data-found-pile={pile.id}>
       <PileHeader
         name={pile.name}
+        logo={pile.id === MY_PILE_ID}
         color={store.state.settings.pileColors[pile.id] ?? null}
         expanded={open}
         count={found}

@@ -2,6 +2,7 @@
   import { isCustomCardColor, type CardColor } from "@sortpile/core";
   import type { Snippet } from "svelte";
   import { colorStyle } from "../colorStyle.ts";
+  import Logo from "./Logo.svelte";
 
   /**
    * The header row of a Pile (§7.2), in its Pile colour (§7.7): in the panel, and over what the search of
@@ -9,6 +10,7 @@
    */
   let {
     name,
+    logo = false,
     color,
     expanded,
     count,
@@ -20,6 +22,8 @@
     children,
   }: {
     name: string;
+    /** Shows the logo before the name: My pile's icon. */
+    logo?: boolean;
     /** The Pile colour as it shows, `null` for none. */
     color: CardColor | null;
     expanded: boolean;
@@ -57,6 +61,7 @@
     {onclick}
     {onkeydown}
   >
+    {#if logo}<span class="icon"><Logo /></span>{/if}
     <!-- On one line, the name is cut with an ellipsis and the count always shows (§7.2). -->
     <span class="name">{name}</span>
     <span class="counts">{detail ?? `(${count})`}</span>
@@ -132,6 +137,26 @@
     justify-content: space-between;
     gap: var(--space-2);
     text-align: start;
+  }
+
+  /* On a Pile colour it takes the row's text colour. */
+  .icon {
+    flex: none;
+    align-self: center;
+    color: var(--color-accent);
+  }
+
+  .colored .icon {
+    color: inherit;
+  }
+
+  /* The name stays beside it, and the open row's counts at the far end. */
+  .icon + .name {
+    margin-inline-end: auto;
+  }
+
+  .one-line .icon + .name {
+    margin-inline-end: 0;
   }
 
   .one-line {

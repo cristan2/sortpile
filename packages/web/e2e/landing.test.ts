@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { BUILT_PORT } from "./ports.ts";
+import { BUILT_PORT, GATED_PORT } from "./ports.ts";
 
 /** The landing page of D4 (SPEC §7.10), as built and served by the real server. */
 
@@ -43,6 +43,13 @@ test("shows what sortpile does and both ways in", async ({ page }) => {
   await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
   await expect(page.getByText("keeps a cookie in this browser")).toBeVisible();
   await expect(page.getByText("sites see your IP address")).toBeVisible();
+
+  // Decoration, so it has no name to find it by.
+  const logo = page.locator("header img");
+  await expect(logo).toHaveAttribute("src", /svg/);
+  await expect
+    .poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
 
   const board = page.getByRole("img", { name: /A sortpile board/ });
   await expect
@@ -102,6 +109,26 @@ test("has a title, a description and a picture for a link's preview", async ({
   );
   expect(image.headers()["content-type"]).toBe("image/png");
 });
+
+for (const [name, port] of [
+  ["the app's tab", BUILT_PORT],
+  // Nobody is signed in there, so its files must be open (SPEC §12.7).
+  ["the landing page's tab, signed out,", GATED_PORT],
+] as const)
+  test(`${name} has the logo`, async ({ page, request }) => {
+    await page.goto(`http://127.0.0.1:${port}/`);
+    const icons = await page
+      .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .evaluateAll((links) =>
+        links.map((link) => (link as HTMLLinkElement).href),
+      );
+    expect(icons).toHaveLength(3);
+    for (const icon of icons) {
+      const answer = await request.get(icon);
+      expect(new URL(answer.url()).pathname).toMatch(/^\/assets\//);
+      expect(answer.headers()["content-type"]).toMatch(/^image\/(png|svg)/);
+    }
+  });
 
 test("fits a phone's width", async ({ page }) => {
   await page.setViewportSize(PHONE);

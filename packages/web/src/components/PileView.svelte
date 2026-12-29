@@ -290,6 +290,7 @@
 >
   <PileHeader
     name={pile.name}
+    logo={pile.id === MY_PILE_ID}
     {color}
     expanded={open}
     count={pile.items.length}

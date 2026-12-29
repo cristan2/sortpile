@@ -35,11 +35,16 @@
       content="A sortpile board with a list of games and a list of films"
     />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- The PNG is for a browser that takes no SVG here. Its size makes the others prefer the SVG. -->
+    <link rel="icon" href="./src/assets/logo-tab.png" sizes="32x32" />
+    <link rel="icon" href="./src/assets/logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./src/assets/logo-phone.png" />
     <link rel="stylesheet" href="./src/landing.css" />
   </head>
   <body>
     <main>
       <header>
+        <img src="./src/assets/logo-large.svg" width="96" height="96" alt="" />
         <h1>sortpile</h1>
         <p class="tagline">
           Import your games and films and sort them into lists.
