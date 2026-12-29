@@ -100,6 +100,12 @@ function backup(): string {
   // Not the first in the panel's order, but the Item's own Pile.
   place("three", "GOG library");
   place("five", "Humble");
+  // Black, so that its text and marks are white.
+  run({
+    kind: "editCard",
+    cardId: state.lists[listId]!.cardIds.at(-1)!,
+    color: "#000000",
+  });
   place("long", "Library");
   run({ kind: "addItemsFromLines", text: "Plain text", listId });
   // The Item of the first Card is on the Board twice, as a List that came from another Board brings it (§3.4).
@@ -107,6 +113,12 @@ function backup(): string {
   const later = run({ kind: "addList", boardId: otherId, title: "Later" })[0]!;
   const one = state.cards[state.lists[listId]!.cardIds[0]!]!.itemId;
   run({ kind: "placeItem", itemId: one, listId: later, index: 0 });
+  const broken = run({
+    kind: "addItemsFromLines",
+    text: url("broken"),
+    listId,
+  })[0]!;
+  run({ kind: "placeItem", itemId: broken, listId: later, index: 1 });
   run({ kind: "moveListToBoard", listId: later, toBoardId: boardId });
   return toBackup(state);
 }
@@ -144,6 +156,12 @@ const tooltips = (page: Page, title: string) =>
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.setViewportSize({ width: 1280, height: 720 });
+  // A page with no preview to give.
+  await page.route("**/api/previews", (route) =>
+    route.fulfill({
+      json: { previews: { [url("broken")]: { error: "Unknown" } } },
+    }),
+  );
   await restore(page);
 });
 
@@ -161,7 +179,7 @@ test("a Card shows a mark for each Pile, in its colour, the Item's own first", a
     "Duplicate in Humble",
   ]);
   await expect(names(page, "In three Piles")).toHaveAccessibleName(
-    "In GOG library. Duplicates in Wishlist, Humble",
+    "In GOG library. Duplicates in Wishlist, Humble.",
   );
   expect(await tooltips(page, "In five Piles")).toEqual([
     "In Humble",
@@ -194,6 +212,15 @@ test("a Card shows a mark for each Pile, in its colour, the Item's own first", a
   );
 });
 
+test("where the system sets the colours, the marks have its text's, on a custom Card colour too", async ({
+  page,
+}) => {
+  const first = marks(page, "In five Piles").first();
+  await expect(first).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.emulateMedia({ forcedColors: "active" });
+  await expect(first).toHaveCSS("background-color", "rgb(0, 0, 0)");
+});
+
 test("a renamed Pile and a Checked Card change the marks", async ({ page }) => {
   const panel = page.getByRole("complementary", { name: "Piles" });
   await panel.getByRole("button", { name: /^Wishlist/ }).click();
@@ -214,9 +241,7 @@ test("a renamed Pile and a Checked Card change the marks", async ({ page }) => {
   );
 });
 
-test("a Card is no taller for its marks, unless its facts need another line", async ({
-  page,
-}) => {
+test("a Card gets no line of its own for its marks", async ({ page }) => {
   const height = async (title: string) =>
     (await card(page, title).boundingBox())!.height;
   const titles = [
@@ -240,7 +265,8 @@ test("the compact face shows no Pile marks, but ⧉ for an Item twice on the Boa
 }) => {
   const twice = card(page, "In one Pile").locator(".repeated");
   await expect(twice).toHaveAttribute("title", "also on this Board, in: Later");
-  await expect(list(page).locator(".repeated")).toHaveCount(1);
+  await expect(list(page).locator(".repeated")).toHaveCount(2);
+  await expect(card(page, "example.com/broken")).toContainText("no preview");
   await page.getByRole("checkbox", { name: "Compact" }).check();
   await expect(twice).toBeVisible();
   const box = (await names(page, "In three Piles").boundingBox())!;
@@ -249,7 +275,7 @@ test("the compact face shows no Pile marks, but ⧉ for an Item twice on the Boa
   await expect(card(page, "In one Pile")).toHaveAccessibleDescription(
     /In Wishlist/,
   );
-  // One line each.
+  // One line each, also for a Card whose "no preview" is hidden here beside ⧉.
   const heights = await list(page)
     .locator(".card")
     .evaluateAll((cards) => cards.map((c) => c.getBoundingClientRect().height));

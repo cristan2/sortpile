@@ -26,12 +26,25 @@ export interface CardPiles {
   readonly label: string;
 }
 
+type PilesOf = (item: Item) => CardPiles;
+
+/** What was made for each State, which is replaced whole on a change: the Lists of a Board share it (§14.1). */
+const byState = new WeakMap<State, PilesOf>();
+
 /**
  * Finds the Piles of any Item of this state: those that hold the Item itself, then those that hold only a
- * Duplicate, each in the panel's order. Made once per List (§14.1): Items in the same Piles get the same
- * object.
+ * Duplicate, each in the panel's order. Items in the same Piles get the same object.
  */
-export function cardPilesOf(state: State): (item: Item) => CardPiles {
+export function cardPilesOf(state: State): PilesOf {
+  let pilesOf = byState.get(state);
+  if (pilesOf === undefined) {
+    pilesOf = makePilesOf(state);
+    byState.set(state, pilesOf);
+  }
+  return pilesOf;
+}
+
+function makePilesOf(state: State): PilesOf {
   const duplicates = duplicatesIndex(state.items);
   const order = pileIdsInOrder(state);
   const known = new Map<string, CardPiles>();

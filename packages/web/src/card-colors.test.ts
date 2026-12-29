@@ -133,9 +133,17 @@ describe("Pile marks (§5.6.4)", () => {
   });
 
   it("the hardest backgrounds are those of the theme", () => {
-    for (const theme of themes)
-      expect(backgrounds.map((background) => background[theme])).toContain(
-        HARDEST_BACKGROUND[theme],
+    // The nearest to black in the light theme, and to white in the dark one.
+    for (const [theme, end] of [
+      ["light", "#000000"],
+      ["dark", "#ffffff"],
+    ] as const)
+      expect(contrastRatio(HARDEST_BACKGROUND[theme], end)).toBe(
+        Math.min(
+          ...backgrounds.map((background) =>
+            contrastRatio(background[theme], end),
+          ),
+        ),
       );
   });
 });

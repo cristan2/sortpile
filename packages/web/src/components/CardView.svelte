@@ -118,7 +118,7 @@
         // With no text in the details line, its marks go beside the title: the Card is no taller (§5.6.4).
         ...(facts === "" && !wraps && note === undefined ? ["beside"] : []),
         ...(wraps ? ["wraps"] : []),
-        ...(alsoOnBoard !== undefined && !wraps ? ["twice"] : []),
+        ...(alsoOnBoard !== undefined ? ["twice"] : []),
       ].join(" "),
       /**
        * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background
@@ -258,7 +258,7 @@
     </div>
     <div class="details" id="{id}-details">
       <!-- Named once, for a screen reader; each mark has its Pile's tooltip (§5.6.4). -->
-      <span class="piles" role="img" aria-label={piles.label}>
+      <span class="piles" role="img" aria-label="{piles.label}.">
         {#each piles.marks as { color, tooltip }, index (index)}
           <span class="mark" style:--mark-color={color} title={tooltip}></span>
         {/each}
@@ -601,8 +601,10 @@
     --card-control-room: 0px;
   }
 
-  .beside .details,
-  :global(.compact) .twice .details {
+  /* A Price at the right keeps clear of the control itself, but not on the stacked face, where it is below. */
+  .card:not(.priced) .beside .details,
+  :global(.compact) .card:not(.priced) .twice .details,
+  :global(.board:not(.compact) .stacked-face) .card .beside .details {
     padding-inline-end: var(
       --card-control-room,
       calc(var(--space-4) + var(--space-3))
@@ -634,7 +636,8 @@
   }
 
   @media (forced-colors: active) {
-    .card .piles .mark {
+    /* Twice, to win over a custom colour's rule above. */
+    .card.card .piles .mark {
       background: CanvasText;
     }
   }
@@ -738,6 +741,10 @@
   :global(.compact) .twice {
     display: flex;
     align-items: center;
+  }
+
+  :global(.compact) .twice .details {
+    flex: none;
   }
 
   :global(.compact) .beside {

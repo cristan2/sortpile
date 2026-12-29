@@ -133,7 +133,7 @@ test("a Card with a Duplicate says so on the mark of the Pile that holds both", 
     "In My pile (with a Duplicate)",
   );
   await expect(
-    card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicates/ }),
+    card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicate/ }),
   ).toHaveCount(0);
 });
 
