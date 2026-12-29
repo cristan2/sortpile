@@ -7,6 +7,10 @@ export const MAX_API_REQUESTS = 120;
 export const MAX_SIGN_IN_ATTEMPTS = 10;
 /** How long a window lasts, from the person's first request in it: 1 minute. */
 export const REQUEST_WINDOW_MS = 60 * 1000;
+/** Most Share links one person may make in `NEW_SHARE_WINDOW_MS` *(default, §13.3.6)*. */
+export const MAX_NEW_SHARES = 20;
+/** The window of `MAX_NEW_SHARES`: 1 hour. */
+export const NEW_SHARE_WINDOW_MS = 60 * 60 * 1000;
 
 export interface RequestLimiterOptions<R> {
   /** Names the person who made a request. Requests with the same name share one count. */
@@ -45,16 +49,27 @@ export class RequestLimiter<R> {
   /** Counts `request`. Undefined when it may go on, or how many milliseconds until its person may ask again. */
   count(request: R): number | undefined {
     const now = this.#now();
-    this.#forgetEnded(now);
     const person = this.#person(request);
-    let window = this.#windows.get(person);
-    if (window === undefined) {
-      window = { endsAt: now + this.#windowMs, requests: 0 };
-      this.#windows.set(person, window);
-    }
-    if (window.requests >= this.#maxRequests) return window.endsAt - now;
-    window.requests++;
+    const waitMs = this.#waitMs(person, now);
+    if (waitMs !== undefined) return waitMs;
+    const window = this.#windows.get(person);
+    if (window === undefined)
+      this.#windows.set(person, { endsAt: now + this.#windowMs, requests: 1 });
+    else window.requests++;
     return undefined;
+  }
+
+  /** What `count` would answer, without counting: for a request that counts only once it succeeds. */
+  waitMs(request: R): number | undefined {
+    return this.#waitMs(this.#person(request), this.#now());
+  }
+
+  #waitMs(person: string, now: number): number | undefined {
+    this.#forgetEnded(now);
+    const window = this.#windows.get(person);
+    return window !== undefined && window.requests >= this.#maxRequests
+      ? window.endsAt - now
+      : undefined;
   }
 
   /** How many people are remembered: those whose window hasn't been seen to end. */

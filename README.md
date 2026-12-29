@@ -80,7 +80,7 @@ It shows the version, its changelog and what it will do, and asks before it does
 
 ### Deploy by hand
 
-For the first deploy, which also creates the volume that keeps the preview cache, or to repair a deploy without a new version. `--ha=false` keeps the app to one machine, which the single volume needs.
+For the first deploy, which also creates the volume that keeps the preview cache and the Share links' encrypted copies, or to repair a deploy without a new version. `--ha=false` keeps the app to one machine, which the single volume needs.
 
 ```powershell
 fly deploy --ha=false

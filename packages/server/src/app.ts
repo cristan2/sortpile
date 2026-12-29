@@ -36,6 +36,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createAccess, personOf, type AccessOptions } from "./access/access.ts";
 import { landingPage } from "./access/landing.ts";
 import { isSecret } from "./access/secrets.ts";
+import { loggedError, tooManyRequests } from "./answers.ts";
 import {
   matchCatalog,
   parseCatalogMatchRequest,
@@ -59,6 +60,8 @@ import {
   parseInspectRequest,
 } from "./inspect/inspect.ts";
 import type { RequestLimiter } from "./limiter.ts";
+import { newShareRoute, openShareRoutes } from "./shares/routes.ts";
+import type { ShareStore } from "./shares/store.ts";
 import { SourceError } from "./sources/errors.ts";
 import type { GogSources } from "./sources/gog.ts";
 import type { LetterboxdSources } from "./sources/letterboxd.ts";
@@ -106,8 +109,6 @@ export const MAX_COMPLETION_TIMES_BODY_BYTES =
 export const MAX_INSPECT_BODY_BYTES =
   MAX_PREVIEW_URL_LENGTH * JSON_ESCAPE_LENGTH + JSON_OVERHEAD_BYTES;
 
-const MS_PER_SECOND = 1000;
-
 export interface AppOptions {
   /** Access control (§12.7): set, only people who signed in may use the server. Missing, everything is open. */
   readonly access?: AccessOptions | undefined;
@@ -121,6 +122,13 @@ export interface AppOptions {
    * as outside production.
    */
   readonly requestLimiter?: RequestLimiter<Context> | undefined;
+  /** Counts the Share links each person makes (§13.3.6). Missing, nothing is limited, as outside production. */
+  readonly newShareLimiter?: RequestLimiter<Context> | undefined;
+  /**
+   * Counts each client's requests to the two open Share link endpoints (§13.3.6). Missing, nothing is
+   * limited, as outside production.
+   */
+  readonly openShareLimiter?: RequestLimiter<Context> | undefined;
   /** Where the secrets an inspection redacts are read from (§12.6). Replaceable in tests. */
   readonly env?: Env;
   /** Where the built web app is. Replaceable in tests. */
@@ -133,6 +141,7 @@ export interface AppServices
   readonly letterboxd: LetterboxdSources;
   readonly gog: GogSources;
   readonly openLibrary: OpenLibrarySources;
+  readonly shares: ShareStore;
 }
 
 /** Answers a Source endpoint: its result, or its failure's message with the failure's status. */
@@ -144,22 +153,6 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
       return c.json<ApiErrorResponse>({ error: error.message }, error.status);
     throw error;
   }
-}
-
-/**
- * An unexpected error as the log keeps it: its name and where it was thrown. Never its message or its
- * fields, which may quote a URL, a profile or a piece of an answer (§12.6, ADR 0002).
- */
-export function loggedError(error: unknown): string {
-  if (!(error instanceof Error)) return "unknown error";
-  // The stack starts with the message, whose own lines may look like frames.
-  const stack = error.stack ?? "";
-  const messageAt = stack.indexOf(error.message);
-  const frames = stack
-    .slice(messageAt < 0 ? 0 : messageAt + error.message.length)
-    .split("\n")
-    .filter((line) => /^\s+at /.test(line));
-  return [error.name, ...frames].join("\n");
 }
 
 /** The landing page this server shows, or undefined where the web app isn't built, as in development. */
@@ -205,6 +198,9 @@ export function createApp(
   // The web app's other files, open to everyone as they hold no secret. Its pages aren't among them.
   app.get("/assets/*", serveStatic({ root: webDist }));
 
+  // Reading and deleting a Share link need no session (§13.3).
+  app.route("/", openShareRoutes(services.shares, options.openShareLimiter));
+
   if (access !== undefined) {
     // The gate: nothing registered after it answers someone who hasn't signed in.
     app.use("*", async (c, next) => {
@@ -223,14 +219,7 @@ export function createApp(
     app.use("/api/*", async (c, next) => {
       const waitMs = requestLimiter.count(c);
       if (waitMs === undefined) return next();
-      const seconds = Math.ceil(waitMs / MS_PER_SECOND);
-      c.header("retry-after", String(seconds));
-      return c.json<ApiErrorResponse>(
-        {
-          error: `Too many requests in a short time. Try again in ${seconds} ${seconds === 1 ? "second" : "seconds"}.`,
-        },
-        429,
-      );
+      return tooManyRequests(c, waitMs);
     });
   }
   app.get(SESSION_PATH, (c) => {
@@ -347,6 +336,7 @@ export function createApp(
       ),
     );
   });
+  app.route("/", newShareRoute(services.shares, options.newShareLimiter));
   const debugToken = options.debugToken?.trim();
   if (debugToken !== undefined && debugToken !== "") {
     // Debug mode only (§16.1). Without the token it answers as an unknown path does, so it can't be told
