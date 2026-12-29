@@ -10,4 +10,4 @@ Boards, Lists, Cards, Piles and Items are stored in the browser's IndexedDB, beh
 
 ## Consequences
 
-Data is per browser and is lost if the user clears site data. That is why Backup is part of the first milestone, and why the app asks for persistent storage (`navigator.storage.persist()`). Accounts later add a server implementation of the same storage interface. Sync (ADR 0008) copies the data to the user's own Dropbox without the server.
+Data is per browser and is lost if the user clears site data. That is why Backup is part of the first milestone, and why the app asks for persistent storage (`navigator.storage.persist()`). Accounts later add a server implementation of the same storage interface. Sync (ADR 0008) copies the data to the user's own Dropbox without the server. ADR 0011 makes one exception: the server keeps an encrypted copy, which it can't read, of a Board the user shares, for a week at most.
