@@ -165,7 +165,7 @@ test.beforeEach(async ({ page }) => {
   await restore(page);
 });
 
-test("a Card shows a mark for each Pile, in its colour, the Item's own first", async ({
+test("a Card shows a mark for each Pile, in its colour, each naming every Pile, the Item's own first", async ({
   page,
 }) => {
   await expect(marks(page, "In one Pile")).toHaveCount(1);
@@ -173,19 +173,18 @@ test("a Card shows a mark for each Pile, in its colour, the Item's own first", a
     "title",
     "In Wishlist",
   );
-  expect(await tooltips(page, "In three Piles")).toEqual([
-    "In GOG library",
-    "Duplicate in Wishlist",
-    "Duplicate in Humble",
-  ]);
+  expect(await tooltips(page, "In three Piles")).toEqual(
+    Array(3).fill("In GOG library\nDuplicate in Wishlist\nDuplicate in Humble"),
+  );
   await expect(names(page, "In three Piles")).toHaveAccessibleName(
     "In GOG library. Duplicates in Wishlist, Humble.",
   );
-  expect(await tooltips(page, "In five Piles")).toEqual([
-    "In Humble",
-    "Duplicate in Diary",
-    "Duplicate in Library\nDuplicate in Old list",
-  ]);
+  // Four Piles in all, one more than there are marks.
+  expect(await tooltips(page, "In five Piles")).toEqual(
+    Array(3).fill(
+      "In Humble\nDuplicate in Diary\nDuplicate in Library\nDuplicate in Old list",
+    ),
+  );
 
   // As `theme.css` has them: purple, blue and orange.
   for (const [index, color] of [

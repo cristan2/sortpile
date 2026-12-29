@@ -257,10 +257,11 @@
       {/if}
     </div>
     <div class="details" id="{id}-details">
-      <!-- Named once, for a screen reader; each mark has its Pile's tooltip (§5.6.4). -->
+      <!-- Named once, for a screen reader; each mark's tooltip names every Pile (§5.6.4). -->
       <span class="piles" role="img" aria-label="{piles.label}.">
-        {#each piles.marks as { color, tooltip }, index (index)}
-          <span class="mark" style:--mark-color={color} title={tooltip}></span>
+        {#each piles.markColors as color, index (index)}
+          <span class="mark" style:--mark-color={color} title={piles.tooltip}
+          ></span>
         {/each}
       </span>
       {#if face.facts !== ""}

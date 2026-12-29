@@ -41,14 +41,15 @@ const itemIn = (state: State, pile: string, url = HADES): Item =>
       item.targetUrl === url &&
       item.origins.some(({ sourceId: id }) => id === sourceId(state, pile)),
   )!;
-const tooltips = (state: State, item: Item) =>
-  cardPilesOf(state)(item).marks.map((mark) => mark.tooltip);
+const tooltipLines = (state: State, item: Item) =>
+  cardPilesOf(state)(item).tooltip.split("\n");
 
 describe("cardPilesOf (§5.6.4)", () => {
   it("names the one Pile of an Item without Duplicates", () => {
     const state = sources("Wishlist", "GOG library").get();
     const piles = cardPilesOf(state)(itemIn(state, "Wishlist", TUNIC));
-    expect(piles.marks).toEqual([{ color: undefined, tooltip: "In Wishlist" }]);
+    expect(piles.markColors).toEqual([undefined]);
+    expect(piles.tooltip).toBe("In Wishlist");
     expect(piles.label).toBe("In Wishlist");
   });
 
@@ -56,7 +57,7 @@ describe("cardPilesOf (§5.6.4)", () => {
     const { get, run } = sources("Wishlist", "GOG library");
     run({ kind: "addItemsFromLines", text: HADES });
     const item = itemIn(get(), "GOG library");
-    expect(tooltips(get(), item)).toEqual([
+    expect(tooltipLines(get(), item)).toEqual([
       "In GOG library",
       "Duplicate in My pile",
       "Duplicate in Wishlist",
@@ -71,19 +72,24 @@ describe("cardPilesOf (§5.6.4)", () => {
     run({ kind: "addItemsFromLines", text: `${HADES}\n${HADES}` });
     const [item] = Object.values(get().items);
     expect(Object.keys(get().items)).toHaveLength(2);
-    expect(tooltips(get(), item!)).toEqual(["In My pile (with a Duplicate)"]);
+    expect(tooltipLines(get(), item!)).toEqual([
+      "In My pile (with a Duplicate)",
+    ]);
     expect(cardPilesOf(get())(item!).label).toBe(
       "In My pile (with a Duplicate)",
     );
   });
 
-  it("shows 3 marks at most, and names the other Piles in the last one's tooltip and the label", () => {
+  it("shows 3 marks at most, and names every Pile in the tooltip and the label", () => {
     const state = sources("A", "B", "C", "D", "E").get();
     const item = itemIn(state, "A");
-    expect(tooltips(state, item)).toEqual([
+    expect(cardPilesOf(state)(item).markColors).toHaveLength(3);
+    expect(tooltipLines(state, item)).toEqual([
       "In A",
       "Duplicate in B",
-      "Duplicate in C\nDuplicate in D\nDuplicate in E",
+      "Duplicate in C",
+      "Duplicate in D",
+      "Duplicate in E",
     ]);
     expect(cardPilesOf(state)(item).label).toBe(
       "In A. Duplicates in B, C, D, E",
@@ -94,11 +100,8 @@ describe("cardPilesOf (§5.6.4)", () => {
     const { get, run } = sources("Wishlist");
     run({ kind: "addItemsFromLines", text: HADES });
     run({ kind: "setPileColor", pileId: MY_PILE_ID, color: "blue" });
-    const { marks } = cardPilesOf(get())(itemIn(get(), "Wishlist"));
-    expect(marks.map((mark) => mark.color)).toEqual([
-      undefined,
-      "var(--color-mark-blue)",
-    ]);
+    const { markColors } = cardPilesOf(get())(itemIn(get(), "Wishlist"));
+    expect(markColors).toEqual([undefined, "var(--color-mark-blue)"]);
   });
 });
 

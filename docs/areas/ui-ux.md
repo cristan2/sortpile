@@ -12,6 +12,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U43 | [Improvement - A Pile row's title links to its page](../build-log/U43.md) | Shared | Agent | — | Ready |
 | U44 | [Improvement - The Piles panel casts a shadow on the Board](../build-log/U44.md) | Shared | Agent | — | Ready |
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
+| U49 | [Improvement - Each Pile mark's tooltip names all the Card's Piles](../build-log/U49.md) | Web | Agent | — | In progress (step/U49-one-pile-tooltip) |
 
 ## Ideas
 

@@ -11,18 +11,16 @@ import { pileIdsOf, pileName } from "./piles.ts";
 /** How many Pile marks a Card shows at most (SPEC §5.6.4) (default). */
 export const MAX_PILE_MARKS = 3;
 
-/** One Pile mark on a Card's face. */
-export interface PileMark {
-  /** Its CSS colour, or undefined for a Pile without one, which takes the muted text's. */
-  readonly color: string | undefined;
-  readonly tooltip: string;
-}
-
 /** The Piles that hold a Card's Item or a Duplicate of it, as the Card shows them (§5.6.4). */
 export interface CardPiles {
-  /** At most `MAX_PILE_MARKS`. The last one's tooltip also names the Piles left out. */
-  readonly marks: readonly PileMark[];
-  /** Every Pile by name, for a screen reader and the Card editor. */
+  /**
+   * The CSS colour of each mark, at most `MAX_PILE_MARKS`, or undefined for a Pile without one, which takes
+   * the muted text's.
+   */
+  readonly markColors: readonly (string | undefined)[];
+  /** Every Pile by name, one per line, also those without a mark: the tooltip of each mark. */
+  readonly tooltip: string;
+  /** The same in one line, for a screen reader and the Card editor. */
   readonly label: string;
 }
 
@@ -84,24 +82,14 @@ function cardPiles(
   /** A Pile that holds the Item, and whether it holds a Duplicate of it too. */
   const ownName = (id: Id) =>
     pileName(state, id) + (withDuplicate.has(id) ? " (with a Duplicate)" : "");
-  const all = [
-    ...own.map((id) => ({ id, tooltip: `In ${ownName(id)}` })),
-    ...others.map((id) => ({
-      id,
-      tooltip: `Duplicate in ${pileName(state, id)}`,
-    })),
-  ];
   return {
-    marks: all.slice(0, MAX_PILE_MARKS).map(({ id, tooltip }, index) => ({
-      color: markColor(state.settings.pileColors[id] ?? null),
-      tooltip:
-        index < MAX_PILE_MARKS - 1
-          ? tooltip
-          : all
-              .slice(index)
-              .map((pile) => pile.tooltip)
-              .join("\n"),
-    })),
+    markColors: [...own, ...others]
+      .slice(0, MAX_PILE_MARKS)
+      .map((id) => markColor(state.settings.pileColors[id] ?? null)),
+    tooltip: [
+      ...own.map((id) => `In ${ownName(id)}`),
+      ...others.map((id) => `Duplicate in ${pileName(state, id)}`),
+    ].join("\n"),
     label: [
       ...(own.length === 0 ? [] : [`In ${own.map(ownName).join(", ")}`]),
       ...(others.length === 0
@@ -117,12 +105,8 @@ function cardPiles(
 export function sameCardPiles(a: CardPiles, b: CardPiles): boolean {
   return (
     a === b ||
-    (a.label === b.label &&
-      a.marks.length === b.marks.length &&
-      a.marks.every(
-        (mark, index) =>
-          mark.color === b.marks[index]!.color &&
-          mark.tooltip === b.marks[index]!.tooltip,
-      ))
+    (a.tooltip === b.tooltip &&
+      a.markColors.length === b.markColors.length &&
+      a.markColors.every((color, index) => color === b.markColors[index]))
   );
 }
