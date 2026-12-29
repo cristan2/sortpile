@@ -1,0 +1,50 @@
+# Logo options
+
+Every mark drawn for sortpile on 2026-12-29, kept in case the owner wants to change it. The chosen one is **G2, in one colour** ([U47](../build-log/U47.md)). The app uses none of these files.
+
+The files share a 32 × 32 grid, with a margin of 1 around it. The colours are only those they were shown in: the piles were also tried in plum (`#6a4fb3`) and blue (`#0b57d0`). On a dark background the lighter shades were brown `#cfa27f`, plum `#b8a4e6`, blue `#8ab4f8` and, for the star, gold `#f7c948`.
+
+## Where each version of G2 goes
+
+The owner's choice, 2026-12-29:
+
+| Version | Where |
+|---|---|
+| Two colours, flat: blue with a gold star (`g2-blue-gold-flat.svg`) | Large, as a showpiece: the landing page and the extension's store page |
+| Filled, one colour (blue, lighter on dark) | The favicon, the browser extension's button, and My pile's icon |
+| Outline, small (13 px), in the Pile's colour | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
+
+The two-colour version was drawn in three finishes. The owner chose **Flat**: no shine and no gradients.
+
+| Flat | Light shine | Full gloss |
+|---|---|---|
+| ![](g2-blue-gold-flat.svg) | ![](g2-blue-gold-light-shine.svg) | ![](g2-blue-gold-full-gloss.svg) |
+
+## Round 1: Boards and Piles
+
+| A | B | C | D |
+|---|---|---|---|
+| ![](a-columns.svg) | ![](b-straightened-pile.svg) | ![](c-s-of-cards.svg) | ![](d-pile-into-lists.svg) |
+| Columns | Straightened pile: too close to Stack Overflow's logo | S of cards: the owner's favourite of this round | Pile into Lists |
+
+## Round 2: the starred pile
+
+The owner's idea: the poop emoji, flat and without a face, with a star on top as on a Christmas tree. It plays on the "pile of shame" of a Steam backlog, as something to be proud of. It has to work filled and as an outline.
+
+| | Filled | With a gold star | Outline | |
+|---|---|---|---|---|
+| E | ![](e-soft-pile-filled.svg) | ![](e-soft-pile-filled-gold-star.svg) | ![](e-soft-pile-outline.svg) | Reads well when tiny, but its outline looks like a cloud |
+| F | ![](f-folded-pile-filled.svg) | ![](f-folded-pile-filled-gold-star.svg) | ![](f-folded-pile-outline.svg) | The folds get faint at 16 px |
+| G | ![](g-leaning-pile-filled.svg) | ![](g-leaning-pile-filled-gold-star.svg) | ![](g-leaning-pile-outline.svg) | The owner liked it. It led to G1 and G2 |
+| H | ![](h-pile-of-cards-filled.svg) | ![](h-pile-of-cards-filled-gold-star.svg) | ![](h-pile-of-cards-outline.svg) | Looks like a Christmas tree |
+
+## Round 3: a sharper tip and a thinner outline
+
+| | Filled | With a gold star | Outline | |
+|---|---|---|---|---|
+| E1 | ![](e1-one-piece-sharp-tip-filled.svg) | ![](e1-one-piece-sharp-tip-filled-gold-star.svg) | ![](e1-one-piece-sharp-tip-outline.svg) | The owner liked it large, less so at small sizes |
+| E2 | ![](e2-layers-sharp-tip-filled.svg) | ![](e2-layers-sharp-tip-filled-gold-star.svg) | ![](e2-layers-sharp-tip-outline.svg) | G2 without the lean |
+| G1 | ![](g1-leaning-round-top-filled.svg) | ![](g1-leaning-round-top-filled-gold-star.svg) | ![](g1-leaning-round-top-outline.svg) | G with a thinner outline |
+| **G2** | ![](g2-leaning-sharp-tip-filled.svg) | ![](g2-leaning-sharp-tip-filled-gold-star.svg) | ![](g2-leaning-sharp-tip-outline.svg) | **Chosen, in one colour** |
+
+The outlines here are the "thin" ones, 1.05 units wide on the grid. At 16 px they turn faint. There they were drawn 2.2 units wide, with a solid star, because a hollow one fills in.

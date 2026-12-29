@@ -623,3 +623,85 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 ### §17.6 Status
 
 The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. The time is stored, so it shows after a reload without a connection too. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, Sync stops and the app says so once, with a way to link again, which the main menu keeps offering. Everything else keeps working.
+
+## §18 The entry point for pages (not built)
+
+Another program in the same browser can hand sortpile a page to add, through messages on the app's own page (ADR 0010). The app doesn't know who sends them and has no setting for it.
+
+1. It answers only while the app is open and its data loaded, never on the landing page. It takes messages only from its own window and origin. Each message carries the entry point's version, and one the app doesn't know is refused with an answer that says so.
+2. **It can be asked for** the Boards in their order, each with its name, whether it is locked, and its Lists' ids and titles in reading order (§3.2); the User tags in use; and the Cards that already hold a given URL. It gives nothing else.
+3. **Adding a page** gives an id made by the sender, the URL, the captured preview, the page's JSON-LD type, a Pile, a destination, and what the user typed.
+   - The Pile is My pile, the only one that takes Items by hand (§4). The message names it, so that others can come later. A Pile that doesn't exist becomes My pile.
+   - The destination is a List, a new List on a Board by its title, or none, which leaves the Item in its Pile with no Card. A Card goes to the end of its List, and a new List gets a Column of its own, as one added in the app does.
+   - It is one operation, new List included, undone with the app's own undo (§9).
+   - Its id is the new Item's, so a page handed over twice is added once.
+4. **What the user typed**: a title or image they changed is the Item's `manualPreview`, a Price they changed its Manual price, tags its User tags, a Type its Type, and a note the Card's note. What they left as it was is not stored as theirs. With no Type given, the rules of §5.5.1 apply.
+5. **The captured preview** is kept apart from the fetched one (`Item.capturedPreview`), and no fetch changes it.
+   - For a URL whose key names a known service (§5.2), or a Letterboxd, IMDb or Goodreads page, the usual lookup runs as for a link added by hand. The captured preview shows only while there is no fetched one, and in place of the warning of §7.3.
+   - For any other URL, the captured title, image and other facts show, and stay. Only the Price is fetched again, by the ages of §5.7.6: the newer one shows, and one that can't be updated stays, muted and dated. A page that gave no Price isn't asked for one.
+   - `manualPreview` and a Manual price win over both.
+6. **Already on the Board.** When the URL's Item, or a Duplicate, is Placed on the destination's Board (§3.4), nothing is added, and the answer names the List that holds it. The sender can then ask to move that Card to the destination, which is one operation.
+7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and the answer says so.
+8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. What the user had typed for a page that was already on the Board is dropped.
+9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page.
+
+## §19 Browser extension (not built)
+
+The browser extension saves the page the user is on as an Item, with a Card on a List or in My pile alone. It should be as unobtrusive as it can: one click, and no more questions than it needs. It is for Firefox first, then Chromium browsers (Chrome and Opera; Edge should work but isn't tested). Phones aren't supported.
+
+### §19.1 What a click does
+
+1. The icon and the keyboard shortcut do the same. What happens depends on "Show the Card before saving", on *(default)*, and on whether the defaults (§19.3) say where the page goes:
+
+   | Show the Card | The defaults say where | Something is missing |
+   |---|---|---|
+   | On | the save panel, destination filled in, with **Save** | the same, and the user picks the destination |
+   | Off | saves at once; only the icon changes | a small menu with only what is missing |
+
+2. The destination is a Board and one of its Lists, "New List…" on that Board, or My pile. Locked Boards are shown but can't be picked. New Boards are made in the app only.
+3. "Save with options…", in the icon's right-click menu, opens the save panel whatever the setting says, so that a new List and edits are always within reach.
+4. A page that can't be read (the browser forbids some) is saved with its address and the tab's title. One whose address isn't `http(s)` can't be saved, and the icon and the panel say so.
+
+### §19.2 What is read
+
+1. The page is read by ADR 0009's limits, in the order the generic provider uses (§5.3), by the same code in `core`: title, site, image, description, Price, rating, release date and JSON-LD type.
+2. The URL is the one in the address bar, without tracking parameters (§5.2). The page's own canonical address is not used, as some pages name another page.
+3. The image is the one the page declares. The user can step to its other large images, at least 200 px *(default)* on both sides and at most 20 *(default)*, or to none. Only the image's address is kept.
+4. Text selected on the page becomes the note.
+
+### §19.3 Defaults and settings
+
+All settings are the extension's own, kept in each browser: they are in neither Sync nor a Backup.
+
+1. One Board, or My pile, can be the default. Each Board can have a default List, whether or not it is the default Board.
+2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing.
+3. "Show the Card before saving" (§19.1.1).
+4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel shows it filled in, to change for one save. The extension never stops to ask for it, and a deleted one becomes My pile.
+
+### §19.4 Delivery and waiting pages
+
+1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it.
+2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored.
+3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken whenever sortpile is open, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
+4. The user must always be able to tell which of these happened, by shape as well as colour:
+   - a green check for 1.5 s *(default)*: the page is in sortpile;
+   - an amber icon and the number of waiting pages, which stay until none waits: it is **not** in sortpile yet;
+   - an "already there" mark for 1.5 s *(default)*: nothing was added (§18.6);
+   - a red mark: it couldn't be saved.
+5. While pages wait, the panel says so first: "3 pages are waiting. Open sortpile to save them.", with a button that opens it, and lists them, each with a way to remove it. With "Show the Card" off, a click still saves, and the icon's right-click menu has "Open sortpile to save 3 pages".
+6. There is no undo in the extension: sortpile's own takes a saved page back.
+
+### §19.5 The save panel
+
+1. It shows the Card much as the app would. For a known service it says that sortpile will fill in the details, since its lookup decides them (§18.5).
+2. The user can change the title, the note, the image, the Type, the User tags (suggested from those in use) and the Price. All are filled in where the page gives them, and none is required. The Type is filled in from the URL or the page's type (§5.5.1), and is empty when neither says. The note is hidden when the page goes to My pile, as only a Card has one.
+3. Card colour and Checked are left to the app.
+4. When the page is already on the Board, it says "Already in Wishlist" and offers **Move it here**. It knows this only while sortpile is open.
+5. Enter in the title or on **Save** saves, and Esc closes without saving. After a save it closes, and the icon says what happened.
+
+### §19.6 Permissions and installing
+
+1. It asks for the page clicked on (`activeTab`), for sortpile's own address, and for its own storage. Never for all sites, cookies or history.
+2. It works with `https://sortpile.fly.dev` only. A development build works with localhost instead.
+3. It declares that it collects no data, and sends nothing to any server.
+4. At first it is installed by hand: in Firefox from a file Mozilla has signed without listing it, in Chrome and Opera from a folder. Store listings come later. It has its own version, apart from the app's.

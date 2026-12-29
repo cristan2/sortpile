@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 34 34" width="96" height="96">
+  <title>F. Folded pile, filled</title>
+  <mask id="folds" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><rect width="32" height="32" fill="#fff"/><path d="M22.6 16.2C19.5 18.4 15 18.8 11.5 18.1M27 22.8C22.5 25.4 14.5 25.7 9 24.7" fill="none" stroke="#000" stroke-width="1.7" stroke-linecap="round"/></mask>
+  <g fill="#8a5a3c" mask="url(#folds)"><path d="M6 30C1.8 30 1 24.3 5.3 23C3.6 19.2 6.6 16.2 9.8 16.4C8.8 12.8 12 11 16 10.4C20 11 23.2 12.8 22.2 16.4C25.4 16.2 28.4 19.2 26.7 23C31 24.3 30.2 30 26 30Z"/></g>
+  <path fill="#8a5a3c" d="M16.00 0.60L17.35 3.74L20.76 4.05L18.19 6.31L18.94 9.65L16.00 7.90L13.06 9.65L13.81 6.31L11.24 4.05L14.65 3.74Z"/>
+</svg>

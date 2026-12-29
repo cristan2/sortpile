@@ -20,10 +20,11 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 Not planned, in no particular order.
 
 - Other bulk operations, as the owner thinks of them. Each acts on many Cards at once, such as a whole List, and is undone in one step (ADR 0006, SPEC §9). One is dragging all the Cards selected with [B12](../build-log/B12.md) at once.
-- Piles of the user's own (the owner's request, 2026-12-29). It needs a planning session first. The owner's three wishes:
+- Piles of the user's own (the owner's request, 2026-12-29). It needs a planning session first. The owner's wishes:
   - Save a List as a Pile, probably with no link between the two afterwards.
   - Merge Piles.
   - Edit Piles on a special Board that shows each Pile as a List.
+  - Make and name several Piles that take Items by hand, such as "Articles", for typed links and for pages saved with the [browser extension](browser-extension.md), which then gets a default Pile (SPEC §19.3.4).
   - What stands in the way: a Pile is exactly what its Source delivers, a refresh replaces it, and the user never edits it (GLOSSARY, SPEC §4.1, §4.3). Only My pile takes Items by hand. ADR 0006 keeps Duplicates apart in their Piles.
   - To settle: whether there can be several Piles like My pile; whether merging makes such a Pile or only shows several Piles as one; what a refresh does to a merged Pile; and what an edit of a Source's Pile would mean.
 - Sections inside Lists, and Board links (GLOSSARY).
