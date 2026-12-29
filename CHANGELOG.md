@@ -2,6 +2,46 @@
 
 What's new in sortpile, newest version first.
 
+## 0.1.0 (2026-12-30)
+
+**Before you update:** if you sync with Dropbox, reload sortpile in each of your browsers. One that still runs the older version pauses its sync until you do.
+
+### New features
+
+- Filter your games by whether they are released, have a demo, are in Early Access, support or need VR, or are on sale. Each filter can show only those games or hide them. The Filter button is beside the search of a pile, of all your piles and of your board, and shows once there is something to filter by.
+- See how long a game takes to complete, on your Steam and GOG cards. You can type in your own time when you edit the card.
+- Find things in your piles as you type in a list's add box, and pick one to put it on the list.
+- Choose which piles show on each board, with "Choose piles…" in the piles panel, so that a board for films needn't show your games.
+- Lock a board so that nothing on it changes by accident, with the Lock button beside its name.
+- Move cards with the arrow keys or WASD: click a card or something in a pile, then press left or right to send it to the next list. Help, in the main menu, has all the keys.
+- On a touch screen, send a card to the next list with a flick: rest your finger on it, then flick left or right. It works from a pile too.
+- Move a list with all its cards to another board, with "Move to another board…" in its menu.
+- Undo and redo with the new buttons beside the main menu.
+
+### Sources
+
+- Goodreads: import your shelves from your library export, with your ratings. A newer export refreshes the piles you choose.
+- Open Library: import the shelves of a public reading log, and refresh them whenever you like.
+- IMDb: import your watchlist, lists and ratings from their CSV exports.
+- Text files: import a file with one link or title on each line.
+- Links to books on Open Library, and to many on Goodreads, now show the book's cover, author, year and rating.
+
+### Improvements
+
+- sortpile has a logo: a tomato-red one, in the browser's tab, the top bar and My pile.
+- Changed: small marks on a card, in the colours of your piles, show which piles it comes from. Point at one to read their names. They replace the mark for something that is in more than one pile.
+- Narrow lists and a narrow piles panel put the text of each card under its picture, so that more of it can be read.
+- The date of a pile's last refresh turns orange after 10 days, and red after 30.
+- The search of all piles shows every pile with a match, in the pile's own colour. Click a pile's name to collapse what was found there.
+- On a touch screen, cards are picked up after a shorter press.
+- A dot on the main menu tells you when there is a new version, and leads to what's new in it.
+- The welcome page says how long you stay signed in, and that pictures come from other sites.
+
+### Fixes
+
+- A Steam wishlist couldn't be refreshed once its last game was gone. Its pile now becomes empty too.
+- The warning on something in a pile that has no preview couldn't be read, because the ✕ covered it.
+
 ## 0.0.3 (2026-12-23)
 
 - Use sortpile more easily on a phone. Pile rows and cards are taller, so they are easier to grab, and lists are narrower, so more of your board fits on the screen. The open pile shows all its items, and you scroll through the piles as one long page.
