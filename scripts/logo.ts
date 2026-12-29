@@ -39,6 +39,6 @@ await draw(
   "logo-large.svg",
   "logo-phone.png",
   PHONE_SIZE,
-  `body { background: #fff } svg { padding: ${PHONE_MARGIN}px } svg * { fill: #0b57d0 }`,
+  `body { background: #fff } svg { padding: ${PHONE_MARGIN}px } svg * { fill: #d23a22 }`,
 );
 await browser.close();

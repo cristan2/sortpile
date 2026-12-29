@@ -6,16 +6,16 @@ The files share a 32 × 32 grid, with a margin of 1 around it. The colours are o
 
 ## Where each version of G2 goes
 
-The owner's choice, 2026-12-29:
+The owner's choice, 2026-12-29. It was blue at first, and became tomato the same day ([U50](../build-log/U50.md)): `#e0452c` with the gold star, `#d23a22` in one colour, a phone's icon included, and `#ff8a75` in one colour on dark.
 
 | Version | Where |
 |---|---|
-| Two colours, flat: blue with a gold star (`g2-blue-gold-flat.svg`) | Large, as a showpiece: the landing page and the extension's store page |
-| Filled, one colour (blue, lighter on dark), up to 32 px (`g2-small-filled.svg`) | The favicon, the browser extension's button, the app's top bar, and My pile's icon |
-| Filled, one colour, above 32 px (`g2-leaning-sharp-tip-filled.svg`, in blue) | The icon on a phone's home screen |
+| Two colours, flat: tomato with a gold star (`g2-tomato-gold-flat.svg`) | Large, as a showpiece: the landing page and the extension's store page |
+| Filled, one colour (tomato, lighter on dark), up to 32 px (`g2-small-filled.svg`) | The favicon, the app's top bar, and My pile's icon. Also the browser extension's button, whose colour is still open ([E8](../build-log/E8.md)) |
+| Filled, one colour, above 32 px (`g2-leaning-sharp-tip-filled.svg`, in tomato) | The icon on a phone's home screen |
 | Outline, small (13 px) (`g2-small-outline.svg`), in the Pile's colour | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
 
-The two-colour version was drawn in three finishes. The owner chose **Flat**: no shine and no gradients.
+The two-colour version was drawn in three finishes. The owner chose **Flat**: no shine and no gradients. They were drawn in blue, before the colour changed.
 
 | Flat | Light shine | Full gloss |
 |---|---|---|

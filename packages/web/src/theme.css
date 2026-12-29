@@ -36,6 +36,8 @@
   --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
+  /* The small logo (SPEC §7.1): tomato, as in the tab, whose file, logo.svg, has the same two shades. */
+  --color-logo: light-dark(#d23a22, #ff8a75);
   --color-success: light-dark(#1b6e2e, #8fd19e);
   /* The time of a Pile's last refresh once it is old, then very old (SPEC §7.2): a muted orange and red,
      on the panel's surface. */
