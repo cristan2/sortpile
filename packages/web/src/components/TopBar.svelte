@@ -215,7 +215,7 @@
 
   .brand {
     flex: none;
-    color: var(--color-accent);
+    color: var(--color-logo);
   }
 
   .history {

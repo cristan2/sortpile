@@ -215,7 +215,7 @@ for (const [name, viewport] of [
       return name.x - (box.x + box.width);
     };
 
-    // Closed, beside another closed Pile. The logo has the accent colour.
+    // Closed, beside another closed Pile. The logo is tomato.
     await page.getByRole("button", { name: /^Wishlist/ }).click();
     for (const shown of [logo, page.getByRole("banner").locator(".logo")]) {
       await expect(shown).toBeVisible();
@@ -224,7 +224,7 @@ for (const [name, viewport] of [
     }
     await expect(other.locator(".logo")).toHaveCount(0);
     expect(await height(mine)).toBe(await height(other));
-    await hasBackground(logo, "rgb(11, 87, 208)");
+    await hasBackground(logo, "rgb(210, 58, 34)");
     const closedGap = await gap();
 
     // Open, and on a colour, where it has the text's.

@@ -127,6 +127,14 @@ for (const [name, port] of [
       const answer = await request.get(icon);
       expect(new URL(answer.url()).pathname).toMatch(/^\/assets\//);
       expect(answer.headers()["content-type"]).toMatch(/^image\/(png|svg)/);
+      // It draws: an SVG with a mistake in it is still served, but shows nothing.
+      const width = await page.evaluate(async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode().catch(() => undefined);
+        return image.naturalWidth;
+      }, icon);
+      expect(width).toBeGreaterThan(0);
     }
   });
 

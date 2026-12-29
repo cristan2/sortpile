@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- The logo up to 32 px (SPEC §7.1), in the theme's accent colours. Larger, it is logo-large.svg. -->
+  <!-- The logo up to 32 px (SPEC §7.1), in the theme's logo colours. Larger, it is logo-large.svg. -->
   <style>
-    g { fill: #0b57d0; }
-    @media (prefers-color-scheme: dark) { g { fill: #8ab4f8; } }
+    g { fill: #d23a22; }
+    @media (prefers-color-scheme: dark) { g { fill: #ff8a75; } }
   </style>
   <g>
     <path d="M5.7 8.5C3.7 8.5 3.6 6.6 5.4 6.2C7.1 5.8 8.4 5.5 8.4 4.4C11 5.1 12.3 8.1 10.2 8.2Z"/>

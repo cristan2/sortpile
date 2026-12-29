@@ -143,7 +143,7 @@
   .icon {
     flex: none;
     align-self: center;
-    color: var(--color-accent);
+    color: var(--color-logo);
   }
 
   .colored .icon {

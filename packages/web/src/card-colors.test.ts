@@ -147,3 +147,30 @@ describe("Pile marks (§5.6.4)", () => {
       );
   });
 });
+
+describe("the small logo (§7.1)", () => {
+  const { light, dark } = token("color-logo");
+
+  it("has the same two shades in the app and in the browser's tab", () => {
+    const svg = readFileSync(
+      new URL("./assets/logo.svg", import.meta.url),
+      "utf8",
+    );
+    expect(svg.match(/fill: #[0-9a-f]{6}/g)).toEqual([
+      `fill: ${light}`,
+      `fill: ${dark}`,
+    ]);
+  });
+
+  it("shows in both themes on the app's surface, hovered too", () => {
+    for (const name of ["color-surface", "color-surface-hover"]) {
+      const background = token(name);
+      expect(contrastRatio(light, background.light)).toBeGreaterThanOrEqual(
+        MARK_CONTRAST,
+      );
+      expect(contrastRatio(dark, background.dark)).toBeGreaterThanOrEqual(
+        MARK_CONTRAST,
+      );
+    }
+  });
+});
