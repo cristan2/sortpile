@@ -165,27 +165,24 @@ test.beforeEach(async ({ page }) => {
   await restore(page);
 });
 
-test("a Card shows a mark for each Pile, in its colour, the Item's own first", async ({
+test("a Card shows a mark for each Pile, in its colour, each naming every Pile, the Item's own first", async ({
   page,
 }) => {
   await expect(marks(page, "In one Pile")).toHaveCount(1);
   await expect(marks(page, "In one Pile")).toHaveAttribute(
     "title",
-    "In Wishlist",
+    "In pile: Wishlist",
   );
-  expect(await tooltips(page, "In three Piles")).toEqual([
-    "In GOG library",
-    "Duplicate in Wishlist",
-    "Duplicate in Humble",
-  ]);
+  expect(await tooltips(page, "In three Piles")).toEqual(
+    Array(3).fill("In piles: GOG library, Wishlist, Humble"),
+  );
   await expect(names(page, "In three Piles")).toHaveAccessibleName(
-    "In GOG library. Duplicates in Wishlist, Humble.",
+    "In piles: GOG library, Wishlist, Humble.",
   );
-  expect(await tooltips(page, "In five Piles")).toEqual([
-    "In Humble",
-    "Duplicate in Diary",
-    "Duplicate in Library\nDuplicate in Old list",
-  ]);
+  // Four Piles in all, one more than there are marks.
+  expect(await tooltips(page, "In five Piles")).toEqual(
+    Array(3).fill("In piles: Humble, Diary, Library, Old list"),
+  );
 
   // As `theme.css` has them: purple, blue and orange.
   for (const [index, color] of [
@@ -231,7 +228,7 @@ test("a renamed Pile and a Checked Card change the marks", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(marks(page, "In one Pile")).toHaveAttribute(
     "title",
-    "In Wanted",
+    "In pile: Wanted",
   );
   await card(page, "In one Pile").focus();
   await page.keyboard.press("Space");
@@ -273,7 +270,7 @@ test("the compact face shows no Pile marks, but ⧉ for an Item twice on the Boa
   expect(box.width).toBeLessThanOrEqual(1);
   // Still named for a screen reader.
   await expect(card(page, "In one Pile")).toHaveAccessibleDescription(
-    /In Wishlist/,
+    /In pile: Wishlist/,
   );
   // One line each, also for a Card whose "no preview" is hidden here beside ⧉.
   const heights = await list(page)
@@ -289,6 +286,6 @@ test("the Card editor names every Pile, as a phone has no tooltips", async ({
   await expect(
     page
       .getByRole("dialog", { name: "Edit card" })
-      .getByText("In Humble. Duplicates in Diary, Library, Old list"),
+      .getByText("In piles: Humble, Diary, Library, Old list"),
   ).toBeVisible();
 });

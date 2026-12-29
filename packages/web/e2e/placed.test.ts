@@ -4,7 +4,7 @@ import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of G4: Placed Items on screen (SPEC §3.4, §5.6.4, §7.2, §7.4). A Placed Pile row doesn't
- * drag and finds its Card, a Card with Duplicates says where they are, and a List's add box asks before
+ * drag and finds its Card, a Card names the Piles of its Item and its Duplicates, and a List's add box asks before
  * it would put a game on the Board twice. `/api/previews` is mocked to know nothing.
  *
  * Each test starts with a Board "Games" whose List "Wishlist" holds Hades and Tunic, a List "Next" with
@@ -121,20 +121,17 @@ test("a Placed row doesn't drag, and a click finds its Card until a click elsewh
   await expect(card(page, HADES_TITLE)).toHaveClass(/found/);
 });
 
-test("a Card with a Duplicate says so on the mark of the Pile that holds both", async ({
+test("a Card names the Pile that holds both its Item and a Duplicate once", async ({
   page,
 }) => {
   const marks = card(page, HADES_TITLE).getByRole("img", {
-    name: "In My pile (with a Duplicate)",
+    name: "In pile: My pile",
   });
   await expect(marks).toBeVisible();
   await expect(marks.locator(".mark")).toHaveAttribute(
     "title",
-    "In My pile (with a Duplicate)",
+    "In pile: My pile",
   );
-  await expect(
-    card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicate/ }),
-  ).toHaveCount(0);
 });
 
 test("adding a game already on the Board asks; Keep it there leaves its Card", async ({
