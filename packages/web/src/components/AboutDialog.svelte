@@ -1,8 +1,7 @@
 <script lang="ts">
   import { version, WELCOME_PATH } from "@sortpile/core";
-  // TMDB's own logo, from its logos page, served from this app rather than from TMDB (§1.3).
-  import tmdbLogo from "../assets/tmdb-logo.svg";
   import { getStore } from "../state/store.svelte.ts";
+  import TmdbAttribution from "./TmdbAttribution.svelte";
   import WhatsNewLink from "./WhatsNewLink.svelte";
 
   /** The About panel: the version and its notes, §11.2's notice, and TMDB's, IGDB's, Open Library's and IsThereAnyDeal's attribution (§1.3, ADR 0001). */
@@ -45,12 +44,7 @@
     Your boards stay in this browser, unless you turn on Sync, which copies them
     to your own Dropbox. They never go to our server.
   </p>
-  <div class="attribution">
-    <img src={tmdbLogo} alt="TMDB" width="120" />
-    <p>
-      This product uses the TMDB API but is not endorsed or certified by TMDB.
-    </p>
-  </div>
+  <TmdbAttribution logoWidth={120} />
   <p>
     Game data and catalog entries come from
     <a href={IGDB_URL} target="_blank" rel="noreferrer">IGDB</a>.
@@ -75,15 +69,3 @@
     <button onclick={() => dialog.close()}>Close</button>
   </div>
 </dialog>
-
-<style>
-  .attribution {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
-  .attribution p {
-    margin: 0;
-  }
-</style>

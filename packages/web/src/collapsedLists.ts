@@ -1,5 +1,6 @@
 // Which Lists are collapsed (SPEC §7.6): kept on this device in one `localStorage` key, a list of List ids,
 // never in Settings, so no Backup or Export carries them and no undo touches them.
+import type { DeviceStorage } from "./deviceStorage.ts";
 
 export const COLLAPSED_LISTS_KEY = "sortpile.collapsedLists";
 
@@ -41,19 +42,21 @@ export function pruneCollapsedLists(
   return new Set([...collapsed].filter(exists));
 }
 
-export function loadCollapsedLists(): ReadonlySet<string> {
+export function loadCollapsedLists(device: DeviceStorage): ReadonlySet<string> {
   try {
-    return parseCollapsedLists(localStorage.getItem(COLLAPSED_LISTS_KEY));
+    return parseCollapsedLists(device.getItem(COLLAPSED_LISTS_KEY));
   } catch {
     return new Set();
   }
 }
 
-export function saveCollapsedLists(collapsed: ReadonlySet<string>): void {
+export function saveCollapsedLists(
+  collapsed: ReadonlySet<string>,
+  device: DeviceStorage,
+): void {
   try {
-    if (collapsed.size === 0) localStorage.removeItem(COLLAPSED_LISTS_KEY);
-    else
-      localStorage.setItem(COLLAPSED_LISTS_KEY, JSON.stringify([...collapsed]));
+    if (collapsed.size === 0) device.removeItem(COLLAPSED_LISTS_KEY);
+    else device.setItem(COLLAPSED_LISTS_KEY, JSON.stringify([...collapsed]));
   } catch {
     // Storage is off or full: the Lists stay so until the reload.
   }

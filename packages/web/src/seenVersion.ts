@@ -1,4 +1,5 @@
 import { version } from "@sortpile/core";
+import type { DeviceStorage } from "./deviceStorage.ts";
 
 // The last version whose notes the user has seen (SPEC §7.1): kept in this browser in one `localStorage` key,
 // never in Settings, so no Backup or Sync carries it and marking it is no change (§17.3).
@@ -24,24 +25,24 @@ export function isNews(
  * Reads whether there is news as the app opens, and stores the version for a new user. `isNewUser` says that
  * the browser had no data. None when the storage can't be read or written, as it could never be marked seen.
  */
-export function loadNews(isNewUser: boolean): boolean {
+export function loadNews(isNewUser: boolean, device: DeviceStorage): boolean {
   try {
-    const stored = localStorage.getItem(SEEN_VERSION_KEY);
+    const stored = device.getItem(SEEN_VERSION_KEY);
     if (stored === version) return false;
     // Written even when there is news, and then put back: the only way to know that it can be.
-    localStorage.setItem(SEEN_VERSION_KEY, version);
+    device.setItem(SEEN_VERSION_KEY, version);
     if (!isNews(stored, version, isNewUser)) return false;
-    if (stored === null) localStorage.removeItem(SEEN_VERSION_KEY);
-    else localStorage.setItem(SEEN_VERSION_KEY, stored);
+    if (stored === null) device.removeItem(SEEN_VERSION_KEY);
+    else device.setItem(SEEN_VERSION_KEY, stored);
     return true;
   } catch {
     return false;
   }
 }
 
-export function saveSeenVersion(): void {
+export function saveSeenVersion(device: DeviceStorage): void {
   try {
-    localStorage.setItem(SEEN_VERSION_KEY, version);
+    device.setItem(SEEN_VERSION_KEY, version);
   } catch {
     // Storage went off or full since the app opened: the news stays away until the reload.
   }

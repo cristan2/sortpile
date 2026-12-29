@@ -39,6 +39,7 @@ cpSync(
   join(webDist, "landing.html"),
 );
 writeFileSync(join(webDist, "index.html"), "<title>the app</title>");
+writeFileSync(join(webDist, "share.html"), "<title>a Share link</title>");
 mkdirSync(join(webDist, "assets"));
 writeFileSync(join(webDist, "assets", "app.js"), "// the script");
 afterAll(() => rmSync(webDist, { recursive: true }));
@@ -597,6 +598,18 @@ describe("the gate", () => {
     },
   );
 
+  it("shows a Share link's page without a session, never listed and with no Referer sent", async () => {
+    for (const path of ["/share/abc_-123", "/share/a/b", "/share/"]) {
+      const res = await app().request(path);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("a Share link");
+      expect(res.headers.get("x-robots-tag")).toBe("noindex");
+      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(res.headers.get("cache-control")).toBe("no-cache");
+      expect(res.headers.get("set-cookie")).toBeNull();
+    }
+  });
+
   it.each([
     "/index.html",
     "//index.html",
@@ -605,6 +618,8 @@ describe("the gate", () => {
     "/index.html/",
     "/assets/..%2findex.html",
     "/landing.html",
+    "/share.html",
+    "/shared",
     "/boards",
     "/assets/nope.js",
     "/assets/",

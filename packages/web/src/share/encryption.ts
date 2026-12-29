@@ -3,6 +3,7 @@
 import {
   MAX_ENCRYPTED_COPY_BYTES,
   readSharedCopy,
+  SHARE_PAGE_PATH,
   SharedCopyError,
   type SharedCopy,
 } from "@sortpile/core";
@@ -16,9 +17,6 @@ const CIPHER = "AES-GCM";
 const KEY_BYTES = 16;
 const IV_BYTES = 12;
 const DELETE_TOKEN_BYTES = 32;
-
-/** The path of a Share link's page, before its id. */
-const SHARE_PAGE_PATH = "/share/";
 
 /** The Board is too large to share: its copy would be refused by the server or by the view. */
 export class ShareTooLargeError extends Error {
@@ -108,7 +106,7 @@ async function decompress(compressed: ArrayBuffer): Promise<string> {
 
 /** The address of a Share link: its key is after `#`, which a browser never sends (§13.2.2). */
 export function shareLinkUrl(origin: string, id: string, key: string): string {
-  return `${origin}${SHARE_PAGE_PATH}${id}#${key}`;
+  return `${origin}${SHARE_PAGE_PATH}/${id}#${key}`;
 }
 
 /** What proves the right to delete a link (§13.2.3). */

@@ -60,7 +60,7 @@
   );
 
   /** The Columns' widths, kept on this device only (§7.1): no Backup, Export or undo has them. */
-  let widths: ColumnWidths = $state(loadColumnWidths());
+  let widths: ColumnWidths = $state(loadColumnWidths(store.device));
 
   // A Column that no Board has any more loses its width, so the map doesn't grow forever, and an undo
   // that brings it back gets the default.
@@ -73,7 +73,7 @@
     const kept = pruneColumnWidths(widths, existing);
     if (kept !== widths) {
       widths = kept;
-      saveColumnWidths(kept);
+      saveColumnWidths(kept, store.device);
     }
   });
 
@@ -91,7 +91,7 @@
     );
     widths =
       width === undefined ? rest : { ...rest, [id]: clampColumnWidth(width) };
-    saveColumnWidths(widths);
+    saveColumnWidths(widths, store.device);
   }
 
   /** Drags a Column's right edge: the left one stays where it is. */

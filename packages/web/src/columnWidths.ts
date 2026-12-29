@@ -1,5 +1,6 @@
 // The widths of a Board's Columns (SPEC §7.1): kept on this device in one `localStorage` key, a map from
 // Column id to width, never in Settings, so no Backup or Export carries them and no undo touches them.
+import type { DeviceStorage } from "./deviceStorage.ts";
 
 /** A Column's width in pixels (default), and its limits. */
 export const COLUMN_WIDTH_DEFAULT = 338;
@@ -55,19 +56,21 @@ export function pruneColumnWidths(
   );
 }
 
-export function loadColumnWidths(): ColumnWidths {
+export function loadColumnWidths(device: DeviceStorage): ColumnWidths {
   try {
-    return parseColumnWidths(localStorage.getItem(COLUMN_WIDTHS_KEY));
+    return parseColumnWidths(device.getItem(COLUMN_WIDTHS_KEY));
   } catch {
     return {};
   }
 }
 
-export function saveColumnWidths(widths: ColumnWidths): void {
+export function saveColumnWidths(
+  widths: ColumnWidths,
+  device: DeviceStorage,
+): void {
   try {
-    if (Object.keys(widths).length === 0)
-      localStorage.removeItem(COLUMN_WIDTHS_KEY);
-    else localStorage.setItem(COLUMN_WIDTHS_KEY, JSON.stringify(widths));
+    if (Object.keys(widths).length === 0) device.removeItem(COLUMN_WIDTHS_KEY);
+    else device.setItem(COLUMN_WIDTHS_KEY, JSON.stringify(widths));
   } catch {
     // Storage is off or full: the widths last until the reload.
   }

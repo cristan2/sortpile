@@ -31,7 +31,7 @@ export interface MemoryDisk {
   replacements?: number;
 }
 
-/** `Storage` in memory, for tests. It copies what goes in and out, as IndexedDB does. */
+/** `Storage` in memory, for tests and for a Share link's view (SPEC §13.4). It copies what goes in and out, as IndexedDB does. */
 export class MemoryStorage implements Storage {
   readonly #schema: Schema;
   readonly #disk: MemoryDisk;

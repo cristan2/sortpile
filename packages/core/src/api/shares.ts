@@ -4,6 +4,9 @@ import type { Timestamp } from "../model/types.ts";
 /** `POST` makes a Share link; `GET` and `DELETE` on `SHARES_PATH/<id>` read and delete one. */
 export const SHARES_PATH = "/api/shares";
 
+/** Where a Share link's page is (§13.4): `<SHARE_PAGE_PATH>/<id>`, with the key after `#`. */
+export const SHARE_PAGE_PATH = "/share";
+
 /** Carries the delete token of a `DELETE`: a header, since a URL may end up in a log. */
 export const DELETE_TOKEN_HEADER = "x-sortpile-delete-token";
 
