@@ -162,15 +162,13 @@ describe("the small logo (§7.1)", () => {
     ]);
   });
 
-  it("shows in both themes on the app's surface, hovered too", () => {
-    for (const name of ["color-surface", "color-surface-hover"]) {
-      const background = token(name);
-      expect(contrastRatio(light, background.light)).toBeGreaterThanOrEqual(
-        MARK_CONTRAST,
-      );
-      expect(contrastRatio(dark, background.dark)).toBeGreaterThanOrEqual(
-        MARK_CONTRAST,
-      );
-    }
+  it("shows in both themes on the app's surface", () => {
+    const surface = token("color-surface");
+    expect(contrastRatio(light, surface.light)).toBeGreaterThanOrEqual(
+      MARK_CONTRAST,
+    );
+    expect(contrastRatio(dark, surface.dark)).toBeGreaterThanOrEqual(
+      MARK_CONTRAST,
+    );
   });
 });

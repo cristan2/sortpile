@@ -6,7 +6,7 @@ The files share a 32 × 32 grid, with a margin of 1 around it. The colours are o
 
 ## Where each version of G2 goes
 
-The owner's choice, 2026-12-29. It was blue at first, and became tomato the same day ([U50](../build-log/U50.md)): `#e0452c` large, `#d23a22` small, and `#ff8a75` small on dark.
+The owner's choice, 2026-12-29. It was blue at first, and became tomato the same day ([U50](../build-log/U50.md)): `#e0452c` with the gold star, `#d23a22` in one colour, a phone's icon included, and `#ff8a75` in one colour on dark.
 
 | Version | Where |
 |---|---|
