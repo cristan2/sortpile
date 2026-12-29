@@ -68,7 +68,7 @@ fly secrets list
 
 Each version has an entry in the [changelog](CHANGELOG.md), a tag, a [GitHub release](https://github.com/cristan2/sortpile/releases) and a deploy. It takes `gh` and `flyctl`, both signed in.
 
-1. In Claude Code, run `/release`. It drafts the changelog's entry from what was merged since the last release, and opens a pull request. The next version is the last one with its patch number raised, unless you name another: `/release 0.1.0`.
+1. In Claude Code, run `/release`. It drafts the changelog's entry from what was merged since the last release, and opens a pull request. `/release` or `/release patch` raises the last number of the version (0.1.3 → 0.1.4), `/release minor` the middle one (0.2.0), and `/release major` the first (1.0.0). To choose the version yourself, name it: `/release 0.4.0`.
 2. Edit the entry as you like, and merge the pull request.
 3. Publish it:
 

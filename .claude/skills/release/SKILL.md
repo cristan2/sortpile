@@ -1,7 +1,7 @@
 ---
 name: release
 description: Draft the next version's changelog and open its pull request, for you to review, merge and publish with `npm run release`.
-argument-hint: "[version]"
+argument-hint: "[patch | minor | major | <version>]"
 disable-model-invocation: true
 ---
 
@@ -13,7 +13,15 @@ Opens a pull request that holds only the version and its changelog entry. The ow
 
    Check that the version `origin/main` sets in `packages/core/src/index.ts` is that last release. When it is newer, it was merged but never published: stop, and ask the owner to run `npm run release` first, which also continues a release that stopped halfway. Only when the owner says that version can't be released, draft the one after it instead: its entry replaces the unpublished one, keeping those bullets and adding what was merged since.
 
-   The new version is the argument, or else the version `origin/main` sets with its patch number raised by one. Create `release/<version>` from `origin/main`. When that branch or its pull request exists already, continue it: merge `origin/main` into it and revise the entry.
+   The argument is `$ARGUMENTS`. It gives the new version, counted from the version `origin/main` sets:
+   - `patch`, or no argument: raise the last number by one (0.1.3 → 0.1.4).
+   - `minor`: raise the middle number by one and set the last to 0 (0.1.3 → 0.2.0).
+   - `major`: raise the first number by one and set the others to 0 (0.1.3 → 1.0.0).
+   - A version, such as `0.4.0`: use it as it is. It must be higher than the one `origin/main` sets.
+
+   For anything else, stop and ask the owner which version they mean.
+
+   Create `release/<version>` from `origin/main`. When that branch or its pull request exists already, continue it: merge `origin/main` into it and revise the entry.
 
 2. **Collect.** List everything on main since the last release: `git log --first-parent --format='%h %s | %b' v<last>..origin/main`. Read each pull request with `gh pr view <number>`, and each commit made straight on main. Sort every one into *visible* (someone using the app would notice it) or *internal* (plans, docs, refactors, tests, tools). When a pull request doesn't say what the user sees, read its diff or the SPEC section it cites. Done when every line of the log is in one of the two.
 
