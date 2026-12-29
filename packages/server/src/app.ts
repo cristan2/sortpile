@@ -22,6 +22,7 @@ import {
   STEAM_RESOLVE_PATH,
   STEAM_WISHLIST_PATH,
   SESSION_PATH,
+  SHARE_PAGE_PATH,
   WELCOME_PATH,
   type ApiErrorResponse,
   type CatalogMatchResponse,
@@ -155,15 +156,19 @@ async function answer<T>(c: Context, work: () => Promise<T>) {
   }
 }
 
+/** The HTML of a page of the built web app, or undefined where it isn't built, as in development. */
+function builtPage(webDist: string, name: string): string | undefined {
+  const file = `${webDist}/${name}`;
+  return existsSync(file) ? readFileSync(file, "utf8") : undefined;
+}
+
 /** The landing page this server shows, or undefined where the web app isn't built, as in development. */
 function landingFrom(
   webDist: string,
   settings: AccessSettings | undefined,
 ): string | undefined {
-  const file = `${webDist}/landing.html`;
-  return existsSync(file)
-    ? landingPage(readFileSync(file, "utf8"), settings)
-    : undefined;
+  const html = builtPage(webDist, "landing.html");
+  return html === undefined ? undefined : landingPage(html, settings);
 }
 
 export function createApp(
@@ -198,6 +203,17 @@ export function createApp(
   // The web app's other files, open to everyone as they hold no secret. Its pages aren't among them.
   app.get("/assets/*", serveStatic({ root: webDist }));
 
+  // A Share link's page (§13.4), the same for every link: the server knows no Board's name, and whether the
+  // link still works is for the page to ask.
+  const sharePage = builtPage(webDist, "share.html");
+  app.get(`${SHARE_PAGE_PATH}/*`, (c) => {
+    if (sharePage === undefined) return c.notFound();
+    c.header("cache-control", "no-cache");
+    // The page says both too, but only once its HTML is read (§13.4.6).
+    c.header("referrer-policy", "no-referrer");
+    c.header("x-robots-tag", "noindex");
+    return c.html(sharePage);
+  });
   // Reading and deleting a Share link need no session (§13.3).
   app.route("/", openShareRoutes(services.shares, options.openShareLimiter));
 

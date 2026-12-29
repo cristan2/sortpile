@@ -1,5 +1,6 @@
 import { version } from "@sortpile/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { browserDeviceStorage } from "./deviceStorage.ts";
 import {
   isNews,
   loadNews,
@@ -47,27 +48,27 @@ describe("whether there is news", () => {
 describe("the seen version", () => {
   it("is stored at once for a new user", () => {
     const stored = stubStorage(null);
-    expect(loadNews(true)).toBe(false);
+    expect(loadNews(true, browserDeviceStorage)).toBe(false);
     expect(stored()).toBe(version);
   });
 
   it("stays as it was while there is news, until it is marked seen", () => {
     for (const before of [null, "0.0.0"]) {
       const stored = stubStorage(before);
-      expect(loadNews(false)).toBe(true);
+      expect(loadNews(false, browserDeviceStorage)).toBe(true);
       expect(stored()).toBe(before);
-      saveSeenVersion();
+      saveSeenVersion(browserDeviceStorage);
       expect(stored()).toBe(version);
-      expect(loadNews(false)).toBe(false);
+      expect(loadNews(false, browserDeviceStorage)).toBe(false);
     }
   });
 
   it("gives no news when the storage can't be written or read", () => {
     stubStorage("0.0.0", false);
-    expect(loadNews(false)).toBe(false);
-    expect(saveSeenVersion).not.toThrow();
+    expect(loadNews(false, browserDeviceStorage)).toBe(false);
+    expect(() => saveSeenVersion(browserDeviceStorage)).not.toThrow();
     vi.stubGlobal("localStorage", undefined);
-    expect(loadNews(false)).toBe(false);
-    expect(saveSeenVersion).not.toThrow();
+    expect(loadNews(false, browserDeviceStorage)).toBe(false);
+    expect(() => saveSeenVersion(browserDeviceStorage)).not.toThrow();
   });
 });

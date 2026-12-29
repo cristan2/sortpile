@@ -1,3 +1,4 @@
+import { withoutTrailingSlashes } from "../urls/http.ts";
 import { siteNameOfUrl } from "../urls/sites.ts";
 import type { Card, Item, ItemContent, Preview } from "./types.ts";
 
@@ -37,11 +38,12 @@ export function metadataUrl(item: Item): string | undefined {
 
 /** A URL without its scheme, user info, query and fragment: what shows when there is no preview (§5.1). */
 export function hostAndPath(url: string): string {
-  const bare = url
-    .replace(urlPattern, "")
-    .replace(/[?#].*$/, "")
-    .replace(/^[^/]*@/, "")
-    .replace(/\/+$/, "");
+  const bare = withoutTrailingSlashes(
+    url
+      .replace(urlPattern, "")
+      .replace(/[?#][^]*$/, "")
+      .replace(/^[^/]*@/, ""),
+  );
   return bare === "" ? url : bare;
 }
 

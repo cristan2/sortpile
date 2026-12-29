@@ -34,6 +34,7 @@ import {
 } from "../catalog/client.ts";
 import { CompletionTimesLoader } from "../catalog/completionTimes.ts";
 import { CatalogMatcher } from "../catalog/matcher.ts";
+import { browserDeviceStorage, type DeviceStorage } from "../deviceStorage.ts";
 import type { DragSource, Drop } from "../drag/types.ts";
 import { fetchPreviews } from "../previews/client.ts";
 import { PreviewLoader } from "../previews/loader.ts";
@@ -123,13 +124,17 @@ export class AppStore {
   readonly #completionTimes: CompletionTimesLoader;
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */
   readonly persisted: () => Promise<boolean | undefined>;
+  /** What only this device keeps, outside the State: the collapsed Lists, the Columns' widths and the version seen. */
+  readonly device: DeviceStorage;
 
   constructor(
     state: State,
     storage: Storage,
     ctx: Context,
     persisted: () => Promise<boolean | undefined>,
+    device: DeviceStorage = browserDeviceStorage,
   ) {
+    this.device = device;
     this.persisted = persisted;
     const previews = new PreviewLoader({
       state: () => this.#session.state,
@@ -174,15 +179,15 @@ export class AppStore {
     this.error = $state(session.error);
     this.refreshing = $state.raw(session.refreshing);
     // Lists that are gone lose their entry on load, so the key doesn't grow forever.
-    const collapsed = loadCollapsedLists();
+    const collapsed = loadCollapsedLists(device);
     this.#collapsedLists = pruneCollapsedLists(
       collapsed,
       (id) => state.lists[id] !== undefined,
     );
     if (this.#collapsedLists !== collapsed)
-      saveCollapsedLists(this.#collapsedLists);
+      saveCollapsedLists(this.#collapsedLists, device);
     // The State as it was loaded, before a first run gets its starter Board.
-    this.hasNews = $state(loadNews(hasNoData(state)));
+    this.hasNews = $state(loadNews(hasNoData(state), device));
     this.loading = $state.raw(NOT_LOADING);
     this.previewErrors = $state.raw(previews.failures());
     onSessionEnded(() => {
@@ -260,7 +265,7 @@ export class AppStore {
     const next = withCollapsed(this.#collapsedLists, listId, collapsed);
     if (next === this.#collapsedLists) return;
     this.#collapsedLists = next;
-    saveCollapsedLists(next);
+    saveCollapsedLists(next, this.device);
   }
 
   get shownList(): { readonly listId: Id } | null {
@@ -521,7 +526,7 @@ export class AppStore {
   /** The user opened the version's notes: no more dot, now or in a later visit (§7.1). */
   markNewsSeen(): void {
     this.hasNews = false;
-    saveSeenVersion();
+    saveSeenVersion(this.device);
   }
 
   /** On a first run, creates the starter Board with one empty List and opens it (§3.1). */
@@ -617,5 +622,5 @@ export class AppStore {
   }
 }
 
-/** `App` provides the store; any component below it gets it with `getStore()`. */
+/** `App`, or `SharedBoard` on a Share link's page, provides the store; any component below it gets it with `getStore()`. */
 export const [getStore, setStore] = createContext<AppStore>();

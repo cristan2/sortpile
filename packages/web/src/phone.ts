@@ -1,6 +1,6 @@
 import { MediaQuery } from "svelte/reactivity";
 
-// The phone layout (SPEC §7.1). `App` writes `phone.current` to `data-phone` on <html>, so styles and
+// The phone layout (SPEC §7.1). `App`, and a Share link's page, write `phone.current` to `data-phone` on <html>, so styles and
 // code follow this one definition of a phone.
 
 /** A window at most this wide is a phone's, held upright (default). */

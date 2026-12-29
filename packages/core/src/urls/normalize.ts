@@ -1,7 +1,7 @@
 // URL normalization (SPEC §5.2): a stable key per page, used as the metadata cache key and as Item
 // identity within a Source.
 import { isbn13Of } from "../model/isbn.ts";
-import { isHttpProtocol, siteOfHost } from "./http.ts";
+import { isHttpProtocol, siteOfHost, withoutTrailingSlashes } from "./http.ts";
 
 /** Starts every key of a URL that no known service claims, so it can never equal a service's key. */
 export const GENERIC_KEY_PREFIX = "url:";
@@ -228,7 +228,7 @@ function serviceKey(
 
 function genericKey(parsed: URL, host: string): string {
   const port = parsed.port === "" ? "" : `:${parsed.port}`;
-  const path = parsed.pathname.replace(/\/+$/, "");
+  const path = withoutTrailingSlashes(parsed.pathname);
   const query = parsed.search
     .slice(1)
     .split("&")
