@@ -151,18 +151,19 @@ test("in the results of the search of all Piles, a header row looks as the close
   const looks = async (row: Locator) => {
     const box = (await row.boundingBox())!;
     const styles = await row.evaluate((element) =>
-      [element, ...element.querySelectorAll("button, .name, .counts")].map(
-        (part) => {
-          const css = getComputedStyle(part);
-          return [
-            css.backgroundColor,
-            css.color,
-            css.font,
-            css.padding,
-            css.border,
-          ];
-        },
-      ),
+      [
+        element,
+        ...element.querySelectorAll("button, .logo, .name, .counts"),
+      ].map((part) => {
+        const css = getComputedStyle(part);
+        return [
+          css.backgroundColor,
+          css.color,
+          css.font,
+          css.padding,
+          css.border,
+        ];
+      }),
     );
     return { x: box.x, width: box.width, height: box.height, styles };
   };
@@ -216,7 +217,11 @@ for (const [name, viewport] of [
 
     // Closed, beside another closed Pile. The logo has the accent colour.
     await page.getByRole("button", { name: /^Wishlist/ }).click();
-    await expect(logo).toBeVisible();
+    for (const shown of [logo, page.getByRole("banner").locator(".logo")]) {
+      await expect(shown).toBeVisible();
+      // Without its mask it would be a plain square.
+      await expect(shown).toHaveCSS("mask-image", /^url\(.*svg/);
+    }
     await expect(other.locator(".logo")).toHaveCount(0);
     expect(await height(mine)).toBe(await height(other));
     await hasBackground(logo, "rgb(11, 87, 208)");
@@ -230,4 +235,8 @@ for (const [name, viewport] of [
     await swatch(page, "Blue").click();
     await hasBackground(mine, BLUE);
     await hasBackground(logo, "rgb(26, 26, 26)");
+
+    // Where the system sets the colours, it has the colour of the system's text.
+    await page.emulateMedia({ forcedColors: "active", colorScheme: "dark" });
+    await hasBackground(logo, WHITE);
   });

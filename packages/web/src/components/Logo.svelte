@@ -17,4 +17,11 @@
     mask: url("../assets/logo.svg") center / contain no-repeat;
     forced-color-adjust: none;
   }
+
+  /* Where the system sets the colours, the one its text has there. */
+  @media (forced-colors: active) {
+    .logo {
+      background: CanvasText;
+    }
+  }
 </style>

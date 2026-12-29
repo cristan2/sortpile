@@ -64,7 +64,7 @@
 
 <header class="top-bar" bind:this={header}>
   <div class="first-line">
-    <span class="logo"><Logo /></span>
+    <span class="brand"><Logo /></span>
     <MainMenu {onhelp} />
     <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
          which would drop the focus of the button that just took the last step back. So a press with nothing to
@@ -213,7 +213,7 @@
     display: contents;
   }
 
-  .logo {
+  .brand {
     flex: none;
     color: var(--color-accent);
   }

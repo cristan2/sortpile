@@ -61,8 +61,8 @@
     {onclick}
     {onkeydown}
   >
-    <!-- On one line, the name is cut with an ellipsis and the count always shows (§7.2). -->
     {#if logo}<span class="icon"><Logo /></span>{/if}
+    <!-- On one line, the name is cut with an ellipsis and the count always shows (§7.2). -->
     <span class="name">{name}</span>
     <span class="counts">{detail ?? `(${count})`}</span>
   </button>
