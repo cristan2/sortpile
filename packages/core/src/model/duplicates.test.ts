@@ -72,10 +72,8 @@ describe("duplicatesIndex", () => {
     const index = duplicatesIndex(state.items);
     expect(index.duplicatesOf(steam)).toEqual([gog]);
     expect(index.duplicatesOf(gog)).toEqual([steam]);
-    expect(index.hasDuplicates(steam)).toBe(true);
     const celeste = idOf(state, "https://www.gog.com/en/game/celeste", "GOG");
     expect(index.duplicatesOf(celeste)).toEqual([]);
-    expect(index.hasDuplicates(celeste)).toBe(false);
     expect(index.withDuplicates(celeste)).toEqual([celeste]);
   });
 
@@ -110,7 +108,7 @@ describe("duplicatesIndex", () => {
     state = run(state, { kind: "addItemsFromLines", text: "Hades" }).state;
     const index = duplicatesIndex(state.items);
     for (const id of Object.keys(state.items))
-      expect(index.hasDuplicates(id)).toBe(false);
+      expect(index.duplicatesOf(id)).toEqual([]);
   });
 
   it("follows the relation through: a catalog entry and a Target URL join three Items", () => {
@@ -135,7 +133,7 @@ describe("duplicatesIndex", () => {
     state = run(state, { kind: "addItemsFromLines", text: STEAM_HADES }).state;
     const next = duplicatesIndex(state.items);
     expect(next).not.toBe(index);
-    expect(next.hasDuplicates(idOf(state, STEAM_HADES))).toBe(true);
+    expect(next.duplicatesOf(idOf(state, STEAM_HADES))).not.toEqual([]);
   });
 });
 

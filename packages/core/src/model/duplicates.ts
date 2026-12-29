@@ -43,8 +43,6 @@ export interface DuplicatesIndex {
   duplicatesOf(itemId: Id): readonly Id[];
   /** The Item and its Duplicates, the Item among them; the Item alone when it has none. */
   withDuplicates(itemId: Id): readonly Id[];
-  /** Whether the Item has at least one Duplicate: what the duplicate marker shows (§5.6.4). */
-  hasDuplicates(itemId: Id): boolean;
 }
 
 const NONE: readonly Id[] = [];
@@ -118,6 +116,5 @@ function buildIndex(items: State["items"]): DuplicatesIndex {
     duplicatesOf: (itemId) =>
       groupOf.get(itemId)?.filter((id) => id !== itemId) ?? NONE,
     withDuplicates: (itemId) => groupOf.get(itemId) ?? [itemId],
-    hasDuplicates: (itemId) => groupOf.has(itemId),
   };
 }

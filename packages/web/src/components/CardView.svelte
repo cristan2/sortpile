@@ -28,6 +28,7 @@
     PreviewImage,
   } from "../previews/face.svelte.ts";
   import { itemPriceFace, type PriceContext } from "../previews/price.ts";
+  import type { CardPiles } from "../state/pileMarks.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PriceView from "./PriceView.svelte";
   import FetchingPreview from "./FetchingPreview.svelte";
@@ -46,7 +47,7 @@
     card,
     item,
     rank,
-    alsoIn,
+    piles,
     alsoOnBoard,
     prices,
     locked,
@@ -57,9 +58,9 @@
     item: Item;
     /** The Rank on list, from 1. */
     rank: number;
-    /** The names of the Piles that hold the Item's Duplicates, for the duplicate marker (§5.6.4), if any. */
-    alsoIn: string | undefined;
-    /** The titles of the Lists with the Item's other Cards on this Board, for the same marker, if any. */
+    /** The Piles that hold the Item or a Duplicate of it (§5.6.4). */
+    piles: CardPiles;
+    /** The titles of the Lists with the Item's other Cards on this Board (§5.6.4), if any. */
     alsoOnBoard: string | undefined;
     /** What a Price is worked out from, or undefined while the Board hides prices (§5.7). */
     prices: PriceContext | undefined;
@@ -88,6 +89,11 @@
     const unknownPageType = hasUnknownPageType(item);
     const facts = previewFacts(item, preview);
     const notes = factsNotes(item, preview, facts);
+    /** Whether the details line has a button or chip, which may take a line of its own. */
+    const wraps =
+      noPreview !== undefined || bareSite !== undefined || unknownPageType;
+    /** Whether the details line has any of the marks most Cards have none of. */
+    const marked = wraps || note !== undefined || alsoOnBoard !== undefined;
     return {
       title: cardTitle(card, item),
       // Checked again here so that no other scheme can ever become a link.
@@ -106,12 +112,14 @@
       fetchingBare: bareSite !== undefined && store.isCatalogWaiting(item),
       unknownPageType,
       note,
-      /** Whether the details line has any of the marks most Cards have none of. */
-      marked:
-        noPreview !== undefined ||
-        bareSite !== undefined ||
-        unknownPageType ||
-        note !== undefined,
+      marked,
+      bodyClass: [
+        "body",
+        // With no text in the details line, its marks go beside the title: the Card is no taller (§5.6.4).
+        ...(facts === "" && !wraps && note === undefined ? ["beside"] : []),
+        ...(wraps ? ["wraps"] : []),
+        ...(alsoOnBoard !== undefined ? ["twice"] : []),
+      ].join(" "),
       /**
        * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background
        * and text colours as custom properties. A Card with no colour gets neither.
@@ -196,14 +204,6 @@
       onedit();
     }
   }
-
-  /** The duplicate marker's text (§5.6.4): the Piles after `piles`, then the Lists after `lists`. */
-  function markerText(piles: string, lists: string): string {
-    return [
-      ...(alsoIn === undefined ? [] : [`${piles}: ${alsoIn}`]),
-      ...(alsoOnBoard === undefined ? [] : [`${lists}: ${alsoOnBoard}`]),
-    ].join("; ");
-  }
 </script>
 
 <!-- Cards are focusable (§3.3), for the Delete key. -->
@@ -243,21 +243,10 @@
   >
     #{rank}
   </span>
-  {#if alsoIn !== undefined || alsoOnBoard !== undefined}
-    <!-- Under the badge, or beside it on the compact face, so that the Card is no taller (§5.6.4). -->
-    <span
-      class="duplicate"
-      role="img"
-      aria-label={markerText("Duplicates also in", "Also on this Board, in")}
-      title={markerText("also in", "also on this Board, in")}
-    >
-      ⧉
-    </span>
-  {/if}
   {#if image.url !== undefined}
     <div class="image" style:background-image={cssUrl(image.url)}></div>
   {/if}
-  <div class="body">
+  <div class={face.bodyClass}>
     <div class="title" id="{id}-title" title={face.title}>
       {#if face.href !== undefined}
         <a href={face.href} target="_blank" rel="noopener noreferrer">
@@ -268,6 +257,12 @@
       {/if}
     </div>
     <div class="details" id="{id}-details">
+      <!-- Named once, for a screen reader; each mark has its Pile's tooltip (§5.6.4). -->
+      <span class="piles" role="img" aria-label="{piles.label}.">
+        {#each piles.marks as { color, tooltip }, index (index)}
+          <span class="mark" style:--mark-color={color} title={tooltip}></span>
+        {/each}
+      </span>
       {#if face.facts !== ""}
         <span
           class="facts"
@@ -306,6 +301,16 @@
           <span class="note" aria-hidden="true" title={face.note}>✎</span>
           <!-- Apart from the icon, so that the compact face still reads it out. -->
           <span class="visually-hidden">Note: {face.note}</span>
+        {/if}
+        {#if alsoOnBoard !== undefined}
+          <span
+            class="repeated"
+            role="img"
+            aria-label="Also on this Board, in: {alsoOnBoard}"
+            title="also on this Board, in: {alsoOnBoard}"
+          >
+            ⧉
+          </span>
         {/if}
       {/if}
     </div>
@@ -447,8 +452,7 @@
     background: var(--color-found-bg);
   }
 
-  .rank,
-  .duplicate {
+  .rank {
     flex: none;
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
@@ -518,7 +522,7 @@
     color: var(--color-text-muted);
   }
 
-  .card.checked :is(.rank, .duplicate, .title, .details, .nopreview),
+  .card.checked :is(.rank, .title, .details, .nopreview),
   .card.checked :global(:is(.price, .type-chip)) {
     text-decoration-line: line-through;
   }
@@ -526,22 +530,6 @@
   .card.checked a {
     color: var(--color-text-muted);
     text-decoration-line: underline line-through;
-  }
-
-  /*
-   * Under the badge, out of the flow, so that the image and title start at the same place on every Card
-   * whether or not it has Duplicates, and the Card is no taller.
-   */
-  .duplicate {
-    position: absolute;
-    top: calc(var(--space-2) + 1lh);
-    left: var(--space-3);
-    cursor: default;
-  }
-
-  /* With no image, the Card may have one line of text, such as a Plain-text Item's: room for the marker. */
-  .duplicate + .body {
-    min-height: 2lh;
   }
 
   .image {
@@ -581,10 +569,77 @@
 
   .details {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--space-3);
     color: var(--color-text-muted);
     font-size: var(--font-size-small);
+  }
+
+  .wraps .details {
+    flex-wrap: wrap;
+  }
+
+  /* Text too long for the line wraps beside the Pile marks. */
+  .facts {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .beside {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  .beside .title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* What stands at the end of the title's line keeps clear of the control, in place of the title. */
+  .beside .title,
+  :global(.compact) .twice .title {
+    --card-control-room: 0px;
+  }
+
+  /* A Price at the right keeps clear of the control itself, but not on the stacked face, where it is below. */
+  .card:not(.priced) .beside .details,
+  :global(.compact) .card:not(.priced) .twice .details,
+  :global(.board:not(.compact) .stacked-face) .card .beside .details {
+    padding-inline-end: var(
+      --card-control-room,
+      calc(var(--space-4) + var(--space-3))
+    );
+  }
+
+  /* As tall as a line, so that they stand beside the first one. */
+  .piles {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 1lh;
+    gap: var(--space-1);
+  }
+
+  .mark {
+    width: var(--mark-size);
+    height: var(--mark-size);
+    /* Its Pile's, or else the muted text's. */
+    background: var(--mark-color, currentColor);
+    mask: url("../assets/logo-outline.svg") center / contain no-repeat;
+    forced-color-adjust: none;
+  }
+
+  /* As all of the Card's text and icons do there (§7.7, §7.8). */
+  .card.checked .mark,
+  .card.custom:not(.found) .mark {
+    background: currentColor;
+  }
+
+  @media (forced-colors: active) {
+    /* Twice, to win over a custom colour's rule above. */
+    .card.card .piles .mark {
+      background: CanvasText;
+    }
   }
 
   .nopreview {
@@ -675,21 +730,38 @@
     align-self: center;
   }
 
-  /* The compact face has one line, so the marker sits beside the badge, closer than the Card's gap. */
-  :global(.compact) .duplicate {
-    position: static;
-    margin-inline-start: calc(var(--space-1) - var(--space-3));
-  }
-
-  :global(.compact) .duplicate + .body {
-    min-height: 0;
-  }
-
   :global(.compact) .image,
   :global(.compact) .facts,
   :global(.compact) .nopreview,
   :global(.compact) .note {
     display: none;
+  }
+
+  /* The compact face has one line: the mark of a repeated Item stands at its end. */
+  :global(.compact) .twice {
+    display: flex;
+    align-items: center;
+  }
+
+  :global(.compact) .twice .details {
+    flex: none;
+  }
+
+  :global(.compact) .beside {
+    gap: 0;
+  }
+
+  :global(.compact) .repeated {
+    margin-inline-start: var(--space-3);
+  }
+
+  /* No Pile marks (§5.6.4), but a screen reader still reads the names. */
+  :global(.compact) .piles {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 
   :global(.compact) .title {

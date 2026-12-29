@@ -15,7 +15,6 @@ import {
   pickedPlaced,
   stillAsked,
 } from "./alreadyPlaced.ts";
-import { pileNames } from "./piles.ts";
 
 const ctx: Context = { newId: sequentialIds("q"), now: () => 1 };
 const HADES = "https://store.steampowered.com/app/1145360/";
@@ -181,36 +180,5 @@ describe("pickedPlaced", () => {
     expect(stillAsked(f.get(), question)).toBe(true);
     f.run({ kind: "deleteCard", cardId: card.id });
     expect(stillAsked(f.get(), question)).toBe(false);
-  });
-});
-
-describe("pileNames", () => {
-  it("names My pile first, then the Sources oldest first, each once", () => {
-    let clock = 0;
-    const timed: Context = { newId: sequentialIds("p"), now: () => ++clock };
-    let state = emptyState();
-    for (const name of ["GOG library", "Steam wishlist"]) {
-      state = apply(
-        state,
-        {
-          kind: "addSource",
-          source: { kind: "fake", name, config: {} },
-          rows: [{ targetUrl: HADES }],
-        },
-        timed,
-      ).state;
-    }
-    const added = apply(
-      state,
-      { kind: "addItemsFromLines", text: HADES },
-      timed,
-    );
-    const ids = Object.keys(added.state.items).reverse();
-    expect(pileNames(added.state, ids)).toEqual([
-      "My pile",
-      "GOG library",
-      "Steam wishlist",
-    ]);
-    expect(pileNames(added.state, [])).toEqual([]);
   });
 });

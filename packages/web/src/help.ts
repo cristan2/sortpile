@@ -55,6 +55,10 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         { keys: "Space", does: "Check or uncheck the focused Card" },
         {
+          keys: "Point at a Pile mark",
+          does: "See the Pile that holds the Card's Item, or a Duplicate of it. The Card editor names them all",
+        },
+        {
           keys: "Click <",
           does: "Move to Pile: the < shows on the Card under the pointer",
         },

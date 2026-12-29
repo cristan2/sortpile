@@ -65,6 +65,16 @@
   --color-list-teal: light-dark(#c1d7d4, #1c3836);
   --color-list-blue: light-dark(#c6d0de, #223047);
   --color-list-purple: light-dark(#d2c9dd, #342944);
+  /* SPEC §5.6: the same presets for a Pile's marks on Cards, stronger, as they are thin lines. Each is at least
+     3:1 on every Card colour preset. */
+  --color-mark-gray: light-dark(#808080, #8f8f8f);
+  --color-mark-red: light-dark(#c43c3c, #f08a85);
+  --color-mark-orange: light-dark(#b85c00, #f0a060);
+  --color-mark-yellow: light-dark(#8f7a00, #d9c24a);
+  --color-mark-green: light-dark(#2e8540, #7ccf88);
+  --color-mark-teal: light-dark(#0f8580, #5cc9c0);
+  --color-mark-blue: light-dark(#2f6fd6, #8ab4f8);
+  --color-mark-purple: light-dark(#8a4fc9, #c9a0f0);
   --color-backdrop: light-dark(#00000066, #000000a6);
   --color-focus: light-dark(#0b57d0, #8ab4f8);
 
@@ -119,6 +129,8 @@
   --news-dot-size: 7px;
   /* The small logo, in the top bar and on My pile (SPEC §7.1, §7.2): no taller than a line of text (default). */
   --logo-size: 16px;
+  /* A Pile mark on a Card (SPEC §5.6) (default). */
+  --mark-size: 13px;
   --search-width: 260px;
   /* The ✕ that clears a search box (SPEC §7.1). */
   --search-clear-width: 24px;

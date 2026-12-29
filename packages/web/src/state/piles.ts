@@ -127,22 +127,15 @@ export function searchRowLimit(found: number, inFull: boolean): number {
     : PILES_SEARCH_FIRST_ROWS;
 }
 
-/**
- * The names of the Piles that hold some of these Items, in the panel's order (§4.6), each once: what a
- * Card's duplicate marker names (§5.6.4).
- */
-export function pileNames(state: State, itemIds: readonly Id[]): string[] {
-  const pileIds = new Set<Id>();
-  for (const id of itemIds) {
-    const item = state.items[id];
-    if (item === undefined) continue;
-    if (item.inMyPile) pileIds.add(MY_PILE_ID);
-    for (const origin of item.origins) pileIds.add(origin.sourceId);
-  }
-  return pileIdsInOrder(state)
-    .filter((id) => pileIds.has(id))
-    .map((id) => state.sources[id]?.name ?? MY_PILE_NAME);
+/** The Piles that hold this Item, in no particular order. */
+export function pileIdsOf(item: Item): Id[] {
+  const ids = item.origins.map((origin) => origin.sourceId);
+  return item.inMyPile ? [MY_PILE_ID, ...ids] : ids;
 }
+
+/** A Pile's name, by its id. */
+export const pileName = (state: State, id: Id): string =>
+  state.sources[id]?.name ?? MY_PILE_NAME;
 
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */
 export function cardCount(state: State, itemId: Id): number {
