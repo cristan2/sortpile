@@ -34,6 +34,15 @@ describe("RequestLimiter", () => {
     expect(limiter.count("ana")).toBe(WINDOW_MS);
   });
 
+  it("says the wait without counting", () => {
+    const { limiter } = setup(1);
+    expect(limiter.waitMs("ana")).toBeUndefined();
+    expect(limiter.waitMs("ana")).toBeUndefined();
+    expect(limiter.size).toBe(0);
+    limiter.count("ana");
+    expect(limiter.waitMs("ana")).toBe(WINDOW_MS);
+  });
+
   it("counts each person apart", () => {
     const { limiter } = setup(1);
     expect(limiter.count("ana")).toBeUndefined();

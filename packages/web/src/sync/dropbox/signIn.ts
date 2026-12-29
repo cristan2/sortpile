@@ -1,3 +1,4 @@
+import { toBase64Url } from "../../base64url.ts";
 import {
   DROPBOX_APP_KEY,
   DropboxError,
@@ -42,15 +43,8 @@ export interface Tokens {
   readonly refreshToken: string;
 }
 
-function base64Url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
 const randomText = (bytes: number) =>
-  base64Url(crypto.getRandomValues(new Uint8Array(bytes)));
+  toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));
 
 const redirectUriOf = (origin: string) => `${origin}/`;
 
@@ -69,7 +63,7 @@ export async function beginSignIn(
   const query = new URLSearchParams({
     client_id: DROPBOX_APP_KEY,
     response_type: "code",
-    code_challenge: base64Url(new Uint8Array(hash)),
+    code_challenge: toBase64Url(new Uint8Array(hash)),
     code_challenge_method: "S256",
     token_access_type: "offline",
     redirect_uri: redirectUriOf(origin),

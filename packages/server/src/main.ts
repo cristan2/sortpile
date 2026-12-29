@@ -6,11 +6,18 @@ import type { CachedMatch } from "./catalog.ts";
 import type { CachedTimes } from "./completion-times.ts";
 import { MetadataCache, previewFreshMs } from "./cache.ts";
 import { clientAddress } from "./client-address.ts";
+import { ShareStore } from "./shares/store.ts";
 import { limitedPerson } from "./access/access.ts";
 import { accessFrom, isProduction, portFrom } from "./config.ts";
 import { hasKey } from "./env.ts";
 import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
-import { MAX_SIGN_IN_ATTEMPTS, RequestLimiter } from "./limiter.ts";
+import {
+  MAX_NEW_SHARES,
+  MAX_OPEN_SHARE_REQUESTS,
+  MAX_SIGN_IN_ATTEMPTS,
+  NEW_SHARE_WINDOW_MS,
+  RequestLimiter,
+} from "./limiter.ts";
 import { createGenericProvider } from "./providers/generic/provider.ts";
 import {
   createGogProvider,
@@ -113,6 +120,8 @@ const services: AppServices = {
   // Without TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET every Steam appid answers with an error (§12.6).
   igdb,
   books,
+  // In a file of its own (ADR 0011). Opening it deletes the copies that ended while the server was down.
+  shares: new ShareStore(),
 };
 // Debug mode (§16.1): only while SORTPILE_DEBUG_TOKEN is set does `POST /api/inspect` exist.
 const app = createApp(services, {
@@ -128,6 +137,20 @@ const app = createApp(services, {
   debugToken: process.env[DEBUG_TOKEN_NAME],
   requestLimiter: isLimited
     ? new RequestLimiter({ person: limitedPerson })
+    : undefined,
+  newShareLimiter: isLimited
+    ? new RequestLimiter({
+        person: limitedPerson,
+        maxRequests: MAX_NEW_SHARES,
+        windowMs: NEW_SHARE_WINDOW_MS,
+      })
+    : undefined,
+  // They need no session, so only the address says who asks.
+  openShareLimiter: isLimited
+    ? new RequestLimiter({
+        person: clientAddress,
+        maxRequests: MAX_OPEN_SHARE_REQUESTS,
+      })
     : undefined,
 });
 serve({ fetch: app.fetch, port }, (info) => {

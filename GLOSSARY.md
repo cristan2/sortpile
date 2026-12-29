@@ -273,3 +273,11 @@ _Avoid_: Sub-board, nested board
 **Share link**:
 A link that opens a read-only copy of a Board, as it was when the link was made. Anyone who has the link can look at it, without signing in, but can't change it. It is not a live view, and it stops working after a time chosen when it is made, or when its maker deletes it or the Board.
 _Avoid_: Invite, collaboration link
+
+**Shared copy**:
+The copy of a Board that a Share link opens. The browser that shares it encrypts it, and the server keeps it without being able to read it, until the link ends.
+_Avoid_: Snapshot, synced copy (that is Sync's)
+
+**Delete token**:
+The secret that proves the right to delete a Share link. Only the browser that made the link has it.
+_Avoid_: Password, key (that is what decrypts the shared copy)

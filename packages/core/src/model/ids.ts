@@ -18,10 +18,11 @@ export const ID_LENGTH = 21;
  */
 export function createIdGenerator(
   randomBytes: (count: number) => Uint8Array,
+  length: number = ID_LENGTH,
 ): () => Id {
   return () => {
     let id = "";
-    for (const byte of randomBytes(ID_LENGTH)) id += alphabet[byte & 63];
+    for (const byte of randomBytes(length)) id += alphabet[byte & 63];
     return id;
   };
 }
