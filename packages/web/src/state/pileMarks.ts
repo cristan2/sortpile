@@ -49,43 +49,33 @@ function makePilesOf(state: State): PilesOf {
   const known = new Map<string, CardPiles>();
   return (item) => {
     const own = pileIdsOf(item);
-    /** The Piles that hold a Duplicate, the Item's own among them. */
+    /** The Piles that hold only a Duplicate. */
     const others = new Set<Id>();
     for (const id of duplicates.duplicatesOf(item.id)) {
       const duplicate = state.items[id];
       if (duplicate === undefined) continue;
-      for (const pileId of pileIdsOf(duplicate)) others.add(pileId);
+      for (const pileId of pileIdsOf(duplicate))
+        if (!own.includes(pileId)) others.add(pileId);
     }
     const key = JSON.stringify([own, [...others]]);
     let piles = known.get(key);
     if (piles === undefined) {
-      piles = cardPiles(
-        state,
-        order.filter((id) => own.includes(id)),
-        others,
-        order,
-      );
+      piles = cardPiles(state, [
+        ...order.filter((id) => own.includes(id)),
+        ...order.filter((id) => others.has(id)),
+      ]);
       known.set(key, piles);
     }
     return piles;
   };
 }
 
-function cardPiles(
-  state: State,
-  own: readonly Id[],
-  withDuplicate: ReadonlySet<Id>,
-  order: readonly Id[],
-): CardPiles {
-  const others = order.filter(
-    (id) => withDuplicate.has(id) && !own.includes(id),
-  );
-  const all = [...own, ...others];
+function cardPiles(state: State, pileIds: readonly Id[]): CardPiles {
   return {
-    markColors: all
+    markColors: pileIds
       .slice(0, MAX_PILE_MARKS)
       .map((id) => markColor(state.settings.pileColors[id] ?? null)),
-    label: `In ${all.length === 1 ? "pile" : "piles"}: ${all.map((id) => pileName(state, id)).join(", ")}`,
+    label: `In ${pileIds.length === 1 ? "pile" : "piles"}: ${pileIds.map((id) => pileName(state, id)).join(", ")}`,
   };
 }
 

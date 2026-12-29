@@ -4,7 +4,7 @@ import { startOnBoard } from "./start.ts";
 
 /**
  * User flows of G4: Placed Items on screen (SPEC §3.4, §5.6.4, §7.2, §7.4). A Placed Pile row doesn't
- * drag and finds its Card, a Card with Duplicates says where they are, and a List's add box asks before
+ * drag and finds its Card, a Card names the Piles of its Item and its Duplicates, and a List's add box asks before
  * it would put a game on the Board twice. `/api/previews` is mocked to know nothing.
  *
  * Each test starts with a Board "Games" whose List "Wishlist" holds Hades and Tunic, a List "Next" with
