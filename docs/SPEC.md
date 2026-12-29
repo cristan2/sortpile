@@ -361,7 +361,7 @@ On macOS, Cmd does what Ctrl does in every shortcut above.
 1. Someone who hasn't signed in (§12.7) sees the landing page at `/`. Anyone can open it at `/welcome`, and About links to it.
 2. It says in a few words what sortpile does, shows one picture of a Board, and offers **Sign in through Steam**, with Steam's own button, and **I have a password**, a small form. It shows only the ways in that are on (§12.7); with the password alone, the form is open from the start.
 3. It says where the data lives: Boards stay in this browser, signing in again opens them, and signing in elsewhere doesn't bring them along; a Backup or Sync (§17) does.
-4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3). It links to the project on GitHub, as About does.
+4. It says what the server does with a Steam id, as Steam's Web API terms ask for a privacy policy, that sortpile isn't affiliated with Valve, and carries TMDB's attribution (§1.3). It says how long the session's cookie lasts (§12.7), and that pictures load straight from the sites that host them, which see the visitor's IP address and may set cookies of their own. It links to the project on GitHub, as About does.
 5. It is a static page with no script and its own small stylesheet, so it loads nothing of the app.
 6. In the app, the main menu says how the person signed in and offers **Sign out**. The Steam Sources' profile field starts with the signed-in steamID64, which can be replaced. When the session has ended, the app says so once, with a link to sign in again, and everything that needs no server keeps working.
 
