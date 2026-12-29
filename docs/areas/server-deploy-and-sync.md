@@ -10,7 +10,7 @@ The app runs on fly.io for the owner and a few people they invited.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| D9 | [Share links: the format, the encryption and the server's store](../build-log/D9.md) | Shared | Agent | — | Ready |
+| D9 | [Share links: the format, the encryption and the server's store](../build-log/D9.md) | Shared | Agent | — | In progress (step/D9-share-links-the-format) |
 | D10 | [Share links: the read-only view](../build-log/D10.md) | Web | Agent | D9 | Blocked |
 | D11 | [Share links: the share dialog](../build-log/D11.md) | Web | Agent | D9, D10 | Blocked |
 
