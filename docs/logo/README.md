@@ -10,11 +10,11 @@ The owner's choice, 2026-12-29:
 
 | Version | Where |
 |---|---|
-| Glossy, blue with a gold star | Large, as a showpiece: the landing page and the extension's store page |
-| Filled, one colour | The favicon, the browser extension's button, and My pile's icon |
-| Outline, one colour, small | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
+| Two colours, flat: blue with a gold star (`g2-blue-gold-flat.svg`) | Large, as a showpiece: the landing page and the extension's store page |
+| Filled, one colour (blue, lighter on dark) | The favicon, the browser extension's button, and My pile's icon |
+| Outline, small (13 px), in the Pile's colour | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
 
-The glossy version, in three finishes. The owner hasn't picked one yet:
+The two-colour version was drawn in three finishes. The owner chose **Flat**: no shine and no gradients.
 
 | Flat | Light shine | Full gloss |
 |---|---|---|
