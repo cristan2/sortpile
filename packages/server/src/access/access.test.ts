@@ -516,13 +516,14 @@ describe("a way in that is off", () => {
     expect(steamOnly).not.toMatch(PASSWORD_PART);
   });
 
-  it("leaves how long the cookie lasts on the landing page", async () => {
+  it("leaves the cookie's lifetime and the pictures' hosts on the landing page", async () => {
     const days = SESSION_MS / (24 * 60 * 60 * 1000);
     for (const settings of [PASSWORD_ONLY, STEAM_ONLY]) {
       const page = await (await app({ settings }).request("/")).text();
       expect(page.replace(/\s+/g, " ")).toContain(
         `keeps a cookie in this browser for ${days} days`,
       );
+      expect(page).toContain("sites see your IP address");
     }
   });
 });

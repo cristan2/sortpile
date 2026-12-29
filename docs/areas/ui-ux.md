@@ -13,7 +13,6 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U44 | [Improvement - The Piles panel casts a shadow on the Board](../build-log/U44.md) | Shared | Agent | — | Ready |
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
 | U46 | [Improvement - A Card shows which Piles it comes from](../build-log/U46.md) | Shared | Agent, Human review | — | Ready |
-| U48 | [Improvement - The landing page says how long the cookie lasts, and that pictures come from other sites](../build-log/U48.md) | Shared | Agent | — | In progress (step/U48-landing-privacy) |
 
 ## Ideas
 
