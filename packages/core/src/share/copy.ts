@@ -11,7 +11,6 @@ import type {
   Item,
   ItemContent,
   ItemType,
-  Preview,
   StoreFacts,
 } from "../model/types.ts";
 
@@ -19,7 +18,7 @@ import type {
  * The version of the format. Raise it when an older page would show a new copy wrongly: a page reads only
  * its own version. An optional field that an older page may ignore doesn't need it.
  */
-export const SHARE_COPY_VERSION = 1;
+export const SHARED_COPY_VERSION = 1;
 
 /** The store facts that go along. One added to the model stays out until it is named here. */
 export const sharedStoreFacts = [
@@ -48,15 +47,6 @@ export type SharedCompletionTimes = Pick<
   CompletionTimes,
   (typeof sharedCompletionTimes)[number]
 >;
-
-/** The fields of a shown preview that go along as they are (§13.1.3), beside its image, site and store facts. */
-const sharedPreviewFields = [
-  "title",
-  "authors",
-  "rating",
-  "ratingLabel",
-  "releaseDate",
-] as const satisfies readonly (keyof Preview)[];
 
 /** A Card with what its Item shows (§13.1.3): its Target URL or text, and the fields it has. */
 export type SharedCard = ItemContent & {
@@ -88,8 +78,8 @@ export interface SharedList {
 }
 
 /** The copy of a Board that a Share link opens. It has no ids and no dates: nothing in it leads back to a record. */
-export interface ShareCopy {
-  readonly version: typeof SHARE_COPY_VERSION;
+export interface SharedCopy {
+  readonly version: typeof SHARED_COPY_VERSION;
   readonly name: string;
   readonly compact: boolean;
   /** The Columns, left to right, each with its Lists top to bottom, never empty. */
@@ -115,11 +105,11 @@ export const DEFAULT_SHARE_CHOICES: ShareChoices = {
  * The copy of a Board as it is now. It names every field it takes, so that a field added to the model
  * later stays out until someone adds it here.
  */
-export function makeShareCopy(
+export function makeSharedCopy(
   state: State,
   boardId: Id,
   choices: ShareChoices,
-): ShareCopy {
+): SharedCopy {
   const board = state.boards[boardId];
   if (board === undefined) throw new Error(`No Board ${boardId} to share.`);
   const passes = choices.hiddenCards
@@ -136,7 +126,7 @@ export function makeShareCopy(
     return present<SharedList>({ title, color, cards });
   };
   return {
-    version: SHARE_COPY_VERSION,
+    version: SHARED_COPY_VERSION,
     name: board.name,
     compact: board.compact,
     columns: board.columns.map(({ listIds }) => ({ lists: listIds.map(list) })),
@@ -158,7 +148,11 @@ function sharedCard(card: Card, item: Item, choices: ShareChoices): SharedCard {
       note: choices.notes ? card.note : undefined,
       checked: choices.checked ? card.checked : undefined,
       type: item.type,
-      ...pick(preview, sharedPreviewFields),
+      title: preview.title,
+      authors: preview.authors,
+      rating: preview.rating,
+      ratingLabel: preview.ratingLabel,
+      releaseDate: preview.releaseDate,
       site: itemSite(item),
       // An image typed by hand can be any text, and the view would drop what isn't a web address.
       imageUrl:
@@ -176,11 +170,11 @@ function sharedCard(card: Card, item: Item, choices: ShareChoices): SharedCard {
   };
 }
 
-/** `T` with every field given, those that are missing as `undefined`. */
+/** `T` with every field named, so that none is forgotten: those that are missing as `undefined`. */
 type Given<T> = { readonly [K in keyof Required<T>]: T[K] | undefined };
 
 /** The fields that aren't `undefined`. */
-function present<T extends object>(fields: Partial<Given<T>>): T {
+function present<T extends object>(fields: Given<T>): T {
   return Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),
   ) as T;

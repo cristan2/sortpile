@@ -42,7 +42,7 @@ export { BackupError, NewerBackupError } from "./backup/errors.ts";
 export { copyIdOf, fromBackup, toBackup } from "./backup/backup.ts";
 export { exportMarkdown, exportText } from "./export/export.ts";
 export * from "./share/copy.ts";
-export { readShareCopy, ShareCopyError } from "./share/read.ts";
+export { readSharedCopy, SharedCopyError } from "./share/read.ts";
 export {
   GENERIC_KEY_PREFIX,
   IGDB_GAME_KEY_PREFIX,

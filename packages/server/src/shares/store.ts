@@ -21,6 +21,11 @@ export const MAX_SHARES_BYTES = 200 * 1024 * 1024;
 export const CLEAN_UP_EVERY_MS = 60 * 60 * 1000;
 /** How long to wait for another process that has the file open, as the e2e tests' servers do. */
 const BUSY_TIMEOUT_MS = 2000;
+/**
+ * Most copies one statement deletes. SQLite first writes what it deletes to its journal, so all of them
+ * at once could need as much room again as the copies take.
+ */
+const DELETE_BATCH_ROWS = 20;
 const MS_PER_HOUR = 60 * 60 * 1000;
 
 export interface ShareStoreOptions {
@@ -92,22 +97,13 @@ export class ShareStore {
       "DELETE FROM shares WHERE id = ? AND delete_token_hash = ?",
     );
     this.#deleteEnded = this.#db.prepare(
-      "DELETE FROM shares WHERE expires_at <= ?",
+      "DELETE FROM shares WHERE rowid IN (SELECT rowid FROM shares WHERE expires_at <= ? LIMIT ?)",
     );
     this.#total = this.#db.prepare(
       "SELECT coalesce(sum(length(encrypted_copy)), 0) AS bytes FROM shares",
     );
-    this.#cleanUp();
-    this.#timer = setInterval(() => {
-      try {
-        this.#cleanUp();
-      } catch (error) {
-        // Thrown from a timer it would stop the server. The next hour tries again.
-        console.error(
-          `sortpile could not delete the ended Share links: ${loggedError(error)}`,
-        );
-      }
-    }, CLEAN_UP_EVERY_MS);
+    this.#tryCleanUp();
+    this.#timer = setInterval(() => this.#tryCleanUp(), CLEAN_UP_EVERY_MS);
     // It alone doesn't keep the process running.
     this.#timer.unref();
   }
@@ -155,7 +151,24 @@ export class ShareStore {
     this.#db.close();
   }
 
+  /**
+   * Cleans up at the start and every hour, where an error would stop the server. The next hour tries again,
+   * and an ended copy isn't answered meanwhile.
+   */
+  #tryCleanUp(): void {
+    try {
+      this.#cleanUp();
+    } catch (error) {
+      console.error(
+        `sortpile could not delete the ended Share links: ${loggedError(error)}`,
+      );
+    }
+  }
+
   #cleanUp(): void {
-    this.#deleteEnded.run(this.#now());
+    const now = this.#now();
+    let changes: number | bigint;
+    do ({ changes } = this.#deleteEnded.run(now, DELETE_BATCH_ROWS));
+    while (Number(changes) === DELETE_BATCH_ROWS);
   }
 }

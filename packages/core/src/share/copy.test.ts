@@ -4,11 +4,11 @@ import type { Board, Card, Item, List, Source } from "../model/types.ts";
 import { omit } from "../ops/helpers.ts";
 import {
   DEFAULT_SHARE_CHOICES,
-  makeShareCopy,
-  SHARE_COPY_VERSION,
+  makeSharedCopy,
+  SHARED_COPY_VERSION,
   type SharedCard,
 } from "./copy.ts";
-import { readShareCopy, ShareCopyError } from "./read.ts";
+import { readSharedCopy, SharedCopyError } from "./read.ts";
 
 const entity = (id: string) => ({ id, createdAt: 111222, updatedAt: 111222 });
 
@@ -210,11 +210,11 @@ const all = { hiddenCards: true, notes: true, checked: true };
 const throughJson = (value: unknown): unknown =>
   JSON.parse(JSON.stringify(value));
 
-describe("makeShareCopy", () => {
+describe("makeSharedCopy", () => {
   it("holds the Board as it shows, and nothing else", () => {
     // `toStrictEqual`, so that any other field fails the test.
-    expect(makeShareCopy(setup(), "board-id", all)).toStrictEqual({
-      version: SHARE_COPY_VERSION,
+    expect(makeSharedCopy(setup(), "board-id", all)).toStrictEqual({
+      version: SHARED_COPY_VERSION,
       name: "Games",
       compact: true,
       columns: [
@@ -238,7 +238,7 @@ describe("makeShareCopy", () => {
   });
 
   it("never holds what §13.1.4 names", () => {
-    const json = JSON.stringify(makeShareCopy(setup(), "board-id", all));
+    const json = JSON.stringify(makeSharedCopy(setup(), "board-id", all));
     // A Price, a time typed by hand, ranks, dates and ids by their values; the rest by the word they all have.
     for (const never of [
       /secret/i,
@@ -256,14 +256,14 @@ describe("makeShareCopy", () => {
 
   it("leaves out the Cards the Board's filter hides, notes, and Checked, as chosen", () => {
     const state = setup();
-    const byDefault = makeShareCopy(state, "board-id", DEFAULT_SHARE_CHOICES);
+    const byDefault = makeSharedCopy(state, "board-id", DEFAULT_SHARE_CHOICES);
     expect(JSON.stringify(byDefault)).not.toContain("Hidden by the filter");
     expect(byDefault.columns[0]!.lists[0]!.cards).toStrictEqual([
       omit(fullCard, "note"),
     ]);
     expect(byDefault.columns[1]!.lists[0]!.cards).toEqual([]);
 
-    const unchecked = makeShareCopy(state, "board-id", {
+    const unchecked = makeSharedCopy(state, "board-id", {
       ...all,
       checked: false,
     });
@@ -274,7 +274,7 @@ describe("makeShareCopy", () => {
     const state = setup();
     const times = omit(everything.completionTimes, "normally");
     const cardOf = (item: Item) =>
-      makeShareCopy(
+      makeSharedCopy(
         { ...state, items: { ...state.items, "item-id": item } },
         "board-id",
         DEFAULT_SHARE_CHOICES,
@@ -291,24 +291,24 @@ describe("makeShareCopy", () => {
   });
 });
 
-describe("readShareCopy", () => {
-  const copy = makeShareCopy(setup(), "board-id", all);
+describe("readSharedCopy", () => {
+  const copy = makeSharedCopy(setup(), "board-id", all);
   /** A copy whose only Card is this one. */
   const withCard = (card: unknown) => ({
     ...copy,
     columns: [{ lists: [{ title: "L", cards: [card] }] }],
   });
   const readCard = (card: unknown) =>
-    readShareCopy(throughJson(withCard(card))).columns[0]!.lists[0]!.cards[0];
+    readSharedCopy(throughJson(withCard(card))).columns[0]!.lists[0]!.cards[0];
 
   it("gives back what was copied", () => {
-    expect(readShareCopy(throughJson(copy))).toStrictEqual(copy);
+    expect(readSharedCopy(throughJson(copy))).toStrictEqual(copy);
   });
 
   it.each([
     ["not an object", "copy"],
     ["null", null],
-    ["another version", { ...copy, version: SHARE_COPY_VERSION + 1 }],
+    ["another version", { ...copy, version: SHARED_COPY_VERSION + 1 }],
     ["no version", { ...copy, version: undefined }],
     ["a name that isn't text", { ...copy, name: { a: 1 } }],
     ["an empty Column", { ...copy, columns: [{ lists: [] }] }],
@@ -321,6 +321,11 @@ describe("readShareCopy", () => {
     ["a colour that is CSS", withCard({ text: "x", color: "red;x:url(y)" })],
     ["an unknown Type", withCard({ text: "x", type: "song" })],
     ["a rating that is text", withCard({ text: "x", rating: "93" })],
+    ["a rating over 100", withCard({ text: "x", rating: 1e308 })],
+    [
+      "a count below zero",
+      withCard({ text: "x", completionTimes: { normally: 1, count: -5 } }),
+    ],
     ["a wrong store fact", withCard({ text: "x", storeFacts: { vrOnly: 1 } })],
     [
       "a completion time below zero",
@@ -328,7 +333,7 @@ describe("readShareCopy", () => {
     ],
     ["a null field", withCard({ text: "x", note: null })],
   ])("refuses %s", (_name, data) => {
-    expect(() => readShareCopy(throughJson(data))).toThrow(ShareCopyError);
+    expect(() => readSharedCopy(throughJson(data))).toThrow(SharedCopyError);
   });
 
   it("drops the addresses that aren't http or https", () => {

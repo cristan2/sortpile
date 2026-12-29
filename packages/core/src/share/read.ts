@@ -8,24 +8,24 @@ import {
   storePlatforms,
 } from "../model/types.ts";
 import {
-  SHARE_COPY_VERSION,
+  SHARED_COPY_VERSION,
   type SharedCard,
   type SharedCompletionTimes,
   type SharedList,
   type SharedStoreFacts,
-  type ShareCopy,
+  type SharedCopy,
 } from "./copy.ts";
 
 /** A Share link's copy that can't be opened: a wrong key, damage, another version, or not a copy at all. */
-export class ShareCopyError extends Error {
+export class SharedCopyError extends Error {
   constructor() {
     // The same for every cause: the view shows one message (§13.4.4), and nothing of the copy is quoted.
     super("This shared copy can't be read.");
-    this.name = "ShareCopyError";
+    this.name = "SharedCopyError";
   }
 }
 
-/** Gives the value as the format has it, or throws a `ShareCopyError`. */
+/** Gives the value as the format has it, or throws a `SharedCopyError`. */
 type Read<T> = (value: unknown) => T;
 
 /** One reader per field of `T`, so a field added to the format can't be forgotten here. */
@@ -34,12 +34,16 @@ type Fields<T> = { readonly [K in keyof Required<T>]: Read<T[K]> };
 const only =
   <T>(test: (value: unknown) => boolean): Read<T> =>
   (value) => {
-    if (!test(value)) throw new ShareCopyError();
+    if (!test(value)) throw new SharedCopyError();
     return value as T;
   };
 
 const string = only<string>((v) => typeof v === "string");
-const number = only<number>((v) => Number.isFinite(v));
+/** 0 to 100, as a preview's (§2). */
+const rating = only<number>((v) => typeof v === "number" && v >= 0 && v <= 100);
+const count = only<number>(
+  (v) => Number.isSafeInteger(v) && (v as number) >= 0,
+);
 const boolean = only<boolean>((v) => typeof v === "boolean");
 const yes = only<true>((v) => v === true);
 const completionTime = only<number>(isCompletionTime);
@@ -56,7 +60,7 @@ const optional =
 const array =
   <T>(read: Read<T>): Read<readonly T[]> =>
   (value) => {
-    if (!Array.isArray(value)) throw new ShareCopyError();
+    if (!Array.isArray(value)) throw new SharedCopyError();
     return value.map((entry) => read(entry));
   };
 
@@ -65,7 +69,7 @@ const object =
   <T>(fields: Fields<T>): Read<T> =>
   (value) => {
     if (typeof value !== "object" || value === null || Array.isArray(value))
-      throw new ShareCopyError();
+      throw new SharedCopyError();
     const result: Record<string, unknown> = {};
     for (const [key, read] of Object.entries<Read<unknown>>(fields)) {
       const field = read(
@@ -102,7 +106,7 @@ const cardFields = object<CardFields>({
   imageUrl: optional(webAddress),
   site: optional(string),
   authors: optional(array(string)),
-  rating: optional(number),
+  rating: optional(rating),
   ratingLabel: optional(string),
   releaseDate: optional(string),
   storeFacts: optional(
@@ -122,7 +126,7 @@ const cardFields = object<CardFields>({
       hastily: optional(completionTime),
       normally: optional(completionTime),
       completely: optional(completionTime),
-      count: optional(number),
+      count: optional(count),
     }),
   ),
 });
@@ -134,13 +138,13 @@ const cardFields = object<CardFields>({
 const card: Read<SharedCard> = (value) => {
   const { text, targetUrl, ...rest } = cardFields(value);
   if (targetUrl === undefined) return { ...rest, text: string(text) };
-  if (text !== undefined) throw new ShareCopyError();
+  if (text !== undefined) throw new SharedCopyError();
   return isUrl(targetUrl)
     ? { ...rest, targetUrl }
     : { ...rest, text: targetUrl };
 };
 
-const column = object<ShareCopy["columns"][number]>({
+const column = object<SharedCopy["columns"][number]>({
   lists: (value) => {
     const lists = array(
       object<SharedList>({
@@ -149,13 +153,13 @@ const column = object<ShareCopy["columns"][number]>({
         cards: array(card),
       }),
     )(value);
-    if (lists.length === 0) throw new ShareCopyError();
+    if (lists.length === 0) throw new SharedCopyError();
     return lists;
   },
 });
 
-const copy = object<ShareCopy>({
-  version: only<ShareCopy["version"]>((v) => v === SHARE_COPY_VERSION),
+const copy = object<SharedCopy>({
+  version: only<SharedCopy["version"]>((v) => v === SHARED_COPY_VERSION),
   name: string,
   compact: boolean,
   columns: array(column),
@@ -163,8 +167,9 @@ const copy = object<ShareCopy>({
 
 /**
  * Reads a Share link's copy, which is untrusted: anyone who can sign in can make one (§13.4.5). It throws a
- * `ShareCopyError` on what doesn't fit the format, and leaves out every address that isn't `http` or `https`.
+ * `SharedCopyError` on what doesn't fit the format. An address that isn't `http` or `https` is dropped as a
+ * picture, and kept as plain text as a Target URL.
  */
-export function readShareCopy(data: unknown): ShareCopy {
+export function readSharedCopy(data: unknown): SharedCopy {
   return copy(data);
 }

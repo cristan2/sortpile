@@ -2,9 +2,9 @@
 // server must never do any of it.
 import {
   MAX_ENCRYPTED_COPY_BYTES,
-  readShareCopy,
-  ShareCopyError,
-  type ShareCopy,
+  readSharedCopy,
+  SharedCopyError,
+  type SharedCopy,
 } from "@sortpile/core";
 import { fromBase64Url, toBase64Url } from "../base64url.ts";
 
@@ -36,7 +36,7 @@ export interface EncryptedCopy {
 }
 
 /** Compresses and encrypts a copy with a new key. It throws a `ShareTooLargeError` on one over a limit. */
-export async function encryptCopy(copy: ShareCopy): Promise<EncryptedCopy> {
+export async function encryptCopy(copy: SharedCopy): Promise<EncryptedCopy> {
   const json = new TextEncoder().encode(JSON.stringify(copy));
   if (json.length > MAX_COPY_BYTES) throw new ShareTooLargeError();
   const compressed = await new Response(
@@ -57,18 +57,18 @@ export async function encryptCopy(copy: ShareCopy): Promise<EncryptedCopy> {
 }
 
 /**
- * The copy that `encryptCopy` encrypted, checked against the format. It throws a `ShareCopyError` whatever
+ * The copy that `encryptCopy` encrypted, checked against the format. It throws a `SharedCopyError` whatever
  * is wrong: the key, the bytes, the size or what they hold.
  */
 export async function decryptCopy({
   encryptedCopy,
   key,
-}: EncryptedCopy): Promise<ShareCopy> {
+}: EncryptedCopy): Promise<SharedCopy> {
   let data: unknown;
   try {
     const keyBytes = fromBase64Url(key);
     // AES would take a longer key too, which no link has.
-    if (keyBytes.length !== KEY_BYTES) throw new ShareCopyError();
+    if (keyBytes.length !== KEY_BYTES) throw new SharedCopyError();
     const bytes = fromBase64Url(encryptedCopy);
     const compressed = await crypto.subtle.decrypt(
       { name: CIPHER, iv: bytes.subarray(0, IV_BYTES) },
@@ -79,9 +79,9 @@ export async function decryptCopy({
     );
     data = JSON.parse(await decompress(compressed));
   } catch {
-    throw new ShareCopyError();
+    throw new SharedCopyError();
   }
-  return readShareCopy(data);
+  return readSharedCopy(data);
 }
 
 /** Decompresses text, and stops as soon as it passes `MAX_COPY_BYTES`: a small copy can hold gigabytes. */
@@ -100,7 +100,7 @@ async function decompress(compressed: ArrayBuffer): Promise<string> {
     size += value.length;
     if (size > MAX_COPY_BYTES) {
       await reader.cancel();
-      throw new ShareCopyError();
+      throw new SharedCopyError();
     }
     text += decoder.decode(value, { stream: true });
   }

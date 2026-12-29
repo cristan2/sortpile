@@ -9,6 +9,8 @@ export const MAX_SIGN_IN_ATTEMPTS = 10;
 export const REQUEST_WINDOW_MS = 60 * 1000;
 /** Most Share links one person may make in `NEW_SHARE_WINDOW_MS` *(default, §13.3.6)*. */
 export const MAX_NEW_SHARES = 20;
+/** Most reads and deletions of Share links from one client address in a window *(default, §13.3.6)*. */
+export const MAX_OPEN_SHARE_REQUESTS = 120;
 /** The window of `MAX_NEW_SHARES`: 1 hour. */
 export const NEW_SHARE_WINDOW_MS = 60 * 60 * 1000;
 

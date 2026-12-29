@@ -13,6 +13,7 @@ import { hasKey } from "./env.ts";
 import { DEBUG_TOKEN_NAME } from "./inspect/inspect.ts";
 import {
   MAX_NEW_SHARES,
+  MAX_OPEN_SHARE_REQUESTS,
   MAX_SIGN_IN_ATTEMPTS,
   NEW_SHARE_WINDOW_MS,
   RequestLimiter,
@@ -146,7 +147,10 @@ const app = createApp(services, {
     : undefined,
   // They need no session, so only the address says who asks.
   openShareLimiter: isLimited
-    ? new RequestLimiter({ person: clientAddress })
+    ? new RequestLimiter({
+        person: clientAddress,
+        maxRequests: MAX_OPEN_SHARE_REQUESTS,
+      })
     : undefined,
 });
 serve({ fetch: app.fetch, port }, (info) => {

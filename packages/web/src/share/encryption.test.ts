@@ -1,8 +1,14 @@
 import {
+  apply,
+  DEFAULT_SHARE_CHOICES,
+  emptyState,
+  makeSharedCopy,
+  sequentialIds,
+  type Operation,
   MAX_ENCRYPTED_COPY_BYTES,
-  SHARE_COPY_VERSION,
-  ShareCopyError,
-  type ShareCopy,
+  SHARED_COPY_VERSION,
+  SharedCopyError,
+  type SharedCopy,
 } from "@sortpile/core";
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -16,8 +22,8 @@ import {
   ShareTooLargeError,
 } from "./encryption.ts";
 
-const copyNamed = (name: string): ShareCopy => ({
-  version: SHARE_COPY_VERSION,
+const copyNamed = (name: string): SharedCopy => ({
+  version: SHARED_COPY_VERSION,
   name,
   compact: false,
   columns: [
@@ -37,7 +43,7 @@ const copyNamed = (name: string): ShareCopy => ({
 const copy = copyNamed("Games");
 
 /** Encrypts any value as a copy, whatever the format says. */
-const encryptAnything = (value: unknown) => encryptCopy(value as ShareCopy);
+const encryptAnything = (value: unknown) => encryptCopy(value as SharedCopy);
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -46,6 +52,72 @@ describe("Share link encryption", () => {
     const encrypted = await encryptCopy(copy);
     expect(encrypted.key).toMatch(/^[\w-]{22}$/);
     expect(await decryptCopy(encrypted)).toEqual(copy);
+  });
+
+  it("brings a Board of the State through copying, encryption, decryption and reading", async () => {
+    const context = { newId: sequentialIds(), now: () => 1 };
+    let state = emptyState();
+    const run = (operation: Operation) => {
+      const result = apply(state, operation, context);
+      state = result.state;
+      return result.createdIds;
+    };
+    const [boardId] = run({ kind: "createBoard", name: "Games" });
+    const [listId] = run({ kind: "addList", boardId: boardId!, title: "Next" });
+    const created = run({
+      kind: "addItemsFromLines",
+      text: "https://example.com/hades\nbuy a controller",
+      listId: listId!,
+    });
+    const itemId = created[0]!;
+    const cardId = created[2]!;
+    run({ kind: "editCard", cardId, note: "after the sale", checked: true });
+    state = {
+      ...state,
+      items: {
+        ...state.items,
+        [itemId]: {
+          ...state.items[itemId]!,
+          type: "game",
+          preview: {
+            title: "Hades",
+            site: "Example",
+            imageUrl: "https://example.com/hades.png",
+            rating: 98,
+            releaseDate: "2020-09-17",
+            storeFacts: { platforms: ["windows"], hasDemo: false },
+            fetchedAt: 1,
+          },
+          catalogEntry: {
+            catalog: "igdb",
+            id: "72",
+            url: "https://igdb.example/72",
+          },
+          completionTimes: { normally: 7200, gameId: "72", fetchedAt: 1 },
+        },
+      },
+    };
+    const made = makeSharedCopy(state, boardId!, {
+      ...DEFAULT_SHARE_CHOICES,
+      notes: true,
+    });
+    expect(made.columns[0]!.lists[0]!.cards).toStrictEqual([
+      {
+        targetUrl: "https://example.com/hades",
+        note: "after the sale",
+        checked: true,
+        type: "game",
+        title: "Hades",
+        site: "Example",
+        imageUrl: "https://example.com/hades.png",
+        rating: 98,
+        releaseDate: "2020-09-17",
+        storeFacts: { platforms: ["windows"], hasDemo: false },
+        completionTimes: { normally: 7200 },
+      },
+      { text: "buy a controller" },
+    ]);
+    expect(await decryptCopy(await encryptCopy(made))).toStrictEqual(made);
   });
 
   it("uses a new key and a new IV each time", async () => {
@@ -59,7 +131,7 @@ describe("Share link encryption", () => {
     const other = (await encryptCopy(copy)).key;
     for (const wrong of [other, "", key.slice(0, 20), key + key, "no key!"])
       await expect(decryptCopy({ encryptedCopy, key: wrong })).rejects.toThrow(
-        ShareCopyError,
+        SharedCopyError,
       );
   });
 
@@ -71,7 +143,7 @@ describe("Share link encryption", () => {
       changed[at]! ^= 1;
       await expect(
         decryptCopy({ encryptedCopy: toBase64Url(changed), key }),
-      ).rejects.toThrow(ShareCopyError);
+      ).rejects.toThrow(SharedCopyError);
     }
     for (const length of [0, 5, 20])
       await expect(
@@ -79,15 +151,15 @@ describe("Share link encryption", () => {
           encryptedCopy: toBase64Url(bytes.subarray(0, length)),
           key,
         }),
-      ).rejects.toThrow(ShareCopyError);
+      ).rejects.toThrow(SharedCopyError);
   });
 
   it("refuses an unknown version", async () => {
     const encrypted = await encryptAnything({
       ...copy,
-      version: SHARE_COPY_VERSION + 1,
+      version: SHARED_COPY_VERSION + 1,
     });
-    await expect(decryptCopy(encrypted)).rejects.toThrow(ShareCopyError);
+    await expect(decryptCopy(encrypted)).rejects.toThrow(SharedCopyError);
   });
 
   it("refuses a copy that decompresses past the limit, without decompressing the rest", async () => {
@@ -122,7 +194,7 @@ describe("Share link encryption", () => {
         encryptedCopy: toBase64Url(bytes),
         key: toBase64Url(key),
       }),
-    ).rejects.toThrow(ShareCopyError);
+    ).rejects.toThrow(SharedCopyError);
     expect(decoded).toBeGreaterThan(0);
     expect(decoded).toBeLessThanOrEqual(MAX_COPY_BYTES);
   });

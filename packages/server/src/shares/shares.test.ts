@@ -19,7 +19,7 @@ import { limitedPerson } from "../access/access.ts";
 import { clientAddress, CLIENT_ADDRESS_HEADER } from "../client-address.ts";
 import type { AccessSettings } from "../config.ts";
 import {
-  MAX_API_REQUESTS,
+  MAX_OPEN_SHARE_REQUESTS,
   MAX_NEW_SHARES,
   NEW_SHARE_WINDOW_MS,
   RequestLimiter,
@@ -262,6 +262,7 @@ describe("the Share link limits", () => {
     const { target } = app(open(), {
       openShareLimiter: new RequestLimiter({
         person: clientAddress,
+        maxRequests: MAX_OPEN_SHARE_REQUESTS,
         now: () => 0,
       }),
     });
@@ -270,7 +271,7 @@ describe("the Share link limits", () => {
         method,
         headers: { [CLIENT_ADDRESS_HEADER]: address },
       });
-    expect(MAX_API_REQUESTS).toBe(120);
+    expect(MAX_OPEN_SHARE_REQUESTS).toBe(120);
     for (let i = 0; i < 60; i++) {
       expect((await ask("GET", "203.0.113.1")).status).toBe(404);
       expect((await ask("DELETE", "203.0.113.1")).status).toBe(204);
@@ -322,6 +323,15 @@ describe("ShareStore", () => {
     expect(isInFile()).toBe(false);
   });
 
+  it("deletes many ended copies at once", () => {
+    const store = open();
+    for (let i = 0; i < 45; i++) store.add(newShare(marked));
+    close(store);
+    time += HOUR_MS;
+    open();
+    expect(isInFile()).toBe(false);
+  });
+
   it("deletes an ended copy from the file before a new one is added", () => {
     const store = open();
     store.add(newShare(marked));
@@ -354,19 +364,16 @@ describe("ShareStore", () => {
     expect(isInFile()).toBe(false);
   });
 
-  it("keeps going when an hourly clean-up fails", () => {
+  it("keeps going when a clean-up fails, at the start or later", () => {
     vi.useFakeTimers();
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    let broken = false;
     open({
       now: () => {
-        if (broken) throw new Error("a message not to log");
-        return time;
+        throw new Error("a message not to log");
       },
     });
-    broken = true;
     vi.advanceTimersByTime(2 * CLEAN_UP_EVERY_MS);
-    expect(log).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledTimes(3);
     expect(log.mock.calls.flat().join("\n")).not.toContain("a message");
   });
 
