@@ -271,5 +271,5 @@ A Card that opens another Board instead of a web page.
 _Avoid_: Sub-board, nested board
 
 **Share link**:
-A link that carries a Board's Lists and Cards inside it. Opening it creates a new copy of that Board for the receiver; it is not a live view.
+A link that opens a read-only copy of a Board, as it was when the link was made. Anyone who has the link can look at it, without signing in, but can't change it. It is not a live view, and it stops working after a time chosen when it is made, or when its maker deletes it or the Board.
 _Avoid_: Invite, collaboration link

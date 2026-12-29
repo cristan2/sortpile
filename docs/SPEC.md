@@ -7,7 +7,7 @@ The current design and the source of truth for what to build. Steps cite it by �
 sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd watchlist, diary and lists, IMDb lists and ratings, Goodreads and Open Library shelves, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
-2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data. Only Sync, when the user turns it on, puts a copy elsewhere: in their own Dropbox (§17).
+2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data. Only two things, when the user asks for them, put a copy elsewhere: Sync, in their own Dropbox (§17), and a Share link (§13, not built), which keeps one Board on our server for a week at most, encrypted so that the server can't read it (ADR 0011).
 3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask, and so is a link to IsThereAnyDeal, whose terms ask an app using its API to link to it or mention it, and a link to IGDB, credited as the source of game data (its API is free for non-commercial use under the Twitch Developer Services Agreement), and a link to Open Library as the source of book data. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
@@ -529,10 +529,52 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
 
 ## §13 Share links (not built)
 
-1. The link carries the Board's name, its Lists with their List colours, and its Cards as compact references: Target URL (or text), title as a fallback, title override, note, Card colour and Checked. Item metadata and Piles are not included.
-2. Encoding: JSON → `CompressionStream('deflate-raw')` → base64url, in the URL fragment: `/#share=v1.<data>`. The fragment never reaches the server.
-3. Opening a link shows a preview ("Board *X*: N Lists, M Cards") and **Import as a new Board**. The Items go to My pile, previews are fetched, and nothing stays linked to the sender.
-4. Links over 8,000 characters *(default)* get a warning that some apps cut long links.
+A Share link opens a read-only copy of one Board, as it was when the link was made, for anyone who has the link, without signing in. The server keeps the copy encrypted and can't read it (ADR 0011).
+
+### §13.1 What a link holds
+
+1. The Board's name and compact setting, its Columns with their Lists (title, List colour), and each List's Cards in the order they show, sorted or not. A text search is ignored.
+2. **Cards the Board's filter hides are left out**, unless the user asks for them. If they are included, the view opens with no filter on. Ranks on list are counted again over the Cards that go along, so that a gap doesn't tell of a hidden one.
+3. Of each Card: its Target URL or text, title override, Card colour, and what its Item shows. That is the title, picture, authors, release date, rating, Type and store facts as fetched, or the title and picture typed by hand (§5.4), and the completion time as fetched. The note goes along only if the user asks (off *(default)*), and Checked unless they say no (on *(default)*).
+4. **Never:** Piles and Sources and what they delivered (Own rating, Liked, ranks, dates), User tags, Prices, a completion time typed by hand, and anything of another Board. A Card shows no Pile marks there.
+
+### §13.2 Encryption and the link
+
+1. JSON with a format version → `CompressionStream('deflate-raw')` → AES-GCM with a new random 128-bit key and a new random 12-byte IV for each link, through the browser's Web Crypto.
+2. The link is `<origin>/share/<id>#<key>`, the key in base64url. The key is never sent to the server: not in a request, a log or an error.
+3. The browser that makes the link also makes a random **delete token**, which isn't in the link, and sends the server only its SHA-256.
+
+### §13.3 The server
+
+1. `POST /api/shares`, for signed-in people only: the encrypted copy, the lifetime and the hash of the delete token → `{ id, expiresAt }`. The id is random, 10 characters *(default)*. The server takes only the lifetimes of §13.5.2.
+2. `GET /api/shares/:id`, open to everyone → the encrypted copy with when it was made and when it ends, or 404 when it has ended, was deleted or never was. Never cached.
+3. `DELETE /api/shares/:id` with the delete token, open to everyone, since the token is the proof. It answers the same when the copy is already gone.
+4. The copies are in a SQLite file of their own, `data/shares.db`, apart from the metadata cache: id, encrypted copy, hash of the delete token, when it was made and when it ends. Nothing says who made it, and no request for a link is logged with its id.
+5. A copy that has ended is never answered. It is deleted when the server starts, before a new one is stored, and every hour *(default)* while it runs.
+6. **Limits:** 1 MB for an encrypted copy, 200 MB for all of them, and 20 new links an hour for each person *(defaults)*. When there is no room, a new link is refused with a message, and no link that still works is deleted for it. The two open endpoints count by client address, 120 requests a minute *(default)*, as in §12.8.
+
+### §13.4 The view
+
+1. `/share/<id>` is a page of its own, open to everyone like the landing page (§7.10). It fetches the copy, decrypts it in the browser and keeps it in memory only. It never opens the visitor's own data, and asks the server for nothing else: no previews, matches or session.
+2. The Board shows as a Locked one does (§3.6), with no lock button to undo it. The page has the Board's name, the text search, the Filter button with its chips (§10.2), the compact toggle, collapsing a List, and any sort the app offers on a Board or a List (§10.4). It has no Piles panel, main menu, undo or Card editor. What the viewer changes there isn't kept. The theme follows their system.
+3. It says "Shared copy from <date>, available until <date and time>", in the viewer's own time, and has a small "Made with sortpile" link to the landing page and TMDB's attribution (§1.3).
+4. A link that ended, was deleted, has no key or can't be decrypted shows one message: "This link has expired or was deleted." When the server can't be reached, the page says that instead, with a way to try again.
+5. The copy is untrusted: anyone who can sign in can make one. It is checked against the format before it is shown, may take at most 10 MB *(default)* once decompressed, and all of its text shows as plain text. Only `http` and `https` addresses become links or pictures.
+6. The page asks search engines not to list it and sends no `Referer`. In a chat its preview is a general one, "A shared sortpile Board", since the server doesn't know the name.
+
+### §13.5 Making and deleting links
+
+1. **Share board…** in the main menu, beside Export, opens the share dialog for the open Board, a Locked one too. A Board with no Card to share can't be shared, and the dialog says why.
+2. The dialog has the choices of §13.1 and how long the link works: 1 hour, 12 hours *(default)*, 1 day, 3 days or 1 week.
+3. It says, before the link is made:
+   - **what is included**: how many Lists and Cards, that it is what the user sees now, that titles and pictures they set are included, and, when the filter hides Cards, how many are left out, with a box to include them;
+   - **what never is** (§13.1.4);
+   - **what people can do**: anyone with the link can look, search and filter without signing in, and pass the link on; they can't change the Board, and won't see later changes;
+   - **what our server sees**: an encrypted copy it can't read, its size, and when it was made and ends; the key is only in the link and in this browser; the copy is removed when the link ends or is deleted.
+4. After it is made, the link shows with a Copy button. Below are the open Board's other links that still work, each with the time it has left, Copy and Delete.
+5. The links are **device-only**: their keys and delete tokens are kept in `localStorage`, never in Settings, a Backup or the synced copy. So only the browser that made a link lists it.
+6. **A link goes with its Board.** When this browser no longer has the Board, whether it was deleted here or went with a Restore or a Sync download, the app deletes its links. If the server can't be reached, it tries again when the app next opens, and the link ends at its own time in any case. The confirmation of a Board's deletion says how many of its links will stop working. Undo brings the Board back, but not its links.
+7. An edit to the Board doesn't reach its links. The user makes a new one.
 
 ## §14 Quality
 

@@ -2,7 +2,7 @@
 
 Part of the [backlog](../BACKLOG.md). [WORKFLOW.md](../WORKFLOW.md) says how to plan, pick up, work and finish a step.
 
-The server, who can reach it, and the same Boards in every browser. New steps' IDs start with `D`. SPEC: §7.10, §12, §13, §16, §17. ADR 0002, ADR 0007, ADR 0008.
+The server, who can reach it, and the same Boards in every browser. New steps' IDs start with `D`. SPEC: §7.10, §12, §13, §16, §17. ADR 0002, ADR 0007, ADR 0008, ADR 0011.
 
 The app runs on fly.io for the owner and a few people they invited.
 
@@ -10,6 +10,9 @@ The app runs on fly.io for the owner and a few people they invited.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
+| D9 | [Share links: the format, the encryption and the server's store](../build-log/D9.md) | Shared | Agent | — | Ready |
+| D10 | [Share links: the read-only view](../build-log/D10.md) | Web | Agent | D9 | Blocked |
+| D11 | [Share links: the share dialog](../build-log/D11.md) | Web | Agent | D9, D10 | Blocked |
 
 ## Ideas
 
@@ -17,8 +20,10 @@ Not planned, in no particular order.
 
 **Sharing and people**
 
-- Share links: encode, decode, preview and "Import as a new Board" (SPEC §13), then an owner trial. Someone who hasn't signed in opens one on the landing page, so signing in must not lose the `#share=` fragment (§7.10).
-- Short Share links, which need a store on the server.
+- After the first version of Share links (SPEC §13, D9 to D11):
+  - Import a shared Board. The owner's idea (2026-12-30): it becomes a Pile of its own, so it would be a new kind of Source. To settle: whether its Lists come along or only its Items, what happens to an Item the receiver already has, and how someone who isn't signed in gets through sign-in without losing the link.
+  - Update what an existing link shows, instead of making a new one. The delete token can prove the right to.
+  - Keep links in Backups and Sync, so that every browser of the user lists them. Left out at first, since a link lasts a week at most (the owner may revisit it).
 - Opening the app to everyone: a long way off (the owner's decision, 2026-12-28). [D7](../build-log/D7.md), now Closed, holds the checks to run then.
 - User accounts (managed Postgres), which need an ADR that supersedes 0002.
 - Separate data for each person who uses the same browser (the owner's request, 2026-12-27). Each has their own Boards, Piles, Settings and Sync, and the app lets them switch. It needs no account and nothing on the server, so ADR 0002 and ADR 0007 stand; user accounts, above, are a different idea.
