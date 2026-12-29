@@ -4,6 +4,22 @@ Every mark drawn for sortpile on 2026-12-29, kept in case the owner wants to cha
 
 The files share a 32 × 32 grid, with a margin of 1 around it. The colours are only those they were shown in: the piles were also tried in plum (`#6a4fb3`) and blue (`#0b57d0`). On a dark background the lighter shades were brown `#cfa27f`, plum `#b8a4e6`, blue `#8ab4f8` and, for the star, gold `#f7c948`.
 
+## Where each version of G2 goes
+
+The owner's choice, 2026-12-29:
+
+| Version | Where |
+|---|---|
+| Glossy, blue with a gold star | Large, as a showpiece: the landing page and the extension's store page |
+| Filled, one colour | The favicon, the browser extension's button, and My pile's icon |
+| Outline, one colour, small | On a Card, one for each Pile that holds its Item ([U46](../build-log/U46.md)) |
+
+The glossy version, in three finishes. The owner hasn't picked one yet:
+
+| Flat | Light shine | Full gloss |
+|---|---|---|
+| ![](g2-blue-gold-flat.svg) | ![](g2-blue-gold-light-shine.svg) | ![](g2-blue-gold-full-gloss.svg) |
+
 ## Round 1: Boards and Piles
 
 | A | B | C | D |
