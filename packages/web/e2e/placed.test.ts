@@ -121,20 +121,17 @@ test("a Placed row doesn't drag, and a click finds its Card until a click elsewh
   await expect(card(page, HADES_TITLE)).toHaveClass(/found/);
 });
 
-test("a Card with a Duplicate says so on the mark of the Pile that holds both", async ({
+test("a Card names the Pile that holds both its Item and a Duplicate once", async ({
   page,
 }) => {
   const marks = card(page, HADES_TITLE).getByRole("img", {
-    name: "In My pile (with a Duplicate)",
+    name: "In pile: My pile",
   });
   await expect(marks).toBeVisible();
   await expect(marks.locator(".mark")).toHaveAttribute(
     "title",
-    "In My pile (with a Duplicate)",
+    "In pile: My pile",
   );
-  await expect(
-    card(page, TUNIC_TITLE).getByRole("img", { name: /Duplicate/ }),
-  ).toHaveCount(0);
 });
 
 test("adding a game already on the Board asks; Keep it there leaves its Card", async ({

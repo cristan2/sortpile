@@ -260,7 +260,7 @@
       <!-- Named once, for a screen reader; each mark's tooltip names every Pile (§5.6.4). -->
       <span class="piles" role="img" aria-label="{piles.label}.">
         {#each piles.markColors as color, index (index)}
-          <span class="mark" style:--mark-color={color} title={piles.tooltip}
+          <span class="mark" style:--mark-color={color} title={piles.label}
           ></span>
         {/each}
       </span>

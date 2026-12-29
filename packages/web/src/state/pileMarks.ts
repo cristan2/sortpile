@@ -18,9 +18,10 @@ export interface CardPiles {
    * the muted text's.
    */
   readonly markColors: readonly (string | undefined)[];
-  /** Every Pile by name, one per line, also those without a mark: the tooltip of each mark. */
-  readonly tooltip: string;
-  /** The same in one line, for a screen reader and the Card editor. */
+  /**
+   * Every Pile by name, also those without a mark: the tooltip of each mark, and the text for a screen reader
+   * and in the Card editor.
+   */
   readonly label: string;
 }
 
@@ -79,25 +80,12 @@ function cardPiles(
   const others = order.filter(
     (id) => withDuplicate.has(id) && !own.includes(id),
   );
-  /** A Pile that holds the Item, and whether it holds a Duplicate of it too. */
-  const ownName = (id: Id) =>
-    pileName(state, id) + (withDuplicate.has(id) ? " (with a Duplicate)" : "");
+  const all = [...own, ...others];
   return {
-    markColors: [...own, ...others]
+    markColors: all
       .slice(0, MAX_PILE_MARKS)
       .map((id) => markColor(state.settings.pileColors[id] ?? null)),
-    tooltip: [
-      ...own.map((id) => `In ${ownName(id)}`),
-      ...others.map((id) => `Duplicate in ${pileName(state, id)}`),
-    ].join("\n"),
-    label: [
-      ...(own.length === 0 ? [] : [`In ${own.map(ownName).join(", ")}`]),
-      ...(others.length === 0
-        ? []
-        : [
-            `Duplicates in ${others.map((id) => pileName(state, id)).join(", ")}`,
-          ]),
-    ].join(". "),
+    label: `In ${all.length === 1 ? "pile" : "piles"}: ${all.map((id) => pileName(state, id)).join(", ")}`,
   };
 }
 
@@ -105,7 +93,7 @@ function cardPiles(
 export function sameCardPiles(a: CardPiles, b: CardPiles): boolean {
   return (
     a === b ||
-    (a.tooltip === b.tooltip &&
+    (a.label === b.label &&
       a.markColors.length === b.markColors.length &&
       a.markColors.every((color, index) => color === b.markColors[index]))
   );

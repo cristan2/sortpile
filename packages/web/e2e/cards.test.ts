@@ -230,13 +230,11 @@ test("a Plain-text Item whose text is cleared can be saved with a Target URL, an
   await expect(titles(page)).toHaveText(["example.com/gift"]);
 });
 
-test("a Target URL another Card's Item has is saved, and both Cards say that their Pile holds a Duplicate", async ({
+test("a Target URL another Card's Item has is saved, and both Cards stay", async ({
   page,
 }) => {
   await add(page, "https://example.com/gift\nhttps://example.com/b\nIdea");
-  const marker = page.getByRole("img", {
-    name: "In My pile (with a Duplicate)",
-  });
+  const linked = cards(page).locator('a[href="https://example.com/gift"]');
   const dialog = page.getByRole("dialog", { name: "Edit card" });
   const giveUrl = async (index: number) => {
     await cards(page).nth(index).dblclick();
@@ -246,19 +244,17 @@ test("a Target URL another Card's Item has is saved, and both Cards say that the
     await dialog.getByRole("button", { name: "Save" }).click();
     await expect(dialog).toBeHidden();
   };
-  await expect(marker).toHaveCount(0);
+  await expect(linked).toHaveCount(1);
 
   // A Plain-text Item's first link.
   await giveUrl(2);
   await expect(cards(page)).toHaveCount(3);
-  await expect(marker).toHaveCount(2);
-  await expect(cards(page).nth(0).locator(marker)).toBeVisible();
-  await expect(cards(page).nth(2).locator(marker)).toBeVisible();
+  await expect(linked).toHaveCount(2);
 
   // A URL Item's new link.
   await giveUrl(1);
   await expect(cards(page)).toHaveCount(3);
-  await expect(marker).toHaveCount(3);
+  await expect(linked).toHaveCount(3);
 });
 
 test("deletes with the Delete key and with the < control", async ({ page }) => {
