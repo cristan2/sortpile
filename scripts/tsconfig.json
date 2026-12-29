@@ -9,6 +9,7 @@
     "dev-debug.ts",
     "changelog.ts",
     "changelog.test.ts",
-    "release.ts"
+    "release.ts",
+    "logo.ts"
   ]
 }

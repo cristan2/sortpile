@@ -117,6 +117,8 @@
   --found-outline-width: 3px;
   /* The dot of a new version (SPEC §7.1): at most --space-3, the padding of the button it sits in (default). */
   --news-dot-size: 7px;
+  /* The small logo, in the top bar and on My pile (SPEC §7.1, §7.2): no taller than a line of text (default). */
+  --logo-size: 16px;
   --search-width: 260px;
   /* The ✕ that clears a search box (SPEC §7.1). */
   --search-clear-width: 24px;

@@ -13,10 +13,11 @@
   import FilterChips from "./FilterChips.svelte";
   import MainMenu from "./MainMenu.svelte";
   import InlineEdit from "./InlineEdit.svelte";
+  import Logo from "./Logo.svelte";
   import SearchBox from "./SearchBox.svelte";
 
   /**
-   * The top bar of §7.1: the main menu, the undo and redo buttons (§9), the Board name and its
+   * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board name and its
    * lock (§3.6), the text search with the Board's filter beside it, and the compact and Show prices toggles;
    * under it, the active filters' chips (§10.2).
    */
@@ -63,6 +64,7 @@
 
 <header class="top-bar" bind:this={header}>
   <div class="first-line">
+    <span class="logo"><Logo /></span>
     <MainMenu {onhelp} />
     <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
          which would drop the focus of the button that just took the last step back. So a press with nothing to
@@ -209,6 +211,11 @@
   /* A box of its own only on a phone. */
   .first-line {
     display: contents;
+  }
+
+  .logo {
+    flex: none;
+    color: var(--color-accent);
   }
 
   .history {

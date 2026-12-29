@@ -103,6 +103,28 @@ test("has a title, a description and a picture for a link's preview", async ({
   expect(image.headers()["content-type"]).toBe("image/png");
 });
 
+test("the tab has the logo, on it and on the app", async ({
+  page,
+  request,
+}) => {
+  for (const path of ["/welcome", "/"]) {
+    await page.goto(path);
+    const icons = await page
+      .locator('link[rel="icon"], link[rel="apple-touch-icon"]')
+      .evaluateAll((links) =>
+        links.map((link) => (link as HTMLLinkElement).href),
+      );
+    expect(icons).toHaveLength(3);
+    for (const icon of icons) {
+      // Open to someone who hasn't signed in (SPEC §12.7).
+      expect(new URL(icon).pathname).toMatch(/^\/assets\//);
+      const answer = await request.get(icon);
+      expect(answer.status()).toBe(200);
+      expect(answer.headers()["content-type"]).toMatch(/^image\/(png|svg)/);
+    }
+  }
+});
+
 test("fits a phone's width", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/welcome#too-many-attempts");
