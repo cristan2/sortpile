@@ -13,6 +13,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U44 | [Improvement - The Piles panel casts a shadow on the Board](../build-log/U44.md) | Shared | Agent | — | Ready |
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
 | U46 | [Improvement - A Card shows which Piles it comes from](../build-log/U46.md) | Shared | Agent, Human review | — | Ready |
+| U47 | [Improvement - A logo and a favicon](../build-log/U47.md) | Shared | Agent, Human review | — | Ready |
 
 ## Ideas
 

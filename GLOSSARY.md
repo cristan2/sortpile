@@ -200,6 +200,28 @@ _Avoid_: Insertion line, drop line, anchor, placeholder
 On a touch screen, letting go of a picked-up Card or Pile Item while the finger still moves fast sideways. It sends the Card to the Column on that side, wherever the finger is.
 _Avoid_: Swipe (that scrolls), throw
 
+## Saving from the browser
+
+**Browser extension** *(not built)*:
+The companion that saves the page the user is on to sortpile, from the browser's toolbar.
+_Avoid_: Add-on, plugin, clipper
+
+**Captured preview** *(not built)*:
+The Preview of a page as the page itself gave it while the user had it open. It is never fetched again, unlike the Item's other Preview.
+_Avoid_: Snapshot, scraped data, page preview
+
+**Waiting page** *(not built)*:
+A page the user saved while sortpile wasn't open. It isn't an Item yet: it is only in the browser extension, until sortpile next opens.
+_Avoid_: Queued item, draft, pending Card, unsynced (Sync is something else)
+
+**Save panel** *(not built)*:
+The small panel the browser extension opens under its icon, showing the Card about to be saved and where it goes.
+_Avoid_: Popup, dialog, preview
+
+**Default Board**, **default List** *(not built)*:
+Where the browser extension saves when the user picks nothing else: at most one Board, and at most one List per Board. My pile can take the default Board's place. They belong to the browser extension, and the app doesn't know them.
+_Avoid_: Favourite, inbox
+
 ## Access
 
 **Landing page**:
