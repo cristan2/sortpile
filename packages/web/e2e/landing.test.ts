@@ -41,6 +41,8 @@ test("shows what sortpile does and both ways in", async ({ page }) => {
     "https://github.com/cristan2/sortpile",
   );
   await expect(page.getByText("Not affiliated with Valve")).toBeVisible();
+  await expect(page.getByText("keeps a cookie in this browser")).toBeVisible();
+  await expect(page.getByText("sites see your IP address")).toBeVisible();
 
   const board = page.getByRole("img", { name: /A sortpile board/ });
   await expect
