@@ -15,7 +15,7 @@ import {
 
 /**
  * `npm run release` (SPEC §12.9): releases the version that `origin/main` sets, once the pull request
- * with its changelog entry is merged. In order, it runs the checks, tags the commit that set the
+ * with its changelog entry is merged. In order, it builds the web app, runs the checks, tags the commit that set the
  * version, deploys that commit to fly.io, waits until the app answers with the version, and publishes
  * the GitHub release, last so that it never announces a version that isn't live. Each part is skipped
  * when it is already done, so running it again continues a release that stopped.
@@ -226,7 +226,9 @@ async function release(): Promise<void> {
     for (const merge of missed) console.log(`  ${merge}`);
   }
   const todo = [
-    ...(tagged === undefined ? ["run the checks", `push the tag ${tag}`] : []),
+    ...(tagged === undefined
+      ? ["build the web app", "run the checks", `push the tag ${tag}`]
+      : []),
     ...(live ? [] : [`deploy to ${origin}`]),
     "publish the GitHub release",
   ];
@@ -243,6 +245,9 @@ async function release(): Promise<void> {
           cwd: folder,
           stdio: "inherit",
         });
+        // Built first, so that a version that can't be built is never tagged, and because one of
+        // 0.1.0's tests needs a built web app.
+        execSync("npm run build", { cwd: folder, stdio: "inherit" });
         execSync("npm run check", { cwd: folder, stdio: "inherit" });
         // Forced: a run whose push failed left the tag here, and only here.
         git("tag", "--force", "-a", tag, "-m", `sortpile ${version}`, commit);

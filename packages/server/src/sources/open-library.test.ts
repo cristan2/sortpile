@@ -292,20 +292,24 @@ describe("the shelf endpoint", () => {
     const timesCache = new MetadataCache<never>({ path: ":memory:" });
     const offline = () => Promise.reject(new Error("offline"));
     const stored = vi.spyOn(MetadataCache.prototype, "getOrFetch");
-    const app = createApp({
-      cache,
-      matchCache,
-      timesCache,
-      queues: new ProviderQueues(),
-      providers: [],
-      steam: createSteamSources({ fetch: offline, env: {} }),
-      letterboxd: createLetterboxdSources({ fetch: offline }),
-      gog: createGogSources({ fetch: offline }),
-      igdb: createIgdbClient({ env: {} }),
-      tmdb: createTmdbClient({ env: {}, fetch: offline }),
-      ...offlineLookups,
-      openLibrary: setup(() => recorded("reading-log.json")).sources,
-    });
+    const app = createApp(
+      {
+        cache,
+        matchCache,
+        timesCache,
+        queues: new ProviderQueues(),
+        providers: [],
+        steam: createSteamSources({ fetch: offline, env: {} }),
+        letterboxd: createLetterboxdSources({ fetch: offline }),
+        gog: createGogSources({ fetch: offline }),
+        igdb: createIgdbClient({ env: {} }),
+        tmdb: createTmdbClient({ env: {}, fetch: offline }),
+        ...offlineLookups,
+        openLibrary: setup(() => recorded("reading-log.json")).sources,
+      },
+      // Any folder that exists: the server logs an error when the web app isn't built.
+      { webDist: import.meta.dirname },
+    );
     const answer = await app.request(
       `${OPEN_LIBRARY_SHELF_PATH}?user=${USER}&shelf=${SHELF}`,
     );
