@@ -9,7 +9,6 @@
 !packages/core/src/**
 !packages/server/src/**
 !packages/web/src/**
-!packages/web/index.html
-!packages/web/landing.html
+!packages/web/*.html
 !packages/web/vite.config.ts
 **/*.test.ts
