@@ -40,6 +40,7 @@
   } from "../previews/completionTime.ts";
   import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { cardPilesOf } from "../state/pileMarks.ts";
+  import { isShareLinkUrl } from "../share/encryption.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ColorPicker from "./ColorPicker.svelte";
   import UserTagsField from "./UserTagsField.svelte";
@@ -70,11 +71,13 @@
 
   const store = getStore();
   const inspector = getInspector();
-  /** What "Inspect" inspects (§16.3.5): the saved Item's Metadata URL, in debug mode only. */
+  /** What "Inspect" inspects (§16.3.5): the saved Item's Metadata URL, in debug mode only. Never a Share link (§13.2.2). */
   const inspectUrl = $derived.by(() => {
     if (inspector === undefined) return undefined;
     const url = metadataUrl(item);
-    return url !== undefined && isUrl(url) ? url : undefined;
+    return url !== undefined && isUrl(url) && !isShareLinkUrl(url)
+      ? url
+      : undefined;
   });
   const id = $props.id();
   /** The Piles its marks stand for, by name: a phone has no tooltips (§5.6.4). */

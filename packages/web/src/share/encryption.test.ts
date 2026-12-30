@@ -230,6 +230,8 @@ describe("isShareLinkUrl", () => {
   it("knows a link with its key, and no other address", () => {
     const url = shareLinkUrl("https://sortpile.example", "abcDEF_-12", key);
     expect(isShareLinkUrl(url)).toBe(true);
+    expect(isShareLinkUrl(url.replace("#", "?fbclid=1#"))).toBe(true);
+    expect(isShareLinkUrl(`${url}.`)).toBe(true);
     for (const other of [
       "https://sortpile.example/share/abcDEF_-12",
       `https://sortpile.example/share/abc#${key}`,

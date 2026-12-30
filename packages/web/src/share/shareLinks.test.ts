@@ -149,6 +149,28 @@ describe("the Share links of this browser", () => {
     expect(links.kept).toBe(true);
   });
 
+  it("don't come back from a storage that is full", async () => {
+    const memory = memoryDeviceStorage();
+    let full = false;
+    device = {
+      ...memory,
+      setItem: (key, value) => {
+        if (full) throw new Error("QuotaExceededError");
+        memory.setItem(key, value);
+      },
+    };
+    links = openAgain();
+    await make(games);
+    full = true;
+    const other = await make(films);
+    session.do({ kind: "deleteBoard", boardId: games });
+    await follow();
+    await follow();
+    expect(server.deletions).toHaveLength(1);
+    expect(links.of(games)).toEqual([]);
+    expect(links.of(films)).toEqual([other]);
+  });
+
   it("are read back without what isn't a link", async () => {
     const link = await make(games);
     const stored = JSON.stringify([link, { ...link, key: 1 }, null, "x"]);
@@ -188,6 +210,9 @@ describe("a Board that goes", () => {
     expect(server.shares.size).toBe(1);
     expect(links.of(games)).toEqual([]);
     expect(links.undeleted).toBe(1);
+    now += 12 * HOUR_MS;
+    expect(links.undeleted).toBe(0);
+    now = START;
 
     server.reachable = true;
     links = openAgain();

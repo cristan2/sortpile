@@ -116,7 +116,7 @@ export class AppStore {
   previewErrors: ReadonlyMap<string, string>;
   /** Counts the changes of what the matcher waits for, so that `isCatalogWaiting` re-reads when waiting ends. */
   #catalogEpoch = $state(0);
-  /** Counts the times all data was replaced: by a Restore, a download, or a reload after another tab's. */
+  /** How many times all data was replaced (see `Session.replacements`). */
   replacements = $state(0);
   /** Told after every change that Sync uploads. */
   #onCounted: () => void = () => {};
@@ -572,7 +572,6 @@ export class AppStore {
   /** Replaces all data with a Backup's (§11.4), then fetches the catalog entries, previews and completion times its Items lack. */
   async restore(state: State): Promise<void> {
     await this.#session.restore(state);
-    this.replacements++;
     this.#notice = null;
     this.#completeData();
   }
@@ -591,16 +590,14 @@ export class AppStore {
    */
   async takeSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
     if (!(await this.#session.takeSyncedCopy(state, sync))) return false;
-    this.replacements++;
     this.#notice = null;
     this.#completeData();
     return true;
   }
 
   /** Loads the stored data again, after another tab has replaced it with the synced copy (§17.2.5). */
-  async reload(): Promise<void> {
-    await this.#session.reload();
-    this.replacements++;
+  reload(): Promise<void> {
+    return this.#session.reload();
   }
 
   /** Runs `listener`, the only one, after every change that Sync uploads (§17.3). */
@@ -624,6 +621,7 @@ export class AppStore {
     this.canRedo = this.#session.canRedo;
     this.error = this.#session.error;
     this.refreshing = this.#session.refreshing;
+    this.replacements = this.#session.replacements;
   }
 }
 

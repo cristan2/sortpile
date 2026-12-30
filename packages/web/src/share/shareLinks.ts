@@ -32,6 +32,8 @@ export class ShareLinks {
   readonly #now: () => number;
   /** The links that the device's storage didn't take, as they are now: they last as long as the page. */
   #unsaved: readonly RememberedLink[] = [];
+  /** The links dropped that the device's storage couldn't be told of, so that they don't come back from it. */
+  #dropped: ReadonlySet<string> = new Set();
   /** The links being deleted now. */
   readonly #underWay = new Set<string>();
   /** The Boards stored in this browser that this tab doesn't have, as another tab made them. */
@@ -70,7 +72,9 @@ export class ShareLinks {
     this.#track();
     const unsaved = new Set(this.#unsaved.map(({ id }) => id));
     return [
-      ...loadShareLinks(this.#device).filter(({ id }) => !unsaved.has(id)),
+      ...loadShareLinks(this.#device).filter(
+        ({ id }) => !unsaved.has(id) && !this.#dropped.has(id),
+      ),
       ...this.#unsaved,
     ];
   }
@@ -82,12 +86,17 @@ export class ShareLinks {
     const links = change(this.#all()).filter(
       ({ expiresAt }) => expiresAt > this.#now(),
     );
-    if (saveShareLinks(links, this.#device)) this.#unsaved = [];
-    else {
-      const stored = new Set(
-        loadShareLinks(this.#device).map((link) => JSON.stringify(link)),
+    if (saveShareLinks(links, this.#device)) {
+      this.#unsaved = [];
+      this.#dropped = new Set();
+    } else {
+      const stored = loadShareLinks(this.#device);
+      const same = new Set(stored.map((link) => JSON.stringify(link)));
+      this.#unsaved = links.filter((link) => !same.has(JSON.stringify(link)));
+      const left = new Set(links.map(({ id }) => id));
+      this.#dropped = new Set(
+        stored.map(({ id }) => id).filter((id) => !left.has(id)),
       );
-      this.#unsaved = links.filter((link) => !stored.has(JSON.stringify(link)));
     }
     this.#changed();
   }
@@ -105,7 +114,9 @@ export class ShareLinks {
   }
 
   #marked(): readonly RememberedLink[] {
-    return this.#all().filter(({ deleting }) => deleting);
+    return this.#all().filter(
+      ({ deleting, expiresAt }) => deleting && expiresAt > this.#now(),
+    );
   }
 
   /** A Board's links that still work, newest first. */
@@ -230,6 +241,8 @@ export class ShareLinks {
         } catch (error) {
           console.error("sortpile could not delete a Share link yet.", error);
           this.#deletionFailed = true;
+          // Once it ends by itself, `undeleted` no longer counts it.
+          setTimeout(() => this.#changed(), link.expiresAt - this.#now());
         } finally {
           this.#underWay.delete(link.id);
         }

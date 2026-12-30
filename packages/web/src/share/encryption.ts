@@ -110,9 +110,12 @@ export function shareLinkUrl(origin: string, id: string, key: string): string {
   return `${origin}${SHARE_PAGE_PATH}/${id}#${key}`;
 }
 
-/** The lengths of an id and of a key in base64url: enough to tell a Share link from other sites' addresses. */
+/**
+ * A Share link with its key, also with a query that another site added, or text stuck to its end. The lengths of
+ * the id and the key tell it from other sites' addresses.
+ */
 const SHARE_LINK = new RegExp(
-  `^https?://[^/?#]+${SHARE_PAGE_PATH}/[\\w-]{${SHARE_ID_LENGTH}}/?#[\\w-]{${Math.ceil((KEY_BYTES * 8) / 6)}}$`,
+  `^https?://[^/?#]+${SHARE_PAGE_PATH}/[\\w-]{${SHARE_ID_LENGTH}}/?(\\?[^#]*)?#[\\w-]{${Math.ceil((KEY_BYTES * 8) / 6)}}`,
   "i",
 );
 
