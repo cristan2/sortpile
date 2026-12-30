@@ -128,7 +128,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Share board…",
-          does: "In the main menu, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists its links and deletes them",
+          does: "In the main menu, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists the links made in this browser, and deletes them",
         },
         {
           keys: "Choose piles…",

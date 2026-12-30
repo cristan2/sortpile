@@ -11,17 +11,12 @@
   import { tick } from "svelte";
   import { SessionEndedError } from "../access/access.ts";
   import { reasonOf } from "../errors.ts";
-  import { displayName } from "../names.ts";
+  import { countOf, displayName } from "../names.ts";
   import { ShareError } from "../share/client.ts";
   import { shareLinkUrl, ShareTooLargeError } from "../share/encryption.ts";
   import type { RememberedLink } from "../share/rememberedLinks.ts";
   import { getShareLinks } from "../share/shareLinks.ts";
-  import {
-    countOf,
-    lifetimeLabels,
-    MS_PER_MINUTE,
-    timeLeft,
-  } from "../share/text.ts";
+  import { lifetimeLabels, MS_PER_MINUTE, timeLeft } from "../share/text.ts";
   import { getStore } from "../state/store.svelte.ts";
   import { timeText } from "../sync/text.ts";
 
@@ -41,9 +36,12 @@
   let boardId: Id | null = $state(null);
   let choices: ShareChoices = $state.raw(DEFAULT_SHARE_CHOICES);
   let lifetime: ShareLifetime = $state(DEFAULT_SHARE_LIFETIME);
+  /** Counts the times it opened: what ends after the dialog closed says nothing in the next one. */
+  let opening = 0;
   /** The dialog can't be left while a link is made, or it would go unseen. */
   let making = $state(false);
-  let made: RememberedLink | null = $state.raw(null);
+  /** The id of the link just made. */
+  let madeId: string | null = $state(null);
   /** What went wrong, and whether signing in again helps. */
   let problem: { message: string; signIn?: true } | null = $state.raw(null);
   /** The link copied last, and whether the browser let it be. */
@@ -76,11 +74,17 @@
       ? []
       : links.of(boardId).filter(({ expiresAt }) => expiresAt > now),
   );
-  const others = $derived(working.filter((link) => link.id !== made?.id));
+  /** The link just made, unless it has ended or another tab has deleted it. */
+  const made = $derived(working.find((link) => link.id === madeId));
+  const others = $derived(working.filter((link) => link.id !== madeId));
+  const choosing = $derived(madeId === null && counts.all > 0);
+
+  /** How often the time left is counted again *(default)*. */
+  const TIME_LEFT_REFRESH_MS = MS_PER_MINUTE;
 
   $effect(() => {
     if (boardId === null) return;
-    const timer = setInterval(() => (now = Date.now()), MS_PER_MINUTE);
+    const timer = setInterval(() => (now = Date.now()), TIME_LEFT_REFRESH_MS);
     return () => clearInterval(timer);
   });
 
@@ -90,7 +94,11 @@
   });
 
   export async function show(target: Id): Promise<void> {
+    opening++;
     boardId = target;
+    madeId = null;
+    problem = null;
+    copied = null;
     choices = DEFAULT_SHARE_CHOICES;
     lifetime = DEFAULT_SHARE_LIFETIME;
     now = Date.now();
@@ -103,23 +111,25 @@
 
   function onclose(): void {
     boardId = null;
-    made = null;
-    problem = null;
-    copied = null;
+    opening++;
   }
 
   async function make(): Promise<void> {
     if (board === undefined || making) return;
+    const during = opening;
     making = true;
     problem = null;
     try {
-      made = await links.make(store.state, board.id, choices, lifetime);
+      const link = await links.make(store.state, board.id, choices, lifetime);
+      if (during !== opening) return;
+      madeId = link.id;
       now = Date.now();
       await tick();
       copyButton?.focus();
       dialog.scrollTop = 0;
     } catch (error) {
-      problem = problemOf(error);
+      const what = problemOf(error);
+      if (during === opening) problem = what;
     } finally {
       making = false;
     }
@@ -155,15 +165,18 @@
 
   async function remove(link: RememberedLink): Promise<void> {
     if (deleting.includes(link.id)) return;
+    const during = opening;
     deleting = [...deleting, link.id];
     problem = null;
     try {
       await links.delete(link);
-      if (made?.id === link.id) made = null;
+      if (during !== opening) return;
+      if (madeId === link.id) madeId = null;
       // The button that had the focus is gone.
       await tick();
       if (!dialog.contains(document.activeElement)) closeButton.focus();
     } catch (error) {
+      if (during !== opening) return;
       problem = {
         message:
           error instanceof ShareError
@@ -187,24 +200,22 @@
   }}
 />
 
-{#snippet actions(link: RememberedLink)}
+<!-- `aria-disabled`, not `disabled`, on what is pressed to ask the server, which would lose the focus. -->
+{#snippet actions(link: RememberedLink, name: string)}
   <div class="actions">
-    {#if made?.id === link.id}
+    {#if link.id === madeId}
       <button bind:this={copyButton} onclick={() => copy(link)}>
         Copy link
       </button>
     {:else}
-      <button
-        aria-label="Copy the link made {timeText(link.createdAt, now)}"
-        onclick={() => copy(link)}
-      >
+      <button aria-label="Copy {name}" onclick={() => copy(link)}>
         Copy
       </button>
     {/if}
     <button
       class="danger"
-      aria-label="Delete the link made {timeText(link.createdAt, now)}"
-      disabled={deleting.includes(link.id)}
+      aria-label="Delete {name}"
+      aria-disabled={deleting.includes(link.id)}
       onclick={() => remove(link)}
     >
       Delete
@@ -215,7 +226,7 @@
       {/if}
     </span>
   </div>
-  {#if made?.id === link.id || (copied?.id === link.id && !copied.done)}
+  {#if link.id === madeId || (copied?.id === link.id && !copied.done)}
     <!-- To copy by hand, or to check. -->
     <input
       class="url"
@@ -235,7 +246,7 @@
 >
   {#if board !== undefined}
     <h2 id="{id}-title">Share “{displayName(board.name)}”</h2>
-    {#if made !== null}
+    {#if made !== undefined}
       <p>
         <strong>Your link is ready.</strong> It works until {timeText(
           made.expiresAt,
@@ -243,7 +254,9 @@
         )} ({timeLeft(made.expiresAt - now)}). Anyone who has it can look at the
         copy you have just shared.
       </p>
-      {@render actions(made)}
+      {@render actions(made, "the new link")}
+    {:else if madeId !== null}
+      <p>The link you just made has ended or was deleted.</p>
     {:else if counts.all === 0}
       <p>This Board has no Cards yet, so there is nothing to share.</p>
     {:else}
@@ -252,9 +265,11 @@
       {:else}
         <p>
           <strong>You’re sharing what you see now:</strong>
-          {countOf(counts.lists, "List")} and {countOf(shared, "Card")}, with
-          their titles, pictures, links and colours, and public details such as
-          ratings. Titles and pictures you set yourself are included.
+          the Board’s name, {countOf(counts.lists, "List")} and {countOf(
+            shared,
+            "Card",
+          )}, with their titles, pictures, links and colours, and public details
+          such as ratings. Titles and pictures you set yourself are included.
           {#if store.search.trim() !== ""}
             Your text search doesn’t count: Cards it hides are included too.
           {/if}
@@ -306,8 +321,8 @@
         </label>
       </p>
       <p>
-        <strong>Never included:</strong> your Piles, your own ratings and tags, prices,
-        and your other Boards.
+        <strong>Never included:</strong> your Piles, your own ratings, tags and completion
+        times, prices, and your other Boards.
       </p>
       <p>
         <label>
@@ -326,10 +341,11 @@
       </p>
       <p>
         <strong>What our server sees:</strong> an encrypted copy it can’t read, its
-        size, and when it was made and ends. The key is only in the link and in this
-        browser. The copy is removed when the link ends or you delete it. Our host’s
-        daily snapshots of the server’s disk can keep it, still encrypted, for about
-        5 more days.
+        size, and when it was made and ends. It doesn’t keep who made it. The key
+        is only in the link and in this browser, so only this browser can list or
+        delete the link. The copy is removed when you delete the link, or at the server’s
+        next clean-up after it ends. Our host’s daily snapshots of the server’s disk
+        can keep it, still encrypted, for about 5 more days.
       </p>
     {/if}
     {#if !links.kept}
@@ -347,19 +363,22 @@
     {#if others.length > 0}
       <section aria-labelledby="{id}-others">
         <h3 id="{id}-others">
-          {made === null
+          {madeId === null
             ? "Links to this Board that still work"
             : "Other links to this Board that still work"}
         </h3>
         <ul>
-          {#each others as link (link.id)}
+          {#each others as link, index (link.id)}
             <li>
               <span>
                 Made {timeText(link.createdAt, now)} · {timeLeft(
                   link.expiresAt - now,
                 )}
               </span>
-              {@render actions(link)}
+              {@render actions(
+                link,
+                `link ${index + 1}, made ${timeText(link.createdAt, now)}`,
+              )}
             </li>
           {/each}
         </ul>
@@ -372,10 +391,10 @@
       disabled={making}
       onclick={() => dialog.close()}
     >
-      {made === null && counts.all > 0 ? "Cancel" : "Close"}
+      {choosing ? "Cancel" : "Close"}
     </button>
-    {#if made === null && counts.all > 0}
-      <button disabled={making || shared === 0} onclick={make}>
+    {#if choosing}
+      <button disabled={shared === 0} aria-disabled={making} onclick={make}>
         {making ? "Making the link…" : "Make link"}
       </button>
     {/if}
@@ -388,6 +407,10 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--space-2);
+  }
+
+  button[aria-disabled="true"] {
+    opacity: var(--disabled-opacity);
   }
 
   .problem {

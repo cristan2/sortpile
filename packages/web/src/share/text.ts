@@ -1,5 +1,6 @@
 // What the app says of Share links (SPEC §13.5).
 import type { ShareLifetime } from "@sortpile/core";
+import { countOf } from "../names.ts";
 
 /** The lifetimes the share dialog offers (§13.5.2). */
 export const lifetimeLabels: Readonly<Record<ShareLifetime, string>> = {
@@ -9,11 +10,6 @@ export const lifetimeLabels: Readonly<Record<ShareLifetime, string>> = {
   72: "3 days",
   168: "1 week",
 };
-
-/** "1 Card", "2 Cards". */
-export function countOf(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 export const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_HOUR = 60;
@@ -47,4 +43,9 @@ export function endingLinksText(count: number): string {
   return count === 1
     ? " Its Share link will stop working."
     : ` Its ${count} Share links will stop working.`;
+}
+
+/** Says that the links of Boards that went still work, as the server couldn't be told (§13.5.6). */
+export function undeletedText(count: number): string {
+  return `${countOf(count, "Share link")} of a deleted Board could not be deleted yet, so ${count === 1 ? "it still works" : "they still work"}. sortpile tries again when it next opens.`;
 }

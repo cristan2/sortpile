@@ -3,6 +3,7 @@
 import {
   MAX_ENCRYPTED_COPY_BYTES,
   readSharedCopy,
+  SHARE_ID_LENGTH,
   SHARE_PAGE_PATH,
   SharedCopyError,
   type SharedCopy,
@@ -108,6 +109,15 @@ async function decompress(compressed: ArrayBuffer): Promise<string> {
 export function shareLinkUrl(origin: string, id: string, key: string): string {
   return `${origin}${SHARE_PAGE_PATH}/${id}#${key}`;
 }
+
+/** The lengths of an id and of a key in base64url: enough to tell a Share link from other sites' addresses. */
+const SHARE_LINK = new RegExp(
+  `^https?://[^/?#]+${SHARE_PAGE_PATH}/[\\w-]{${SHARE_ID_LENGTH}}/?#[\\w-]{${Math.ceil((KEY_BYTES * 8) / 6)}}$`,
+  "i",
+);
+
+/** Whether an address is a Share link with its key, which no request may carry (§13.2.2). */
+export const isShareLinkUrl = (url: string): boolean => SHARE_LINK.test(url);
 
 /** What proves the right to delete a link (§13.2.3). */
 export interface DeleteToken {

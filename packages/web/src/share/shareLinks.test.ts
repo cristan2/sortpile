@@ -187,6 +187,7 @@ describe("a Board that goes", () => {
     await follow();
     expect(server.shares.size).toBe(1);
     expect(links.of(games)).toEqual([]);
+    expect(links.undeleted).toBe(1);
 
     server.reachable = true;
     links = openAgain();
@@ -205,6 +206,40 @@ describe("a Board that goes", () => {
     await session.restore(emptyState());
     await follow();
     expect(server.shares.size).toBe(0);
+  });
+
+  it("takes another tab's links when this tab replaces all data", async () => {
+    const mine = session.state;
+    const { state, createdIds } = apply(
+      mine,
+      { kind: "createBoard", name: "Books" },
+      ctx,
+    );
+    const books = createdIds[0]!;
+    await storage.write({ boards: { [books]: state.boards[books]! } });
+    await make(books, state);
+    await links.follow(session.state.boards, 0);
+    expect(server.shares.size).toBe(1);
+    await session.restore(mine);
+    await links.follow(session.state.boards, 1);
+    expect(server.shares.size).toBe(0);
+  });
+
+  it("takes them with a Sync download", async () => {
+    await make(games);
+    const { changeCount } = await storage.snapshot();
+    const sync = { copyId: "c", revision: "r", changeCount, syncedAt: now };
+    expect(await session.takeSyncedCopy(emptyState(), sync)).toBe(true);
+    await links.follow(session.state.boards, 1);
+    expect(server.shares.size).toBe(0);
+  });
+
+  it("keeps its links when its deletion wasn't stored", async () => {
+    await make(games);
+    vi.spyOn(storage, "write").mockRejectedValueOnce(new Error("full"));
+    session.do({ kind: "deleteBoard", boardId: games });
+    await follow();
+    expect(server.shares.size).toBe(1);
   });
 
   it("isn't one that another tab made, until that goes too", async () => {

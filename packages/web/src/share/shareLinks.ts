@@ -18,6 +18,8 @@ import {
   type RememberedLink,
 } from "./rememberedLinks.ts";
 
+const MS_PER_HOUR = 3_600_000;
+
 /**
  * The Share links this browser made (SPEC §13.5): it makes, lists and deletes them. Reactive: a view that
  * reads them re-renders when they change, in another tab too. It reads the device's storage each time rather
@@ -28,12 +30,16 @@ export class ShareLinks {
   readonly #device: DeviceStorage;
   readonly #fetch: typeof fetch;
   readonly #now: () => number;
-  /** The links, when the device's storage took no change: they then last as long as the page. */
-  #unsaved: readonly RememberedLink[] | undefined;
+  /** The links that the device's storage didn't take, as they are now: they last as long as the page. */
+  #unsaved: readonly RememberedLink[] = [];
   /** The links being deleted now. */
   readonly #underWay = new Set<string>();
   /** The Boards stored in this browser that this tab doesn't have, as another tab made them. */
   readonly #inOtherTabs = new Set<Id>();
+  /** Counts the replacements of all data that `follow` has been told of. */
+  #replacements = 0;
+  /** Whether the last try to delete the links of a Board that went has failed. */
+  #deletionFailed = false;
   #changed: () => void = () => {};
   readonly #track = createSubscriber((update) => {
     this.#changed = update;
@@ -62,7 +68,11 @@ export class ShareLinks {
 
   #all(): readonly RememberedLink[] {
     this.#track();
-    return this.#unsaved ?? loadShareLinks(this.#device);
+    const unsaved = new Set(this.#unsaved.map(({ id }) => id));
+    return [
+      ...loadShareLinks(this.#device).filter(({ id }) => !unsaved.has(id)),
+      ...this.#unsaved,
+    ];
   }
 
   /** Changes the links, and drops those that have ended. */
@@ -72,14 +82,30 @@ export class ShareLinks {
     const links = change(this.#all()).filter(
       ({ expiresAt }) => expiresAt > this.#now(),
     );
-    this.#unsaved = saveShareLinks(links, this.#device) ? undefined : links;
+    if (saveShareLinks(links, this.#device)) this.#unsaved = [];
+    else {
+      const stored = new Set(
+        loadShareLinks(this.#device).map((link) => JSON.stringify(link)),
+      );
+      this.#unsaved = links.filter((link) => !stored.has(JSON.stringify(link)));
+    }
     this.#changed();
   }
 
   /** Whether the links outlast the page: not when the browser's storage is off or full. */
   get kept(): boolean {
     this.#track();
-    return this.#unsaved === undefined;
+    return this.#unsaved.length === 0;
+  }
+
+  /** How many links of Boards that went still work, as the server couldn't be told; 0 while it is being told. */
+  get undeleted(): number {
+    const marked = this.#marked();
+    return this.#deletionFailed ? marked.length : 0;
+  }
+
+  #marked(): readonly RememberedLink[] {
+    return this.#all().filter(({ deleting }) => deleting);
   }
 
   /** A Board's links that still work, newest first. */
@@ -108,7 +134,9 @@ export class ShareLinks {
       makeSharedCopy(state, boardId, choices),
     );
     const { token, hash } = await newDeleteToken();
-    const { id, expiresAt } = await postShare(
+    // Its end is reckoned on this browser's clock, which its age is measured on: the server's may differ.
+    const createdAt = this.#now();
+    const { id } = await postShare(
       { encryptedCopy, lifetimeHours, deleteTokenHash: hash },
       this.#fetch,
     );
@@ -117,8 +145,8 @@ export class ShareLinks {
       key,
       deleteToken: token,
       boardId,
-      createdAt: this.#now(),
-      expiresAt,
+      createdAt,
+      expiresAt: createdAt + lifetimeHours * MS_PER_HOUR,
     };
     this.#edit((links) => [...links, link]);
     return link;
@@ -137,15 +165,19 @@ export class ShareLinks {
   async start(): Promise<void> {
     if (this.#all().length === 0) return;
     this.#edit((links) => links);
-    await this.#deleteMarked();
+    await this.deleteMarked();
   }
 
   /**
    * Deletes the links of the Boards that this browser no longer has (§13.5.6). Run it with the State's Boards
    * after every change: the one rule covers a deletion, a Restore, a Sync download, and whatever else takes a
-   * Board away. Never rejects.
+   * Board away. `replacements` counts the times
+   * this tab replaced all of its data. Never rejects.
    */
-  async follow(boards: State["boards"]): Promise<void> {
+  async follow(boards: State["boards"], replacements = 0): Promise<void> {
+    // Another tab's Boards may be gone from the new data, and that tab isn't told of a Restore.
+    if (replacements !== this.#replacements) this.#inOtherTabs.clear();
+    this.#replacements = replacements;
     for (const id of this.#inOtherTabs)
       if (Object.hasOwn(boards, id)) this.#inOtherTabs.delete(id);
     const missing = new Set(
@@ -181,13 +213,15 @@ export class ShareLinks {
         missing.has(link.boardId) ? { ...link, deleting: true } : link,
       ),
     );
-    await this.#deleteMarked();
+    await this.deleteMarked();
   }
 
-  async #deleteMarked(): Promise<void> {
-    const marked = this.#all().filter(
-      ({ id, deleting }) => deleting && !this.#underWay.has(id),
-    );
+  /** Tells the server of the links whose Board went. Never rejects: `undeleted` says what is left. */
+  async deleteMarked(): Promise<void> {
+    const marked = this.#marked().filter(({ id }) => !this.#underWay.has(id));
+    if (marked.length === 0) return;
+    this.#deletionFailed = false;
+    this.#changed();
     await Promise.all(
       marked.map(async (link) => {
         this.#underWay.add(link.id);
@@ -195,11 +229,13 @@ export class ShareLinks {
           await this.delete(link);
         } catch (error) {
           console.error("sortpile could not delete a Share link yet.", error);
+          this.#deletionFailed = true;
         } finally {
           this.#underWay.delete(link.id);
         }
       }),
     );
+    this.#changed();
   }
 }
 

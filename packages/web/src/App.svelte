@@ -17,6 +17,7 @@
     type HistoryShortcut,
   } from "./keyboard.ts";
   import { phone } from "./phone.ts";
+  import { undeletedText } from "./share/text.ts";
   import { setShareLinks, type ShareLinks } from "./share/shareLinks.ts";
   import { refocusRow, rowOf } from "./shownRows.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
@@ -75,7 +76,7 @@
 
   // The links of a Board go with it, whatever takes it away (§13.5.6).
   $effect(() => {
-    void shareLinks.follow(store.state.boards);
+    void shareLinks.follow(store.state.boards, store.replacements);
   });
 
   /** The next click elsewhere than the found Card ends its highlight (§7.2). */
@@ -173,6 +174,13 @@
         <button onclick={() => sync.turnOn()}>Link to Dropbox</button>
       {/if}
       <button onclick={() => sync.dismissNotice()}>Dismiss</button>
+    </div>
+  {/if}
+  {#if shareLinks.undeleted > 0}
+    <!-- No Dismiss: people can still open a Board its owner deleted. -->
+    <div class="error" role="alert">
+      <span>{undeletedText(shareLinks.undeleted)}</span>
+      <button onclick={() => void shareLinks.deleteMarked()}>Try again</button>
     </div>
   {/if}
   <!-- Always there, so that a screen reader reads out the text put in it. -->

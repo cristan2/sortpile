@@ -180,7 +180,7 @@ test("makes a link that opens without a session, copies it, lists it and deletes
   await expect(dialog(page).getByRole("listitem")).toContainText(
     /Made today at .* · (12 h|11 h 59 min) left/,
   );
-  await inDialog(page, /^Delete the link/).click();
+  await inDialog(page, /^Delete link 1/).click();
   await expect(dialog(page).getByRole("listitem")).toHaveCount(0);
   await expect(inDialog(page, "Cancel")).toBeFocused();
   await viewer.reload();
@@ -286,6 +286,7 @@ test("a deleted Board takes its links along, and undo brings back only the Board
   const failed = page.waitForEvent("requestfailed");
   await page.getByRole("button", { name: "Delete board" }).click();
   await failed;
+  await expect(page.getByText("could not be deleted yet")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+z");
   await expect(heading(page)).toHaveText("Sale");
@@ -307,7 +308,7 @@ test("a deleted Board takes its links along, and undo brings back only the Board
     await viewer.context().close();
   }
 
-  // With the server there, they go at once, and so they do with a Restore.
+  // With the server there, they go at once.
   await share(page);
   const third = await visit(browser, await make(page));
   await menu(page).click();
@@ -377,8 +378,9 @@ test("says what went wrong, and tries again", async ({ page }) => {
   ];
   for (const [answer, message] of answers) {
     await page.route(`**${SHARES_PATH}`, answer);
-    await inDialog(page, "Make link").click();
+    await inDialog(page, "Make link").press("Enter");
     await expect(alert).toContainText(message);
+    await expect(inDialog(page, "Make link")).toBeFocused();
     await page.unroute(`**${SHARES_PATH}`);
   }
   await expect(
@@ -390,9 +392,17 @@ test("says what went wrong, and tries again", async ({ page }) => {
 
   // A link that can't be deleted stays, and says so.
   await page.route(`**${SHARES_PATH}/*`, (route) => route.abort());
-  await inDialog(page, /^Delete the link/).click();
+  const remove = inDialog(page, "Delete the new link");
+  await remove.press("Enter");
   await expect(alert).toContainText("The link was not deleted.");
+  await expect(remove).toBeFocused();
   await expect(dialog(page).getByLabel("Share link")).toBeVisible();
+
+  // The next one starts without it.
+  await page.keyboard.press("Escape");
+  await share(page);
+  await expect(alert).toHaveCount(0);
+  await expect(inDialog(page, "Make link")).toBeVisible();
 });
 
 test("shares a locked Board from the keyboard alone", async ({ page }) => {

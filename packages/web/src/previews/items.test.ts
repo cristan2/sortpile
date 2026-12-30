@@ -245,3 +245,10 @@ describe("needsPreview for books", () => {
     );
   });
 });
+
+describe("needsPreview for a Share link (§13.2.2)", () => {
+  it("is never, as the request would give the server its key", () => {
+    const targetUrl = `https://sortpile.example/share/abcDEF1234#${"k".repeat(22)}`;
+    expect(needsPreview(item({ targetUrl }), 1, 1)).toBe(false);
+  });
+});

@@ -16,6 +16,7 @@ import { fromBase64Url, toBase64Url } from "../base64url.ts";
 import {
   decryptCopy,
   encryptCopy,
+  isShareLinkUrl,
   MAX_COPY_BYTES,
   newDeleteToken,
   shareLinkUrl,
@@ -221,5 +222,20 @@ describe("Share link encryption", () => {
     expect(token).toMatch(/^[\w-]{43}$/);
     expect(hash).toBe(createHash("sha256").update(token).digest("hex"));
     expect((await newDeleteToken()).token).not.toBe(token);
+  });
+});
+
+describe("isShareLinkUrl", () => {
+  const key = "A".repeat(22);
+  it("knows a link with its key, and no other address", () => {
+    const url = shareLinkUrl("https://sortpile.example", "abcDEF_-12", key);
+    expect(isShareLinkUrl(url)).toBe(true);
+    for (const other of [
+      "https://sortpile.example/share/abcDEF_-12",
+      `https://sortpile.example/share/abc#${key}`,
+      `https://sortpile.example/app/abcDEF_-12#${key}`,
+      "https://sortpile.example/share/abcDEF_-12#comments",
+    ])
+      expect(isShareLinkUrl(other)).toBe(false);
   });
 });

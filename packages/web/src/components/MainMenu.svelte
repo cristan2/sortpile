@@ -26,9 +26,8 @@
   /**
    * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
    * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync, Export and Share
-   * links; Source
-   * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
-   * or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
+   * links; Source support, Help and About; then how the person signed in (§7.10). A Board's row drags to
+   * reorder (§8), or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
    * user hasn't seen the version's notes.
    */
   let { onhelp }: { onhelp: () => void } = $props();

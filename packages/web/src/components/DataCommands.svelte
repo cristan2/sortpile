@@ -13,7 +13,8 @@
 
   /**
    * The main menu's commands: Backup, Restore, Sync (§17), Export of the open Board (§11.4, §11.5) and
-   * its Share links (§13.5), then, past a line, the new version's notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
+   * its Share links (§13.5), then, past a line, the new version's notes while there is news (§7.1), Source
+   * support (§7.11), Help (§7.9) and About.
    */
   let {
     close,

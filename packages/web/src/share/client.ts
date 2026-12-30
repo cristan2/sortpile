@@ -57,7 +57,7 @@ async function jsonOf(response: Response): Promise<Record<string, unknown>> {
  */
 export async function postShare(
   request: NewShareRequest,
-  fetchFn: typeof fetch = (...args) => fetch(...args),
+  fetchFn: typeof fetch,
 ): Promise<NewShareResponse> {
   const response = await ask(
     SHARES_PATH,
@@ -88,7 +88,7 @@ export async function postShare(
 /** Deletes a link, or finds it already gone. Rejects with a `ShareError`. */
 export async function deleteShare(
   { id, deleteToken }: { readonly id: string; readonly deleteToken: string },
-  fetchFn: typeof fetch = (...args) => fetch(...args),
+  fetchFn: typeof fetch,
 ): Promise<void> {
   const response = await ask(
     `${SHARES_PATH}/${encodeURIComponent(id)}`,

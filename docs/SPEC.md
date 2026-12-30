@@ -7,7 +7,7 @@ The current design and the source of truth for what to build. Steps cite it by �
 sortpile lets a person gather Items from many places (Steam wishlist and library, GOG, Letterboxd watchlist, diary and lists, IMDb lists and ratings, Goodreads and Open Library shelves, text and CSV files, any URL, plain text) into **Piles**, then distribute them as **Cards** across the **Lists** of their **Boards**. Typical uses: deciding what to play next, splitting a watchlist by mood, a gift wishlist, a plain to-do board.
 
 1. **Fast and legible first.** Nullboard is the benchmark for feel: plain, dense, instant. No visual flourishes, and no animation apart from the drag ghost and a drop indicator. Performance budget in §14.
-2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data. Only two things, when the user asks for them, put a copy elsewhere: Sync, in their own Dropbox (§17), and a Share link (§13), which keeps one Board on our server for a week at most, encrypted so that the server can't read it (ADR 0011).
+2. **Local-first.** All user data lives in the browser (ADR 0002). The server stores no user data. Only two things, when the user asks for them, put a copy elsewhere: Sync, in their own Dropbox (§17), and a Share link (§13), which keeps one Board on our server for a week at most, encrypted so that the server can't read it (ADR 0011). §13.5.3 says what can outlast the link.
 3. **Non-commercial** (ADR 0001). TMDB's attribution, its logo and its notice, is shown in the About panel, as TMDB's terms ask, and so is a link to IsThereAnyDeal, whose terms ask an app using its API to link to it or mention it, and a link to IGDB, credited as the source of game data (its API is free for non-commercial use under the Twitch Developer Services Agreement), and a link to Open Library as the source of book data. Cards and Pile rows don't credit the source of their metadata: their site label names where the title's link goes (§7.3).
 4. **No scraping** (ADR 0004).
 5. **Anything can be an Item**: a URL that identifies a thing, or plain text. Media get richer metadata, but nothing requires it.
@@ -544,7 +544,7 @@ A Share link opens a read-only copy of one Board, as it was when the link was ma
 ### §13.2 Encryption and the link
 
 1. JSON with a format version → `CompressionStream('deflate-raw')` → AES-GCM with a new random 128-bit key and a new random 12-byte IV for each link, through the browser's Web Crypto.
-2. The link is `<origin>/share/<id>#<key>`, the key in base64url. The key is never sent to the server: not in a request, a log or an error.
+2. The link is `<origin>/share/<id>#<key>`, the key in base64url. The key is never sent to the server: not in a request, a log or an error. So a Share link pasted as an Item gets no preview, whose request would carry it.
 3. The browser that makes the link also makes a random **delete token**, which isn't in the link, and sends the server only its SHA-256.
 
 ### §13.3 The server
@@ -573,10 +573,10 @@ A Share link opens a read-only copy of one Board, as it was when the link was ma
    - **what is included**: how many Lists and Cards, that it is what the user sees now, that titles and pictures they set are included, and, when the filter hides Cards, how many are left out, with a box to include them. While a text search is on, it says that the Cards it hides are included too (§13.1.1);
    - **what never is** (§13.1.4);
    - **what people can do**: anyone with the link can look, search and filter without signing in, and pass the link on; they can't change the Board, and won't see later changes;
-   - **what our server sees**: an encrypted copy it can't read, its size, and when it was made and ends; the key is only in the link and in this browser; the copy is removed when the link ends or is deleted, but the host's daily snapshots of the server's disk can keep it, still encrypted, for about 5 days more.
+   - **what our server sees**: an encrypted copy it can't read, its size, and when it was made and ends; that it doesn't keep who made it; the key is only in the link and in this browser, so only this browser can list or delete the link; the copy is removed when the link is deleted, or at the server's next clean-up after it ends (§13.3.5), but the host's daily snapshots of the server's disk can keep it, still encrypted, for about 5 days more.
 4. After it is made, the link shows with a Copy button. Below are the open Board's other links that still work, each with when it was made, the time it has left, Copy and Delete. They show before a link is made too. When a link can't be made or deleted, the dialog says why, and a link that wasn't deleted stays.
 5. The links are **device-only**: their keys and delete tokens are kept in `localStorage`, under `sortpile.shareLinks`, never in Settings, a Backup or the synced copy. So only the browser that made a link lists it. Those that have ended are dropped when the app opens.
-6. **A link goes with its Board.** When this browser no longer has the Board, whether it was deleted here or went with a Restore or a Sync download, the app deletes its links. What is stored decides, since a tab doesn't hear of a Board made in another. If the server can't be reached, it tries again when the app next opens, and the link ends at its own time in any case. The confirmation of a Board's deletion says how many of its links will stop working. Undo brings the Board back, but not its links.
+6. **A link goes with its Board.** When this browser no longer has the Board, whether it was deleted here or went with a Restore or a Sync download, the app deletes its links. What is stored decides, since a tab doesn't hear of a Board made in another. If the server can't be reached, the app says that the links still work and offers to try again. It also tries when it next opens, and a link ends at its own time in any case. The confirmation of a Board's deletion says how many of its links will stop working. Undo brings the Board back, but not its links.
 7. An edit to the Board doesn't reach its links. The user makes a new one.
 
 ## §14 Quality
