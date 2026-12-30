@@ -1,0 +1,207 @@
+import {
+  makeSharedCopy,
+  type Id,
+  type ShareChoices,
+  type ShareLifetime,
+  type State,
+  type Storage,
+} from "@sortpile/core";
+import { createContext } from "svelte";
+import { createSubscriber } from "svelte/reactivity";
+import type { DeviceStorage } from "../deviceStorage.ts";
+import { deleteShare, postShare } from "./client.ts";
+import { encryptCopy, newDeleteToken } from "./encryption.ts";
+import {
+  loadShareLinks,
+  saveShareLinks,
+  SHARE_LINKS_KEY,
+  type RememberedLink,
+} from "./rememberedLinks.ts";
+
+/**
+ * The Share links this browser made (SPEC §13.5): it makes, lists and deletes them. Reactive: a view that
+ * reads them re-renders when they change, in another tab too. It reads the device's storage each time rather
+ * than keep a copy, so that no tab writes back a link another has deleted.
+ */
+export class ShareLinks {
+  readonly #storage: Pick<Storage, "snapshot">;
+  readonly #device: DeviceStorage;
+  readonly #fetch: typeof fetch;
+  readonly #now: () => number;
+  /** The links, when the device's storage took no change: they then last as long as the page. */
+  #unsaved: readonly RememberedLink[] | undefined;
+  /** The links being deleted now. */
+  readonly #underWay = new Set<string>();
+  /** The Boards stored in this browser that this tab doesn't have, as another tab made them. */
+  readonly #inOtherTabs = new Set<Id>();
+  #changed: () => void = () => {};
+  readonly #track = createSubscriber((update) => {
+    this.#changed = update;
+    // These events come from other tabs only. A `null` key means that all of it was cleared.
+    const onstorage = ({ key }: StorageEvent) => {
+      if (key === SHARE_LINKS_KEY || key === null) update();
+    };
+    window.addEventListener("storage", onstorage);
+    return () => {
+      this.#changed = () => {};
+      window.removeEventListener("storage", onstorage);
+    };
+  });
+
+  constructor(
+    storage: Pick<Storage, "snapshot">,
+    device: DeviceStorage,
+    fetchFn: typeof fetch = (...args) => fetch(...args),
+    now: () => number = () => Date.now(),
+  ) {
+    this.#storage = storage;
+    this.#device = device;
+    this.#fetch = fetchFn;
+    this.#now = now;
+  }
+
+  #all(): readonly RememberedLink[] {
+    this.#track();
+    return this.#unsaved ?? loadShareLinks(this.#device);
+  }
+
+  /** Changes the links, and drops those that have ended. */
+  #edit(
+    change: (links: readonly RememberedLink[]) => readonly RememberedLink[],
+  ): void {
+    const links = change(this.#all()).filter(
+      ({ expiresAt }) => expiresAt > this.#now(),
+    );
+    this.#unsaved = saveShareLinks(links, this.#device) ? undefined : links;
+    this.#changed();
+  }
+
+  /** Whether the links outlast the page: not when the browser's storage is off or full. */
+  get kept(): boolean {
+    this.#track();
+    return this.#unsaved === undefined;
+  }
+
+  /** A Board's links that still work, newest first. */
+  of(boardId: Id): readonly RememberedLink[] {
+    return this.#all()
+      .filter(
+        (link) =>
+          link.boardId === boardId &&
+          link.deleting === undefined &&
+          link.expiresAt > this.#now(),
+      )
+      .sort((a, b) => b.createdAt - a.createdAt);
+  }
+
+  /**
+   * Makes a link to a copy of a Board as it is in `state`. Rejects as `postShare` does, and also with a
+   * `ShareTooLargeError` before anything is sent.
+   */
+  async make(
+    state: State,
+    boardId: Id,
+    choices: ShareChoices,
+    lifetimeHours: ShareLifetime,
+  ): Promise<RememberedLink> {
+    const { encryptedCopy, key } = await encryptCopy(
+      makeSharedCopy(state, boardId, choices),
+    );
+    const { token, hash } = await newDeleteToken();
+    const { id, expiresAt } = await postShare(
+      { encryptedCopy, lifetimeHours, deleteTokenHash: hash },
+      this.#fetch,
+    );
+    const link: RememberedLink = {
+      id,
+      key,
+      deleteToken: token,
+      boardId,
+      createdAt: this.#now(),
+      expiresAt,
+    };
+    this.#edit((links) => [...links, link]);
+    return link;
+  }
+
+  /** Deletes a link and forgets it. When it can't, it rejects with a `ShareError` and keeps the link. */
+  async delete(link: RememberedLink): Promise<void> {
+    await deleteShare(link, this.#fetch);
+    this.#edit((links) => links.filter(({ id }) => id !== link.id));
+  }
+
+  /**
+   * Drops the links that have ended, and tries again to delete those whose Board went while the server
+   * couldn't be reached. Run once, when the app opens. Never rejects.
+   */
+  async start(): Promise<void> {
+    if (this.#all().length === 0) return;
+    this.#edit((links) => links);
+    await this.#deleteMarked();
+  }
+
+  /**
+   * Deletes the links of the Boards that this browser no longer has (§13.5.6). Run it with the State's Boards
+   * after every change: the one rule covers a deletion, a Restore, a Sync download, and whatever else takes a
+   * Board away. Never rejects.
+   */
+  async follow(boards: State["boards"]): Promise<void> {
+    for (const id of this.#inOtherTabs)
+      if (Object.hasOwn(boards, id)) this.#inOtherTabs.delete(id);
+    const missing = new Set(
+      this.#all()
+        .filter(({ deleting }) => deleting === undefined)
+        .map(({ boardId }) => boardId)
+        .filter(
+          (id) => !Object.hasOwn(boards, id) && !this.#inOtherTabs.has(id),
+        ),
+    );
+    if (missing.size === 0) return;
+    // A tab never hears of the Boards made in another, so what is stored decides. The storage works in order:
+    // it has written the change that took the Board away, and not yet an undo that comes after.
+    let stored: State["boards"];
+    try {
+      stored = (await this.#storage.snapshot()).state.boards;
+    } catch (error) {
+      console.error(
+        "sortpile could not look for its Share links' Boards.",
+        error,
+      );
+      return;
+    }
+    for (const id of missing)
+      if (Object.hasOwn(stored, id)) {
+        this.#inOtherTabs.add(id);
+        missing.delete(id);
+      }
+    if (missing.size === 0) return;
+    // Marked first, so that a link the server isn't told about now is deleted when the app next opens.
+    this.#edit((links) =>
+      links.map((link) =>
+        missing.has(link.boardId) ? { ...link, deleting: true } : link,
+      ),
+    );
+    await this.#deleteMarked();
+  }
+
+  async #deleteMarked(): Promise<void> {
+    const marked = this.#all().filter(
+      ({ id, deleting }) => deleting && !this.#underWay.has(id),
+    );
+    await Promise.all(
+      marked.map(async (link) => {
+        this.#underWay.add(link.id);
+        try {
+          await this.delete(link);
+        } catch (error) {
+          console.error("sortpile could not delete a Share link yet.", error);
+        } finally {
+          this.#underWay.delete(link.id);
+        }
+      }),
+    );
+  }
+}
+
+/** `App` provides them; any component below it gets them with `getShareLinks()`. */
+export const [getShareLinks, setShareLinks] = createContext<ShareLinks>();

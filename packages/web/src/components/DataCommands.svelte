@@ -4,6 +4,7 @@
     exportText,
     toBackup,
     version,
+    type Id,
   } from "@sortpile/core";
   import { boardFileName, download, downloadBackup } from "../files.ts";
   import { getStore } from "../state/store.svelte.ts";
@@ -11,18 +12,20 @@
   import WhatsNewLink from "./WhatsNewLink.svelte";
 
   /**
-   * The main menu's commands: Backup, Restore, Sync (§17), Export of the open Board (§11.4, §11.5), then, past a
-   * line, the new version's notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
+   * The main menu's commands: Backup, Restore, Sync (§17), Export of the open Board (§11.4, §11.5) and
+   * its Share links (§13.5), then, past a line, the new version's notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
    */
   let {
     close,
     onrestore,
+    onshare,
     onsourcesupport,
     onhelp,
     onabout,
   }: {
     close: () => void;
     onrestore: () => void;
+    onshare: (boardId: Id) => void;
     onsourcesupport: () => void;
     onhelp: () => void;
     onabout: () => void;
@@ -74,6 +77,9 @@
         Export board: {format.label}
       </button>
     {/each}
+    <button class="plain" onclick={() => run(() => onshare(board.id))}>
+      Share board…
+    </button>
   {/if}
   <hr />
   {#if store.hasNews}

@@ -1,6 +1,6 @@
 # sortpile
 
-Gather things from anywhere (your Steam wishlist and library, GOG, Letterboxd, IMDb, Goodreads, Open Library, text and CSV files, any URL, plain text) into **Piles**, then sort them into **Lists** on your **Boards** by dragging. Local-first: your data stays in your browser, unless you turn on Sync, which copies it to your own Dropbox and never to our server.
+Gather things from anywhere (your Steam wishlist and library, GOG, Letterboxd, IMDb, Goodreads, Open Library, text and CSV files, any URL, plain text) into **Piles**, then sort them into **Lists** on your **Boards** by dragging. Local-first: your data stays in your browser, unless you turn on Sync, which copies it to your own Dropbox, or share a Board with a link, for which our server keeps a copy it can't read, for a week at most.
 
 Status: scaffold in place, implementation starting.
 

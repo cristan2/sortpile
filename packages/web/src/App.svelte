@@ -17,6 +17,7 @@
     type HistoryShortcut,
   } from "./keyboard.ts";
   import { phone } from "./phone.ts";
+  import { setShareLinks, type ShareLinks } from "./share/shareLinks.ts";
   import { refocusRow, rowOf } from "./shownRows.ts";
   import { setStore, type AppStore } from "./state/store.svelte.ts";
   import type { Inspector } from "./inspector/inspector.svelte.ts";
@@ -27,10 +28,12 @@
   let {
     store,
     sync,
+    shareLinks,
     inspector,
   }: {
     store: AppStore;
     sync: Sync;
+    shareLinks: ShareLinks;
     inspector: Inspector | undefined;
   } = $props();
   // The store is made once in main.ts and never replaced.
@@ -39,6 +42,9 @@
   // Like the store, made once in main.ts.
   // svelte-ignore state_referenced_locally
   setSync(sync);
+  // Like the store, made once in main.ts.
+  // svelte-ignore state_referenced_locally
+  setShareLinks(shareLinks);
   // Like the store, made once in main.ts.
   // svelte-ignore state_referenced_locally
   setInspector(inspector);
@@ -65,6 +71,11 @@
 
   $effect(() => {
     document.documentElement.toggleAttribute("data-phone", phone.current);
+  });
+
+  // The links of a Board go with it, whatever takes it away (§13.5.6).
+  $effect(() => {
+    void shareLinks.follow(store.state.boards);
   });
 
   /** The next click elsewhere than the found Card ends its highlight (§7.2). */

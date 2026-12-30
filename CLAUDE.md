@@ -31,7 +31,7 @@ Follow "How to work a step" in `docs/WORKFLOW.md`:
 - **`packages/core` has no browser-only or Node-only code.** The web app and the server both use it.
 - **No code ported from Nullboard or steam-wishlist-demos' `board.html`** (ADR 0003). Use them for UX reference only.
 - **No scraping** (ADR 0004): official APIs, public JSON endpoints that a service's own site calls, or the user's export files.
-- **User data never goes to the server** (ADR 0002). The server keeps only the shared metadata cache and, once Share links are built, their encrypted copies, which it can't read (ADR 0011).
+- **User data never goes to the server** (ADR 0002). The server keeps only the shared metadata cache and the encrypted copies of Share links, which it can't read (ADR 0011).
 - **API keys come only from the environment** (`.env` locally, fly secrets in production). Never write them to code, logs, errors, fixtures or docs, and never commit personal Steam ids.
 - **Tests never call real external services.** Replay recorded fixtures.
 - **No hard-coded tuning numbers.** Every number SPEC marks *(default)* is a named constant or a setting.

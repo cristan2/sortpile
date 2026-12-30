@@ -314,7 +314,7 @@ test("Source support opens from the main menu, below the Boards and Export", asy
   await createFirstBoard(page, "Games");
   await mainMenu(page).click();
 
-  // "+ New board" ends the Boards' section, and a line parts Export from Source support.
+  // "+ New board" ends the Boards' section, and a line parts Export and Share from Source support.
   const panelId = await mainMenu(page).getAttribute("aria-controls");
   const commands = page.locator(`[id="${panelId}"]`).locator("button, hr");
   const names = await commands.evaluateAll((elements) =>
@@ -333,7 +333,7 @@ test("Source support opens from the main menu, below the Boards and Export", asy
   ]);
   const help = names.indexOf("Help");
   expect(names.slice(help - 3, help + 2)).toEqual([
-    "Export board: Text",
+    "Share board…",
     "—",
     "Source support",
     "Help",
