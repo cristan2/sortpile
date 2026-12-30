@@ -116,6 +116,8 @@ export class AppStore {
   previewErrors: ReadonlyMap<string, string>;
   /** Counts the changes of what the matcher waits for, so that `isCatalogWaiting` re-reads when waiting ends. */
   #catalogEpoch = $state(0);
+  /** How many times all data was replaced (see `Session.replacements`). */
+  replacements = $state(0);
   /** Told after every change that Sync uploads. */
   #onCounted: () => void = () => {};
   readonly #loadingTracker = new LoadingTracker();
@@ -619,6 +621,7 @@ export class AppStore {
     this.canRedo = this.#session.canRedo;
     this.error = this.#session.error;
     this.refreshing = this.#session.refreshing;
+    this.replacements = this.#session.replacements;
   }
 }
 

@@ -5,9 +5,14 @@ export function displayName(name: string): string {
   return name.trim() === "" ? "Untitled" : name;
 }
 
+/** "1 Card", "2 Cards". */
+export function countOf(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 /** "1 Pile", "2 Piles". */
 export function pileCount(count: number): string {
-  return `${count} ${count === 1 ? "Pile" : "Piles"}`;
+  return countOf(count, "Pile");
 }
 
 /** The name of the Board a first run starts on (§3.1). */

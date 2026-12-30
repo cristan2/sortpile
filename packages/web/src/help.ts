@@ -127,6 +127,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "On a Pile's name in the Piles panel, move the Pile up or down",
         },
         {
+          keys: "Share board…",
+          does: "In the main menu, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists the links made in this browser, and deletes them",
+        },
+        {
           keys: "Choose piles…",
           does: "In the Piles panel, choose the Piles that show while this Board is open",
         },

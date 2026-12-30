@@ -223,7 +223,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "partly",
-            note: "Preview and Price from what the page says about itself. Sites that block automatic previews show none: set a manual preview.",
+            note: "Preview and Price from what the page says about itself. Sites that block automatic previews show none: set a manual preview. A sortpile Share link shows none either.",
           },
         ],
       },

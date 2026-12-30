@@ -97,6 +97,7 @@ export class Session {
    * changes are ignored: they belong to the data replaced.
    */
   #replacing = 0;
+  #replacements = 0;
   readonly #storage: Storage;
   readonly #onChange: () => void;
   readonly #wantPreviews: (itemIds: readonly Id[]) => void;
@@ -140,6 +141,11 @@ export class Session {
 
   get state(): State {
     return this.#history.state;
+  }
+
+  /** How many times all data was replaced: by a Restore, a download, or a reload after another tab's. */
+  get replacements(): number {
+    return this.#replacements;
   }
 
   get canUndo(): boolean {
@@ -526,6 +532,7 @@ export class Session {
     try {
       await this.#storage.replaceAll(state);
       this.#history = new History(state, this.#ctx);
+      this.#replacements++;
       this.#error = null;
       this.#onChange();
     } finally {
@@ -555,6 +562,7 @@ export class Session {
         withDeviceSettings(copy, this.state.settings),
         this.#ctx,
       );
+      this.#replacements++;
       this.#onChange();
       return true;
     } finally {
@@ -574,6 +582,7 @@ export class Session {
         withDeviceSettings(state, this.state.settings),
         this.#ctx,
       );
+      this.#replacements++;
       this.#onChange();
     } finally {
       this.#replacing--;

@@ -11,25 +11,29 @@
   import { getDrag } from "../drag/context.ts";
   import { reorderShortcut } from "../keyboard.ts";
   import { displayName } from "../names.ts";
+  import { getShareLinks } from "../share/shareLinks.ts";
+  import { endingLinksText } from "../share/text.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AboutDialog from "./AboutDialog.svelte";
   import DataCommands from "./DataCommands.svelte";
   import Menu from "./Menu.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
+  import ShareDialog from "./ShareDialog.svelte";
   import SignedIn from "./SignedIn.svelte";
   import SourceSupportDialog from "./SourceSupportDialog.svelte";
   import TextField from "./TextField.svelte";
 
   /**
    * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
-   * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync and Export; Source
-   * support, Help and About; then how the person signed in (§7.10). A Board's row drags to reorder (§8),
-   * or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
+   * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync, Export and Share
+   * links; Source support, Help and About; then how the person signed in (§7.10). A Board's row drags to
+   * reorder (§8), or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
    * user hasn't seen the version's notes.
    */
   let { onhelp }: { onhelp: () => void } = $props();
 
   const store = getStore();
+  const shareLinks = getShareLinks();
   const drag = getDrag();
 
   const settings = $derived(store.state.settings);
@@ -46,6 +50,7 @@
   // The dialogs live outside the menu, so that they stay when it closes.
   let menu: Menu;
   let restoreDialog: RestoreDialog;
+  let shareDialog: ShareDialog;
   let aboutDialog: AboutDialog;
   let sourceSupportDialog: SourceSupportDialog;
 
@@ -130,7 +135,11 @@
                   oncancel={() => (renaming = null)}
                 />
               {:else if confirmingDelete === board.id}
-                <span class="question">Delete “{board.name}”?</span>
+                <span class="question">
+                  Delete “{board.name}”?{endingLinksText(
+                    shareLinks.of(board.id).length,
+                  )}
+                </span>
                 <button class="danger" onclick={() => remove(board)}>
                   Delete board
                 </button>
@@ -255,6 +264,7 @@
         menu.focus();
       }}
       onrestore={() => restoreDialog.pick()}
+      onshare={(boardId) => void shareDialog.show(boardId)}
       onsourcesupport={() => sourceSupportDialog.show()}
       {onhelp}
       onabout={() => aboutDialog.show()}
@@ -263,6 +273,7 @@
   {/snippet}
 </Menu>
 <RestoreDialog bind:this={restoreDialog} />
+<ShareDialog bind:this={shareDialog} />
 <SourceSupportDialog bind:this={sourceSupportDialog} />
 <AboutDialog bind:this={aboutDialog} />
 

@@ -4,6 +4,7 @@ import App from "./App.svelte";
 import "./app.css";
 import { isDebugMode, loadInspector } from "./debug.ts";
 import { DATA_LOADED_MARK, markBoardRendered } from "./perfMarks.ts";
+import { ShareLinks } from "./share/shareLinks.ts";
 import StartupError from "./StartupError.svelte";
 import { AppStore } from "./state/store.svelte.ts";
 import { IndexedDbStorage } from "./storage/indexedDb.ts";
@@ -45,7 +46,8 @@ async function start(target: HTMLElement): Promise<void> {
       ? await loadInspector(() => store.storeCountry)
       : undefined;
     const sync = new Sync(store, storage);
-    mount(App, { target, props: { store, sync, inspector } });
+    const shareLinks = new ShareLinks(storage, store.device);
+    mount(App, { target, props: { store, sync, shareLinks, inspector } });
     // After the Board, whose render has a budget (§14.1). A download that another tab took in between is
     // still noticed: this tab's next write is refused, and the data loaded again.
     const channel = openSyncChannel(store);
@@ -62,6 +64,7 @@ async function start(target: HTMLElement): Promise<void> {
     void store.loadPreviews();
     // Last, so that its request never goes out before those the Cards need more.
     void store.loadCompletionTimes();
+    void shareLinks.start();
     if (import.meta.env.DEV) markBoardRendered();
   } catch (error) {
     console.error("sortpile could not load its data.", error);

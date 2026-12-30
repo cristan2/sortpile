@@ -15,7 +15,7 @@
     <title>sortpile: sort your games, films and links into lists</title>
     <meta
       name="description"
-      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Free, no tracking, no ads."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Share a board with a link when you want to. Free, no tracking, no ads."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="sortpile" />
@@ -25,7 +25,7 @@
     />
     <meta
       property="og:description"
-      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Free, no tracking, no ads."
+      content="Import your games and films and sort them into lists. Built for Steam, GOG and Letterboxd. Works for other links too. Your boards stay in your browser, or sync through your own Dropbox if you turn that on. Share a board with a link when you want to. Free, no tracking, no ads."
     />
     <meta property="og:image" content="./src/assets/board-light.png" />
     <meta property="og:image:width" content="1920" />
@@ -52,7 +52,8 @@
         <p>Built for Steam, GOG and Letterboxd. Works for other links too.</p>
         <p>
           Your boards stay in your browser, unless you turn on Sync, which
-          copies them to your own Dropbox. Free, no tracking, no ads.
+          copies them to your own Dropbox, or make a link to share one. Free, no
+          tracking, no ads.
         </p>
       </header>
 
@@ -126,10 +127,10 @@
           profiles you add, to fetch titles, pictures and prices, but your
           boards stay in this browser and don’t follow you to another one. To
           have them there too, make a backup and restore it there, or turn on
-          Sync in the menu of both: it copies them to your own Dropbox, and
-          never to our server. Already have boards here? Sign in again and they
-          open. Make sure your Steam or GOG profiles are public. Still in
-          development, things might change.
+          Sync in the menu of both: it copies them to your own Dropbox, and not
+          to our server. Already have boards here? Sign in again and they open.
+          Make sure your Steam or GOG profiles are public. Still in development,
+          things might change.
         </p>
       </section>
     </main>
@@ -152,6 +153,15 @@
         <strong>Pictures:</strong> your browser loads the pictures of your
         games, films and links straight from the sites that host them. Those
         sites see your IP address and may set cookies of their own.
+      </p>
+      <p>
+        <strong>Share links:</strong> when you share a board, your browser
+        encrypts a copy of it, and our server keeps that copy. The link works
+        for a week at most. The copy is removed when you delete the link, or at
+        the server’s next clean-up after it ends. The key is only in the link
+        and in your browser, so the server can’t read the copy. Our host’s daily
+        snapshots of the server’s disk can keep it, still encrypted, for about 5
+        more days.
       </p>
       <div class="attribution">
         <img

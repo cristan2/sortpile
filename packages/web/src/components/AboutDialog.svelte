@@ -42,7 +42,9 @@
   </p>
   <p>
     Your boards stay in this browser, unless you turn on Sync, which copies them
-    to your own Dropbox. They never go to our server.
+    to your own Dropbox, or make a link to share one. Our server then keeps an
+    encrypted copy of that board for a limited time, which it can’t read. The
+    share dialog says more.
   </p>
   <TmdbAttribution logoWidth={120} />
   <p>
