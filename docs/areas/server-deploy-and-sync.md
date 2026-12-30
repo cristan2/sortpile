@@ -10,6 +10,7 @@ The app runs on fly.io for the owner and a few people they invited.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
+| D12 | [Share links: a limit on a copy's Cards and Lists](../build-log/D12.md) | Shared | Agent | D11 | Ready |
 
 ## Ideas
 
