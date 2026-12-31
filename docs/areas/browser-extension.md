@@ -14,7 +14,6 @@ Decisions that bind the steps:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| E1 | [Read a page's description of itself in core](../build-log/E1.md) | Shared | Agent | — | In progress (step/E1-page-facts-in-core) |
 | E3 | [The entry point for pages](../build-log/E3.md) | Web | Agent | E2 | Ready |
 | E4 | [The extension saves the open page to My pile](../build-log/E4.md) | Shared | Agent, Human review | E1, E3 | Blocked |
 | E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | Blocked |
