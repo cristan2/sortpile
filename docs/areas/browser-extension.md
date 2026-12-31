@@ -15,7 +15,7 @@ Decisions that bind the steps:
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | E1 | [Read a page's description of itself in core](../build-log/E1.md) | Shared | Agent | — | In progress (step/E1-page-facts-in-core) |
-| E2 | [An Item keeps a captured preview, and a page is added in one operation](../build-log/E2.md) | Shared | Agent | — | Ready |
+| E2 | [An Item keeps a captured preview, and a page is added in one operation](../build-log/E2.md) | Shared | Agent | — | In progress (step/E2-an-item-keeps-a) |
 | E3 | [The entry point for pages](../build-log/E3.md) | Web | Agent | E2 | Blocked |
 | E4 | [The extension saves the open page to My pile](../build-log/E4.md) | Shared | Agent, Human review | E1, E3 | Blocked |
 | E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | Blocked |
