@@ -106,6 +106,17 @@ describe.each(backends)("%s", (_name, backend) => {
     });
   });
 
+  it("tells whether an Item is stored, also one another tab added", async () => {
+    const open = backend();
+    const other = await open();
+    await other.load();
+    const s = session(await open());
+    fill(s);
+    await s.flush();
+    expect(await other.hasItem(Object.keys(s.state.items)[0]!)).toBe(true);
+    expect(await other.hasItem("none")).toBe(false);
+  });
+
   it("stores nothing of a write that fails", async () => {
     const storage = await backend()();
     const s = session(storage);

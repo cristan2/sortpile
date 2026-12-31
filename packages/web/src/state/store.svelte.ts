@@ -106,8 +106,8 @@ export class AppStore {
   #shownList: { readonly listId: Id } | null = $state.raw(null);
 
   /**
-   * What the last command did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
-   * user's next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
+   * What the last command, or pages that waited (§18.8), did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
+   * next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
    * refresh leaves it. Never stored.
    */
   #notice: string | null = $state(null);

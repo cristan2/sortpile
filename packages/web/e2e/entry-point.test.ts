@@ -21,14 +21,17 @@ import { BUILT_PORT } from "./ports.ts";
 
 const ORIGIN = `http://127.0.0.1:${BUILT_PORT}`;
 
+/** Asks nothing of our server, which would ask the shops. */
+const withoutServer = (context: BrowserContext) =>
+  context.route("**/api/**", (route) =>
+    route.fulfill({ status: 503, json: { error: "unavailable" } }),
+  );
+
 const test = base.extend<{ context: BrowserContext }>({
   baseURL: ORIGIN,
   context: async ({ browser }, use) => {
     const context = await browser.newContext({ baseURL: ORIGIN });
-    // Nothing is asked of the shops, through our server or for their images.
-    await context.route("**/api/previews", (route) =>
-      route.fulfill({ status: 503, json: { error: "unavailable" } }),
-    );
+    await withoutServer(context);
     await use(context);
     await context.close();
   },
@@ -52,30 +55,37 @@ const handed = (
   ...fields,
 });
 
-/** Asks the open app, as soon as it answers at all. */
+/** Asks the open app, once it answers `hello`. The question itself is sent only once, as it may change data. */
 async function ask<K extends EntryPointQuestion["kind"]>(
   page: Page,
   question: EntryPointQuestion & { readonly kind: K },
 ): Promise<EntryPointAnswers[K]> {
   const message = await page.evaluate(
-    ({ question, version }) =>
-      new Promise<EntryPointAnswer>((resolve) => {
-        const id = crypto.randomUUID();
-        const asking = setInterval(post, 100);
-        function post() {
+    async ({ question, version }) => {
+      const send = (question: object) =>
+        new Promise<EntryPointAnswer>((resolve) => {
+          const id = crypto.randomUUID();
+          window.addEventListener("message", ({ data }) => {
+            const answer = data as EntryPointAnswer;
+            if (answer.sortpile === "answer" && answer.id === id)
+              resolve(answer);
+          });
           window.postMessage(
             { sortpile: "request", version, id, question },
             location.origin,
           );
-        }
-        window.addEventListener("message", ({ data }) => {
-          const answer = data as EntryPointAnswer;
-          if (answer.sortpile !== "answer" || answer.id !== id) return;
-          clearInterval(asking);
-          resolve(answer);
         });
-        post();
-      }),
+      await new Promise<void>((resolve) => {
+        const hello = () =>
+          void send({ kind: "hello" }).then(() => {
+            clearInterval(asking);
+            resolve();
+          });
+        const asking = setInterval(hello, 100);
+        hello();
+      });
+      return send(question);
+    },
     { question, version: ENTRY_POINT_VERSION },
   );
   if (!message.ok) throw new Error(message.reason);
@@ -157,7 +167,9 @@ test("a page already on the Board can be moved, and a locked Board takes none", 
     pages: [handed("Desk", { destination: { listId } })],
   });
   await expect(
-    page.getByText("Desk went to My pile only, because its Board is locked."),
+    page.getByText(
+      "Desk is in My pile but got no Card, because its Board is locked.",
+    ),
   ).toBeVisible();
   await expect(page.locator(".card")).toHaveCount(1);
   await expect(page.locator("li.item", { hasText: "Desk" })).toBeVisible();
@@ -204,9 +216,7 @@ test("a page that arrives as the app opens waits for the synced copy, and causes
   const dropbox = new FakeDropbox();
   const open = async () => {
     const context = await browser.newContext({ baseURL: ORIGIN });
-    await context.route("**/api/previews", (route) =>
-      route.fulfill({ status: 503, json: { error: "unavailable" } }),
-    );
+    await withoutServer(context);
     await dropbox.answer(context);
     const page = await context.newPage();
     await page.goto("/");
@@ -241,6 +251,35 @@ test("a page that arrives as the app opens waits for the synced copy, and causes
   ).toMatchObject([{ stored: true }]);
   await expect(titles(two, STARTER_LIST_TITLE)).toHaveText(["Lamp", "Desk"]);
   await expect(two.getByRole("dialog")).toHaveCount(0);
+
+  // The same with a copy that waits for the user to leave a text field.
+  await add(two, handed("Chair", { destination: { listId } }));
+  await two.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.poll(() => dropbox.file!.text).toContain("Chair");
+  await one.addInitScript(() =>
+    document.addEventListener("DOMContentLoaded", () => {
+      const field = document.createElement("input");
+      field.id = "busy";
+      document.body.append(field);
+      field.focus();
+    }),
+  );
+  await one.goto("/");
+  const adding = add(one, handed("Shelf", { destination: { listId } }));
+  await one.waitForTimeout(1_500);
+  await expect(titles(one, STARTER_LIST_TITLE)).toHaveText(["Lamp"]);
+  await one.locator("#busy").blur();
+  expect(await adding).toMatchObject([{ stored: true }]);
+  await expect(titles(one, STARTER_LIST_TITLE)).toHaveText([
+    "Lamp",
+    "Desk",
+    "Chair",
+    "Shelf",
+  ]);
+  await expect(one.getByRole("dialog")).toHaveCount(0);
   await one.context().close();
   await two.context().close();
 });

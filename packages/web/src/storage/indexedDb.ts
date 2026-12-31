@@ -202,6 +202,13 @@ export class IndexedDbStorage implements Storage {
     });
   }
 
+  async hasItem(id: Id): Promise<boolean> {
+    return this.#transact(
+      ["items"],
+      async (tx) => (await tx.objectStore("items").getKey(id)) !== undefined,
+    );
+  }
+
   async replaceAll(state: State): Promise<void> {
     // This tab now has the latest data, even if it had not yet loaded a synced copy taken in another.
     this.#loaded = await this.#transact(allStores, async (tx) => {

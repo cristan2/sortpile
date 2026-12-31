@@ -40,7 +40,10 @@ class FakeWindow {
 }
 
 /** The app with a Board "Shopping" that has the Lists "Buy" and "Later", and the entry point open on it. */
-async function setup({ ready = Promise.resolve() as Promise<unknown> } = {}) {
+async function setup({
+  ready = Promise.resolve() as Promise<unknown>,
+  free = () => Promise.resolve(),
+} = {}) {
   const disk: MemoryDisk = {
     schemaVersion: new MemoryStorage().schemaVersion,
     state: emptyState(),
@@ -71,6 +74,7 @@ async function setup({ ready = Promise.resolve() as Promise<unknown> } = {}) {
       say: (message) => said.push(message),
     },
     ready,
+    free,
     target as unknown as MessageWindow,
     () => NOW,
   );
@@ -224,6 +228,21 @@ describe("adding pages (§18.3, §18.9)", () => {
     expect(await ask({ kind: "hello" })).toEqual({ ready: true });
   });
 
+  it("waits while a download is held back", async () => {
+    let release = () => {};
+    let held = Promise.resolve();
+    const { post, answerOf, session } = await setup({ free: () => held });
+    await settle();
+    held = new Promise((resolve) => (release = resolve));
+    const id = post({ kind: "addPages", pages: [page("lamp")] });
+    await settle();
+    expect(answerOf(id)).toBeUndefined();
+    expect(session.state.items).toEqual({});
+    release();
+    await settle();
+    expect(answerOf(id)).toMatchObject({ ok: true });
+  });
+
   it("answers once the page is stored, and asks for its preview", async () => {
     const { add, storage, buy, wantPreviews } = await setup();
     const write = storage.write.bind(storage);
@@ -248,7 +267,11 @@ describe("adding pages (§18.3, §18.9)", () => {
       },
     });
     expect((await storage.load()).items["lamp"]).toBeDefined();
-    expect(wantPreviews).toHaveBeenLastCalledWith(["lamp"]);
+    // An Item that the page updates keeps its Metadata URL, and is asked for all the same.
+    vi.restoreAllMocks();
+    wantPreviews.mockClear();
+    await add(page("again", { targetUrl: page("lamp").targetUrl, note: "n" }));
+    expect(wantPreviews).toHaveBeenCalledWith(["lamp"]);
   });
 
   it("adds a page handed over twice once, and the others of a message with a wrong page", async () => {
@@ -264,6 +287,28 @@ describe("adding pages (§18.3, §18.9)", () => {
       { stored: true, outcome: { kind: "my-pile" } },
     ]);
     expect(Object.keys(session.state.items)).toEqual(["lamp", "desk"]);
+  });
+
+  it("doesn't add again a page that another tab added", async () => {
+    const { add, disk, buy } = await setup();
+    await settle();
+    const other = new MemoryStorage(undefined, disk);
+    const tab = new Session(await other.load(), other, {
+      newId: sequentialIds("other"),
+      now: () => NOW,
+    });
+    const lamp = page("lamp", { destination: { listId: buy } });
+    await tab.addPage({
+      kind: "addPage",
+      id: lamp.id,
+      targetUrl: lamp.targetUrl,
+      destination: { listId: buy },
+    });
+    expect(await add(lamp)).toEqual({
+      stored: true,
+      outcome: { kind: "repeated" },
+    });
+    expect(Object.keys(disk.state.cards)).toHaveLength(1);
   });
 
   it("dates nothing later than now", async () => {
@@ -365,8 +410,30 @@ describe("pages that waited (§18.8)", () => {
     await add(page("desk", { destination: { listId: "gone" } }), true);
     expect(said).toEqual([
       "lamp was already on Shopping, in Buy.",
-      "lamp was already on Shopping, in Buy. What you typed for it was not kept.",
-      "desk went to My pile only, because its List or Board is gone.",
+      "lamp was already on Shopping, in Buy. Its note was not kept.",
+      "desk is in My pile but got no Card, because its List or Board is gone.",
+    ]);
+  });
+
+  it("says that all was lost when My pile doesn't have the page either", async () => {
+    const { add, session, buy, said } = await setup();
+    session.do({
+      kind: "addSource",
+      source: { name: "Shop", kind: "text-file", type: "mixed", config: {} },
+      rows: [{ targetUrl: page("lamp").targetUrl }],
+    });
+    const itemId = Object.keys(session.state.items)[0]!;
+    session.do({ kind: "placeItem", itemId, listId: buy, index: 0 });
+    const destination = { listId: buy };
+    const { targetUrl } = page("lamp");
+    await add(
+      page("two", { targetUrl, destination, userTags: ["home"] }),
+      true,
+    );
+    expect(said).toEqual([
+      expect.stringMatching(
+        /in Buy\. What you typed for it was not kept\.$/,
+      ) as string,
     ]);
   });
 
@@ -388,7 +455,7 @@ describe("pages that waited (§18.8)", () => {
       ],
     });
     expect(said).toEqual([
-      "2 saved pages were already on their Boards. c went to My pile only, because its Board is locked. What you typed for 1 of them was not kept.",
+      "2 saved pages were already on their Boards. c is in My pile but got no Card, because its Board is locked. 1 note was not kept.",
     ]);
   });
 });

@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { MAX_NAME_LENGTH } from "../ops/helpers.ts";
+import { MAX_TITLE_LENGTH, previewOfPage } from "../page/page.ts";
 import {
   checkRequest,
   ENTRY_POINT_VERSION,
   MAX_PAGE_NOTE_LENGTH,
+  MAX_PAGE_TAG_LENGTH,
   MAX_PAGE_TAGS,
   MAX_PAGE_URL_LENGTH,
   MAX_PAGES_PER_MESSAGE,
+  MAX_SENT_ID_LENGTH,
   type HandedPage,
 } from "./pages.ts";
 
@@ -72,7 +75,7 @@ describe("checkRequest", () => {
       { sortpile: "answer", id: "q1" },
       request({ kind: "hello" }, { id: 1 }),
       request({ kind: "hello" }, { id: "" }),
-      request({ kind: "hello" }, { id: "x".repeat(65) }),
+      request({ kind: "hello" }, { id: "x".repeat(MAX_SENT_ID_LENGTH + 1) }),
     ])
       expect(checkRequest(message)).toBeUndefined();
   });
@@ -185,6 +188,8 @@ describe("a page handed over", () => {
       { note: "x".repeat(MAX_PAGE_NOTE_LENGTH + 1) },
       { userTags: "home" },
       { userTags: [1] },
+      { userTags: Array(2) },
+      { userTags: ["x".repeat(MAX_PAGE_TAG_LENGTH + 1)] },
       { userTags: Array(MAX_PAGE_TAGS + 1).fill("a") },
       { destination: null },
       { destination: { listId: 1 } },
@@ -193,7 +198,7 @@ describe("a page handed over", () => {
       { preview: { ...preview, rating: 101 } },
       { preview: { ...preview, fetchedAt: 0 } },
       { preview: { ...preview, price: { amount: 1.5, currency: "EUR" } } },
-      { manualPreview: { title: "x".repeat(301) } },
+      { manualPreview: { title: "x".repeat(MAX_TITLE_LENGTH + 1) } },
       { manualPrice: { amount: -1, currency: "EUR" } },
       { manualPrice: { amount: 1, currency: "ZZZ" } },
     ];
@@ -208,5 +213,20 @@ describe("a page handed over", () => {
     ).toMatchObject({
       question: { pages: [undefined, { id: "page-1" }], waited: true },
     });
+  });
+
+  it("is taken with whatever preview the page's own reading gives", () => {
+    const targetUrl = `https://${"long-name.".repeat(12)}example/lamp`;
+    const offer = { price: "99999999999999999", priceCurrency: "EUR" };
+    const preview = previewOfPage(
+      {
+        meta: new Map([["og:title", "Lamp"]]),
+        jsonLd: [{ "@type": "Product", name: "Lamp", offers: offer }],
+      } as never,
+      new URL(targetUrl),
+      5,
+    );
+    expect(preview).not.toHaveProperty("price");
+    expect(pageOf({ ...lamp, targetUrl, preview })).toBeDefined();
   });
 });

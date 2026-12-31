@@ -751,6 +751,30 @@ describe("when it syncs (§17.2.2)", () => {
     expect(texts(two.session.state)).toEqual(["a", "b"]);
   });
 
+  it("says when no download is held back any more, also when Sync ends", async () => {
+    const { there, one, two } = await linked();
+    await two.runner.holdOver();
+    one.add("b");
+    await one.runner.check();
+    two.setBusy(true);
+    await two.runner.check();
+    let shown: (string | undefined)[] | undefined;
+    void two.runner.holdOver().then(() => (shown = texts(two.session.state)));
+    await there.pass(HOLD_INTERVAL_MS);
+    expect(shown).toBeUndefined();
+    two.setBusy(false);
+    await there.pass(HOLD_INTERVAL_MS);
+    expect(shown).toEqual(["a", "b"]);
+
+    one.add("c");
+    await one.runner.check();
+    two.setBusy(true);
+    await two.runner.check();
+    const over = two.runner.holdOver();
+    two.runner.halt();
+    await over;
+  });
+
   it("holds it back when the user becomes busy during the download", async () => {
     const { remote, there, one, two } = await linked();
     one.add("b");

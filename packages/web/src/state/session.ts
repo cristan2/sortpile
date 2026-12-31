@@ -79,6 +79,11 @@ function withEntry<T>(
   return value === null ? rest : { ...rest, [pileId]: value };
 }
 
+/** How a write is made. A `quiet` one doesn't tell the user when a synced copy taken in another tab refused it. */
+interface WriteMode extends WriteOptions {
+  readonly quiet?: boolean;
+}
+
 /** Whether there are no Boards, Sources or Items, as on a first run (§3.1). */
 export function hasNoData(state: State): boolean {
   return [state.boards, state.sources, state.items].every(
@@ -120,7 +125,7 @@ export class Session {
    * `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters
    * return. `wantPreviews` is given the Items that may need a preview fetched (§5.1): the Items a change
    * added or gave another Metadata URL (a catalog entry stored, too), and a Source's Items after its
-   * refresh (§4.3). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
+   * refresh (§4.3), or one that a page handed over updated (§18.6). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
    * (§5.5.4): every Item a change touched, and a Source's Items after its refresh. `onCounted` runs after
    * every change that Sync uploads (§17.3). `wantCompletionTimes` is given the Items that may need
    * completion times fetched (§5.8): those that got a catalog entry, and every Item a change touched.
@@ -371,6 +376,12 @@ export class Session {
    */
   async addPage(op: AddPageOperation): Promise<PageOutcome | undefined> {
     if (!this.#canStore) return undefined;
+    // Added by another tab, which this one shows only once it is loaded again: a second Card would be made.
+    if (
+      this.state.items[op.id] === undefined &&
+      (await this.#storage.hasItem(op.id))
+    )
+      return { kind: "repeated" };
     const outcome = pageOutcome(this.state, op);
     if (!(await this.#doStored(op))) return undefined;
     // An updated Item keeps its Metadata URL, so nothing else asks for what its lookup hasn't answered yet.
@@ -732,10 +743,7 @@ export class Session {
       before,
       counts = true,
       quiet = false,
-    }: WriteOptions & {
-      readonly before?: State;
-      readonly quiet?: boolean;
-    } = {},
+    }: WriteMode & { readonly before?: State } = {},
   ): Promise<boolean> {
     let stored = Promise.resolve(true);
     if (result === undefined) return stored;
@@ -799,15 +807,11 @@ export class Session {
   }
 
   /**
-   * Writes changes, and resolves to whether they are stored; it never rejects. A write refused because
-   * another tab took the synced copy says so to the user, unless it is `quiet`.
+   * Writes changes, and resolves to whether they are stored; it never rejects.
    */
   async #write(
     changes: Changes,
-    {
-      counts,
-      quiet = false,
-    }: Required<WriteOptions> & { readonly quiet?: boolean },
+    { counts = true, quiet = false }: WriteMode,
   ): Promise<boolean> {
     const written = this.#storage.write(changes, { counts });
     if (counts) this.#onCounted();

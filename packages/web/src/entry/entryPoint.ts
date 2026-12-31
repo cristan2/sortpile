@@ -19,7 +19,7 @@ import {
   type PageResult,
   type State,
 } from "@sortpile/core";
-import { waitedPagesText, type WaitedPage } from "./waitedPages.ts";
+import { waitedPagesText, type HandledPage } from "./waitedPages.ts";
 
 /** What the entry point needs of the app's store. */
 export interface EntryPointStore {
@@ -39,12 +39,14 @@ export type MessageWindow = Pick<Window, "addEventListener" | "postMessage"> & {
 
 /**
  * Listens for messages, and answers each. Pages are taken once `ready` resolves (§18.9), which it also
- * announces; until then they wait, and questions are answered at once. Changes are made one at a time, in the
+ * announces, and each time only after `free`, which resolves when no download is about to replace the data. Until
+ * then they wait, and questions are answered at once. Changes are made one at a time, in the
  * order they were asked for.
  */
 export function openEntryPoint(
   store: EntryPointStore,
   ready: Promise<unknown>,
+  free: () => Promise<void> = () => Promise.resolve(),
   target: MessageWindow = window,
   now: () => number = Date.now,
 ): void {
@@ -52,13 +54,14 @@ export function openEntryPoint(
   let isReady = false;
   const send = (message: EntryPointAnswer | EntryPointReady) =>
     target.postMessage(message, origin);
-  let latest: Promise<unknown> = ready.then(() => {
+  let latest: Promise<unknown> = ready.then(free).then(() => {
     isReady = true;
     send({ sortpile: "ready", version: ENTRY_POINT_VERSION });
   });
   /** Runs `change` after the changes asked for before it, also when one of them failed. */
   const inTurn = <T>(change: () => Promise<T>): Promise<T> => {
-    const result = latest.then(change, change);
+    const begin = () => free().then(change);
+    const result = latest.then(begin, begin);
     latest = result;
     return result;
   };
@@ -149,19 +152,19 @@ async function addPages(
   now: number,
 ): Promise<EntryPointAnswers["addPages"]> {
   const results: PageResult[] = [];
-  const done: WaitedPage[] = [];
+  const handled: HandledPage[] = [];
   for (const page of pages) {
     if (page === undefined) {
       results.push({ stored: false, reason: "invalid" });
       continue;
     }
-    const op = readBy(page, now);
+    const op = withoutFutureDates(page, now);
     const outcome = await store.addPage(op);
     if (outcome === undefined) {
       results.push({ stored: false, reason: "not-stored" });
       continue;
     }
-    done.push({ op, outcome });
+    handled.push({ op, outcome });
     const list =
       "listId" in outcome ? store.state.lists[outcome.listId] : undefined;
     results.push({
@@ -170,13 +173,16 @@ async function addPages(
       ...(list !== undefined && { listTitle: list.title }),
     });
   }
-  const text = waited ? waitedPagesText(store.state, done) : undefined;
+  const text = waited ? waitedPagesText(store.state, handled) : undefined;
   if (text !== undefined) store.say(text);
   return { pages: results };
 }
 
 /** The page with nothing dated later than now: a wrong clock would keep its Price from ever being updated. */
-function readBy(op: AddPageOperation, now: number): AddPageOperation {
+function withoutFutureDates(
+  op: AddPageOperation,
+  now: number,
+): AddPageOperation {
   const { preview } = op;
   if (preview === undefined) return op;
   const { price } = preview;

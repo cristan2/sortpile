@@ -85,6 +85,10 @@ export class MemoryStorage implements Storage {
     if (counts) this.#count();
   }
 
+  async hasItem(id: Id): Promise<boolean> {
+    return Object.hasOwn(this.#read().items, id);
+  }
+
   async replaceAll(state: State): Promise<void> {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;

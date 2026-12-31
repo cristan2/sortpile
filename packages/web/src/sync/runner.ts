@@ -118,6 +118,8 @@ export class SyncRunner {
   /** Whether the user has put the choice off, until they make it. */
   #later = false;
   #attempt: Attempt | undefined;
+  /** Run once no download is held back. Undefined while none is. */
+  #afterHold: (() => void)[] | undefined;
   #syncedAt: number | undefined;
   #stopped = false;
 
@@ -137,6 +139,19 @@ export class SyncRunner {
   /** Runs a check. It never rejects: a failure becomes the status. */
   check(): Promise<void> {
     return this.#run();
+  }
+
+  /** Resolves once no download is held back (§17.2.5): at once when none is. */
+  async holdOver(): Promise<void> {
+    const waiting = this.#afterHold;
+    if (waiting !== undefined)
+      await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+
+  #endHold(): void {
+    const waiting = this.#afterHold ?? [];
+    this.#afterHold = undefined;
+    for (const resolve of waiting) resolve();
   }
 
   /** The user has returned to the tab: runs a check, unless there was one lately. */
@@ -201,6 +216,7 @@ export class SyncRunner {
   halt(): void {
     this.#stopped = true;
     this.#clearTimers();
+    this.#endHold();
   }
 
   /**
@@ -227,6 +243,8 @@ export class SyncRunner {
     } catch (error) {
       this.#setStatus({ kind: "failed", error });
     }
+    // Held back no longer, unless this check did so again.
+    if (this.#holdTimer === undefined) this.#endHold();
   }
 
   /** Whether Sync has ended, here or in another tab. Asked again after each wait, before data moves. */
@@ -415,7 +433,10 @@ export class SyncRunner {
       }, HOLD_INTERVAL_MS);
     };
     if (this.#holdTimer !== undefined) timers.clear(this.#holdTimer);
-    if (!this.#stopped) wait();
+    if (!this.#stopped) {
+      this.#afterHold ??= [];
+      wait();
+    }
     this.#setStatus({ kind: "waiting" });
     return "done";
   }

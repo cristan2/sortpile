@@ -1,9 +1,11 @@
 // The messages of the entry point for pages (SPEC §18, ADR 0010): what another program in the same browser asks
 // the open app, and what the app answers. The sender may be updated apart from the app, so nothing that comes
 // in is trusted, and each message carries the version it is written for.
+import { isObject } from "../backup/validate.ts";
 import { isKnownCurrency } from "../model/currencies.ts";
 import { isUrl } from "../model/item.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
+import { RATING_SCALE } from "../model/rating.ts";
 import {
   itemTypes,
   type Id,
@@ -330,10 +332,6 @@ function optional<T>(
   return value === undefined ? undefined : (check(value) ?? WRONG);
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isText(value: unknown, maxLength: number): value is string {
   return typeof value === "string" && value.length <= maxLength;
 }
@@ -374,13 +372,13 @@ function isTags(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
     value.length <= MAX_PAGE_TAGS &&
-    value.every((tag) => isText(tag, MAX_PAGE_TAG_LENGTH))
+    // A copy, as `every` skips the holes a sparse array can have.
+    [...(value as unknown[])].every((tag) => isText(tag, MAX_PAGE_TAG_LENGTH))
   );
 }
 
-/** A preview's rating is out of 100 (§5.1). */
 function isRating(value: unknown): value is number {
-  return typeof value === "number" && value >= 0 && value <= 100;
+  return typeof value === "number" && value >= 0 && value <= RATING_SCALE;
 }
 
 /** A moment after the epoch: 0 marks a preview as never fetched. */

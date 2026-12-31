@@ -63,7 +63,7 @@ async function start(target: HTMLElement): Promise<void> {
     ]);
     void checked.then(() => store.refreshDue());
     // Pages handed over wait for it too, for the same reason (§18.9).
-    openEntryPoint(store, checked);
+    openEntryPoint(store, checked, () => sync.holdOver());
     void store.loadCatalogEntries();
     void store.loadPreviews();
     // Last, so that its request never goes out before those the Cards need more.
