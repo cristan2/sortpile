@@ -688,6 +688,7 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - The Pile is My pile, the only one that takes Items by hand (§4). The message names it, so that others can come later. A Pile that doesn't exist becomes My pile.
    - The destination is a List, a new List on a Board by its title, or none, which leaves the Item in its Pile with no Card. A Card goes to the end of its List, and a new List gets a Column of its own, as one added in the app does.
    - It is one operation, new List included, undone with the app's own undo (§9).
+   - When My pile already has the page, its Item is updated and gets the Card, and no new one is made (6).
    - Its id is the new Item's, so a page handed over twice is added once.
 4. **What the user typed**: a title or image they changed is the Item's `manualPreview`, a Price they changed its Manual price, tags its User tags, a Type its Type, and a note the Card's note. What they left as it was is not stored as theirs. With no Type given, the rules of §5.5.1 apply.
 5. **What the page gave** is kept in the fields every Item has. Its Price is never a Manual price.
@@ -696,9 +697,14 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - When a fetch of such a page succeeds but gives no Price, the Item keeps the old one with its own date, so it is muted once it is due (§5.7.6). Nothing marks an Item as added from a page, so this holds for every Item with a manual preview that no Source delivered and whose Metadata URL is its Target URL and isn't a known service's.
    - The title and image stay when the Target URL is edited to another page, as typed ones do.
    - A page that gave neither a title nor an image leaves no `preview`, so it is fetched as a link added by hand.
-6. **Already on the Board.** When the URL's Item, or a Duplicate, is Placed on the destination's Board (§3.4), nothing is added, and the answer names the List that holds it, also when the Board is locked. The sender can then ask to move that Card to the destination, which is one operation.
+6. **A page sortpile has already.** The answer says whether the page's Item was added, updated, or had nothing to change.
+   - **In My pile**, the Item with the same normalized Target URL (§5.2) is updated. Of several, it is one with a Card on the destination's Board, or else the newest. An Item that only a Source delivered is never changed (§5.6).
+   - The page's Price and other details replace older ones. For a page a lookup knows (5), what the lookup gave stays and the page fills in only what is missing. A Price fetched for the Store country stays too, and so does the old one when the page gives none. An Item that shows a catalog entry's or a custom Metadata URL's preview keeps it.
+   - The title and image of its manual preview stay unless the user changed them for this save, since nothing tells typed ones from a page's. One without any takes the page's, as a new Item does. The Type stays too, and User tags are added to the Item's own.
+   - **On the destination's Board**, when the Item or a Duplicate is Placed there (§3.4), no Card is added and the one there keeps its note. The answer names the List that holds it, also when the Board is locked. The sender can then ask to move that Card to the destination, which is one operation.
+   - One undo takes back the Card and what the user typed. A fetched preview is kept through an undo (§9), and one read from a page counts as fetched.
 7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and so without its note, and the answer says so.
-8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. What the user had typed for a page that was already on the Board is dropped.
+8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. The note typed for a page that was already on the Board is dropped.
 9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page.
 
 ## §19 Browser extension (not built)
@@ -742,7 +748,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 4. The user must always be able to tell which of these happened, by shape as well as colour:
    - a green check for 1.5 s *(default)*: the page is in sortpile;
    - an amber icon and the number of waiting pages, which stay until none waits: it is **not** in sortpile yet;
-   - an "already there" mark for 1.5 s *(default)*: nothing was added (§18.6);
+   - an "already there" mark for 1.5 s *(default)*: no Card or Item was added, though the Item may have been updated (§18.6);
    - a red mark: it couldn't be saved.
 5. While pages wait, the panel says so first: "3 pages are waiting. Open sortpile to save them.", with a button that opens it, and lists them, each with a way to remove it. With "Show the Card" off, a click still saves, and the icon's right-click menu has "Open sortpile to save 3 pages".
 6. There is no undo in the extension: sortpile's own takes a saved page back.

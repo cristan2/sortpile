@@ -1,16 +1,13 @@
-import { isItadUrl } from "../api/itad.ts";
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
 import { sameFilter, storedFilter } from "../filter/filter.ts";
 import {
   handAddedMetadataMode,
-  hasLookup,
   isBookQuery,
   typeOfUrl,
 } from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
-import { typeOfPage } from "../model/page-type.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
@@ -63,11 +60,10 @@ import {
 import {
   applyImportOptions,
   deleteSource,
-  NEVER_FETCHED,
   refreshSource,
   topUpSource,
 } from "./sources.ts";
-import { pageOutcome } from "./pages.ts";
+import { pageOutcome, withPage } from "./pages.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -500,38 +496,8 @@ function addList(
   return list;
 }
 
-/** The `addPage` operation (§18.3, §18.4), which does what `pageOutcome` says. */
+/** The `addPage` operation (§18.3, §18.4, §18.6), which does what `pageOutcome` says. */
 function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
-  const outcome = pageOutcome(tx.snapshot(), op);
-  let list: List | undefined;
-  switch (outcome.kind) {
-    case "repeated":
-    case "already-placed":
-      return;
-    case "my-pile":
-      break;
-    case "list":
-      list = tx.require("lists", outcome.listId);
-      break;
-    case "new-list":
-      list = addList(tx, outcome.boardId, outcome.title, created);
-  }
-  tx.put("items", pageItem(op, tx.now, tx.settings.typeMappings));
-  created.push(op.id);
-  if (list === undefined) return;
-  const note =
-    op.note === undefined || op.note.trim() === "" ? {} : { note: op.note };
-  const cardId = newCard(tx, list.id, op.id, note);
-  tx.update("lists", { ...list, cardIds: [...list.cardIds, cardId] });
-  created.push(cardId);
-}
-
-/** The Item of a page: a hand-added link's (§7.4), with what the page gave and what the user typed. */
-function pageItem(
-  op: AddPageOperation,
-  now: number,
-  typeMappings: Settings["typeMappings"],
-): Item {
   const targetUrl = op.targetUrl.trim();
   if (!isUrl(targetUrl)) {
     throw new OperationError(
@@ -539,62 +505,40 @@ function pageItem(
       "A Target URL starts with http:// or https://.",
     );
   }
-  const { pageType } = op;
-  const type =
-    op.type ??
-    typeOfUrl(targetUrl) ??
-    (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings));
-  const item: Item = {
-    ...newItem(op.id, now, { targetUrl }),
-    metadataMode: handAddedMetadataMode(targetUrl),
-    userTags: mergeTags(op.userTags),
-    ...(type !== undefined
-      ? { type }
-      : pageType === undefined
-        ? {}
-        : { pageType }),
-    ...pagePreviews(op, targetUrl),
-  };
-  return withManualPrice(item, op.manualPrice, now);
-}
-
-/**
- * Where what a page gave is kept (§18.5). Its preview is the Item's, as if fetched when it was read. A page
- * that a lookup knows, or whose Price depends on the Store country, holds it only until the answer comes, so it
- * counts as never fetched. The title and image of a page that no lookup knows are also the manual preview, with
- * the user's own over them: the server may be given a sign-in page instead.
- */
-function pagePreviews(
-  { preview, manualPreview }: AddPageOperation,
-  targetUrl: string,
-): Pick<Item, "preview" | "manualPreview"> {
-  const known = hasLookup(targetUrl);
-  const own = known ? undefined : preview;
-  const title =
-    manualPreview !== undefined && manualPreview.title.trim() !== ""
-      ? manualPreview.title
-      : (own?.title ?? "");
-  const imageUrl = manualPreview?.imageUrl ?? own?.imageUrl;
-  const manual =
-    title.trim() === "" && imageUrl === undefined
-      ? {}
-      : {
-          manualPreview: {
-            title,
-            ...(imageUrl === undefined ? {} : { imageUrl }),
-          },
-        };
-  // With nothing to show, it would only keep the page from being fetched.
-  if (
-    preview === undefined ||
-    (preview.title.trim() === "" && preview.imageUrl === undefined)
-  )
-    return manual;
-  const askAtOnce = known || isItadUrl(targetUrl);
-  return {
-    ...manual,
-    preview: askAtOnce ? { ...preview, fetchedAt: NEVER_FETCHED } : preview,
-  };
+  const outcome = pageOutcome(tx.snapshot(), op);
+  if (outcome.kind === "repeated") return;
+  if (outcome.item !== undefined) {
+    const { itemId, change } = outcome.item;
+    const { typeMappings } = tx.settings;
+    if (change === "added") {
+      const item = newItem(itemId, tx.now, { targetUrl });
+      const metadataMode = handAddedMetadataMode(targetUrl);
+      tx.put(
+        "items",
+        withPage({ ...item, metadataMode }, op, tx.now, typeMappings),
+      );
+      created.push(itemId);
+    } else if (change === "updated") {
+      const item = tx.require("items", itemId);
+      tx.update("items", withPage(item, op, tx.now, typeMappings));
+    }
+  }
+  let list: List;
+  switch (outcome.kind) {
+    case "already-placed":
+    case "my-pile":
+      return;
+    case "list":
+      list = tx.require("lists", outcome.listId);
+      break;
+    case "new-list":
+      list = addList(tx, outcome.boardId, outcome.title, created);
+  }
+  const note =
+    op.note === undefined || op.note.trim() === "" ? {} : { note: op.note };
+  const cardId = newCard(tx, list.id, outcome.item.itemId, note);
+  tx.update("lists", { ...list, cardIds: [...list.cardIds, cardId] });
+  created.push(cardId);
 }
 
 function newItem(id: Id, now: number, content: ItemContent): Item {

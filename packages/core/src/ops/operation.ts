@@ -263,13 +263,14 @@ export type PageDestination =
 
 /**
  * Adds a page to My pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
- * it should go. `pageOutcome` says beforehand what it will do: a page whose `id` is an Item's already, or
- * that is Placed on the destination's Board, changes nothing, and a destination that can't take a Card
- * leaves the Item in My pile without one, and so without its note.
+ * it should go. When My pile already has the page, its Item is updated instead (§18.6). `pageOutcome` says
+ * beforehand what it will do: a page whose `id` is an Item's already changes nothing, one Placed on the
+ * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in My
+ * pile without one, and so without its note.
  */
 export interface AddPageOperation {
   readonly kind: "addPage";
-  /** The new Item's id, so that a page handed over twice is added once. */
+  /** The new Item's id, if one is made, so that a page handed over twice is added once. */
   readonly id: Id;
   readonly targetUrl: string;
   /**
@@ -286,7 +287,7 @@ export interface AddPageOperation {
   readonly manualPreview?: ManualPreview;
   readonly manualPrice?: NewManualPrice;
   readonly userTags?: readonly string[];
-  /** The Card's note. */
+  /** The new Card's note. A Card that is there already keeps its own. */
   readonly note?: string;
 }
 
