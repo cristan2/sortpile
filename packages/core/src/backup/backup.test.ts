@@ -78,13 +78,6 @@ function fullState(): State {
       },
       fetchedAt: 1,
     },
-    capturedPreview: {
-      title: "C",
-      site: "S",
-      imageUrl: "https://example.com/c.png",
-      price: { amount: 100, currency: "RON", fetchedAt: 2 },
-      fetchedAt: 2,
-    },
     manualPreview: { title: "M" },
     manualPrice: { amount: 1000, currency: "RON", fetchedAt: 1 },
     catalogEntry: { catalog: "igdb", id: "1", url: "https://example.com/c" },
@@ -159,13 +152,6 @@ describe("Backup", () => {
     const state = fullState();
     expect(fromBackup(toBackup(state))).toEqual(state);
     expect(fromBackup(toBackup(emptyState()))).toEqual(emptyState());
-  });
-
-  it("refuses a captured preview that isn't one", () => {
-    const text = edited(
-      (file) => delete first(file.data.items).capturedPreview.title,
-    );
-    expect(() => fromBackup(text)).toThrow(BackupError);
   });
 
   it("refuses a newer schemaVersion, saying so", () => {

@@ -1,17 +1,15 @@
+import { isItadUrl } from "../api/itad.ts";
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
 import { sameFilter, storedFilter } from "../filter/filter.ts";
 import {
   handAddedMetadataMode,
+  hasLookup,
   isBookQuery,
   typeOfUrl,
 } from "../model/catalog.ts";
-import {
-  duplicateKeys,
-  duplicatesIndex,
-  targetKey,
-} from "../model/duplicates.ts";
-import { isBlankPreview, isUrl, parseLines } from "../model/item.ts";
+import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
+import { isUrl, parseLines } from "../model/item.ts";
 import { typeOfPage } from "../model/page-type.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
@@ -65,6 +63,7 @@ import {
 import {
   applyImportOptions,
   deleteSource,
+  NEVER_FETCHED,
   refreshSource,
   topUpSource,
 } from "./sources.ts";
@@ -540,7 +539,7 @@ function pageItem(
       "A Target URL starts with http:// or https://.",
     );
   }
-  const { capturedPreview, pageType } = op;
+  const { pageType } = op;
   const type =
     op.type ??
     typeOfUrl(targetUrl) ??
@@ -554,16 +553,48 @@ function pageItem(
       : pageType === undefined
         ? {}
         : { pageType }),
-    // With nothing to show, it would only keep the page from being fetched.
-    ...(capturedPreview === undefined || isBlankPreview(capturedPreview)
-      ? {}
-      : { capturedPreview }),
+    ...pagePreviews(op, targetUrl),
   };
-  return withManualPrice(
-    withManualPreview(item, op.manualPreview),
-    op.manualPrice,
-    now,
-  );
+  return withManualPrice(item, op.manualPrice, now);
+}
+
+/**
+ * Where what a page gave is kept (§18.5). Its preview is the Item's, as if fetched when it was read. A page
+ * that a lookup knows, or whose Price depends on the Store country, holds it only until the answer comes, so it
+ * counts as never fetched. The title and image of a page that no lookup knows are also the manual preview, with
+ * the user's own over them: the server may be given a sign-in page instead.
+ */
+function pagePreviews(
+  { preview, manualPreview }: AddPageOperation,
+  targetUrl: string,
+): Pick<Item, "preview" | "manualPreview"> {
+  const known = hasLookup(targetUrl);
+  const own = known ? undefined : preview;
+  const title =
+    manualPreview !== undefined && manualPreview.title.trim() !== ""
+      ? manualPreview.title
+      : (own?.title ?? "");
+  const imageUrl = manualPreview?.imageUrl ?? own?.imageUrl;
+  const manual =
+    title.trim() === "" && imageUrl === undefined
+      ? {}
+      : {
+          manualPreview: {
+            title,
+            ...(imageUrl === undefined ? {} : { imageUrl }),
+          },
+        };
+  // With nothing to show, it would only keep the page from being fetched.
+  if (
+    preview === undefined ||
+    (preview.title.trim() === "" && preview.imageUrl === undefined)
+  )
+    return manual;
+  const askAtOnce = known || isItadUrl(targetUrl);
+  return {
+    ...manual,
+    preview: askAtOnce ? { ...preview, fetchedAt: NEVER_FETCHED } : preview,
+  };
 }
 
 function newItem(id: Id, now: number, content: ItemContent): Item {
@@ -876,8 +907,7 @@ function editCard(
  * The Item with new content. When the content really changes, what was read from the old one goes:
  * the fetched preview, the catalog entry and its completion times (all belong to the old URL), and for a
  * Plain-text Item also the custom Metadata URL. So do the title and the ISBN or id a Source row gave a book,
- * which would name and look up the old one. The captured preview goes only when the new URL is another page's
- * (§5.2). What was typed by hand and the tags stay.
+ * which would name and look up the old one. What was typed by hand and the tags stay.
  */
 function withContent(item: Item, content: ItemContent): Item {
   if (item.text === content.text && item.targetUrl === content.targetUrl)
@@ -892,15 +922,9 @@ function withContent(item: Item, content: ItemContent): Item {
     "customMetadataUrl",
     "rowTitle",
   );
-  const samePage =
-    item.targetUrl !== undefined &&
-    content.targetUrl !== undefined &&
-    targetKey(item.targetUrl) === targetKey(content.targetUrl);
-  const kept = omit(
-    shared,
-    ...(isBookQuery(item.catalogQuery) ? (["catalogQuery"] as const) : []),
-    ...(samePage ? [] : (["capturedPreview"] as const)),
-  );
+  const kept = isBookQuery(item.catalogQuery)
+    ? omit(shared, "catalogQuery")
+    : shared;
   if (content.text !== undefined)
     return { ...kept, metadataMode: "target", text: content.text };
   // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).

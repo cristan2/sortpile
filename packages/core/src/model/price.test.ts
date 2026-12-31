@@ -68,26 +68,6 @@ describe("shownPrice", () => {
     ).toEqual(manual);
   });
 
-  it("shows a captured Price as a fetched one, muted once old, under a Manual price", () => {
-    const captured = (fetchedAt: number) => {
-      const price = { ...fetched, fetchedAt };
-      return item({
-        inMyPile: true,
-        preview: { title: "T", site: "S", fetchedAt: now },
-        capturedPreview: { title: "C", site: "S", price, fetchedAt },
-      });
-    };
-    expect(shownPrice(captured(now), { sources }, now)).toMatchObject({
-      price: { amount: fetched.amount },
-      stale: false,
-    });
-    const old = captured(now - PRICE_MAX_AGE_MS - 1);
-    expect(shownPrice(old, { sources }, now)?.stale).toBe(true);
-    expect(
-      shownPrice({ ...old, manualPrice: manual }, { sources }, now)?.price,
-    ).toEqual(manual);
-  });
-
   it("marks a fetched Price from another Store country stale, with its country", () => {
     const bought = { ...fetched, country: "RO" };
     const pricedItem = item({

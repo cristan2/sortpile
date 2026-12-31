@@ -1,9 +1,6 @@
 import { withoutTrailingSlashes } from "../urls/http.ts";
-import { isItadUrl } from "../api/itad.ts";
-import { isGenericKey, normalizeUrl } from "../urls/normalize.ts";
 import { siteNameOfUrl } from "../urls/sites.ts";
-import { imdbIdOfUrl } from "./catalog.ts";
-import type { Card, Item, ItemContent, Preview, Price } from "./types.ts";
+import type { Card, Item, ItemContent, Preview } from "./types.ts";
 
 const urlPattern = /^https?:\/\//i;
 
@@ -50,73 +47,13 @@ export function hostAndPath(url: string): string {
   return bare === "" ? url : bare;
 }
 
-/** Whether a preview has neither a title nor an image, so there is nothing of it to show (§5.4). */
-export function isBlankPreview(preview: Preview): boolean {
-  return preview.title.trim() === "" && preview.imageUrl === undefined;
-}
-
 /**
- * Whether an Item's captured preview stays whatever is fetched, but for the Price (§18.5): its Metadata URL is
- * its Target URL, and no lookup knows that page better than it describes itself. The pages of a known service
- * (§5.2) and IMDb's title pages, which have no key of their own, are looked up as for a link added by hand.
- */
-export function keepsCapturedPreview(item: Item): boolean {
-  const { capturedPreview, targetUrl } = item;
-  if (
-    capturedPreview === undefined ||
-    targetUrl === undefined ||
-    metadataUrl(item) !== targetUrl
-  )
-    return false;
-  const key = normalizeUrl(targetUrl);
-  return (
-    key !== undefined &&
-    isGenericKey(key) &&
-    imdbIdOfUrl(targetUrl) === undefined
-  );
-}
-
-/**
- * The fetched or captured preview an Item shows, with the Price it shows, by §18.5: everything that shows,
- * sorts, filters or adds up a preview reads it here, never `item.preview`. A captured preview that stays
- * (`keepsCapturedPreview`) shows with the newer of the two Prices, or with the fetched one whatever its age
- * when it is for the Store country (`isItadUrl`); any other shows only while nothing was fetched, or a blank
- * preview. What was typed by hand, which wins over both, isn't in it: see `itemPreview` and `shownPrice`.
- */
-export function shownPreview(item: Item): Preview | undefined {
-  const { preview, capturedPreview: captured } = item;
-  if (captured === undefined) return preview;
-  if (!keepsCapturedPreview(item))
-    return preview === undefined || isBlankPreview(preview)
-      ? captured
-      : preview;
-  const fetchedPrice = preview?.price;
-  const price =
-    fetchedPrice !== undefined && isItadUrl(item.targetUrl!)
-      ? fetchedPrice
-      : newerPrice(fetchedPrice, captured.price);
-  return price === undefined || price === captured.price
-    ? captured
-    : { ...captured, price };
-}
-
-function newerPrice(
-  fetched: Price | undefined,
-  captured: Price | undefined,
-): Price | undefined {
-  if (fetched === undefined || captured === undefined)
-    return fetched ?? captured;
-  return captured.fetchedAt > fetched.fetchedAt ? captured : fetched;
-}
-
-/**
- * The preview an Item shows (§5.1): field by field, what was typed by hand, else `shownPreview`. A blank
+ * The preview an Item shows (§5.1): field by field, what was typed by hand, else what was fetched. A blank
  * title counts as none. A book's row gives its title and authors over the fetched ones (§5.5.5), but
  * under those of a custom Metadata URL, which the user chose.
  */
 export function itemPreview(item: Item): Partial<Preview> {
-  const { manualPreview, rowTitle } = item;
-  const preview = shownPreview(item);
+  const { preview, manualPreview, rowTitle } = item;
   const custom =
     item.metadataMode === "custom" && item.customMetadataUrl !== undefined;
   const [first, second] = custom ? [preview, rowTitle] : [rowTitle, preview];
@@ -143,7 +80,7 @@ export function itemSite(item: Item): string | undefined {
   if (targetUrl === undefined || metadataUrl(item) === targetUrl) {
     // A book from a file shows its row's title with no preview, so it names its site too.
     return (
-      shownPreview(item)?.site ??
+      item.preview?.site ??
       (item.rowTitle === undefined || targetUrl === undefined
         ? undefined
         : siteNameOfUrl(targetUrl))

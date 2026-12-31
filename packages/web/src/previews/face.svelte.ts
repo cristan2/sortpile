@@ -2,13 +2,11 @@ import {
   GOODREADS_BOOK_KEY_PREFIX,
   formatCompletionTime,
   imdbIdOfUrl,
-  isBlankPreview,
   itemSite,
   metadataUrl,
   normalizeUrl,
   SITE_NAMES,
   shownCompletionTime,
-  shownPreview,
   type Item,
   type Preview,
 } from "@sortpile/core";
@@ -105,11 +103,10 @@ export const EMPTY_PREVIEW_REASON =
 
 /**
  * Why an Item shows no preview (§5.4), for the "no preview" mark: the server's error for its Metadata URL,
- * or that its preview has neither a title nor an image. Undefined when the Item has a preview, fetched or
- * captured, is still waiting for one (no answer yet), is a Plain-text Item, or has a manual preview.
- * `store.previewErrors` is what the server answered with an error this session, by Metadata URL. It is read
- * only for an Item with no preview, so that a new error doesn't make every other Card work out its face
- * again (§14.1).
+ * or that its preview has neither a title nor an image. Undefined when the Item has a preview, is still
+ * waiting for one (no answer yet), is a Plain-text Item, or has a manual preview. `store.previewErrors` is
+ * what the server answered with an error this session, by Metadata URL. It is read only for an Item with no
+ * preview, so that a new error doesn't make every other Card work out its face again (§14.1).
  */
 export function noPreviewReason(
   item: Item,
@@ -117,12 +114,14 @@ export function noPreviewReason(
 ): string | undefined {
   if (item.text !== undefined || item.manualPreview !== undefined)
     return undefined;
-  const preview = shownPreview(item);
+  const { preview } = item;
   if (preview === undefined) {
     const url = metadataUrl(item);
     return url === undefined ? undefined : store.previewErrors.get(url);
   }
-  return isBlankPreview(preview) ? EMPTY_PREVIEW_REASON : undefined;
+  return preview.title.trim() === "" && preview.imageUrl === undefined
+    ? EMPTY_PREVIEW_REASON
+    : undefined;
 }
 
 /** What a bare Item of an unreadable site says while its catalog lookup still has an answer to wait for (§7.3). */
@@ -162,15 +161,15 @@ const UNREADABLE_SITES: readonly (readonly [string, UnreadableSite])[] = [
 ];
 
 /**
- * The unreadable site of an Item with nothing to show (§7.3): no preview, fetched or captured, no manual
- * preview and no catalog entry. Undefined for any other Item. Items of a Letterboxd or IMDb Source have their
- * row's preview, so in practice only hand-added ones whose link has no match (§5.5.4).
+ * The unreadable site of an Item with nothing to show (§7.3): no preview, no manual preview and no catalog
+ * entry. Undefined for any other Item. Items of a Letterboxd or IMDb Source have their row's preview, so in
+ * practice only hand-added ones whose link has no match (§5.5.4).
  */
 export function bareUnreadableSite(item: Item): UnreadableSite | undefined {
   // The cheap facts first: almost every Item has a preview or no Target URL, and normalizing a URL costs.
   if (
     item.targetUrl === undefined ||
-    shownPreview(item) !== undefined ||
+    item.preview !== undefined ||
     item.manualPreview !== undefined ||
     item.catalogEntry !== undefined
   )

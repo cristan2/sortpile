@@ -3,7 +3,6 @@ import {
   itemPreview,
   PREVIEW_MAX_AGE_MS,
   PRICE_MAX_AGE_MS,
-  shownPreview,
   type FetchedPreview,
   type Item,
   type Preview,
@@ -256,120 +255,78 @@ describe("needsPreview for a Share link (§13.2.2)", () => {
   });
 });
 
-describe("a captured preview (§18.5)", () => {
+describe("an Item added from a page (§18.5)", () => {
   const day = PRICE_MAX_AGE_MS;
-  const price = (fetchedAt: number) => ({
-    amount: 1000,
-    currency: "EUR",
-    fetchedAt,
-  });
-  const captured = (withPrice: boolean): Preview => ({
+  const price = { amount: 1000, currency: "EUR", fetchedAt: 0 };
+  const read: Preview = {
     title: "Lamp",
     site: "Shop",
     imageUrl: "https://shop.example/lamp.png",
+    price,
     fetchedAt: 0,
-    ...(withPrice ? { price: price(0) } : {}),
+  };
+  const lamp = item({
+    targetUrl: "https://shop.example/lamp",
+    manualPreview: { title: "Lamp", imageUrl: "https://shop.example/lamp.png" },
+    preview: read,
+  } as Partial<Item>);
+  const signIn: FetchedPreview = {
+    title: "Sign in",
+    site: "shop.example",
+    imageUrl: "https://shop.example/logo.png",
+    fetchedAt: 2 * day,
+  };
+  const needs = (it: Item, now: number) =>
+    needsPreview(it, now, PREVIEW_MAX_AGE_MS, {
+      included: true,
+      country: "RO",
+    });
+
+  it("is asked for its Price once that is due, not at once", () => {
+    expect(needs(lamp, day)).toBe(false);
+    expect(needs(lamp, day + 1)).toBe(true);
   });
-  const shop = "https://shop.example/lamp";
-  const page = (
-    targetUrl: string,
-    withPrice: boolean,
-    fields: Partial<Item> = {},
-  ) =>
-    item({
-      targetUrl,
-      capturedPreview: captured(withPrice),
-      ...fields,
+
+  it("keeps its title, image and Price through a fetch that gives another page", () => {
+    const stored = withFetchedPreview(lamp, signIn);
+    expect(itemPreview(stored)).toMatchObject({
+      title: "Lamp",
+      imageUrl: "https://shop.example/lamp.png",
+      price,
+    });
+  });
+
+  it("takes a newer Price, and keeps that one in turn", () => {
+    const newer = { ...price, amount: 700, fetchedAt: 2 * day };
+    const priced = withFetchedPreview(lamp, { ...signIn, price: newer });
+    expect(priced.preview?.price).toEqual(newer);
+    const later = withFetchedPreview(priced, { ...signIn, fetchedAt: 4 * day });
+    expect(later.preview?.price).toEqual(newer);
+  });
+
+  it("drops the Price of a known service or a custom Metadata URL that gives none", () => {
+    for (const fields of [
+      { targetUrl: "https://store.steampowered.com/app/620/" },
+      {
+        metadataMode: "custom",
+        customMetadataUrl: "https://other.example/",
+      },
+    ] as Partial<Item>[])
+      expect(
+        withFetchedPreview({ ...lamp, ...fields } as Item, signIn).preview,
+      ).not.toHaveProperty("price");
+  });
+
+  it("is asked for at once when it holds the page's only until the lookup answers", () => {
+    // Stored with `fetchedAt: 0`, older than any age.
+    const portal = item({
+      targetUrl: "https://store.steampowered.com/app/620/",
+      preview: read,
     } as Partial<Item>);
-  const needs = (it: Item, now: number, included = true) =>
-    needsPreview(it, now, PREVIEW_MAX_AGE_MS, { included, country: "RO" });
-
-  it("leaves an unknown site alone until its Price is due", () => {
-    expect(needs(page(shop, true), day)).toBe(false);
-    expect(needs(page(shop, true), day + 1)).toBe(true);
-    expect(needs(page(shop, true), day + 1, false)).toBe(false);
-  });
-
-  it("never asks when the page gave no Price", () => {
-    expect(needs(page(shop, false), 100 * day)).toBe(false);
-  });
-
-  it("asks a page that gave no newer Price again only after the price age", () => {
-    const asked = page(shop, true, {
-      preview: { title: "Sign in", site: "Shop", fetchedAt: 2 * day },
-    });
-    expect(needs(asked, 3 * day)).toBe(false);
-    expect(needs(asked, 3 * day + 1)).toBe(true);
-  });
-
-  it("asks at once for a known service, Humble and Fanatical", () => {
-    for (const url of [
-      "https://store.steampowered.com/app/620/",
-      "https://www.humblebundle.com/store/hades",
-      "https://www.fanatical.com/en/game/hades",
-    ])
-      expect(needs(page(url, false), 0)).toBe(true);
+    const now = Date.UTC(2026, 0, 1);
+    expect(needs(portal, now)).toBe(true);
     expect(
-      needs(page("https://letterboxd.com/film/heat/", true), 9 * day),
-    ).toBe(false);
-  });
-
-  it("asks for a custom Metadata URL as for any Item's", () => {
-    const custom = page(shop, false, {
-      metadataMode: "custom",
-      customMetadataUrl: "https://other.example/",
-    });
-    expect(needs(custom, 0)).toBe(true);
-  });
-
-  it("survives a fetch that gives another title and image, and takes its Price", () => {
-    const stored = withFetchedPreview(page(shop, true), {
-      title: "Sign in",
-      site: "shop.example",
-      imageUrl: "https://shop.example/logo.png",
-      price: price(5),
-      fetchedAt: 5,
-    });
-    expect(itemPreview(stored)).toEqual({
-      ...captured(true),
-      price: price(5),
-    });
-    expect(stored.capturedPreview).toEqual(captured(true));
-  });
-
-  it("keeps the newer Price it had when a later fetch gives none", () => {
-    const answer = { title: "Sign in", site: "Shop" };
-    const priced = withFetchedPreview(page(shop, true), {
-      ...answer,
-      price: { ...price(2 * day), amount: 700 },
-      fetchedAt: 2 * day,
-    });
-    const later = withFetchedPreview(priced, { ...answer, fetchedAt: 4 * day });
-    expect(shownPreview(later)?.price).toEqual({
-      ...price(2 * day),
-      amount: 700,
-    });
-  });
-
-  it("shows the Store country's Price on Humble, though the captured one is newer", () => {
-    const humble = page("https://www.humblebundle.com/store/hades", false, {
-      capturedPreview: { ...captured(true), price: price(9) },
-    });
-    const local = { ...price(5), amount: 700, country: "RO" };
-    const stored = withFetchedPreview(humble, { ...fetched(), price: local });
-    expect(shownPreview(stored)).toMatchObject({ title: "Lamp", price: local });
-  });
-
-  it("keeps the type its page gave, whatever page the server got", () => {
-    const chip = page(shop, true, { pageType: "Recipe" });
-    expect(withFetchedPreview(chip, fetched()).pageType).toBe("Recipe");
-    const typed = withFetchedPreview(page(shop, true), fetched("Movie"));
-    expect(typed.type).toBeUndefined();
-    expect(typed.pageType).toBeUndefined();
-  });
-
-  it("gives way to a known service's fetched preview", () => {
-    const steam = page("https://store.steampowered.com/app/620/", true);
-    expect(shownPreview(withFetchedPreview(steam, fetched()))?.title).toBe("T");
+      itemPreview(withFetchedPreview(portal, { ...signIn, title: "Portal 2" })),
+    ).toEqual({ ...signIn, title: "Portal 2" });
   });
 });

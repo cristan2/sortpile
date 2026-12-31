@@ -11,7 +11,7 @@ import type { AddPageOperation, Operation } from "./operation.ts";
 import { pageOutcome } from "./pages.ts";
 
 const lamp = "https://shop.example/lamp";
-const captured: Preview = {
+const read: Preview = {
   title: "Lamp",
   site: "Shop",
   imageUrl: "https://shop.example/lamp.png",
@@ -23,7 +23,7 @@ const page = (fields: Partial<AddPageOperation> = {}): AddPageOperation => ({
   kind: "addPage",
   id: "page",
   targetUrl: lamp,
-  capturedPreview: captured,
+  preview: read,
   ...fields,
 });
 
@@ -63,7 +63,7 @@ describe("addPage (§18.3)", () => {
     expect(state.items["page"]).toMatchObject({
       targetUrl: lamp,
       metadataMode: "target",
-      capturedPreview: captured,
+      preview: read,
       inMyPile: true,
     });
     expect(state.cards[createdIds[1]!]!.note).toBe("for the hall");
@@ -141,7 +141,7 @@ describe("addPage (§18.3)", () => {
 });
 
 describe("what the user typed for a page (§18.4)", () => {
-  it("is kept apart from what the page gave", () => {
+  it("is kept over what the page gave", () => {
     const { add } = setup();
     const item = add(
       page({
@@ -154,10 +154,10 @@ describe("what the user typed for a page (§18.4)", () => {
     ).state.items["page"]!;
     expect(item).toMatchObject({
       type: "other",
-      manualPreview: { title: "My lamp" },
+      manualPreview: { title: "My lamp", imageUrl: read.imageUrl },
       manualPrice: { amount: 500, currency: "RON", fetchedAt: item.createdAt },
       userTags: ["home", "light"],
-      capturedPreview: captured,
+      preview: read,
     });
     expect(item.pageType).toBeUndefined();
   });
@@ -182,23 +182,59 @@ describe("what the user typed for a page (§18.4)", () => {
     expect(typed("c", "Recipe")).toEqual(["other", undefined]);
     expect(typed("d", "Event")).toEqual([undefined, "Event"]);
   });
+});
 
-  it("looks a Letterboxd page up as the link added by hand", () => {
-    const { add } = setup();
-    const targetUrl = "https://letterboxd.com/film/arrival-2016/";
-    expect(add(page({ targetUrl })).state.items["page"]).toMatchObject({
-      type: "film",
-      metadataMode: "catalog",
-      capturedPreview: captured,
+describe("what a page gave (§18.5)", () => {
+  const placeholder = { ...read, fetchedAt: 0 };
+  const added = (fields: Partial<AddPageOperation>) =>
+    setup().add(page(fields)).state.items["page"]!;
+
+  it("gives a page no lookup knows its title and image as typed, and the rest as fetched", () => {
+    const item = added({});
+    expect(item.manualPreview).toEqual({
+      title: "Lamp",
+      imageUrl: read.imageUrl,
     });
+    expect(item.preview).toEqual(read);
+    expect(item.manualPrice).toBeUndefined();
   });
 
-  it("keeps no captured preview with nothing to show", () => {
-    const { add } = setup();
-    const capturedPreview = { title: " ", site: "Shop", fetchedAt: 5 };
+  it("puts the image the user picked over the page's, and keeps the page's title", () => {
+    const imageUrl = "https://shop.example/other.png";
     expect(
-      add(page({ capturedPreview })).state.items["page"],
-    ).not.toHaveProperty("capturedPreview");
+      added({ manualPreview: { title: "", imageUrl } }).manualPreview,
+    ).toEqual({ title: "Lamp", imageUrl });
+  });
+
+  it("holds a known service's or a Letterboxd or IMDb page's only until its lookup answers", () => {
+    for (const [targetUrl, metadataMode] of [
+      ["https://store.steampowered.com/app/620/", "target"],
+      ["https://letterboxd.com/film/arrival-2016/", "catalog"],
+      ["https://www.imdb.com/title/tt2543164/", "catalog"],
+    ] as const) {
+      const item = added({ targetUrl });
+      expect(item.preview).toEqual(placeholder);
+      expect(item.metadataMode).toBe(metadataMode);
+      expect(item.manualPreview).toBeUndefined();
+      expect(
+        added({ targetUrl, manualPreview: { title: "Mine" } }).manualPreview,
+      ).toEqual({ title: "Mine" });
+    }
+  });
+
+  it("keeps a Humble page's title, and has its Price asked at once", () => {
+    const item = added({
+      targetUrl: "https://www.humblebundle.com/store/hades",
+    });
+    expect(item.preview).toEqual(placeholder);
+    expect(item.manualPreview?.title).toBe("Lamp");
+  });
+
+  it("keeps none with nothing to show, so that the page is fetched", () => {
+    const item = added({ preview: { title: " ", site: "Shop", fetchedAt: 5 } });
+    expect(item).not.toHaveProperty("preview");
+    expect(item).not.toHaveProperty("manualPreview");
+    expect(added({ preview: undefined as never }).preview).toBeUndefined();
   });
 });
 
@@ -299,20 +335,5 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
     const { outcome, changed } = add(page({ destination: { listId: buy } }));
     expect(outcome.kind).toBe("already-placed");
     expect(changed).toBe(false);
-  });
-});
-
-describe("a captured preview and another Target URL (§18.5)", () => {
-  it("goes when the URL becomes another page's, and stays for the same page", () => {
-    const { add, step, history } = setup();
-    add(page());
-    const edit = (targetUrl: string) =>
-      step({ kind: "editItem", itemId: "page", targetUrl });
-    edit(`${lamp}/?utm_source=x`);
-    expect(history.state.items["page"]!.capturedPreview).toEqual(captured);
-    edit("https://shop.example/chair");
-    expect(history.state.items["page"]).not.toHaveProperty("capturedPreview");
-    history.undo();
-    expect(history.state.items["page"]!.capturedPreview).toEqual(captured);
   });
 });

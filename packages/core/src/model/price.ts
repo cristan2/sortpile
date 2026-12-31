@@ -1,7 +1,6 @@
-// Prices (SPEC §5.7): which one an Item shows, and how it reads. A captured Price (§18.5) counts as a fetched one here.
+// Prices (SPEC §5.7): which one an Item shows, and how it reads.
 import { PRICE_MAX_AGE_MS } from "../api/previews.ts";
 import { storeCountryOf } from "./countries.ts";
-import { shownPreview } from "./item.ts";
 import type { State } from "./state.ts";
 import type { Card, Item, Price, Timestamp } from "./types.ts";
 
@@ -45,7 +44,7 @@ export function shownPrice(
   country?: string,
 ): ShownPrice | undefined {
   const fetched = pricesIncluded(item, state.sources)
-    ? shownPreview(item)?.price
+    ? item.preview?.price
     : undefined;
   const otherCountry =
     fetched?.country !== undefined &&

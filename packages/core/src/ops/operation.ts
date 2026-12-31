@@ -272,8 +272,11 @@ export interface AddPageOperation {
   /** The new Item's id, so that a page handed over twice is added once. */
   readonly id: Id;
   readonly targetUrl: string;
-  /** Missing for a page that couldn't be read. Its `fetchedAt`, and its Price's, are when it was read. */
-  readonly capturedPreview?: Preview;
+  /**
+   * What the page gave. Missing for one that couldn't be read. Its `fetchedAt`, and its Price's, are when it
+   * was read.
+   */
+  readonly preview?: Preview;
   /** The page's JSON-LD type, which gives a Type (§5.5.1) when neither `type` nor the URL does. */
   readonly pageType?: string;
   /** Missing: My pile only, with no Card. */

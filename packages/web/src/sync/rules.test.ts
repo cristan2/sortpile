@@ -100,9 +100,6 @@ describe("sameData (§17.5.3)", () => {
     expect(sameData(state, withItem(state, { manualCompletionTime: 60 }))).toBe(
       false,
     );
-    // No browser can fetch it again (§18.5).
-    const capturedPreview = { title: "A", site: "example.com", fetchedAt: 1 };
-    expect(sameData(state, withItem(state, { capturedPreview }))).toBe(false);
     expect(sameData(state, { ...state, items: {} })).toBe(false);
     expect(
       sameData(state, withSettings(state, { boardOrder: [second, first] })),
