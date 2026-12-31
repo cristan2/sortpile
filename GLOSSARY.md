@@ -210,7 +210,7 @@ _Avoid_: Swipe (that scrolls), throw
 The companion that saves the page the user is on to sortpile, from the browser's toolbar.
 _Avoid_: Add-on, plugin, clipper
 
-**Captured preview** *(not built)*:
+**Captured preview**:
 The Preview of a page as the page itself gave it while the user had it open. It is never fetched again, unlike the Item's other Preview.
 _Avoid_: Snapshot, scraped data, page preview
 

@@ -6,10 +6,13 @@ import {
   isBookPreviewUrl,
   imdbIdOfUrl,
   isGogSlugKey,
+  itadShopOf,
+  keepsCapturedPreview,
   lacksStoreFacts,
   metadataUrl,
   normalizeUrl,
   PRICE_MAX_AGE_MS,
+  shownPreview,
   typeOfPage,
   type ApplyResult,
   type FetchedPreview,
@@ -53,7 +56,8 @@ export interface PriceCheck {
  * would be scraping (ADR 0004). Never for a Goodreads book page or an IMDb title page, for the same reason.
  * Never for a GOG game sold in a pack (`gog:product:`), whose preview is its row's. Never for a Share link, whose
  * key the request would give to the server (§13.2.2). An Item in catalog mode with
- * a TMDB or Open Library entry has that Metadata URL.
+ * a TMDB or Open Library entry has that Metadata URL. One whose captured preview stays (§18.5) needs only its
+ * Price kept fresh (`capturedPriceDue`), unless its Price depends on the Store country.
  */
 export function needsPreview(
   item: Item,
@@ -83,6 +87,11 @@ export function needsPreview(
     normalizeUrl(url)?.startsWith(GOG_PRODUCT_KEY_PREFIX) === true
   )
     return false;
+  if (
+    keepsCapturedPreview(item) &&
+    itadShopOf(normalizeUrl(url) ?? "") === undefined
+  )
+    return capturedPriceDue(item, now, prices);
   if (item.preview === undefined || lacksStoreFacts(item.preview)) return true;
   const age = now - item.preview.fetchedAt;
   if (
@@ -112,6 +121,25 @@ export function needsPreview(
 }
 
 /**
+ * Whether the page of an Item whose captured preview stays must be asked for its Price (§18.5): only when the
+ * page gave one, and the one that shows is older than the price age. A page that was asked since and gave no
+ * Price is left alone as long.
+ */
+function capturedPriceDue(
+  item: Item,
+  now: number,
+  prices: PriceCheck | undefined,
+): boolean {
+  if (prices?.included !== true || item.capturedPreview?.price === undefined)
+    return false;
+  const checkedAt = Math.max(
+    shownPreview(item)?.price?.fetchedAt ?? 0,
+    item.preview?.fetchedAt ?? 0,
+  );
+  return now - checkedAt > (prices.maxAge ?? PRICE_MAX_AGE_MS);
+}
+
+/**
  * The Items an applied operation added, or gave another Metadata URL: they may need a preview (an edit
  * of the Metadata URL drops the old one).
  */
@@ -133,7 +161,8 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
  * says its Price couldn't be fetched (`priceFailed`), the Item keeps the Price it had. An Item with no Type
  * takes the Type its page's JSON-LD type gives, through core's table and then `mappings` (§5.5.1); a Type
  * already set is never changed. A page type in neither stays on the Item as `pageType`, for the "Type?"
- * chip.
+ * chip. An Item whose captured preview stays keeps the type its page gave then: only the Price is fetched for
+ * it (§18.5), and the server may have been given another page.
  */
 export function withFetchedPreview(
   item: Item,
@@ -147,9 +176,13 @@ export function withFetchedPreview(
     gogProductId,
     ...fetchedPreview
   } = fetched;
+  const captured = keepsCapturedPreview(item);
   const { pageType: _old, ...withoutPageType } = item;
   void _old;
-  const rest = withGogProductId(withoutPageType as Item, gogProductId);
+  const rest = withGogProductId(
+    captured ? item : (withoutPageType as Item),
+    gogProductId,
+  );
   // A Price the store couldn't update stays, with its own date and country, so it shows as one it
   // couldn't update (§5.7.6).
   const oldPrice = item.preview?.price;
@@ -161,6 +194,7 @@ export function withFetchedPreview(
       : fetchedPreview;
   const stored = { ...rest, preview, providerTags };
   if (
+    captured ||
     item.type !== undefined ||
     pageType === undefined ||
     item.text !== undefined

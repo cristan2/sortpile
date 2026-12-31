@@ -1,3 +1,4 @@
+import { shownPreview } from "../model/item.ts";
 import { discountPercent, shownPrice } from "../model/price.ts";
 import type { State } from "../model/state.ts";
 import {
@@ -15,7 +16,7 @@ export function filterFact(
   field: FilterField,
   sources: State["sources"],
 ): boolean | undefined {
-  const facts = item.preview?.storeFacts;
+  const facts = shownPreview(item)?.storeFacts;
   switch (field) {
     case "released":
       return facts?.comingSoon === undefined ? undefined : !facts.comingSoon;

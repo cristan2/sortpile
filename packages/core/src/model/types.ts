@@ -209,7 +209,7 @@ export interface Preview {
   readonly fetchedAt: Timestamp;
 }
 
-/** A title and image typed by hand. It wins over `preview` (§5.4). */
+/** A title and image typed by hand. It wins over the fetched and the captured preview (§5.4, §18.5). */
 export interface ManualPreview {
   readonly title: string;
   readonly imageUrl?: string;
@@ -321,6 +321,11 @@ interface ItemFields extends Entity {
    */
   readonly pageType?: string;
   readonly preview?: Preview;
+  /**
+   * The page as it described itself while the user had it open (§18.5). No fetch changes it: `shownPreview`
+   * says when it shows. It belongs to the Target URL, and goes when that becomes another page's.
+   */
+  readonly capturedPreview?: Preview;
   readonly manualPreview?: ManualPreview;
   /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
   readonly manualPrice?: Price;

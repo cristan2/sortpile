@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { emptyState, type State } from "../model/state.ts";
-import type { Board, Card, Item, List, Source } from "../model/types.ts";
+import type {
+  Board,
+  Card,
+  Item,
+  List,
+  Preview,
+  Source,
+} from "../model/types.ts";
 import { omit } from "../ops/helpers.ts";
 import {
   DEFAULT_SHARE_CHOICES,
@@ -12,6 +19,36 @@ import { readSharedCopy, SharedCopyError } from "./read.ts";
 
 const entity = (id: string) => ({ id, createdAt: 111222, updatedAt: 111222 });
 
+const fetched: Preview = {
+  title: "Fetched title",
+  site: "Example Store",
+  authors: ["An Author"],
+  imageUrl: "https://images.example/fetched.png",
+  rating: 93,
+  ratingLabel: "Very Positive",
+  releaseDate: "2020-05-06",
+  description: "secret description",
+  price: {
+    amount: 987654,
+    originalAmount: 987655,
+    currency: "XTS",
+    fetchedAt: 111222,
+    country: "RO",
+  },
+  country: "RO",
+  storeFacts: {
+    platforms: ["windows", "linux"],
+    deckCompatibility: "verified",
+    vrOnly: false,
+    vrSupported: true,
+    hasDemo: true,
+    earlyAccess: false,
+    comingSoon: false,
+    productKind: "game",
+  },
+  fetchedAt: 111222,
+};
+
 /** An Item with every field that must never go along set, each to a value that can be searched for. */
 const everything: Required<Omit<Item, "text">> = {
   ...entity("item-id"),
@@ -20,35 +57,9 @@ const everything: Required<Omit<Item, "text">> = {
   customMetadataUrl: "https://secret.example/custom",
   type: "game",
   pageType: "SecretPageType",
-  preview: {
-    title: "Fetched title",
-    site: "Example Store",
-    authors: ["An Author"],
-    imageUrl: "https://images.example/fetched.png",
-    rating: 93,
-    ratingLabel: "Very Positive",
-    releaseDate: "2020-05-06",
-    description: "secret description",
-    price: {
-      amount: 987654,
-      originalAmount: 987655,
-      currency: "XTS",
-      fetchedAt: 111222,
-      country: "RO",
-    },
-    country: "RO",
-    storeFacts: {
-      platforms: ["windows", "linux"],
-      deckCompatibility: "verified",
-      vrOnly: false,
-      vrSupported: true,
-      hasDemo: true,
-      earlyAccess: false,
-      comingSoon: false,
-      productKind: "game",
-    },
-    fetchedAt: 111222,
-  },
+  preview: fetched,
+  // It is what shows, as the page is of no known service (§18.5).
+  capturedPreview: { ...fetched, description: "secret captured description" },
   manualPreview: {
     title: "Typed title",
     imageUrl: "https://images.example/typed.png",

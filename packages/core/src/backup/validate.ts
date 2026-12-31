@@ -215,6 +215,21 @@ const storeFacts = object<StoreFacts>({
   productKind: optional(oneOf(...productKinds)),
 });
 
+const preview = object<Preview>({
+  title: string,
+  site: string,
+  authors: optional(array(string)),
+  imageUrl: optional(string),
+  rating: optional(number),
+  ratingLabel: optional(string),
+  releaseDate: optional(string),
+  description: optional(string),
+  price: optional(price),
+  country: optional(is(isCountryCode)),
+  storeFacts: optional(storeFacts),
+  fetchedAt: number,
+});
+
 /** A stored filter has an active field: with none, a Board's is `null` and a Pile has no entry. */
 const activeFilter: Check = (value, path) => {
   if (!isObject(value)) fail(path);
@@ -265,22 +280,8 @@ const itemFields = object<Item>({
   metadataMode: oneOf(...metadataModes),
   customMetadataUrl: optional(string),
   type: optional(oneOf(...itemTypes)),
-  preview: optional(
-    object<Preview>({
-      title: string,
-      site: string,
-      authors: optional(array(string)),
-      imageUrl: optional(string),
-      rating: optional(number),
-      ratingLabel: optional(string),
-      releaseDate: optional(string),
-      description: optional(string),
-      price: optional(price),
-      country: optional(is(isCountryCode)),
-      storeFacts: optional(storeFacts),
-      fetchedAt: number,
-    }),
-  ),
+  preview: optional(preview),
+  capturedPreview: optional(preview),
   manualPreview: optional(
     object<ManualPreview>({ title: string, imageUrl: optional(string) }),
   ),

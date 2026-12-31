@@ -25,7 +25,8 @@ Plain data, defined once in `packages/core` and shared by the web app and the se
   - `metadataMode`: `target` | `catalog` | `custom`. `metadataUrl` is derived from it: the Target URL, the catalog entry's URL, or `customMetadataUrl`.
   - `type`: `game` | `film` | `book` | `product` | `other` | unset.
   - `preview?`: `{ title, site, authors?, imageUrl?, rating?, ratingLabel?, releaseDate?, description?, price?, country?, storeFacts?, fetchedAt }`, where `authors` are a book's, in the Catalog's order, `rating` is 0–100, `releaseDate` is an ISO date, cut to `YYYY-MM` or `YYYY` when only that much is known, and `price` is a Price (§5.7) with its own `fetchedAt`, as last fetched. `country` is the Store country (§5.7.3) a provider that prices by country (Steam, ITAD) answered for, with or without a Price. `storeFacts` are a Steam game's store facts (§5.1).
-  - `manualPreview?`: title and image typed by hand. It wins over `preview` (§5.4).
+  - `capturedPreview?`: a `preview` of the same shape, as the page itself gave it while the user had it open (§18.5). No fetch changes it. It belongs to the Target URL, so an edit to another page's (another key, §5.2) drops it.
+  - `manualPreview?`: title and image typed by hand. It wins over `preview` and `capturedPreview` (§5.4).
   - `manualPrice?`: a Price typed by hand. It wins over `preview.price` (§5.7).
   - `catalogEntry?`: `{ catalog: 'igdb' | 'tmdb' | 'openlibrary', id, url }`.
   - `completionTimes?`: `{ hastily?, normally?, completely?, count?, gameId, fetchedAt }`, a game's completion times as last fetched (§5.8), in seconds. `gameId` is the `id` of the catalog entry they belong to. With none of the three times, IGDB had none when it was asked.
@@ -100,7 +101,7 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, My
 
 ### §5.1 Preview
 
-A Card and a Pile row show the Item's preview. It is the `manualPreview` if one is set, otherwise the `preview` fetched from the Metadata URL. Without either, the row shows the bare URL's host and path. A Plain-text Item shows its text.
+A Card and a Pile row show the Item's preview. It is the `manualPreview` if one is set, otherwise the `preview` fetched from the Metadata URL or the `capturedPreview`, whichever §18.5 says. Whatever shows, sorts, filters or adds up a preview or its Price goes by the same choice. Without any, the row shows the bare URL's host and path. A Plain-text Item shows its text.
 
 A Steam game's preview also holds its **store facts**, what the store says about the game it sells, for filtering (§10.1): `storeFacts: { platforms?, deckCompatibility?, vrOnly?, vrSupported?, hasDemo?, earlyAccess?, comingSoon?, productKind? }`. `platforms` lists `windows`, `mac` and `linux` (Steam's "SteamOS + Linux"); `deckCompatibility` is `verified`, `playable`, `unsupported` or `untested` (Steam's "Unknown"); `productKind` is `game`, `dlc`, `software`, `soundtrack` or `other`, and is never called a type, which is the Item's (§5.5). `vrSupported` is true of any game playable in VR, a VR-only one included. A missing field means unknown, never false; a preview from before a store fact was kept is fetched again when the app opens (§12.3). They are not shown on the Card or the Pile row.
 
@@ -132,7 +133,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 
 ### §5.4 When a preview fails
 
-1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator, whose tooltip gives the reason. On a Pile row it takes the empty image's place (§7.2). It shows when the fetch failed or the page gave neither a title nor an image; never while a preview is loading, and never on a Plain-text Item.
+1. Show the URL as in §5.1, and mark the row with a small "no preview" indicator, whose tooltip gives the reason. On a Pile row it takes the empty image's place (§7.2). It shows when the fetch failed or the page gave neither a title nor an image; never while a preview is loading or a captured one shows (§18.5), and never on a Plain-text Item.
 2. In the Item editor the user can set a **custom Metadata URL** (`metadataMode = custom`). Clicking still goes to the Target URL. Example: the Target URL is an Amazon page and the preview comes from IGDB.
 3. As a last resort the user can type a title and an image URL (`manualPreview`). This is allowed for every Item, not only those in My pile, and the Item editor offers "clear manual preview".
 
@@ -193,6 +194,7 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 6. A fetched Price older than 1 day *(default)* is fetched again on load, like a stale preview (§12.3). While a fetch of a newer one fails, the old Price stays, muted, with a clock icon and the tooltip "Price from <date>. Couldn't update it." A Price fetched for another Store country than the current one is shown the same way, with the tooltip "Price for <country name> from <date>. Couldn't update it.", and after a change of the Store country every Item whose preview was answered for a country (Steam games, GOG games, Humble and Fanatical games) is fetched again, with or without a Price.
 7. Each Board has a **Show/Hide prices** toggle (`showPrices`), next to Compact, which hides every Price on the Board and in the Piles panel while that Board is active. Changing it is an undoable operation, as Compact is.
 8. Each List's header shows its **List total** (§7.6): the shown Prices of its Cards, added up per currency.
+9. A **captured Price**, the one in a captured preview, is dated when the page was read, and counts as a fetched one in 4 to 8. §18.5 says which of the two shows and when the page is asked for a newer one.
 
 ### §5.8 Completion times
 
@@ -269,7 +271,7 @@ Undocumented endpoints (Steam `GetItems`, GOG) must fail with a clear message, n
 - **Normal**, left to right: a `#N` Rank-on-list badge; a small image when there is one (lazy-loaded, `loading="lazy"`, fixed aspect ratio so nothing jumps); the title (the override if set, cut with an ellipsis after two lines, its full text in a tooltip) over a line with the Pile marks (§5.6), a small site label naming the Target URL's site, whatever the preview comes from (a known service's name for the keys of §5.2, otherwise the host without `www.`), a book's authors (the first and "and N others" when there are more than two) and its year (`Goodreads · Frank Herbert · 1965 · ★ 87`), the rating if any, the completion time if any (§5.8: `Steam · ★ 93 · 73 h`), whose tooltip and accessible name give IGDB's three times and the number of submissions, or "Your time" for a typed one, and a note icon when there is a note; then, on the right, the Price if there is one and prices are shown (§5.7), with its discount (`−40%`) under it. Clicking the title opens the Target URL in a new tab. A Plain-text Item shows its text.
 - **Compact** (per Board): one line: the badge, the title, ⧉ when the Item is on the Board twice (§5.6), and the final Price on the right, without the discount. On a phone (§7.1) it is 50% *(default)* taller, still one line, so that a finger can grab it.
 - **Normal, stacked** (§7.1), on a phone or in a narrow Column: two columns. The badge has the first to itself; the second holds, under each other and each as wide as the column, the image (cut to 3:1 *(default)*, as a Pile row's), the title, the line of Pile marks, site label, rating, completion time and note icon, and the Price with its discount beside it. A part the Card doesn't have takes no row.
-- **A bare Letterboxd, Goodreads or IMDb Item** (its Target URL is a film, book or title page of that site, and it has no preview, no manual preview and no catalog entry) shows "Fetching preview…", in the warning chip's place and as plain dim text, while its catalog lookup is queued, under way or waiting to be asked again (§12.2). Once the lookup has no answer left to wait for, it shows a small warning chip, on the Card and on the Pile row, with an accessible name. Its tooltip, and a line in the Item editor, read: "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview." For Goodreads: "Goodreads pages can't be read, so this book is looked up on Open Library, which has no match for this link. Paste the book's Open Library link instead, or set a manual preview." For IMDb: "IMDb pages can't be read, so this title is looked up on TMDB, which has no film for this link. It may be a TV series or an episode. Paste the title's TMDB link instead, or set a manual preview." Pages aren't scraped (ADR 0004); Items from Letterboxd and IMDb Sources have their row's preview, so in practice only hand-added Items whose link has no match (§5.5.4) show it.
+- **A bare Letterboxd, Goodreads or IMDb Item** (its Target URL is a film, book or title page of that site, and it has no preview, fetched or captured, no manual preview and no catalog entry) shows "Fetching preview…", in the warning chip's place and as plain dim text, while its catalog lookup is queued, under way or waiting to be asked again (§12.2). Once the lookup has no answer left to wait for, it shows a small warning chip, on the Card and on the Pile row, with an accessible name. Its tooltip, and a line in the Item editor, read: "Letterboxd pages can't be read, so this film is looked up on Wikidata, which doesn't know this link. Paste the film's IMDb or TMDB link instead, or set a manual preview." For Goodreads: "Goodreads pages can't be read, so this book is looked up on Open Library, which has no match for this link. Paste the book's Open Library link instead, or set a manual preview." For IMDb: "IMDb pages can't be read, so this title is looked up on TMDB, which has no film for this link. It may be a TV series or an episode. Paste the title's TMDB link instead, or set a manual preview." Pages aren't scraped (ADR 0004); Items from Letterboxd and IMDb Sources have their row's preview, so in practice only hand-added Items whose link has no match (§5.5.4) show it.
 - **A Manual price** shows a small pencil icon before it, with the tooltip "Your price". When there is also a fetched Price, it shows under the Manual price, struck through and muted, with the tooltip "Fetched: <price> (<date>)" (the normal face only).
 
 ### §7.4 Adding by hand
@@ -415,7 +417,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 
 1. Every operation that changes Boards, Lists, Cards, Items or Sources goes through one `apply(operation)` function in `core`. Each operation records what it needs to undo itself.
 2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, a Pile's sort and filter, the Piles panel's state) are not operations either: they are stored at once but never undone.
-3. A multi-line paste, a List delete and a Source delete are each one operation.
+3. A multi-line paste, a List delete, a Source delete and a page added from outside with its Card and its new List (§18.3) are each one operation.
 
 ## §10 Filtering and sorting
 
@@ -678,6 +680,8 @@ The main menu shows when this browser last synced, that changes are waiting, tha
 
 ## §18 The entry point for pages (not built)
 
+The messages aren't built. What they will use is: the operation that adds a page (3, 4, 6 and 7) and the captured preview (5).
+
 Another program in the same browser can hand sortpile a page to add, through messages on the app's own page (ADR 0010). The app doesn't know who sends them and has no setting for it.
 
 1. It answers only while the app is open and its data loaded, never on the landing page. It takes messages only from its own window and origin. Each message carries the entry point's version, and one the app doesn't know is refused with an answer that says so.
@@ -689,11 +693,13 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - Its id is the new Item's, so a page handed over twice is added once.
 4. **What the user typed**: a title or image they changed is the Item's `manualPreview`, a Price they changed its Manual price, tags its User tags, a Type its Type, and a note the Card's note. What they left as it was is not stored as theirs. With no Type given, the rules of §5.5.1 apply.
 5. **The captured preview** is kept apart from the fetched one (`Item.capturedPreview`), and no fetch changes it.
-   - For a URL whose key names a known service (§5.2), or a Letterboxd, IMDb or Goodreads page, the usual lookup runs as for a link added by hand. The captured preview shows only while there is no fetched one, and in place of the warning of §7.3.
-   - For any other URL, the captured title, image and other facts show, and stay. Only the Price is fetched again, by the ages of §5.7.6: the newer one shows, and one that can't be updated stays, muted and dated. A page that gave no Price isn't asked for one.
+   - For a URL whose key names a known service (§5.2, so a Letterboxd film's and a Goodreads book's too), or an IMDb title page, the usual lookup runs as for a link added by hand. The captured preview shows only while there is no fetched one, or one with neither a title nor an image, and in place of the warning of §7.3.
+   - For any other URL, the captured title, image and other facts show, and stay. Only the Price is fetched again, by the ages of §5.7.6: the newer one shows, and one that can't be updated stays, muted and dated. A page that gave no Price isn't asked for one. Humble and Fanatical game pages are the exception: their Prices depend on the Store country (§5.7.3), so they are asked at once, with or without a captured Price.
+   - When the Metadata URL is another page, such as a custom one, the preview fetched from it wins, and the captured one shows only while there is none.
+   - One with neither a title nor an image isn't kept.
    - `manualPreview` and a Manual price win over both.
-6. **Already on the Board.** When the URL's Item, or a Duplicate, is Placed on the destination's Board (§3.4), nothing is added, and the answer names the List that holds it. The sender can then ask to move that Card to the destination, which is one operation.
-7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and the answer says so.
+6. **Already on the Board.** When the URL's Item, or a Duplicate, is Placed on the destination's Board (§3.4), nothing is added, and the answer names the List that holds it, also when the Board is locked. The sender can then ask to move that Card to the destination, which is one operation.
+7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and so without its note, and the answer says so.
 8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. What the user had typed for a page that was already on the Board is dropped.
 9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page.
 

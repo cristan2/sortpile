@@ -6,8 +6,13 @@ import {
   isBookQuery,
   typeOfUrl,
 } from "../model/catalog.ts";
-import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
-import { isUrl, parseLines } from "../model/item.ts";
+import {
+  duplicateKeys,
+  duplicatesIndex,
+  targetKey,
+} from "../model/duplicates.ts";
+import { isBlankPreview, isUrl, parseLines } from "../model/item.ts";
+import { typeOfPage } from "../model/page-type.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
@@ -39,6 +44,7 @@ import {
 } from "./helpers.ts";
 import { checkLockedBoards } from "./locked.ts";
 import type {
+  AddPageOperation,
   CardMove,
   MoveListOperation,
   Operation,
@@ -62,6 +68,7 @@ import {
   refreshSource,
   topUpSource,
 } from "./sources.ts";
+import { pageOutcome } from "./pages.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -208,25 +215,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "addList": {
-      checkName(op.title, "A List title");
-      const board = tx.require("boards", op.boardId);
-      const id = tx.newId("lists");
-      tx.put("lists", {
-        id,
-        createdAt: now,
-        updatedAt: now,
-        boardId: board.id,
-        title: op.title,
-        cardIds: [],
-        filter: null,
-        sort: null,
-      });
-      const columnId = newColumnId(tx);
-      tx.update("boards", {
-        ...board,
-        columns: [...board.columns, { id: columnId, listIds: [id] }],
-      });
-      created.push(id, columnId);
+      addList(tx, op.boardId, op.title, created);
       return;
     }
     case "renameList": {
@@ -315,6 +304,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         cardIds: insertAt(list.cardIds, op.index, ...cardIds),
       });
       created.push(...cardIds);
+      return;
+    }
+    case "addPage": {
+      addPage(tx, op, created);
       return;
     }
     case "placeItem": {
@@ -492,6 +485,102 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
   }
+}
+
+/** The `addList` operation: returns the new List. */
+function addList(
+  tx: Transaction,
+  boardId: Id,
+  title: string,
+  created: Id[],
+): List {
+  checkName(title, "A List title");
+  const board = tx.require("boards", boardId);
+  const list: List = {
+    id: tx.newId("lists"),
+    createdAt: tx.now,
+    updatedAt: tx.now,
+    boardId: board.id,
+    title,
+    cardIds: [],
+    filter: null,
+    sort: null,
+  };
+  tx.put("lists", list);
+  const columnId = newColumnId(tx);
+  tx.update("boards", {
+    ...board,
+    columns: [...board.columns, { id: columnId, listIds: [list.id] }],
+  });
+  created.push(list.id, columnId);
+  return list;
+}
+
+/** The `addPage` operation (§18.3, §18.4), which does what `pageOutcome` says. */
+function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
+  const outcome = pageOutcome(tx.snapshot(), op);
+  if (outcome.kind === "repeated" || outcome.kind === "already-placed") return;
+  const list =
+    outcome.kind === "my-pile"
+      ? undefined
+      : outcome.kind === "list"
+        ? tx.require("lists", outcome.listId)
+        : addList(tx, outcome.boardId, outcome.title, created);
+  tx.put("items", pageItem(op, tx.now, tx.settings.typeMappings));
+  created.push(op.id);
+  if (list === undefined) return;
+  const cardId = tx.newId("cards");
+  tx.put("cards", {
+    id: cardId,
+    createdAt: tx.now,
+    updatedAt: tx.now,
+    listId: list.id,
+    itemId: op.id,
+    ...(op.note === undefined || op.note.trim() === ""
+      ? {}
+      : { note: op.note }),
+  });
+  tx.update("lists", { ...list, cardIds: [...list.cardIds, cardId] });
+  created.push(cardId);
+}
+
+/** The Item of a page: a hand-added link's (§7.4), with what the page gave and what the user typed. */
+function pageItem(
+  op: AddPageOperation,
+  now: number,
+  typeMappings: Settings["typeMappings"],
+): Item {
+  const targetUrl = op.targetUrl.trim();
+  if (!isUrl(targetUrl)) {
+    throw new OperationError(
+      "invalid",
+      "A Target URL starts with http:// or https://.",
+    );
+  }
+  const { capturedPreview, pageType } = op;
+  const type =
+    op.type ??
+    typeOfUrl(targetUrl) ??
+    (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings));
+  const item: Item = {
+    ...newItem(op.id, now, { targetUrl }),
+    metadataMode: handAddedMetadataMode(targetUrl),
+    userTags: mergeTags(op.userTags),
+    ...(type !== undefined
+      ? { type }
+      : pageType === undefined
+        ? {}
+        : { pageType }),
+    // With nothing to show, it would only keep the page from being fetched.
+    ...(capturedPreview === undefined || isBlankPreview(capturedPreview)
+      ? {}
+      : { capturedPreview }),
+  };
+  return withManualPrice(
+    withManualPreview(item, op.manualPreview),
+    op.manualPrice,
+    now,
+  );
 }
 
 function newItem(id: Id, now: number, content: ItemContent): Item {
@@ -785,7 +874,8 @@ function editCard(
  * The Item with new content. When the content really changes, what was read from the old one goes:
  * the fetched preview, the catalog entry and its completion times (all belong to the old URL), and for a
  * Plain-text Item also the custom Metadata URL. So do the title and the ISBN or id a Source row gave a book,
- * which would name and look up the old one. What was typed by hand and the tags stay.
+ * which would name and look up the old one. The captured preview goes only when the new URL is another page's
+ * (§5.2). What was typed by hand and the tags stay.
  */
 function withContent(item: Item, content: ItemContent): Item {
   if (item.text === content.text && item.targetUrl === content.targetUrl)
@@ -800,9 +890,15 @@ function withContent(item: Item, content: ItemContent): Item {
     "customMetadataUrl",
     "rowTitle",
   );
-  const kept = isBookQuery(item.catalogQuery)
-    ? omit(shared, "catalogQuery")
-    : shared;
+  const samePage =
+    item.targetUrl !== undefined &&
+    content.targetUrl !== undefined &&
+    targetKey(item.targetUrl) === targetKey(content.targetUrl);
+  const kept = omit(
+    shared,
+    ...(isBookQuery(item.catalogQuery) ? (["catalogQuery"] as const) : []),
+    ...(samePage ? [] : (["capturedPreview"] as const)),
+  );
   if (content.text !== undefined)
     return { ...kept, metadataMode: "target", text: content.text };
   // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).

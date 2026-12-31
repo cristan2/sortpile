@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createIdGenerator, ID_LENGTH, sequentialIds } from "./ids.ts";
-import { itemPreview, itemSite, metadataUrl, parseLines } from "./item.ts";
-import type { Item } from "./types.ts";
+import {
+  itemPreview,
+  itemSite,
+  itemTitle,
+  metadataUrl,
+  parseLines,
+  shownPreview,
+} from "./item.ts";
+import type { Item, Preview, Price } from "./types.ts";
 
 describe("parseLines", () => {
   it("makes one Item per line, trimmed, skipping blank lines", () => {
@@ -261,5 +268,107 @@ describe("itemPreview", () => {
     } as const;
     expect(itemPreview(book({ ...custom, preview }))).toEqual(preview);
     expect(itemPreview(book(custom)).title).toBe("The Iliad");
+  });
+});
+
+describe("shownPreview (§18.5)", () => {
+  const shop = "https://shop.example/lamp";
+  const steam = "https://store.steampowered.com/app/620/";
+  const price = (amount: number, fetchedAt: number): Price => ({
+    amount,
+    currency: "EUR",
+    fetchedAt,
+  });
+  const captured: Preview = {
+    title: "Lamp",
+    site: "Shop",
+    imageUrl: "https://shop.example/lamp.png",
+    rating: 80,
+    price: price(1000, 5),
+    fetchedAt: 5,
+  };
+  const fetched: Preview = {
+    title: "Sign in",
+    site: "shop.example",
+    imageUrl: "https://shop.example/logo.png",
+    fetchedAt: 9,
+  };
+  const item = (targetUrl: string, fields: Partial<Item> = {}): Item =>
+    ({
+      id: "i",
+      createdAt: 0,
+      updatedAt: 0,
+      metadataMode: "target",
+      providerTags: [],
+      userTags: [],
+      origins: [],
+      inMyPile: true,
+      targetUrl,
+      capturedPreview: captured,
+      ...fields,
+    }) as Item;
+
+  it("is the fetched preview itself without a captured one", () => {
+    const plain = item(shop, { preview: fetched });
+    delete (plain as { capturedPreview?: Preview }).capturedPreview;
+    expect(shownPreview(plain)).toBe(fetched);
+  });
+
+  it("keeps an unknown site's title, image and facts whatever is fetched", () => {
+    const both = item(shop, { preview: fetched });
+    expect(shownPreview(both)).toBe(captured);
+    expect(itemPreview(both)).toEqual(captured);
+    expect(itemTitle(both)).toBe("Lamp");
+    expect(itemSite(both)).toBe("Shop");
+  });
+
+  it("shows the newer Price of an unknown site, and keeps the captured one when none is fetched", () => {
+    const shown = (fetchedPrice?: Price) =>
+      shownPreview(
+        item(shop, {
+          preview: {
+            ...fetched,
+            ...(fetchedPrice === undefined ? {} : { price: fetchedPrice }),
+          },
+        }),
+      );
+    expect(shown(price(900, 9))).toEqual({ ...captured, price: price(900, 9) });
+    expect(shown(price(900, 3))?.price).toEqual(price(1000, 5));
+    expect(shown()?.price).toEqual(price(1000, 5));
+  });
+
+  it("gives way to a known service's fetched preview, its Price included", () => {
+    expect(shownPreview(item(steam))).toBe(captured);
+    expect(shownPreview(item(steam, { preview: fetched }))).toBe(fetched);
+    const blank = { title: "", site: "Steam", fetchedAt: 9 };
+    expect(shownPreview(item(steam, { preview: blank }))).toBe(captured);
+  });
+
+  it("shows for a Letterboxd or IMDb link until its catalog entry's preview comes", () => {
+    for (const url of [
+      "https://letterboxd.com/film/arrival-2016/",
+      "https://www.imdb.com/title/tt2543164/",
+    ]) {
+      expect(shownPreview(item(url, { metadataMode: "catalog" }))).toBe(
+        captured,
+      );
+      expect(shownPreview(item(url, { preview: fetched }))).toBe(fetched);
+    }
+  });
+
+  it("gives way to a custom Metadata URL's preview, which the user chose", () => {
+    const custom = {
+      metadataMode: "custom",
+      customMetadataUrl: "https://other.example/",
+    } as const;
+    expect(shownPreview(item(shop, custom))).toBe(captured);
+    expect(shownPreview(item(shop, { ...custom, preview: fetched }))).toBe(
+      fetched,
+    );
+  });
+
+  it("gives way to a manual preview, field by field", () => {
+    const typed = item(shop, { manualPreview: { title: "Mine" } });
+    expect(itemPreview(typed)).toEqual({ ...captured, title: "Mine" });
   });
 });

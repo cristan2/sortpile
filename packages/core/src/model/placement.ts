@@ -1,6 +1,6 @@
 // Placement (SPEC §3.4, §5.6.3, ADR 0006): an Item is Placed on a Board when it, or any of its
 // Duplicates, has a Card there.
-import { duplicatesIndex } from "./duplicates.ts";
+import { duplicateKeys, duplicatesIndex, targetKey } from "./duplicates.ts";
 import type { State } from "./state.ts";
 import { boardListIds } from "./columns.ts";
 import type { Board, Card, Id, Item } from "./types.ts";
@@ -82,4 +82,21 @@ export function placingCard(
     if (first === undefined && copies.has(card.itemId)) first = card;
   }
   return first;
+}
+
+/**
+ * The Card that places a URL's Item, or a Duplicate of it, on a Board (§18.6), as `placingCard` finds it.
+ * Undefined when no Item has that Target URL, or none is Placed there.
+ */
+export function placingCardOfUrl(
+  state: State,
+  board: Board | undefined,
+  targetUrl: string,
+): Card | undefined {
+  const key = targetKey(targetUrl);
+  // Any Item with the URL will do: all of them are Duplicates, which share their placement.
+  const item = Object.values(state.items).find((other) =>
+    duplicateKeys(other).includes(key),
+  );
+  return item && placingCard(state, board, item.id);
 }

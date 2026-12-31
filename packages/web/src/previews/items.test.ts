@@ -1,6 +1,9 @@
 import {
   BOOK_PREVIEW_MAX_AGE_MS,
+  itemPreview,
   PREVIEW_MAX_AGE_MS,
+  PRICE_MAX_AGE_MS,
+  shownPreview,
   type FetchedPreview,
   type Item,
   type Preview,
@@ -250,5 +253,100 @@ describe("needsPreview for a Share link (§13.2.2)", () => {
   it("is never, as the request would give the server its key", () => {
     const targetUrl = `https://sortpile.example/share/abcDEF1234#${"k".repeat(22)}`;
     expect(needsPreview(item({ targetUrl }), 1, 1)).toBe(false);
+  });
+});
+
+describe("a captured preview (§18.5)", () => {
+  const day = PRICE_MAX_AGE_MS;
+  const price = (fetchedAt: number) => ({
+    amount: 1000,
+    currency: "EUR",
+    fetchedAt,
+  });
+  const captured = (withPrice: boolean): Preview => ({
+    title: "Lamp",
+    site: "Shop",
+    imageUrl: "https://shop.example/lamp.png",
+    fetchedAt: 0,
+    ...(withPrice ? { price: price(0) } : {}),
+  });
+  const shop = "https://shop.example/lamp";
+  const page = (
+    targetUrl: string,
+    withPrice: boolean,
+    fields: Partial<Item> = {},
+  ) =>
+    item({
+      targetUrl,
+      capturedPreview: captured(withPrice),
+      ...fields,
+    } as Partial<Item>);
+  const needs = (it: Item, now: number, included = true) =>
+    needsPreview(it, now, PREVIEW_MAX_AGE_MS, { included, country: "RO" });
+
+  it("leaves an unknown site alone until its Price is due", () => {
+    expect(needs(page(shop, true), day)).toBe(false);
+    expect(needs(page(shop, true), day + 1)).toBe(true);
+    expect(needs(page(shop, true), day + 1, false)).toBe(false);
+  });
+
+  it("never asks when the page gave no Price", () => {
+    expect(needs(page(shop, false), 100 * day)).toBe(false);
+  });
+
+  it("asks a page that gave no newer Price again only after the price age", () => {
+    const asked = page(shop, true, {
+      preview: { title: "Sign in", site: "Shop", fetchedAt: 2 * day },
+    });
+    expect(needs(asked, 3 * day)).toBe(false);
+    expect(needs(asked, 3 * day + 1)).toBe(true);
+  });
+
+  it("asks at once for a known service, Humble and Fanatical", () => {
+    for (const url of [
+      "https://store.steampowered.com/app/620/",
+      "https://www.humblebundle.com/store/hades",
+      "https://www.fanatical.com/en/game/hades",
+    ])
+      expect(needs(page(url, false), 0)).toBe(true);
+    expect(
+      needs(page("https://letterboxd.com/film/heat/", true), 9 * day),
+    ).toBe(false);
+  });
+
+  it("asks for a custom Metadata URL as for any Item's", () => {
+    const custom = page(shop, false, {
+      metadataMode: "custom",
+      customMetadataUrl: "https://other.example/",
+    });
+    expect(needs(custom, 0)).toBe(true);
+  });
+
+  it("survives a fetch that gives another title and image, and takes its Price", () => {
+    const stored = withFetchedPreview(page(shop, true), {
+      title: "Sign in",
+      site: "shop.example",
+      imageUrl: "https://shop.example/logo.png",
+      price: price(5),
+      fetchedAt: 5,
+    });
+    expect(itemPreview(stored)).toEqual({
+      ...captured(true),
+      price: price(5),
+    });
+    expect(stored.capturedPreview).toEqual(captured(true));
+  });
+
+  it("keeps the type its page gave, whatever page the server got", () => {
+    const chip = page(shop, true, { pageType: "Recipe" });
+    expect(withFetchedPreview(chip, fetched()).pageType).toBe("Recipe");
+    const typed = withFetchedPreview(page(shop, true), fetched("Movie"));
+    expect(typed.type).toBeUndefined();
+    expect(typed.pageType).toBeUndefined();
+  });
+
+  it("gives way to a known service's fetched preview", () => {
+    const steam = page("https://store.steampowered.com/app/620/", true);
+    expect(shownPreview(withFetchedPreview(steam, fetched()))?.title).toBe("T");
   });
 });

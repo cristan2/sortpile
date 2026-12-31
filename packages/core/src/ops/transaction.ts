@@ -177,6 +177,20 @@ export class Transaction {
     this.#settings = next;
   }
 
+  /**
+   * The State as it stands, for a function that reads a whole one. Later writes don't show in it: what is
+   * kept by a collection's identity (`duplicatesIndex`) would otherwise go stale.
+   */
+  snapshot(): State {
+    const maps = Object.fromEntries(
+      Object.entries(this.#maps).map(([collection, map]) => [
+        collection,
+        { ...map },
+      ]),
+    ) as Partial<Maps>;
+    return { ...this.#base, ...maps, settings: this.#settings };
+  }
+
   /** The new state, and the operation that restores the old one. */
   finish(): { state: State; inverse: RestoreOperation } {
     const state: State = {

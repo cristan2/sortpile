@@ -3,7 +3,9 @@ import type { Item } from "@sortpile/core";
 import * as core from "@sortpile/core";
 import {
   bareUnreadableSite,
+  EMPTY_PREVIEW_REASON,
   hasUnknownPageType,
+  noPreviewReason,
   previewFacts,
 } from "./face.svelte.ts";
 
@@ -72,6 +74,7 @@ describe("bareUnreadableSite", () => {
   it("is none when a preview, manual preview or catalog entry exists", () => {
     for (const extra of [
       { preview: {} },
+      { capturedPreview: {} },
       { manualPreview: {} },
       { catalogEntry: {} },
     ])
@@ -85,6 +88,31 @@ describe("bareUnreadableSite", () => {
     bareUnreadableSite(item({ targetUrl: letterboxd, preview: {} }));
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("noPreviewReason", () => {
+  const targetUrl = "https://shop.example/lamp";
+  const captured = { title: "Lamp", site: "Shop", fetchedAt: 1 };
+  const failed = { previewErrors: new Map([[targetUrl, "Blocked."]]) };
+  const reason = (fields: Record<string, unknown>) =>
+    noPreviewReason(
+      item({ targetUrl, metadataMode: "target", ...fields }),
+      failed,
+    );
+
+  it("is the server's error, or that the page gave nothing", () => {
+    expect(reason({})).toBe("Blocked.");
+    const blank = { title: " ", site: "Shop", fetchedAt: 1 };
+    expect(reason({ preview: blank })).toBe(EMPTY_PREVIEW_REASON);
+  });
+
+  it("is none while a captured preview shows, whatever the fetch gave (§18.5)", () => {
+    expect(reason({ capturedPreview: captured })).toBeUndefined();
+    const blank = { title: "", site: "Shop", fetchedAt: 2 };
+    expect(
+      reason({ capturedPreview: captured, preview: blank }),
+    ).toBeUndefined();
   });
 });
 
