@@ -1,4 +1,5 @@
 // What each browser is told of the extension (SPEC §19.6).
+import { ICON_SIZES, iconFiles } from "./iconFiles.ts";
 
 /** The browsers that need a folder of their own. `chromium` is for Chrome, Opera and Edge. */
 export const TARGETS = ["firefox", "chromium"] as const;
@@ -27,6 +28,12 @@ export const SETTINGS_PAGE = "settings.html";
 export const PANEL_FOR_TAB = "panel";
 export const PANEL_PAGE = `${MENU_PAGE}?${PANEL_FOR_TAB}`;
 
+/**
+ * The keyboard shortcut that does what a click on the icon does, until the user changes it in the browser (default).
+ * Firefox, Chrome and Opera don't use it on Windows.
+ */
+const SHORTCUT = "Alt+Q";
+
 /** The first Firefox that knows `data_collection_permissions`. */
 const OLDEST_FIREFOX = "140.0";
 /** The first Chromium where an extension may open its own menu (`action.openPopup`). */
@@ -41,13 +48,19 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     name: mode === "production" ? "sortpile" : "sortpile (development)",
     version,
     description: "Saves the page you are on to sortpile.",
+    icons: iconFiles("resting", ICON_SIZES),
     // `activeTab` gives the page clicked on, and nothing before the click. Never all sites (ADR 0009).
     permissions: ["activeTab", "contextMenus", "scripting", "storage"],
     host_permissions: pages,
     // What is saved from a private window would outlive it.
     incognito: "not_allowed",
     // The background script takes the page away while a click is to save at once (§19.1.1).
-    action: { default_title: "Save to sortpile", default_popup: MENU_PAGE },
+    action: {
+      default_title: "Save to sortpile",
+      default_popup: MENU_PAGE,
+      default_icon: iconFiles("resting"),
+    },
+    commands: { _execute_action: { suggested_key: { default: SHORTCUT } } },
     options_ui: { page: SETTINGS_PAGE, open_in_tab: true },
     content_scripts: [
       { matches: pages, js: [BRIDGE_SCRIPT], run_at: "document_start" },

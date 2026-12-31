@@ -9,6 +9,7 @@
     "src/env.d.ts",
     "e2e",
     "build.ts",
+    "package.ts",
     "playwright.config.ts"
   ]
 }

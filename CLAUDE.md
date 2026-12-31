@@ -50,6 +50,7 @@ npm run e2e            # Playwright tests of the web app (headless Chromium; not
 npm run dev            # the web app on Vite (T1 adds the server)
 npm run dev:debug      # the same in debug mode (SPEC §16.1): a random SORTPILE_DEBUG_TOKEN mounts POST /api/inspect
 npm run build:extension  # the browser extension, for Firefox and Chromium (packages/extension/README.md). With -- --dev, for a local sortpile
+npm run package:extension  # what Mozilla needs to sign it, in packages/extension/dist
 npm run e2e:extension  # its Playwright tests, in the full Chromium
 npm run format         # prettier --write
 npm run step -- ready | claim <ID> | done <ID> | close <ID> "<reason>"   # the backlog's statuses: list Ready steps, claim one (on main, or pushed to it from a worktree), mark one Done, drop one

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.ts",
+    "package": "node package.ts",
     "typecheck": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.node.json",
     "e2e": "playwright test"
   },
@@ -14,6 +15,7 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@types/chrome": "^0.3.10",
+    "fflate": "^0.8.4",
     "happy-dom": "^21.0.4",
     "vite": "^8.4.1"
   }

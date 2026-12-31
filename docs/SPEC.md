@@ -729,13 +729,11 @@ They are sent with `window.postMessage` to the page's own origin. Their types ar
 
 ## §19 Browser extension
 
-Built so far: all of §19.1 to §19.5, but for the keyboard shortcut. The [backlog](areas/browser-extension.md) has the rest.
-
 The browser extension saves the page the user is on as an Item, with a Card on a List or in My pile alone. It should be as unobtrusive as it can: one click, and no more questions than it needs. It is for Firefox first, then Chromium browsers (Chrome and Opera; Edge should work but isn't tested). Phones aren't supported.
 
 ### §19.1 What a click does
 
-1. The icon and the keyboard shortcut do the same. What happens depends on "Show the Card before saving", on *(default)*, and on whether the defaults (§19.3) say where the page goes:
+1. The icon and the keyboard shortcut, Alt+Q *(default)*, do the same. The user can change the shortcut in the browser. What happens depends on "Show the Card before saving", on *(default)*, and on whether the defaults (§19.3) say where the page goes:
 
    | Show the Card | The defaults say where | Something is missing |
    |---|---|---|
@@ -768,10 +766,10 @@ All settings are the extension's own, kept in each browser: they are in neither 
 1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it. One that takes longer than 0.5 s *(default)* to answer is passed over for another that has: the landing page and a Share link's page never answer.
 2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored. All that wait are handed over together, oldest first, whenever an open sortpile is ready, with 20 s *(default)* to answer: as it opens, and when the user turns to its tab or saves another page. A page that sortpile refuses as invalid isn't handed over again: a waiting one stays in the extension, listed apart, until the user removes it, and one just saved gets the red mark.
 3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken as sortpile opens and each time the user turns from it to something else, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
-4. The user must always be able to tell which of these happened, by shape as well as colour:
+4. The user must always be able to tell which of these happened, by shape as well as colour. The icon is the logo in blue, as the app's tomato is too close to the red mark, and takes the colour of what happened:
    - a green check for 1.5 s *(default)*: the page is in sortpile;
    - an amber icon and the number of waiting pages, which stay until none waits: it is **not** in sortpile yet;
-   - an "already there" mark for 1.5 s *(default)*: no Card or Item was added, though the Item may have been updated (§18.6);
+   - a grey "already there" mark for 1.5 s *(default)*: no Card or Item was added, though the Item may have been updated (§18.6);
    - a red mark: it couldn't be saved.
 5. While pages wait, the panel says so first: "3 pages are waiting. Open sortpile to save them.", with a button that opens it, and lists them, each with a way to remove it. The settings page shows the same. Where the browser no longer lets the extension reach sortpile, which Firefox lets the user choose, both say so and offer to allow it. With "Show the Card" off, a click still saves, and the icon's right-click menu has "Open sortpile to save 3 pages".
 6. There is no undo in the extension: sortpile's own takes a saved page back.
