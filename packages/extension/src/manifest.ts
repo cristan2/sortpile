@@ -39,7 +39,7 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     version,
     description: "Saves the page you are on to sortpile.",
     // `activeTab` gives the page clicked on, and nothing before the click. Never all sites (ADR 0009).
-    permissions: ["activeTab", "scripting", "storage"],
+    permissions: ["activeTab", "contextMenus", "scripting", "storage"],
     host_permissions: pages,
     // What is saved from a private window would outlive it.
     incognito: "not_allowed",

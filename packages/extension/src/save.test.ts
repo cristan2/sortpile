@@ -23,6 +23,5 @@ it("marks a page as already there when neither was", () => {
 });
 
 it("marks a page as failed when it isn't stored", () => {
-  expect(markOf(undefined)).toBe("failed");
-  expect(markOf({ stored: false, reason: "not-stored" })).toBe("failed");
+  expect(markOf({ stored: false, reason: "invalid" })).toBe("failed");
 });

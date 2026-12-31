@@ -2,7 +2,7 @@
 
 Saves the page you are on to sortpile (SPEC §19, ADR 0009, ADR 0010). It is for Firefox 140 or later, and for Chrome, Opera and other Chromium browsers from version 127.
 
-It reads a page only when you click its icon, hands it to the sortpile you have open, and sends nothing to any server.
+It reads a page only when you click its icon, hands it to the sortpile you have open, or keeps it until you open sortpile, and sends nothing to any server.
 
 ## Build it
 
