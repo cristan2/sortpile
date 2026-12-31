@@ -1,4 +1,5 @@
 import type {
+  AddPageOperation,
   ApplyResult,
   Context,
   Filter,
@@ -6,6 +7,8 @@ import type {
   Item,
   ItemType,
   Operation,
+  PageDestination,
+  PageOutcome,
   SessionResponse,
   State,
   Storage,
@@ -311,6 +314,23 @@ export class AppStore {
       return false;
     this.#notice = movedToBoardText(before, list, board);
     return true;
+  }
+
+  /** Adds a page handed over by another program (§18.3): where it went, once stored, or undefined when it isn't. */
+  addPage(op: AddPageOperation): Promise<PageOutcome | undefined> {
+    this.#notice = null;
+    return this.#session.addPage(op);
+  }
+
+  /** Moves a Card for another program (§18.6). Resolves to whether that is stored. */
+  moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
+    this.#notice = null;
+    return this.#session.moveCardTo(cardId, destination);
+  }
+
+  /** Shows a message as the notice. */
+  say(message: string): void {
+    this.#notice = message;
   }
 
   drop(drop: Drop): void {

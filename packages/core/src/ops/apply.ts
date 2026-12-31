@@ -325,6 +325,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       moveCard(tx, card, toList, op.toIndex);
       return;
     }
+    case "moveCardToNewList": {
+      const card = tx.require("cards", op.cardId);
+      const { boardId } = tx.require("lists", card.listId);
+      const list = addList(tx, boardId, op.title, created);
+      moveCard(tx, card, list, 0);
+      return;
+    }
     case "moveCards": {
       moveCards(tx, op.moves);
       return;

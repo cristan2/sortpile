@@ -72,6 +72,7 @@ export * from "./api/inspect.ts";
 export * from "./api/itad.ts";
 export * from "./api/landing.ts";
 export * from "./api/letterboxd.ts";
+export * from "./api/pages.ts";
 export * from "./api/previews.ts";
 export * from "./api/session.ts";
 export * from "./api/shares.ts";

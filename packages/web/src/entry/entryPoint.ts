@@ -1,0 +1,212 @@
+// The entry point for pages (SPEC §18, ADR 0010): another program in the same browser asks the open app for its
+// Boards, and hands it pages to add, through messages on the app's own page.
+import {
+  allUserTags,
+  boardListIds,
+  checkRequest,
+  ENTRY_POINT_VERSION,
+  mergeTags,
+  placingCardOfUrl,
+  type AddPageOperation,
+  type CheckedQuestion,
+  type CheckedRequest,
+  type EntryPointAnswer,
+  type EntryPointAnswers,
+  type EntryPointReady,
+  type Id,
+  type PageDestination,
+  type PageOutcome,
+  type PageResult,
+  type State,
+} from "@sortpile/core";
+import { waitedPagesText, type WaitedPage } from "./waitedPages.ts";
+
+/** What the entry point needs of the app's store. */
+export interface EntryPointStore {
+  readonly state: State;
+  /** Adds a page, and resolves once that is stored: undefined when it isn't. */
+  addPage(op: AddPageOperation): Promise<PageOutcome | undefined>;
+  /** Moves a Card, and resolves to whether that is stored. */
+  moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean>;
+  /** Shows a message until it is dismissed. */
+  say(message: string): void;
+}
+
+/** The part of `window` that messages go through. */
+export type MessageWindow = Pick<Window, "addEventListener" | "postMessage"> & {
+  readonly location: Pick<Location, "origin">;
+};
+
+/**
+ * Listens for messages, and answers each. Pages are taken once `ready` resolves (§18.9), which it also
+ * announces; until then they wait, and questions are answered at once. Changes are made one at a time, in the
+ * order they were asked for.
+ */
+export function openEntryPoint(
+  store: EntryPointStore,
+  ready: Promise<unknown>,
+  target: MessageWindow = window,
+  now: () => number = Date.now,
+): void {
+  const { origin } = target.location;
+  let isReady = false;
+  const send = (message: EntryPointAnswer | EntryPointReady) =>
+    target.postMessage(message, origin);
+  let latest: Promise<unknown> = ready.then(() => {
+    isReady = true;
+    send({ sortpile: "ready", version: ENTRY_POINT_VERSION });
+  });
+  /** Runs `change` after the changes asked for before it, also when one of them failed. */
+  const inTurn = <T>(change: () => Promise<T>): Promise<T> => {
+    const result = latest.then(change, change);
+    latest = result;
+    return result;
+  };
+
+  const answerTo = (
+    question: CheckedQuestion,
+  ): Promise<EntryPointAnswers[keyof EntryPointAnswers]> => {
+    switch (question.kind) {
+      case "hello":
+        return Promise.resolve({ ready: isReady });
+      case "boards":
+        return Promise.resolve(boardsOf(store.state));
+      case "placed":
+        return Promise.resolve(placedOf(store.state, question.targetUrl));
+      case "addPages":
+        return inTurn(() => addPages(store, question, now()));
+      case "moveCard":
+        return inTurn(() => moveCard(store, question));
+    }
+  };
+
+  const respond = async (request: CheckedRequest): Promise<void> => {
+    const { id } = request;
+    const envelope = {
+      sortpile: "answer",
+      version: ENTRY_POINT_VERSION,
+      id,
+    } as const;
+    if ("refused" in request) {
+      send({ ...envelope, ok: false, reason: request.refused });
+      return;
+    }
+    send({ ...envelope, ok: true, answer: await answerTo(request.question) });
+  };
+
+  target.addEventListener("message", (event) => {
+    if (event.source !== target || event.origin !== origin) return;
+    const request = checkRequest(event.data);
+    if (request === undefined) return;
+    respond(request).catch((error: unknown) =>
+      console.error("sortpile could not answer a message.", error),
+    );
+  });
+}
+
+function boardsOf(state: State): EntryPointAnswers["boards"] {
+  return {
+    boards: state.settings.boardOrder.flatMap((id) => {
+      const board = state.boards[id];
+      if (board === undefined) return [];
+      return [
+        {
+          id,
+          name: board.name,
+          locked: board.locked === true,
+          lists: boardListIds(board).flatMap((listId) => {
+            const list = state.lists[listId];
+            return list === undefined
+              ? []
+              : [{ id: listId, title: list.title }];
+          }),
+        },
+      ];
+    }),
+    userTags: mergeTags(...Object.values(state.items).map(allUserTags)),
+  };
+}
+
+function placedOf(
+  state: State,
+  targetUrl: string,
+): EntryPointAnswers["placed"] {
+  return {
+    cards: state.settings.boardOrder.flatMap((boardId) => {
+      const card = placingCardOfUrl(state, state.boards[boardId], targetUrl);
+      const list = card && state.lists[card.listId];
+      if (card === undefined || list === undefined) return [];
+      return [
+        { cardId: card.id, boardId, listId: list.id, listTitle: list.title },
+      ];
+    }),
+  };
+}
+
+async function addPages(
+  store: EntryPointStore,
+  { pages, waited }: Extract<CheckedQuestion, { kind: "addPages" }>,
+  now: number,
+): Promise<EntryPointAnswers["addPages"]> {
+  const results: PageResult[] = [];
+  const done: WaitedPage[] = [];
+  for (const page of pages) {
+    if (page === undefined) {
+      results.push({ stored: false, reason: "invalid" });
+      continue;
+    }
+    const op = readBy(page, now);
+    const outcome = await store.addPage(op);
+    if (outcome === undefined) {
+      results.push({ stored: false, reason: "not-stored" });
+      continue;
+    }
+    done.push({ op, outcome });
+    const list =
+      "listId" in outcome ? store.state.lists[outcome.listId] : undefined;
+    results.push({
+      stored: true,
+      outcome,
+      ...(list !== undefined && { listTitle: list.title }),
+    });
+  }
+  const text = waited ? waitedPagesText(store.state, done) : undefined;
+  if (text !== undefined) store.say(text);
+  return { pages: results };
+}
+
+/** The page with nothing dated later than now: a wrong clock would keep its Price from ever being updated. */
+function readBy(op: AddPageOperation, now: number): AddPageOperation {
+  const { preview } = op;
+  if (preview === undefined) return op;
+  const { price } = preview;
+  return {
+    ...op,
+    preview: {
+      ...preview,
+      ...(price !== undefined && {
+        price: { ...price, fetchedAt: Math.min(price.fetchedAt, now) },
+      }),
+      fetchedAt: Math.min(preview.fetchedAt, now),
+    },
+  };
+}
+
+async function moveCard(
+  store: EntryPointStore,
+  { cardId, destination }: Extract<CheckedQuestion, { kind: "moveCard" }>,
+): Promise<EntryPointAnswers["moveCard"]> {
+  const { state } = store;
+  const from = state.lists[state.cards[cardId]?.listId ?? ""];
+  const board = from && state.boards[from.boardId];
+  const toBoardId =
+    "listId" in destination
+      ? state.lists[destination.listId]?.boardId
+      : destination.boardId;
+  if (board === undefined || toBoardId !== board.id)
+    return { moved: false, reason: "gone" };
+  if (board.locked === true) return { moved: false, reason: "locked" };
+  return (await store.moveCardTo(cardId, destination))
+    ? { moved: true }
+    : { moved: false, reason: "not-stored" };
+}

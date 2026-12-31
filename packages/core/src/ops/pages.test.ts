@@ -643,3 +643,31 @@ describe("a page My pile has already (§18.6)", () => {
     expect(twice.state).toEqual(state);
   });
 });
+
+describe("moveCardToNewList (§18.6)", () => {
+  it("moves the Card to a new List of its Board, undone as one", () => {
+    const { history, step, board, buy } = setup();
+    const before = history.state;
+    const [cardId] = before.lists[buy]!.cardIds as [Id];
+    const [listId] = step({
+      kind: "moveCardToNewList",
+      cardId,
+      title: "Later",
+    }) as [Id];
+    expect(boardListIds(history.state.boards[board]!)).toEqual([buy, listId]);
+    expect(titles(history.state, buy)).toEqual([]);
+    expect(titles(history.state, listId)).toEqual(["Milk"]);
+    expect(history.state.cards[cardId]!.listId).toBe(listId);
+    history.undo();
+    expect(history.state).toEqual(before);
+  });
+
+  it("is refused on a locked Board", () => {
+    const { history, step, board, buy } = setup();
+    const [cardId] = history.state.lists[buy]!.cardIds as [Id];
+    step({ kind: "setBoardLocked", boardId: board, locked: true });
+    expect(() =>
+      step({ kind: "moveCardToNewList", cardId, title: "Later" }),
+    ).toThrow(OperationError);
+  });
+});
