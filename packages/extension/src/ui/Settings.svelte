@@ -1,0 +1,114 @@
+<script lang="ts">
+  import { MY_PILE_ID, type Id } from "@sortpile/core";
+  import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
+  import { readStored, writeStored, type Stored } from "../store/store.ts";
+  import { openSortpile } from "./openSortpile.ts";
+
+  /** The extension's settings (SPEC §19.3): each change is kept at once. */
+
+  /** The value of "Ask each time" in a select. */
+  const ASK = "";
+
+  let stored = $state.raw<Stored>();
+  const boards = $derived(stored?.boardsCopy?.boards ?? []);
+  const defaults = $derived(stored?.defaults);
+  /** A default that was deleted counts as missing (§19.3.2). */
+  const boardId = $derived(
+    defaults?.boardId === MY_PILE_ID ||
+      boards.some(({ id }) => id === defaults?.boardId)
+      ? defaults!.boardId!
+      : ASK,
+  );
+
+  const load = async () => (stored = await readStored());
+
+  // Another settings page, or sortpile's names read again.
+  chrome.storage.onChanged.addListener(() => void load());
+  void load().then(keepBoardsCopy);
+
+  async function setBoard(id: Id): Promise<void> {
+    const { listIds } = stored!.defaults;
+    await writeStored({
+      defaults: { listIds, ...(id !== ASK && { boardId: id }) },
+    });
+  }
+
+  async function setList(board: Id, list: Id): Promise<void> {
+    const listIds = { ...stored!.defaults.listIds, [board]: list };
+    if (list === ASK) delete listIds[board];
+    await writeStored({ defaults: { ...stored!.defaults, listIds } });
+  }
+</script>
+
+{#if stored !== undefined}
+  <main>
+    <h1>sortpile extension settings</h1>
+    <p class="muted">
+      They are kept in this browser only. sortpile doesn't sync them or put them
+      in a Backup.
+    </p>
+    <label>
+      Save pages to
+      <select
+        value={boardId}
+        onchange={({ currentTarget }) => setBoard(currentTarget.value)}
+      >
+        <option value={ASK}>Ask each time</option>
+        <option value={MY_PILE_ID}>My pile</option>
+        {#each boards as board (board.id)}
+          <option value={board.id}>
+            {board.name}{board.locked ? " (locked)" : ""}
+          </option>
+        {/each}
+      </select>
+    </label>
+    {#if stored.boardsCopy === undefined}
+      <p>Open sortpile once to see your Boards here.</p>
+      <button onclick={openSortpile}>Open sortpile</button>
+    {:else if boards.length > 0}
+      <h2>List on each Board</h2>
+      {#each boards as board (board.id)}
+        {@const listId = stored.defaults.listIds[board.id]}
+        <label>
+          {board.name}
+          <select
+            value={board.lists.some(({ id }) => id === listId) ? listId : ASK}
+            onchange={({ currentTarget }) =>
+              setList(board.id, currentTarget.value)}
+          >
+            <option value={ASK}>Ask each time</option>
+            {#each board.lists as list (list.id)}
+              <option value={list.id}>{list.title}</option>
+            {/each}
+          </select>
+        </label>
+      {/each}
+    {/if}
+  </main>
+{/if}
+
+<style>
+  main {
+    max-width: var(--settings-width);
+    margin: 0 auto;
+    padding: var(--space-4);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+  }
+
+  label {
+    width: 100%;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+
+  select {
+    flex: none;
+    width: 50%;
+  }
+</style>

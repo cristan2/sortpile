@@ -11,9 +11,18 @@ export const SORTPILE_PAGES = {
 } as const;
 export type Mode = keyof typeof SORTPILE_PAGES;
 
+/** The page that opens sortpile. `npm run dev` serves a development one. */
+export const SORTPILE_HOME = {
+  production: "https://sortpile.fly.dev/",
+  development: "http://127.0.0.1:5173/",
+} as const satisfies Record<Mode, string>;
+
 /** The scripts that the build makes, by the names the manifest gives them. */
 export const BACKGROUND_SCRIPT = "background.js";
 export const BRIDGE_SCRIPT = "bridge.js";
+/** The pages that the build makes, likewise. */
+export const MENU_PAGE = "menu.html";
+export const SETTINGS_PAGE = "settings.html";
 
 /** The first Firefox that knows `data_collection_permissions`. */
 const OLDEST_FIREFOX = "140.0";
@@ -30,11 +39,13 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     version,
     description: "Saves the page you are on to sortpile.",
     // `activeTab` gives the page clicked on, and nothing before the click. Never all sites (ADR 0009).
-    permissions: ["activeTab", "scripting"],
+    permissions: ["activeTab", "scripting", "storage"],
     host_permissions: pages,
     // What is saved from a private window would outlive it.
     incognito: "not_allowed",
-    action: { default_title: "Save to sortpile" },
+    // The background script takes the menu away while the defaults answer everything (§19.1.1).
+    action: { default_title: "Save to sortpile", default_popup: MENU_PAGE },
+    options_ui: { page: SETTINGS_PAGE, open_in_tab: true },
     content_scripts: [
       { matches: pages, js: [BRIDGE_SCRIPT], run_at: "document_start" },
     ],

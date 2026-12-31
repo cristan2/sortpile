@@ -729,7 +729,7 @@ They are sent with `window.postMessage` to the page's own origin. Their types ar
 
 ## §19 Browser extension
 
-Built so far: a click saves the page to My pile of the open sortpile, with no menu, panel, settings or waiting pages yet. The [backlog](areas/browser-extension.md) has the rest.
+Built so far: a click saves the page to the open sortpile, where the defaults or the small menu say, as with "Show the Card before saving" off (§19.1.1). The save panel and waiting pages aren't built yet. The [backlog](areas/browser-extension.md) has the rest.
 
 The browser extension saves the page the user is on as an Item, with a Card on a List or in My pile alone. It should be as unobtrusive as it can: one click, and no more questions than it needs. It is for Firefox first, then Chromium browsers (Chrome and Opera; Edge should work but isn't tested). Phones aren't supported.
 
@@ -759,7 +759,7 @@ The browser extension saves the page the user is on as an Item, with a Card on a
 All settings are the extension's own, kept in each browser: they are in neither Sync nor a Backup.
 
 1. One Board, or My pile, can be the default. Each Board can have a default List, whether or not it is the default Board.
-2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing.
+2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing. When sortpile has lost it since the names were copied (§19.4.3), the page goes to My pile, and sortpile says so (§18.8).
 3. "Show the Card before saving" (§19.1.1).
 4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel shows it filled in, to change for one save. The extension never stops to ask for it, and a deleted one becomes My pile.
 
@@ -767,7 +767,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it. One that takes longer than 0.5 s *(default)* to answer is passed over for another that has: the landing page and a Share link's page never answer.
 2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored.
-3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken whenever sortpile is open, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
+3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken as sortpile opens and each time the user turns from it to something else, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
 4. The user must always be able to tell which of these happened, by shape as well as colour:
    - a green check for 1.5 s *(default)*: the page is in sortpile;
    - an amber icon and the number of waiting pages, which stay until none waits: it is **not** in sortpile yet;

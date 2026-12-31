@@ -6,6 +6,8 @@ export const MARK_TIME_MS = 1_500;
 const MARKS = {
   /** The page is in sortpile. */
   saved: { text: "✓", color: "#1b6e2e" },
+  /** sortpile had the page: no Card or Item was added, though the Item may have been updated. */
+  "already-there": { text: "=", color: "#0b57d0" },
   /** The page couldn't be saved. */
   failed: { text: "✕", color: "#b3261e" },
 } as const;

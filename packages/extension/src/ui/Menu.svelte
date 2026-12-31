@@ -1,0 +1,202 @@
+<script lang="ts">
+  import {
+    isHttpProtocol,
+    MAX_NAME_LENGTH,
+    type EntryPointBoard,
+    type PageDestination,
+  } from "@sortpile/core";
+  import { choiceOf, choiceOnBoard, type Choice } from "../destination.ts";
+  import type { SaveRequest } from "../save.ts";
+  import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
+  import { readStored, type Stored } from "../store/store.ts";
+  import { openSortpile } from "./openSortpile.ts";
+
+  /**
+   * The small menu under the icon, with only what the defaults leave open (SPEC §19.1): the Board, then its List.
+   * It closes with the choice, and the background script saves the page.
+   */
+
+  let stored = $state.raw<Stored>();
+  /** Undefined until the page and the defaults are known. */
+  let choice = $state.raw<Exclude<Choice, { kind: "chosen" }>>();
+  let tab: chrome.tabs.Tab | undefined;
+  let cannotSave = $state(false);
+  let isNamingList = $state(false);
+  let newListTitle = $state("");
+
+  const boards = $derived(stored?.boardsCopy?.boards);
+  /** The Board as it is now: the names may be read again while the menu is open. */
+  const board = $derived.by(() => {
+    if (choice?.kind !== "ask-list") return undefined;
+    const { id } = choice.board;
+    return boards?.find((other) => other.id === id) ?? choice.board;
+  });
+
+  async function start(): Promise<void> {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!isHttpProtocol(URL.parse(tab?.url ?? "")?.protocol ?? "")) {
+      cannotSave = true;
+      return;
+    }
+    stored = await readStored();
+    pick(choiceOf(stored));
+    if ((await keepBoardsCopy()) !== undefined) stored = await readStored();
+  }
+
+  function pick(next: Choice): void {
+    if (next.kind === "chosen") void save(next.destination);
+    else choice = next;
+  }
+
+  function pickBoard(picked: EntryPointBoard): void {
+    if (stored !== undefined) pick(choiceOnBoard(stored, picked));
+  }
+
+  async function save(destination?: PageDestination): Promise<void> {
+    const request: SaveRequest = {
+      kind: "save",
+      tabId: tab!.id!,
+      ...(destination !== undefined && { destination }),
+    };
+    await chrome.runtime.sendMessage(request);
+    window.close();
+  }
+
+  function saveToNewList(event: SubmitEvent): void {
+    event.preventDefault();
+    const title = newListTitle.trim();
+    if (title !== "" && board !== undefined)
+      void save({ boardId: board.id, newListTitle: title });
+  }
+
+  /** The arrows go through what can be picked, as Tab does. */
+  function moveFocus(event: KeyboardEvent): void {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step === undefined) return;
+    const all = [
+      ...document.querySelectorAll<HTMLElement>("button:not(:disabled), input"),
+    ];
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    all[(at + step + all.length) % all.length]?.focus();
+    event.preventDefault();
+  }
+
+  const focus = (element: HTMLElement) => element.focus();
+  /** Focuses the first thing that can be picked, each time the menu shows other ones. */
+  const focusFirst = (options: HTMLElement) =>
+    options.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+
+  void start();
+</script>
+
+<svelte:window onkeydown={moveFocus} />
+
+<main>
+  {#if cannotSave}
+    <p>This page can't be saved: its address isn't a web page's.</p>
+  {:else if choice?.kind === "ask-board"}
+    <h1>Save to…</h1>
+    <div class="options" {@attach focusFirst}>
+      {#each boards ?? [] as option (option.id)}
+        <button
+          class="plain"
+          disabled={option.locked}
+          onclick={() => pickBoard(option)}
+        >
+          {option.name}{option.locked ? " (locked)" : ""}
+        </button>
+      {/each}
+      <button class="plain" onclick={() => save()}>My pile</button>
+    </div>
+    {#if boards === undefined}
+      <p class="muted">Open sortpile once to see your Boards here.</p>
+      <button onclick={() => openSortpile().then(() => window.close())}>
+        Open sortpile
+      </button>
+    {/if}
+  {:else if board !== undefined}
+    <h1>Save to {board.name}</h1>
+    {#key board.id}
+      <div class="options" {@attach focusFirst}>
+        {#each board.lists as list (list.id)}
+          <button class="plain" onclick={() => save({ listId: list.id })}>
+            {list.title}
+          </button>
+        {/each}
+        {#if isNamingList}
+          <form onsubmit={saveToNewList}>
+            <input
+              aria-label="New List's title"
+              placeholder="New List's title"
+              maxlength={MAX_NAME_LENGTH}
+              bind:value={newListTitle}
+              {@attach focus}
+            />
+            <button>Save</button>
+          </form>
+        {:else}
+          <button class="plain" onclick={() => (isNamingList = true)}>
+            New List…
+          </button>
+        {/if}
+      </div>
+    {/key}
+    <button
+      class="plain"
+      onclick={() => {
+        isNamingList = false;
+        choice = { kind: "ask-board" };
+      }}
+    >
+      ‹ Other Boards and My pile
+    </button>
+  {/if}
+  {#if cannotSave || choice !== undefined}
+    <button
+      class="plain muted"
+      onclick={() => chrome.runtime.openOptionsPage()}
+    >
+      Settings…
+    </button>
+  {/if}
+</main>
+
+<style>
+  main {
+    box-sizing: border-box;
+    width: var(--menu-width);
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  h1 {
+    overflow-wrap: anywhere;
+  }
+
+  .options {
+    display: flex;
+    flex-direction: column;
+    max-height: var(--menu-list-height);
+    overflow-y: auto;
+  }
+
+  main button.plain {
+    text-align: left;
+    overflow-wrap: anywhere;
+    /* A scrolling box cuts what is outside it. */
+    outline-offset: -2px;
+  }
+
+  form {
+    display: flex;
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+</style>
