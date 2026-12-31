@@ -729,7 +729,7 @@ They are sent with `window.postMessage` to the page's own origin. Their types ar
 
 ## §19 Browser extension
 
-Built so far: a click saves the page to the open sortpile, where the defaults or the small menu say, as with "Show the Card before saving" off (§19.1.1). The save panel isn't built yet. The [backlog](areas/browser-extension.md) has the rest.
+Built so far: all of §19.1 to §19.5, but for the keyboard shortcut. The [backlog](areas/browser-extension.md) has the rest.
 
 The browser extension saves the page the user is on as an Item, with a Card on a List or in My pile alone. It should be as unobtrusive as it can: one click, and no more questions than it needs. It is for Firefox first, then Chromium browsers (Chrome and Opera; Edge should work but isn't tested). Phones aren't supported.
 
@@ -760,7 +760,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 1. One Board, or My pile, can be the default. Each Board can have a default List, whether or not it is the default Board.
 2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing. When sortpile has lost it since the names were copied (§19.4.3), the page goes to My pile, and sortpile says so (§18.8).
-3. "Show the Card before saving" (§19.1.1).
+3. "Show the Card before saving" (§19.1.1), and which of the optional fields the save panel shows (§19.5.2), none *(default)*.
 4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel shows it filled in, to change for one save. The extension never stops to ask for it, and a deleted one becomes My pile.
 
 ### §19.4 Delivery and waiting pages
@@ -778,11 +778,12 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 ### §19.5 The save panel
 
-1. It shows the Card much as the app would. For a known service it says that sortpile will fill in the details, since its lookup decides them (§18.5).
-2. The user can change the title, the note, the image, the Type, the User tags (suggested from those in use) and the Price. All are filled in where the page gives them, and none is required. The Type is filled in from the URL or the page's type (§5.5.1), and is empty when neither says. The note is hidden when the page goes to My pile, as only a Card has one.
+1. It is as small as it can be: the image, the title, the site and Price, the destination and **Save**. For a known service it says that sortpile will fill in the details, since its lookup decides them (§18.5).
+2. The user can always change the title, the image and the destination. The note, the User tags (suggested from those in use), the Type and the Price are optional fields: each shows only once the user has ticked it in the settings. All are filled in where the page gives them, and none is required. What a hidden field would hold is still saved, such as the selected text as the note (§19.2.4). The Type is filled in from the URL or the page's type (§5.5.1), and is empty when neither says. The note is hidden when the page goes to My pile, as only a new Card takes one. An image or a Price the user takes away is left out of what the page gave, so a later fetch of the page may bring one.
 3. Card colour and Checked are left to the app.
-4. When the page is already on the Board, it says "Already in Wishlist" and offers **Move it here**. It knows this only while sortpile is open.
+4. When the page is already on the Board, it says "Already in Wishlist", and the button is **Update**. With another List picked, there are two: **Move it here**, and **Update only**, which leaves the Card where it is. The note is hidden, as that Card keeps its own. It knows this only while sortpile is open. When My pile doesn't have the page, nothing the user typed is kept (§18.6), and sortpile says so.
 5. Enter in the title or on **Save** saves, and Esc closes without saving. After a save it closes, and the icon says what happened.
+6. From the icon's right-click menu (§19.1.3) it opens in a small window where the browser doesn't let it open under the icon.
 
 ### §19.6 Permissions and installing
 

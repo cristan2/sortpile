@@ -49,6 +49,11 @@ export async function launch(
   );
   await context.route("https://shop.example/**", (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
+    if (name.endsWith(".png"))
+      return route.fulfill({
+        contentType: "image/svg+xml",
+        body: `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"/>`,
+      });
     return route.fulfill({
       contentType: "text/html",
       body: `<title>${name}s</title>
@@ -59,7 +64,7 @@ export async function launch(
           image: `/${name}.png`,
           offers: { "@type": "Offer", price: "39.99", priceCurrency: "EUR" },
         })}</script>
-        <h1>Desk ${name}</h1>`,
+        <h1>Desk ${name}</h1><img src="/${name}.png"><img src="/side.png">`,
     });
   });
   return context;
@@ -131,11 +136,14 @@ export async function install(context: BrowserContext): Promise<Worker> {
 export const badge = (worker: Worker) =>
   worker.evaluate(() => chrome.action.getBadgeText({}));
 
-/** Makes My pile the default, so that a click asks nothing. */
+/** Turns the save panel off and makes My pile the default, so that a click asks nothing. */
 export async function withoutMenu(worker: Worker): Promise<void> {
   await worker.evaluate(
     (boardId) =>
-      chrome.storage.local.set({ defaults: { boardId, listIds: {} } }),
+      chrome.storage.local.set({
+        showCard: false,
+        defaults: { boardId, listIds: {} },
+      }),
     MY_PILE_ID,
   );
   await expect

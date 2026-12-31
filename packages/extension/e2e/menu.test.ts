@@ -13,8 +13,9 @@ const list = (page: Page, title: string) =>
     .getByRole("region", { name: title, exact: true })
     .locator(".card .title");
 
-/** Opens sortpile and the shop, and gives what the extension copied of the first one. */
+/** Turns the save panel off, opens sortpile and the shop, and gives what the extension copied of the first one. */
 async function open(context: BrowserContext, worker: Worker) {
+  await worker.evaluate(() => chrome.storage.local.set({ showCard: false }));
   const sortpile = await context.newPage();
   await sortpile.goto(SORTPILE);
   const copy = async () =>

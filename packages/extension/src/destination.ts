@@ -15,7 +15,10 @@ export type Choice =
   | { readonly kind: "ask-list"; readonly board: EntryPointBoard };
 
 /** What the defaults say. One that was deleted, or whose Board is locked, counts as missing (§19.3.2). */
-export function choiceOf({ defaults, boardsCopy }: Stored): Choice {
+export function choiceOf({
+  defaults,
+  boardsCopy,
+}: Pick<Stored, "defaults" | "boardsCopy">): Choice {
   const { boardId } = defaults;
   if (boardId === MY_PILE_ID) return { kind: "chosen" };
   const board = boardsCopy?.boards.find(({ id }) => id === boardId);

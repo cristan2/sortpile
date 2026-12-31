@@ -1,5 +1,4 @@
 import {
-  currencyDigits,
   discountPercent,
   formatPrice,
   shownPrice,
@@ -94,28 +93,4 @@ export function itemPriceFace(
   return showPrices
     ? priceFace(shownPrice(item, { sources }, Date.now(), country))
     : undefined;
-}
-
-/** An amount in whole minor units as the editor's field shows it, in major units: `35.99` for 3599 EUR. */
-export function majorAmountText(amount: number, currency: string): string {
-  const digits = currencyDigits(currency);
-  return (amount / 10 ** digits).toFixed(digits);
-}
-
-/**
- * The amount typed in the editor's Price field, in major units (`35.99` or `35,99`), as whole minor units of
- * `currency`: 3599 for EUR. Undefined for anything else: a negative amount, more decimals than the currency
- * has, or an amount too large to keep exactly.
- */
-export function parseMinorAmount(
-  text: string,
-  currency: string,
-): number | undefined {
-  const match = /^(\d+)(?:[.,](\d+))?$/.exec(text.trim());
-  if (match === null) return undefined;
-  const [, whole = "", fraction = ""] = match;
-  const digits = currencyDigits(currency);
-  if (fraction.length > digits) return undefined;
-  const minor = Number(whole + fraction.padEnd(digits, "0"));
-  return Number.isSafeInteger(minor) ? minor : undefined;
 }

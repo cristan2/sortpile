@@ -28,6 +28,9 @@
   --radius: 3px;
 
   --menu-width: 260px;
+  --panel-width: 320px;
+  --picture-width: 88px;
+  --picture-height: 60px;
   /* Browsers cut a popup at 600 px; this leaves room for its first and last lines. */
   --menu-list-height: 300px;
   --waiting-list-height: 120px;
@@ -51,6 +54,8 @@
 
 body {
   margin: 0;
+  /* Chromium gives the pages of extensions smaller text and a font of its own. */
+  font: inherit;
 }
 
 h1,
@@ -69,7 +74,8 @@ h2 {
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -96,11 +102,19 @@ button.plain {
   border-color: transparent;
 }
 
-input {
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
+}
+
+textarea {
+  display: block;
+  resize: none;
 }
 
 :focus-visible {

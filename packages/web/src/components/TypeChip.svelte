@@ -1,6 +1,10 @@
 <script lang="ts">
-  import { itemTypes, type Item, type ItemType } from "@sortpile/core";
-  import { typeLabels } from "../names.ts";
+  import {
+    itemTypes,
+    typeLabels,
+    type Item,
+    type ItemType,
+  } from "@sortpile/core";
   import { getStore } from "../state/store.svelte.ts";
 
   /**

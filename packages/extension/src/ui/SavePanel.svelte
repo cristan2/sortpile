@@ -1,0 +1,485 @@
+<script lang="ts">
+  import {
+    CURRENCIES,
+    formatPrice,
+    hasLookup,
+    itemTypes,
+    MAX_NAME_LENGTH,
+    MAX_PAGE_NOTE_LENGTH,
+    MAX_TITLE_LENGTH,
+    MY_PILE_ID,
+    parseMinorAmount,
+    typeLabels,
+    typeOfUrl,
+    type PageDestination,
+    type PlacedPage,
+  } from "@sortpile/core";
+  import { tick, untrack } from "svelte";
+  import { editedPage, fieldsOf, type PageFields } from "../page/edited.ts";
+  import { readTab, type TabPage } from "../page/readTab.ts";
+  import { tellBackground } from "../requests.ts";
+  import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
+  import { openSortpile } from "../sortpile/openSortpile.ts";
+  import { askSortpile } from "../sortpile/tabs.ts";
+  import {
+    readStored,
+    type OptionalField,
+    type Stored,
+  } from "../store/store.ts";
+  import TagsField from "./TagsField.svelte";
+  import WaitingPages from "./WaitingPages.svelte";
+
+  /**
+   * The Card about to be saved, to change before it is (SPEC §19.5): its image, title and destination, and the
+   * fields the user wants to see. The background script saves it, as this closes at once.
+   */
+
+  let {
+    tab,
+    initial,
+  }: {
+    /** The tab with the page. */
+    tab: chrome.tabs.Tab | undefined;
+    initial: Stored;
+  } = $props();
+
+  const NONE = "";
+  /** The value of "New List…" in the select. No id has a space. */
+  const NEW_LIST = "new list";
+
+  let hasWaiting = $state(false);
+  let stored = $state.raw(untrack(() => initial));
+  /** Undefined until it is read. */
+  let read = $state.raw<TabPage>();
+  let cannotSave = $state(false);
+  let fields = $state<PageFields>();
+  /** The Cards that place this page already. Known only while sortpile is open. */
+  let placed = $state.raw<readonly PlacedPage[]>([]);
+  let pickedBoard = $state<string>();
+  let pickedList = $state<string>();
+  let newListTitle = $state("");
+  let form = $state<HTMLFormElement>();
+  let isSaving = false;
+
+  const boards = $derived(stored.boardsCopy?.boards);
+  /** What was picked, or the default. One that is gone or locked counts as missing (§19.3.2). */
+  const boardId = $derived.by(() => {
+    if (boards === undefined) return MY_PILE_ID;
+    const id = pickedBoard ?? stored.defaults.boardId;
+    return id === MY_PILE_ID ||
+      boards.some((board) => board.id === id && !board.locked)
+      ? id!
+      : NONE;
+  });
+  const board = $derived(boards?.find(({ id }) => id === boardId));
+  const card = $derived(placed.find((card) => card.boardId === board?.id));
+  const listId = $derived.by(() => {
+    if (board === undefined || pickedList === NEW_LIST)
+      return pickedList ?? NONE;
+    const ids = [pickedList, stored.defaults.listIds[board.id], card?.listId];
+    return ids.find((id) => board.lists.some((list) => list.id === id)) ?? NONE;
+  });
+  const canMove = $derived(card !== undefined && card.listId !== listId);
+
+  const shows = (field: OptionalField) => stored.shownFields.includes(field);
+  /** Only a new Card takes a note: not My pile's Item, nor a Card that is there already. */
+  const takesNote = $derived(boardId !== MY_PILE_ID && card === undefined);
+  /** The images to step through, and "No image" after them. */
+  const images = $derived([...(read?.images ?? []), undefined]);
+  const imageAt = $derived(images.indexOf(fields?.imageUrl));
+  const priceProblem = $derived(
+    fields !== undefined &&
+      fields.amount.trim() !== "" &&
+      parseMinorAmount(fields.amount, fields.currency) === undefined
+      ? "Type an amount such as 39.99."
+      : "",
+  );
+  /** What the page says of itself, under the title. The Price only while it has no field. */
+  const details = $derived(
+    [
+      read?.page.preview?.site,
+      !shows("price") && read?.page.preview?.price !== undefined
+        ? formatPrice(read.page.preview.price)
+        : undefined,
+    ].filter((detail) => detail),
+  );
+
+  async function start(): Promise<void> {
+    const page = tab && (await readTab(tab));
+    if (page === undefined) {
+      cannotSave = true;
+      return;
+    }
+    read = page;
+    fields = fieldsOf(page.page);
+    const { targetUrl } = page.page;
+    void askSortpile({ kind: "placed", targetUrl }).then(
+      (answer) => (placed = answer?.cards ?? []),
+    );
+    if ((await keepBoardsCopy()) !== undefined) stored = await readStored();
+  }
+
+  function step(by: number): void {
+    const at = (imageAt + by + images.length) % images.length;
+    fields = { ...fields!, imageUrl: images[at] };
+  }
+
+  async function save(
+    destination: PageDestination | undefined,
+    move: boolean,
+  ): Promise<void> {
+    // The panel stays until the background script has started.
+    if (isSaving || read === undefined || fields === undefined) return;
+    isSaving = true;
+    const page = editedPage(
+      read.page,
+      // Copied out of Svelte's proxy, which can't be sent.
+      { ...$state.snapshot(fields), ...(!takesNote && { note: "" }) },
+      destination,
+    );
+    await tellBackground({ kind: "save-page", page, move });
+    window.close();
+  }
+
+  function submit(event: SubmitEvent): void {
+    event.preventDefault();
+    const destination: PageDestination | undefined =
+      board === undefined
+        ? undefined
+        : listId === NEW_LIST
+          ? { boardId: board.id, newListTitle: newListTitle.trim() }
+          : { listId };
+    void save(destination, canMove);
+  }
+
+  function submitOnEnter(event: KeyboardEvent): void {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    form?.requestSubmit();
+  }
+
+  /** The user goes on where something is missing, or else saves with Enter. */
+  const focusNext = async (form: HTMLFormElement) => {
+    // Until then the selects don't hold their values.
+    await tick();
+    form
+      .querySelector<HTMLElement>("select:invalid, button[type='submit']")
+      ?.focus();
+  };
+
+  void start();
+</script>
+
+<svelte:window
+  onkeydown={(event) => {
+    // The browser closes a popup by itself, but not a window.
+    if (event.key === "Escape") window.close();
+  }}
+/>
+
+<main>
+  <WaitingPages bind:hasWaiting />
+  {#if cannotSave}
+    <p>This page can't be saved: its address isn't a web page's.</p>
+  {:else if read === undefined || fields === undefined}
+    <p class="muted">Reading the page…</p>
+  {:else}
+    <form
+      bind:this={form}
+      onsubmit={submit}
+      {@attach (form) => void focusNext(form)}
+    >
+      <div class="card">
+        <div class="picture">
+          {#if fields.imageUrl === undefined}
+            <div class="image muted">No image</div>
+          {:else}
+            <img
+              class="image"
+              src={fields.imageUrl}
+              alt=""
+              referrerpolicy="no-referrer"
+            />
+          {/if}
+          {#if images.length > 1}
+            <div class="steps">
+              <button
+                type="button"
+                class="plain"
+                aria-label="Previous image"
+                onclick={() => step(-1)}
+              >
+                ‹
+              </button>
+              <span class="muted" aria-live="polite">
+                {fields.imageUrl === undefined
+                  ? "None"
+                  : `${imageAt + 1} / ${images.length - 1}`}
+              </span>
+              <button
+                type="button"
+                class="plain"
+                aria-label="Next image"
+                onclick={() => step(1)}
+              >
+                ›
+              </button>
+            </div>
+          {/if}
+        </div>
+        <div class="text">
+          <textarea
+            class="title"
+            aria-label="Title"
+            rows="2"
+            maxlength={MAX_TITLE_LENGTH}
+            bind:value={fields.title}
+            onkeydown={submitOnEnter}></textarea>
+          {#if details.length > 0}
+            <p class="muted details">{details.join(" · ")}</p>
+          {/if}
+        </div>
+      </div>
+      {#if hasLookup(read.page.targetUrl)}
+        <p class="muted">
+          sortpile fills in this page's details itself. What you change here
+          stays.
+        </p>
+      {/if}
+      {#if shows("note") && takesNote}
+        <label>
+          Note
+          <textarea
+            rows="2"
+            maxlength={MAX_PAGE_NOTE_LENGTH}
+            bind:value={fields.note}></textarea>
+        </label>
+      {/if}
+      {#if shows("type")}
+        <label>
+          Type
+          <select bind:value={fields.type}>
+            <!-- The address of a known service gives a Type of its own. -->
+            {#if typeOfUrl(read.page.targetUrl) === undefined}
+              <option value="">None</option>
+            {/if}
+            {#each itemTypes as type (type)}
+              <option value={type}>{typeLabels[type]}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
+      {#if shows("price")}
+        <div class="row">
+          <label>
+            Price
+            <input
+              inputmode="decimal"
+              bind:value={fields.amount}
+              {@attach (input) => input.setCustomValidity(priceProblem)}
+            />
+          </label>
+          <label>
+            Currency
+            <select bind:value={fields.currency}>
+              {#each CURRENCIES as currency (currency)}
+                <option>{currency}</option>
+              {/each}
+            </select>
+          </label>
+        </div>
+      {/if}
+      {#if shows("userTags")}
+        <TagsField
+          bind:tags={fields.userTags}
+          suggestions={stored.boardsCopy?.userTags ?? []}
+        />
+      {/if}
+      {#if card !== undefined}
+        <p class="note" aria-live="polite">
+          Already in <strong>{card.listTitle}</strong>.
+        </p>
+      {/if}
+      <div class="row">
+        <label>
+          Board
+          <select
+            required
+            bind:value={
+              () => boardId,
+              (id) => {
+                pickedBoard = id;
+                pickedList = undefined;
+              }
+            }
+          >
+            {#if boardId === NONE}
+              <option value={NONE}>Choose…</option>
+            {/if}
+            {#each boards ?? [] as option (option.id)}
+              <option value={option.id} disabled={option.locked}>
+                {option.name}{option.locked ? " (locked)" : ""}
+              </option>
+            {/each}
+            <option value={MY_PILE_ID}>My pile</option>
+          </select>
+        </label>
+        {#if board !== undefined}
+          <label>
+            List
+            <select
+              required
+              bind:value={() => listId, (id) => (pickedList = id)}
+            >
+              {#if listId === NONE}
+                <option value={NONE}>Choose…</option>
+              {/if}
+              {#each board.lists as list (list.id)}
+                <option value={list.id}>{list.title}</option>
+              {/each}
+              <option value={NEW_LIST}>New List…</option>
+            </select>
+          </label>
+        {/if}
+      </div>
+      {#if board !== undefined && listId === NEW_LIST}
+        <input
+          aria-label="New List's title"
+          placeholder="New List's title"
+          required
+          pattern=".*\S.*"
+          maxlength={MAX_NAME_LENGTH}
+          bind:value={newListTitle}
+          {@attach (input) => input.focus()}
+        />
+      {/if}
+      {#if boards === undefined}
+        <p class="muted">
+          Open sortpile once to see your Boards here.
+          {#if !hasWaiting}
+            <button
+              type="button"
+              onclick={() => openSortpile().then(() => window.close())}
+            >
+              Open sortpile
+            </button>
+          {/if}
+        </p>
+      {/if}
+      <div class="row buttons">
+        <button type="submit" class="main">
+          {card === undefined ? "Save" : canMove ? "Move it here" : "Update"}
+        </button>
+        {#if card !== undefined && canMove}
+          <button
+            type="button"
+            onclick={() => save({ listId: card.listId }, false)}
+          >
+            Update only
+          </button>
+        {/if}
+        <button
+          type="button"
+          class="plain muted"
+          onclick={() => chrome.runtime.openOptionsPage()}
+        >
+          Settings…
+        </button>
+      </div>
+    </form>
+  {/if}
+</main>
+
+<style>
+  main {
+    box-sizing: border-box;
+    width: var(--panel-width);
+    max-width: 100%;
+    padding: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .card,
+  .row {
+    display: flex;
+    gap: var(--space-3);
+  }
+
+  .picture {
+    flex: none;
+    width: var(--picture-width);
+  }
+
+  .image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: var(--picture-height);
+    border-radius: var(--radius);
+    object-fit: contain;
+    background: var(--color-surface-hover);
+    font-size: var(--font-size-small);
+  }
+
+  .steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: var(--font-size-small);
+  }
+
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .title {
+    font-weight: var(--font-weight-bold);
+  }
+
+  .details {
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+  }
+
+  .note {
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface-hover);
+    overflow-wrap: anywhere;
+  }
+
+  label {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  label :is(select, input, textarea) {
+    color: var(--color-text);
+    font-size: var(--font-size);
+  }
+
+  .main {
+    flex: 1;
+    border-color: transparent;
+    color: var(--color-surface);
+    background: var(--color-text);
+    font-weight: var(--font-weight-bold);
+  }
+
+  .main:hover:not(:disabled) {
+    background: var(--color-text-muted);
+  }
+</style>

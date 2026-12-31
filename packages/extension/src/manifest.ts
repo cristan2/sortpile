@@ -23,6 +23,9 @@ export const BRIDGE_SCRIPT = "bridge.js";
 /** The pages that the build makes, likewise. */
 export const MENU_PAGE = "menu.html";
 export const SETTINGS_PAGE = "settings.html";
+/** The menu's page as the save panel, whatever the settings say; with `=` and a tab's id, in a window of its own. */
+export const PANEL_FOR_TAB = "panel";
+export const PANEL_PAGE = `${MENU_PAGE}?${PANEL_FOR_TAB}`;
 
 /** The first Firefox that knows `data_collection_permissions`. */
 const OLDEST_FIREFOX = "140.0";

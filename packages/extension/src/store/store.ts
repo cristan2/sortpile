@@ -12,20 +12,35 @@ export interface Defaults {
 /** The Boards with their Lists, and the User tags, as they were when sortpile was last open. */
 export type BoardsCopy = EntryPointAnswers["boards"];
 
+/** The save panel's fields that show only when the user wants them (§19.5.2). */
+export const OPTIONAL_FIELDS = ["note", "userTags", "type", "price"] as const;
+export type OptionalField = (typeof OPTIONAL_FIELDS)[number];
+
 export interface Stored {
   readonly defaults: Defaults;
+  /** "Show the Card before saving" (§19.1.1). */
+  readonly showCard: boolean;
+  /** Those the save panel shows. */
+  readonly shownFields: readonly OptionalField[];
   /** Missing until sortpile was open once. */
   readonly boardsCopy?: BoardsCopy;
 }
 
-const NO_DEFAULTS: Defaults = { listIds: {} };
+/** The settings until the user changes them (default): the save panel, with nothing but what every page needs. */
+const INITIAL: Stored = {
+  defaults: { listIds: {} },
+  showCard: true,
+  shownFields: [],
+};
 
 export async function readStored(): Promise<Stored> {
   const stored: Partial<Stored> = await chrome.storage.local.get([
     "defaults",
+    "showCard",
+    "shownFields",
     "boardsCopy",
   ]);
-  return { ...stored, defaults: stored.defaults ?? NO_DEFAULTS };
+  return { ...INITIAL, ...stored };
 }
 
 export function writeStored(change: Partial<Stored>): Promise<void> {

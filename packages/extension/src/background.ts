@@ -4,16 +4,24 @@ import { choiceOf } from "./destination.ts";
 import { MENU_PAGE } from "./manifest.ts";
 import { showMark } from "./icon.ts";
 import { onIconMenu } from "./iconMenu.ts";
+import { openPanel } from "./openPanel.ts";
 import type { ExtensionRequest } from "./requests.ts";
-import { deliverWaiting, save, updateWaiting } from "./save.ts";
+import { deliverWaiting, save, savePage, updateWaiting } from "./save.ts";
 import { openSortpile } from "./sortpile/openSortpile.ts";
-import { readStored } from "./store/store.ts";
+import { readStored, type Stored } from "./store/store.ts";
 import { isAboutWaiting } from "./store/waiting.ts";
 
-/** Opens the menu on a click, or takes it away when the defaults say where the page goes (§19.1.1). */
+/** Where a click saves the page at once, or undefined when the save panel or the menu opens first (§19.1.1). */
+function choiceWithoutMenu(stored: Stored) {
+  const choice = choiceOf(stored);
+  return !stored.showCard && choice.kind === "chosen" ? choice : undefined;
+}
+
 async function chooseClick(): Promise<void> {
-  const { kind } = choiceOf(await readStored());
-  await chrome.action.setPopup({ popup: kind === "chosen" ? "" : MENU_PAGE });
+  const choice = choiceWithoutMenu(await readStored());
+  await chrome.action.setPopup({
+    popup: choice === undefined ? MENU_PAGE : "",
+  });
 }
 
 /** The browser forgets what the icon shows when it closes, and a page may have been left halfway. */
@@ -30,7 +38,10 @@ chrome.storage.onChanged.addListener((changes) => {
   else void chooseClick();
 });
 
-onIconMenu(() => void openSortpile().then(deliverWaiting));
+onIconMenu({
+  openSortpile: () => void openSortpile().then(deliverWaiting),
+  openPanel: (tab) => void openPanel(tab).finally(chooseClick),
+});
 // The user allowed sortpile's address again (`WaitingPages`): a tab of it that is open gets its bridge now.
 chrome.permissions.onAdded.addListener(() => void deliverWaiting());
 
@@ -44,9 +55,9 @@ function orShowFailure(saving: Promise<unknown>): void {
 
 /** Saves the page where the defaults say. */
 async function saveByDefaults(tab: chrome.tabs.Tab): Promise<void> {
-  const choice = choiceOf(await readStored());
-  if (choice.kind === "chosen") return save(tab, choice.destination);
-  // A default was lost a moment ago.
+  const choice = choiceWithoutMenu(await readStored());
+  if (choice !== undefined) return save(tab, choice.destination);
+  // The settings changed, or a default was lost, a moment ago.
   await chooseClick();
   await chrome.action.openPopup();
 }
@@ -64,6 +75,8 @@ chrome.runtime.onMessage.addListener((request: ExtensionRequest) => {
           .get(request.tabId)
           .then((tab) => save(tab, request.destination)),
       );
+    case "save-page":
+      return orShowFailure(savePage(request.page, request.move));
     case "sortpile-open":
       void deliverWaiting();
   }

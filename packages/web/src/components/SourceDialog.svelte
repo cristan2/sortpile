@@ -7,6 +7,7 @@
     MAX_NAME_LENGTH,
     offersIncludePrices,
     type Id,
+    typeLabels,
     type ItemType,
     type Operation,
     type Source,
@@ -14,7 +15,6 @@
     type SourceRow,
   } from "@sortpile/core";
   import { reasonOf } from "../errors.ts";
-  import { typeLabels } from "../names.ts";
   import {
     PartialFetchError,
     type SourceAdapter,
