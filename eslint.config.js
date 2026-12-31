@@ -55,6 +55,28 @@ export default ts.config(
     },
   },
   {
+    // The app doesn't know who hands it pages (SPEC §18, ADR 0010).
+    files: ["packages/web/**/*.{ts,svelte}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@sortpile/extension",
+                "@sortpile/extension/*",
+                "**/extension/**",
+              ],
+              message:
+                "The web app must not import from the browser extension (ADR 0010).",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Test files may use Node freely.
     files: ["packages/core/src/**/*.test.ts"],
     rules: { "no-restricted-imports": "off", "no-restricted-globals": "off" },

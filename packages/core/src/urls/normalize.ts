@@ -57,6 +57,23 @@ export function normalizeUrl(url: string): string | undefined {
   return serviceKey(host, segments, parsed.hash) ?? genericKey(parsed, host);
 }
 
+/**
+ * An `http` or `https` URL to keep as an Item's Target URL, or undefined for anything else: the URL as it is,
+ * without tracking parameters, user name or password.
+ */
+export function withoutTracking(url: string): string | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return undefined;
+  }
+  if (!isHttpProtocol(parsed.protocol)) return undefined;
+  const { protocol, host, pathname, hash } = parsed;
+  const query = keptQuery(parsed);
+  return `${protocol}//${host}${pathname}${query === "" ? "" : `?${query}`}${hash}`;
+}
+
 /** Whether a key is a generic one, for a URL no known service claims. */
 export function isGenericKey(key: string): boolean {
   return key.startsWith(GENERIC_KEY_PREFIX);
@@ -229,12 +246,17 @@ function serviceKey(
 function genericKey(parsed: URL, host: string): string {
   const port = parsed.port === "" ? "" : `:${parsed.port}`;
   const path = withoutTrailingSlashes(parsed.pathname);
-  const query = parsed.search
+  const query = keptQuery(parsed);
+  return `${GENERIC_KEY_PREFIX}${host}${port}${path}${query === "" ? "" : `?${query}`}`;
+}
+
+/** The query without tracking parameters and the leading `?`, each other one as it was written. */
+function keptQuery(url: URL): string {
+  return url.search
     .slice(1)
     .split("&")
     .filter((pair) => pair !== "" && !isTrackingParam(pair))
     .join("&");
-  return `${GENERIC_KEY_PREFIX}${host}${port}${path}${query === "" ? "" : `?${query}`}`;
 }
 
 function isTrackingParam(pair: string): boolean {

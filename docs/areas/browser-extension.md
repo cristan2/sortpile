@@ -2,7 +2,7 @@
 
 Part of the [backlog](../BACKLOG.md). [WORKFLOW.md](../WORKFLOW.md) says how to plan, pick up, work and finish a step.
 
-A companion extension that brings Items to sortpile from the page the user is on. The extension isn't built yet. New steps' IDs start with `E`. SPEC: §18, §19. ADR 0009, ADR 0010.
+A companion extension that brings Items to sortpile from the page the user is on. `packages/extension` has it. New steps' IDs start with `E`. SPEC: §18, §19. ADR 0009, ADR 0010.
 
 Decisions that bind the steps:
 
@@ -14,8 +14,7 @@ Decisions that bind the steps:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| E4 | [The extension saves the open page to My pile](../build-log/E4.md) | Shared | Agent, Human review | E1, E3 | In progress (step/E4-the-extension-saves-the) |
-| E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | Blocked |
+| E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | Ready |
 | E6 | [Pages wait while sortpile isn't open](../build-log/E6.md) | Shared | Agent | E5 | Blocked |
 | E7 | [The save panel: see and edit the Card before saving](../build-log/E7.md) | Shared | Agent, Human review | E5 | Blocked |
 | E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Blocked |

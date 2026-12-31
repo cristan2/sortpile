@@ -1,0 +1,19 @@
+{
+  "name": "@sortpile/extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@sortpile/core": "^0.0.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.1"
+  }
+}

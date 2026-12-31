@@ -727,7 +727,9 @@ They are sent with `window.postMessage` to the page's own origin. Their types ar
 - Requests that change something are carried out one at a time, in the order they came. Those that arrive before the app is ready wait and are answered then; questions are answered at once.
 - A date later than now counts as now.
 
-## §19 Browser extension (not built)
+## §19 Browser extension
+
+Built so far: a click saves the page to My pile of the open sortpile, with no menu, panel, settings or waiting pages yet. The [backlog](areas/browser-extension.md) has the rest.
 
 The browser extension saves the page the user is on as an Item, with a Card on a List or in My pile alone. It should be as unobtrusive as it can: one click, and no more questions than it needs. It is for Firefox first, then Chromium browsers (Chrome and Opera; Edge should work but isn't tested). Phones aren't supported.
 
@@ -748,6 +750,7 @@ The browser extension saves the page the user is on as an Item, with a Card on a
 
 1. The page is read by ADR 0009's limits, in the order the generic provider uses (§5.3), by the same code in `core`: title, site, image, description, Price, rating, release date and JSON-LD type.
 2. The URL is the one in the address bar, without tracking parameters (§5.2). The page's own canonical address is not used, as some pages name another page.
+   When a site has changed the address without loading a new page and still describes the first one, by its canonical address, only the title is read. A page still arriving is read after 1.5 s *(default)*, and one that can't be read within 2.5 s *(default)* counts as one that can't be read at all.
 3. The image is the one the page declares. The user can step to its other large images, at least 200 px *(default)* on both sides and at most 20 *(default)*, or to none. Only the image's address is kept.
 4. Text selected on the page becomes the note.
 
@@ -762,7 +765,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 ### §19.4 Delivery and waiting pages
 
-1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it.
+1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it. One that takes longer than 0.5 s *(default)* to answer is passed over for another that has: the landing page and a Share link's page never answer.
 2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored.
 3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken whenever sortpile is open, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
 4. The user must always be able to tell which of these happened, by shape as well as colour:
@@ -785,5 +788,5 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 1. It asks for the page clicked on (`activeTab`), for sortpile's own address, and for its own storage. Never for all sites, cookies or history.
 2. It works with `https://sortpile.fly.dev` only. A development build works with localhost instead.
-3. It declares that it collects no data, and sends nothing to any server.
+3. It declares that it collects no data, and sends nothing to any server. It doesn't run in private windows.
 4. At first it is installed by hand: in Firefox from a file Mozilla has signed without listing it, in Chrome and Opera from a folder. Store listings come later. It has its own version, apart from the app's.

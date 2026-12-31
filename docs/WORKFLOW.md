@@ -93,6 +93,7 @@ If the session can't start a sub-agent, open the pull request as a draft (`gh pr
 - **The affected files** for a change that stays within one feature: the test files of that feature, and of whatever else shows or uses it. For example, `npm run e2e -- --no-deps lock.test.ts phone.test.ts`, where `--no-deps` leaves out the performance tests.
 - **The full suite**, `npm run e2e`, once at the end, when the change reaches further than you can list: startup (`main.ts`), the store, storage or Sync, operations in `core`, dragging, a component or style that several features share, the e2e setup, or a dependency. Also when you aren't sure.
 - **The performance tests**, `npm run e2e -- --project=performance`, as well as the affected files, when the change adds work to rendering Cards or Pile rows, or to a drag (SPEC §14.1).
+- **The extension's tests**, `npm run e2e:extension`, for a change to `packages/extension`, the entry point (SPEC §18), or `core`'s `page/` or `api/pages.ts`. Not at the same time as `npm run e2e`: both build the web app.
 
 A step's "Done when" names the tests by this rule, not the full suite by habit. The full suite also runs before every release, on everything merged since the last one.
 

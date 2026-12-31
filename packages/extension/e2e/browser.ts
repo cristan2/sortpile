@@ -1,0 +1,111 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  chromium,
+  expect,
+  test as base,
+  type BrowserContext,
+  type Page,
+  type Worker,
+} from "@playwright/test";
+import { SORTPILE_PORT } from "./ports.ts";
+
+const EXTENSION = fileURLToPath(
+  new URL("../dist/chromium-dev", import.meta.url),
+);
+export const SORTPILE = `http://127.0.0.1:${SORTPILE_PORT}/`;
+
+/** A shop page, at an address the extension has no access to before a click. */
+export const LAMP = "https://shop.example/lamp?utm_source=mail&size=2";
+
+/** Chromium with the extension, and with no way to the network but the local sortpile. */
+export const test = base.extend<{
+  /** False starts the browser without the extension, for `install`. */
+  installed: boolean;
+  context: BrowserContext;
+  worker: Worker;
+}>({
+  installed: [true, { option: true }],
+  context: async ({ installed }, use) => {
+    const profile = mkdtempSync(join(tmpdir(), "sortpile-extension-"));
+    const context = await chromium.launchPersistentContext(profile, {
+      channel: "chromium",
+      // Playwright turns extensions off, unless one is loaded from the start.
+      ignoreDefaultArgs: ["--disable-extensions"],
+      args: [
+        ...(installed
+          ? [
+              `--disable-extensions-except=${EXTENSION}`,
+              `--load-extension=${EXTENSION}`,
+            ]
+          : []),
+        // For `clickIcon` and `install`.
+        "--enable-unsafe-extension-debugging",
+      ],
+    });
+    await context.route("**/*", (route) =>
+      route.request().url().startsWith(SORTPILE) &&
+      !new URL(route.request().url()).pathname.startsWith("/api/")
+        ? route.continue()
+        : route.fulfill({ status: 503, body: "" }),
+    );
+    await context.route("https://shop.example/**", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<title>Lamps</title>
+          <meta property="og:site_name" content="Shop">
+          <script type="application/ld+json">${JSON.stringify({
+            "@type": "Product",
+            name: "Desk lamp",
+            image: "/lamp.png",
+            offers: { "@type": "Offer", price: "39.99", priceCurrency: "EUR" },
+          })}</script>
+          <h1>Desk lamp</h1>`,
+      }),
+    );
+    await use(context);
+    await context.close();
+    rmSync(profile, { recursive: true, force: true });
+  },
+  worker: async ({ context }, use) => {
+    const worker =
+      context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker"));
+    await use(await whenRunning(worker));
+  },
+});
+
+/** The browser drops a click that comes before the background script has run for the first time. */
+async function whenRunning(worker: Worker): Promise<Worker> {
+  await expect
+    .poll(() => worker.evaluate(() => chrome.action.onClicked.hasListeners()))
+    .toBe(true);
+  return worker;
+}
+
+/** Clicks the extension's icon with `page` in front, which gives it access to that page as a real click does. */
+export async function clickIcon(page: Page, worker: Worker): Promise<void> {
+  await page.bringToFront();
+  const session = await page.context().browser()!.newBrowserCDPSession();
+  const { targetInfos } = await session.send("Target.getTargets", {
+    filter: [{ type: "tab" }],
+  });
+  await session.send("Extensions.triggerAction", {
+    id: new URL(worker.url()).host,
+    targetId: targetInfos.find(({ url }) => url === page.url())!.targetId,
+  });
+}
+
+/** Installs the extension in a browser that is open already. */
+export async function install(context: BrowserContext): Promise<Worker> {
+  const session = await context.browser()!.newBrowserCDPSession();
+  const started = context.waitForEvent("serviceworker");
+  await session.send("Extensions.loadUnpacked", { path: EXTENSION });
+  return whenRunning(await started);
+}
+
+/** What the icon's badge says. */
+export const badge = (worker: Worker) =>
+  worker.evaluate(() => chrome.action.getBadgeText({}));
