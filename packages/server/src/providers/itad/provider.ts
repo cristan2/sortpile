@@ -3,6 +3,8 @@
 // relies on are in docs/measurements/I6.md.
 import {
   FALLBACK_STORE_COUNTRY_CODE,
+  ITAD_SHOPS,
+  itadShopOf,
   type FetchedPreview,
   type Price,
   toMinorUnits,
@@ -35,32 +37,8 @@ export const ITAD_BATCH_SIZE = 200;
 export const ITAD_TIMEOUT_MS = 10_000;
 /** How long to wait after a 429 that names no `Retry-After`. */
 export const ITAD_DEFAULT_RETRY_AFTER_MS = 60_000;
-/** IsThereAnyDeal's shop ids (`/service/shops/v1`). */
-export const ITAD_SHOPS = { humble: 37, fanatical: 6 } as const;
 
 const HTTP_TOO_MANY_REQUESTS = 429;
-
-/**
- * The keys this provider handles, with the shop that sells them: a Humble store page
- * (`humblebundle.com/store/<slug>`) or a Fanatical game page (`fanatical.com/<language>/game/<slug>`).
- * Bundles and every other page of the two stores stay with the generic provider.
- */
-const STORE_PAGES: readonly (readonly [RegExp, number])[] = [
-  // `store/search` is the store's search page, not a game's.
-  [
-    /^url:humblebundle\.com\/store\/(?!search(?:\?|$))[^/?]+(\?.*)?$/,
-    ITAD_SHOPS.humble,
-  ],
-  [
-    /^url:fanatical\.com\/[a-z]{2}(-[a-z]{2})?\/game\/[^/?]+(\?.*)?$/,
-    ITAD_SHOPS.fanatical,
-  ],
-];
-
-/** The shop that sells the game of `key`, or undefined when the key isn't one of its game pages. */
-export function itadShopOf(key: string): number | undefined {
-  return STORE_PAGES.find(([page]) => page.test(key))?.[1];
-}
 
 /** Trademark signs: the stores' page titles carry them, IsThereAnyDeal's titles don't. */
 const TRADEMARK_SIGNS = /[™®©]/g;

@@ -210,10 +210,6 @@ _Avoid_: Swipe (that scrolls), throw
 The companion that saves the page the user is on to sortpile, from the browser's toolbar.
 _Avoid_: Add-on, plugin, clipper
 
-**Captured preview** *(not built)*:
-The Preview of a page as the page itself gave it while the user had it open. It is never fetched again, unlike the Item's other Preview.
-_Avoid_: Snapshot, scraped data, page preview
-
 **Waiting page** *(not built)*:
 A page the user saved while sortpile wasn't open. It isn't an Item yet: it is only in the browser extension, until sortpile next opens.
 _Avoid_: Queued item, draft, pending Card, unsynced (Sync is something else)

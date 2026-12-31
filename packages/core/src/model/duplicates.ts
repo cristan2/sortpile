@@ -9,23 +9,24 @@ const CATALOG_KEY_PREFIX = "catalog:";
 /** Starts the key of a Target URL. */
 const TARGET_KEY_PREFIX = "target:";
 
+/** The key a Target URL gives (§5.6.1): normalized (§5.2), or in its trimmed spelling when it doesn't normalize. */
+export function targetKey(targetUrl: string): string {
+  return TARGET_KEY_PREFIX + (normalizeUrl(targetUrl) ?? targetUrl.trim());
+}
+
 /** An Item's keys by Item object: Items are never changed in place, so a changed Item is a new object. */
 const keysByItem = new WeakMap<Item, readonly string[]>();
 
 /**
- * The keys an Item shares with its Duplicates (§5.6.1): its catalog entry's, and its normalized Target
- * URL's (§5.2; a URL that doesn't normalize keeps its trimmed spelling). A Plain-text Item has none, so
- * it has no Duplicates.
+ * The keys an Item shares with its Duplicates (§5.6.1): its catalog entry's, and its Target URL's
+ * (`targetKey`). A Plain-text Item has none, so it has no Duplicates.
  */
 export function duplicateKeys(item: Item): readonly string[] {
   const known = keysByItem.get(item);
   if (known !== undefined) return known;
   const keys: string[] = [];
   if (item.targetUrl !== undefined) {
-    keys.push(
-      TARGET_KEY_PREFIX +
-        (normalizeUrl(item.targetUrl) ?? item.targetUrl.trim()),
-    );
+    keys.push(targetKey(item.targetUrl));
     const entry = item.catalogEntry;
     if (entry !== undefined)
       keys.push(`${CATALOG_KEY_PREFIX}${entry.catalog}:${entry.id}`);

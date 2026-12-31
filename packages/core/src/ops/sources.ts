@@ -22,8 +22,8 @@ import { importedOptions, withImportedOptions } from "./itemOptions.ts";
 import type { Transaction } from "./transaction.ts";
 
 /**
- * The `fetchedAt` of a row's fallback preview: older than any age, so the preview loader fetches the
- * page's own preview, which replaces it.
+ * The `fetchedAt` of a preview that only holds the place of a fetched one, a row's fallback or a page's own
+ * (§18.5): older than any age, so the preview loader fetches the one that replaces it.
  */
 export const NEVER_FETCHED = 0;
 

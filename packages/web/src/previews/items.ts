@@ -3,6 +3,7 @@ import {
   GOG_PRODUCT_ID,
   GOG_PRODUCT_KEY_PREFIX,
   GOODREADS_BOOK_KEY_PREFIX,
+  hasLookup,
   isBookPreviewUrl,
   imdbIdOfUrl,
   isGogSlugKey,
@@ -130,10 +131,10 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
 
 /**
  * The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). When the preview
- * says its Price couldn't be fetched (`priceFailed`), the Item keeps the Price it had. An Item with no Type
- * takes the Type its page's JSON-LD type gives, through core's table and then `mappings` (§5.5.1); a Type
- * already set is never changed. A page type in neither stays on the Item as `pageType`, for the "Type?"
- * chip.
+ * says its Price couldn't be fetched (`priceFailed`), or gives none to an Item that `keepsMissingPrice`,
+ * the Item keeps the Price it had. An Item with no Type takes the Type its page's JSON-LD type gives,
+ * through core's table and then `mappings` (§5.5.1); a Type already set is never changed. A page type in
+ * neither stays on the Item as `pageType`, for the "Type?" chip.
  */
 export function withFetchedPreview(
   item: Item,
@@ -150,11 +151,11 @@ export function withFetchedPreview(
   const { pageType: _old, ...withoutPageType } = item;
   void _old;
   const rest = withGogProductId(withoutPageType as Item, gogProductId);
-  // A Price the store couldn't update stays, with its own date and country, so it shows as one it
+  // A Price the page couldn't update stays, with its own date and country, so it shows as one it
   // couldn't update (§5.7.6).
   const oldPrice = item.preview?.price;
   const preview: Preview =
-    priceFailed === true &&
+    (priceFailed === true || keepsMissingPrice(item)) &&
     fetchedPreview.price === undefined &&
     oldPrice !== undefined
       ? { ...fetchedPreview, price: oldPrice }
@@ -168,6 +169,22 @@ export function withFetchedPreview(
     return stored;
   const type = typeOfPage(pageType, mappings);
   return type === undefined ? { ...stored, pageType } : { ...stored, type };
+}
+
+/**
+ * Whether an Item keeps its Price when its page is fetched and gives none (§18.5), as one added from a
+ * page does: the server may have been given a sign-in page. Nothing marks such an Item, so this goes by the
+ * manual preview every one of them has, and by no Source having delivered it. A link added by hand and then
+ * given a manual preview does the same.
+ */
+function keepsMissingPrice(item: Item): boolean {
+  return (
+    item.manualPreview !== undefined &&
+    item.originalSourceId === undefined &&
+    item.targetUrl !== undefined &&
+    metadataUrl(item) === item.targetUrl &&
+    !hasLookup(item.targetUrl)
+  );
 }
 
 /**

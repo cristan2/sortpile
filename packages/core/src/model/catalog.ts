@@ -23,6 +23,7 @@ import {
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 import {
   GOODREADS_BOOK_KEY_PREFIX,
+  isGenericKey,
   normalizeUrl,
   OPEN_LIBRARY_EDITION_KEY_PREFIX,
   OPEN_LIBRARY_ISBN_KEY_PREFIX,
@@ -91,6 +92,18 @@ export function imdbIdOfUrl(targetUrl: string): string | undefined {
   return first === "title" && second !== undefined && IMDB_ID.test(second)
     ? second.toLowerCase()
     : undefined;
+}
+
+/**
+ * Whether a lookup knows a URL's page better than the page describes itself (§18.5): a known service's, by its
+ * key (§5.2), or an IMDb title page, which has no key of its own.
+ */
+export function hasLookup(targetUrl: string): boolean {
+  const key = normalizeUrl(targetUrl);
+  return (
+    (key !== undefined && !isGenericKey(key)) ||
+    imdbIdOfUrl(targetUrl) !== undefined
+  );
 }
 
 /** Starts the key of a Letterboxd film link (§5.2), whose rest is the film's slug or its short link's code. */

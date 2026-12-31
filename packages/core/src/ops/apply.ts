@@ -1,13 +1,16 @@
+import { isItadUrl } from "../api/itad.ts";
 import { isCardColor, type CardColor } from "../model/card-color.ts";
 import type { Context } from "../model/ids.ts";
 import { sameFilter, storedFilter } from "../filter/filter.ts";
 import {
   handAddedMetadataMode,
+  hasLookup,
   isBookQuery,
   typeOfUrl,
 } from "../model/catalog.ts";
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
+import { typeOfPage } from "../model/page-type.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
@@ -39,6 +42,7 @@ import {
 } from "./helpers.ts";
 import { checkLockedBoards } from "./locked.ts";
 import type {
+  AddPageOperation,
   CardMove,
   MoveListOperation,
   Operation,
@@ -59,9 +63,11 @@ import {
 import {
   applyImportOptions,
   deleteSource,
+  NEVER_FETCHED,
   refreshSource,
   topUpSource,
 } from "./sources.ts";
+import { pageOutcome } from "./pages.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -208,25 +214,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "addList": {
-      checkName(op.title, "A List title");
-      const board = tx.require("boards", op.boardId);
-      const id = tx.newId("lists");
-      tx.put("lists", {
-        id,
-        createdAt: now,
-        updatedAt: now,
-        boardId: board.id,
-        title: op.title,
-        cardIds: [],
-        filter: null,
-        sort: null,
-      });
-      const columnId = newColumnId(tx);
-      tx.update("boards", {
-        ...board,
-        columns: [...board.columns, { id: columnId, listIds: [id] }],
-      });
-      created.push(id, columnId);
+      addList(tx, op.boardId, op.title, created);
       return;
     }
     case "renameList": {
@@ -299,15 +287,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         const keys = duplicateKeys(tx.require("items", itemId));
         if (keys.some((key) => placed.has(key))) return [];
         for (const key of keys) placed.add(key);
-        const id = tx.newId("cards");
-        tx.put("cards", {
-          id,
-          createdAt: now,
-          updatedAt: now,
-          listId: list.id,
-          itemId,
-        });
-        return [id];
+        return [newCard(tx, list.id, itemId)];
       });
       if (cardIds.length === 0) return;
       tx.update("lists", {
@@ -315,6 +295,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         cardIds: insertAt(list.cardIds, op.index, ...cardIds),
       });
       created.push(...cardIds);
+      return;
+    }
+    case "addPage": {
+      addPage(tx, op, created);
       return;
     }
     case "placeItem": {
@@ -325,14 +309,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         moveCard(tx, existing, list, op.index);
         return;
       }
-      const id = tx.newId("cards");
-      tx.put("cards", {
-        id,
-        createdAt: now,
-        updatedAt: now,
-        listId: list.id,
-        itemId: op.itemId,
-      });
+      const id = newCard(tx, list.id, op.itemId);
       tx.update("lists", {
         ...list,
         cardIds: insertAt(list.cardIds, op.index, id),
@@ -494,6 +471,132 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
   }
 }
 
+/** The `addList` operation: returns the new List. */
+function addList(
+  tx: Transaction,
+  boardId: Id,
+  title: string,
+  created: Id[],
+): List {
+  checkName(title, "A List title");
+  const board = tx.require("boards", boardId);
+  const list: List = {
+    id: tx.newId("lists"),
+    createdAt: tx.now,
+    updatedAt: tx.now,
+    boardId: board.id,
+    title,
+    cardIds: [],
+    filter: null,
+    sort: null,
+  };
+  tx.put("lists", list);
+  const columnId = newColumnId(tx);
+  tx.update("boards", {
+    ...board,
+    columns: [...board.columns, { id: columnId, listIds: [list.id] }],
+  });
+  created.push(list.id, columnId);
+  return list;
+}
+
+/** The `addPage` operation (§18.3, §18.4), which does what `pageOutcome` says. */
+function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
+  const outcome = pageOutcome(tx.snapshot(), op);
+  let list: List | undefined;
+  switch (outcome.kind) {
+    case "repeated":
+    case "already-placed":
+      return;
+    case "my-pile":
+      break;
+    case "list":
+      list = tx.require("lists", outcome.listId);
+      break;
+    case "new-list":
+      list = addList(tx, outcome.boardId, outcome.title, created);
+  }
+  tx.put("items", pageItem(op, tx.now, tx.settings.typeMappings));
+  created.push(op.id);
+  if (list === undefined) return;
+  const note =
+    op.note === undefined || op.note.trim() === "" ? {} : { note: op.note };
+  const cardId = newCard(tx, list.id, op.id, note);
+  tx.update("lists", { ...list, cardIds: [...list.cardIds, cardId] });
+  created.push(cardId);
+}
+
+/** The Item of a page: a hand-added link's (§7.4), with what the page gave and what the user typed. */
+function pageItem(
+  op: AddPageOperation,
+  now: number,
+  typeMappings: Settings["typeMappings"],
+): Item {
+  const targetUrl = op.targetUrl.trim();
+  if (!isUrl(targetUrl)) {
+    throw new OperationError(
+      "invalid",
+      "A Target URL starts with http:// or https://.",
+    );
+  }
+  const { pageType } = op;
+  const type =
+    op.type ??
+    typeOfUrl(targetUrl) ??
+    (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings));
+  const item: Item = {
+    ...newItem(op.id, now, { targetUrl }),
+    metadataMode: handAddedMetadataMode(targetUrl),
+    userTags: mergeTags(op.userTags),
+    ...(type !== undefined
+      ? { type }
+      : pageType === undefined
+        ? {}
+        : { pageType }),
+    ...pagePreviews(op, targetUrl),
+  };
+  return withManualPrice(item, op.manualPrice, now);
+}
+
+/**
+ * Where what a page gave is kept (§18.5). Its preview is the Item's, as if fetched when it was read. A page
+ * that a lookup knows, or whose Price depends on the Store country, holds it only until the answer comes, so it
+ * counts as never fetched. The title and image of a page that no lookup knows are also the manual preview, with
+ * the user's own over them: the server may be given a sign-in page instead.
+ */
+function pagePreviews(
+  { preview, manualPreview }: AddPageOperation,
+  targetUrl: string,
+): Pick<Item, "preview" | "manualPreview"> {
+  const known = hasLookup(targetUrl);
+  const own = known ? undefined : preview;
+  const title =
+    manualPreview !== undefined && manualPreview.title.trim() !== ""
+      ? manualPreview.title
+      : (own?.title ?? "");
+  const imageUrl = manualPreview?.imageUrl ?? own?.imageUrl;
+  const manual =
+    title.trim() === "" && imageUrl === undefined
+      ? {}
+      : {
+          manualPreview: {
+            title,
+            ...(imageUrl === undefined ? {} : { imageUrl }),
+          },
+        };
+  // With nothing to show, it would only keep the page from being fetched.
+  if (
+    preview === undefined ||
+    (preview.title.trim() === "" && preview.imageUrl === undefined)
+  )
+    return manual;
+  const askAtOnce = known || isItadUrl(targetUrl);
+  return {
+    ...manual,
+    preview: askAtOnce ? { ...preview, fetchedAt: NEVER_FETCHED } : preview,
+  };
+}
+
 function newItem(id: Id, now: number, content: ItemContent): Item {
   return {
     id,
@@ -506,6 +609,25 @@ function newItem(id: Id, now: number, content: ItemContent): Item {
     inMyPile: true,
     ...content,
   };
+}
+
+/** Makes a Card of an Item and returns its id. The caller puts it in the List's `cardIds`. */
+function newCard(
+  tx: Transaction,
+  listId: Id,
+  itemId: Id,
+  fields: Pick<Card, "note"> = {},
+): Id {
+  const id = tx.newId("cards");
+  tx.put("cards", {
+    id,
+    createdAt: tx.now,
+    updatedAt: tx.now,
+    listId,
+    itemId,
+    ...fields,
+  });
+  return id;
 }
 
 /** A new Column id, unique across every Board's Columns. */
