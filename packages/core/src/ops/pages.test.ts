@@ -3,9 +3,9 @@ import { NEVER_FETCHED } from "./sources.ts";
 import { fromBackup, toBackup } from "../backup/backup.ts";
 import { boardListIds } from "../model/columns.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
-import { itemTitle } from "../model/item.ts";
+import { itemPreview, itemTitle } from "../model/item.ts";
 import { emptyState, type State } from "../model/state.ts";
-import type { Id, Preview } from "../model/types.ts";
+import type { Id, Item, Preview } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import { History } from "./history.ts";
 import type { AddPageOperation, Operation } from "./operation.ts";
@@ -367,7 +367,7 @@ describe("a page My pile has already (§18.6)", () => {
   const change = (
     history: History,
     id: Id,
-    fields: { readonly preview: Preview },
+    fields: Pick<Item, "preview" | "manualPreview" | "catalogEntry">,
   ) => {
     const { items } = history.state;
     history.replaceState({
@@ -494,6 +494,19 @@ describe("a page My pile has already (§18.6)", () => {
     });
   });
 
+  it("takes no title or image away when the page gives none, and still takes its Price", () => {
+    const { add, step, history } = setup();
+    const [id] = step({ kind: "addItemsFromLines", text: lamp }) as [Id];
+    change(history, id, { preview: { ...read, description: "Dim" } });
+    const { imageUrl, ...noImage } = later;
+    const shown = (preview: Preview) =>
+      itemPreview(add(again({ preview })).state.items[id]!);
+    expect(shown(noImage)).toEqual({ ...later, imageUrl });
+    change(history, id, { preview: read, manualPreview: undefined as never });
+    const blank = { title: "", site: "Shop", price, fetchedAt: 9 };
+    expect(shown(blank)).toEqual({ ...read, price, fetchedAt: 9 });
+  });
+
   it("leaves what a known service's lookup gave, and fills in what it lacks", () => {
     const targetUrl = "https://store.steampowered.com/app/620/";
     const { add, history } = setup();
@@ -518,6 +531,42 @@ describe("a page My pile has already (§18.6)", () => {
       description: "Bright",
     });
     expect(item.manualPreview).toBeUndefined();
+  });
+
+  it("leaves a Humble game's fetched Price, which is the Store country's", () => {
+    const targetUrl = "https://www.humblebundle.com/store/hades";
+    const { add, history } = setup();
+    add(page({ targetUrl }));
+    const answer: Preview = {
+      ...read,
+      title: "Hades",
+      price: { amount: 5, currency: "RON", country: "RO", fetchedAt: 6 },
+      country: "RO",
+      fetchedAt: 6,
+    };
+    change(history, "page", { preview: answer });
+    expect(add(again({ targetUrl })).state.items["page"]!.preview).toEqual({
+      ...answer,
+      description: "Bright",
+    });
+  });
+
+  it("stands in for a matched film's preview until it comes, and then leaves it", () => {
+    const targetUrl = "https://letterboxd.com/film/arrival-2016/";
+    const { add, history } = setup();
+    add(page({ targetUrl }));
+    const catalogEntry = {
+      catalog: "tmdb",
+      id: "1",
+      url: "https://www.themoviedb.org/movie/1",
+    } as const;
+    change(history, "page", { catalogEntry });
+    const film = () => add(again({ targetUrl })).state.items["page"]!.preview;
+    expect(film()).toEqual({ ...later, fetchedAt: NEVER_FETCHED });
+    const { imageUrl: _none, ...answer } = { ...read, title: "Arrival" };
+    void _none;
+    change(history, "page", { preview: answer });
+    expect(film()).toEqual(answer);
   });
 
   it("leaves the preview of an Item that shows another page's", () => {

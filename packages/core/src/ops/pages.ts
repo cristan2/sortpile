@@ -2,7 +2,8 @@
 // it (§18.4, §18.5).
 import { isItadUrl } from "../api/itad.ts";
 import { hasLookup, typeOfUrl } from "../model/catalog.ts";
-import { targetKey } from "../model/duplicates.ts";
+import { duplicateKeys, targetKey } from "../model/duplicates.ts";
+import { equalData } from "../model/equal.ts";
 import { metadataUrl } from "../model/item.ts";
 import { typeOfPage } from "../model/page-type.ts";
 import { boardItems, placingCardOfUrl } from "../model/placement.ts";
@@ -17,6 +18,7 @@ import type {
   Settings,
   Timestamp,
 } from "../model/types.ts";
+import { omit } from "./helpers.ts";
 import { withManualPrice, withType } from "./itemOptions.ts";
 import type { AddPageOperation } from "./operation.ts";
 import { NEVER_FETCHED } from "./sources.ts";
@@ -64,7 +66,8 @@ export type PageOutcome =
 /**
  * What `addPage` will do with a page in this State. The operation follows it, so a caller that asks right
  * before applying can tell the user where the page went. A page already on a locked Board counts as already
- * there. Throws for a Manual price that isn't valid, as the operation does.
+ * there. It checks nothing for the operation, which may still throw; for a page My pile has, it throws for the
+ * same Manual price.
  */
 export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
   if (Object.hasOwn(state.items, op.id)) return { kind: "repeated" };
@@ -126,10 +129,7 @@ function itemOfPage(
 ): Item | undefined {
   const key = targetKey(targetUrl);
   const items = Object.values(state.items).filter(
-    (item) =>
-      item.inMyPile &&
-      item.targetUrl !== undefined &&
-      targetKey(item.targetUrl) === key,
+    (item) => item.inMyPile && duplicateKeys(item).includes(key),
   );
   if (items.length < 2) return items[0];
   const onBoard = new Set(board === undefined ? [] : boardItems(state, board));
@@ -165,14 +165,14 @@ export function withPage(
     // The same Price typed again keeps its date.
     if (
       old === undefined ||
-      !sameData(typed.manualPrice, {
+      !equalData(typed.manualPrice, {
         ...old,
         fetchedAt: typed.manualPrice!.fetchedAt,
       })
     )
       next = typed;
   }
-  return sameData(item, next) ? item : next;
+  return equalData(item, next) ? item : next;
 }
 
 /** The Item with the Type the user gave, or else its own, or else its URL's or its page's (§5.5.1). */
@@ -188,9 +188,7 @@ function withPageType(
     (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings));
   if (type === undefined)
     return pageType === undefined ? item : { ...item, pageType };
-  const { pageType: _answered, ...rest } = item;
-  void _answered;
-  return withType(rest as Item, type);
+  return withType(omit(item, "pageType") as Item, type);
 }
 
 /**
@@ -201,42 +199,51 @@ function showsOwnPage(item: Item): boolean {
   return metadataUrl(item) === item.targetUrl;
 }
 
-/** A preview with neither a title nor an image: kept, it would only keep the page from being fetched. */
+/** Whether a preview has neither a title nor an image. */
 function isBlank(preview: Preview): boolean {
   return preview.title.trim() === "" && preview.imageUrl === undefined;
 }
 
+/** A preview with what it lacks taken from another of the same page, and with the Price to keep of the two. */
+function filledFrom(preview: Preview, other: Preview, price?: Price): Preview {
+  return {
+    ...other,
+    ...preview,
+    ...(preview.title.trim() === "" && { title: other.title }),
+    ...(price !== undefined && { price }),
+  };
+}
+
 /**
- * The Item's preview once its page gave `page` (§18.5), undefined for none.
+ * The Item's preview once its page gave `page` (§18.5, §18.6), undefined for none.
  *
  * - For a page that no lookup knows it is what the page gave, as if fetched when it was read, unless the Item
  *   holds something newer.
  * - For one that a lookup knows, or whose Price depends on the Store country, it stands in until the answer
- *   comes, so it counts as never fetched. An answer stays, and the page fills in only what it lacks.
+ *   comes, so it counts as never fetched. An answer stays.
  *
- * Either way a page with no Price leaves the old one, with its own date.
+ * Either way, what one of the two lacks comes from the other: a page that gives no image, say, doesn't take
+ * the Item's away.
  */
 function pagePreview(
   item: Item,
   page: Preview | undefined,
 ): Preview | undefined {
   const old = item.preview;
-  if (page === undefined || isBlank(page)) return old;
+  if (page === undefined) return old;
   const known = hasLookup(item.targetUrl!);
   const answered = old !== undefined && old.fetchedAt !== NEVER_FETCHED;
   // A film's stand-in stays its page's while its catalog entry's preview is on its way.
   const standsIn = known && !answered && item.metadataMode !== "custom";
   if (!showsOwnPage(item) && !standsIn) return old;
-  const price = newerPrice(old?.price, page.price);
-  const withPrice = (preview: Preview): Preview =>
-    price === undefined ? preview : { ...preview, price };
-  if (known || isItadUrl(item.targetUrl!))
-    return withPrice(
-      answered ? { ...page, ...old } : { ...page, fetchedAt: NEVER_FETCHED },
-    );
-  return withPrice(
-    old !== undefined && old.fetchedAt > page.fetchedAt ? old : page,
-  );
+  const askAtOnce = known || isItadUrl(item.targetUrl!);
+  const read =
+    askAtOnce && !answered ? { ...page, fetchedAt: NEVER_FETCHED } : page;
+  // With nothing to show, it would only keep the page from being fetched.
+  if (old === undefined) return isBlank(page) ? undefined : read;
+  const price = newerPrice(old.price, page.price);
+  const oldStays = askAtOnce ? answered : old.fetchedAt > page.fetchedAt;
+  return oldStays ? filledFrom(old, read, price) : filledFrom(read, old, price);
 }
 
 /** The Price to keep: a Store country's, which only a lookup gives (§5.7.3), or else the newer one. */
@@ -269,24 +276,6 @@ function pageManualPreview(
   const imageUrl = typed?.imageUrl ?? own?.imageUrl ?? page?.imageUrl;
   if (title === "" && imageUrl === undefined) return own;
   return { title, ...(imageUrl !== undefined && { imageUrl }) };
-}
-
-/** Whether two values of an Item hold the same data, key by key. */
-function sameData(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (
-    typeof a !== "object" ||
-    typeof b !== "object" ||
-    a === null ||
-    b === null ||
-    Array.isArray(a) !== Array.isArray(b)
-  )
-    return false;
-  const left = a as Record<string, unknown>;
-  const right = b as Record<string, unknown>;
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  for (const key of keys) if (!sameData(left[key], right[key])) return false;
-  return true;
 }
 
 function ownRecord<T>(records: Readonly<Record<Id, T>>, id: Id): T | undefined {

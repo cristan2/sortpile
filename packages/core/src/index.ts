@@ -7,6 +7,7 @@ export * from "./model/types.ts";
 export * from "./model/state.ts";
 export * from "./model/ids.ts";
 export * from "./model/item.ts";
+export { equalData } from "./model/equal.ts";
 export * from "./model/catalog.ts";
 export * from "./model/isbn.ts";
 export * from "./model/countries.ts";
