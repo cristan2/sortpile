@@ -12,6 +12,8 @@
   --color-text-muted: light-dark(#575757, #a6a6a6);
   --color-border: light-dark(#c8c8c8, #444444);
   --color-focus: light-dark(#0b57d0, #8ab4f8);
+  /* The amber of the icon while pages wait. */
+  --color-waiting: #f5b301;
   --color-danger: light-dark(#b3261e, #f2b8b5);
 
   --font-size: 13px;
@@ -27,7 +29,9 @@
 
   --menu-width: 260px;
   /* Browsers cut a popup at 600 px; this leaves room for its first and last lines. */
-  --menu-list-height: 400px;
+  --menu-list-height: 300px;
+  --waiting-list-height: 120px;
+  --waiting-edge: 3px;
   --settings-width: 32rem;
   --disabled-opacity: 0.4;
 

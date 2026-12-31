@@ -7,13 +7,15 @@
     type Defaults,
     type Stored,
   } from "../store/store.ts";
-  import { openSortpile } from "./openSortpile.ts";
+  import { openSortpile } from "../sortpile/openSortpile.ts";
+  import WaitingPages from "./WaitingPages.svelte";
 
   /** The extension's settings (SPEC §19.3): each change is kept at once. */
 
   /** The value of "Ask each time" in a select. */
   const ASK = "";
 
+  let hasWaiting = $state(false);
   let stored = $state.raw<Stored>();
   const boards = $derived(stored?.boardsCopy?.boards ?? []);
   const defaults = $derived(stored?.defaults);
@@ -54,6 +56,7 @@
 {#if stored !== undefined}
   <main>
     <h1>sortpile extension settings</h1>
+    <WaitingPages bind:hasWaiting />
     <p class="muted">
       They are kept in this browser only. sortpile doesn't sync them or put them
       in a Backup.
@@ -75,7 +78,9 @@
     </label>
     {#if stored.boardsCopy === undefined}
       <p>Open sortpile once to see your Boards here.</p>
-      <button onclick={openSortpile}>Open sortpile</button>
+      {#if !hasWaiting}
+        <button onclick={openSortpile}>Open sortpile</button>
+      {/if}
     {:else if boards.length > 0}
       <h2>List on each Board</h2>
       {#each boards as board (board.id)}

@@ -1,19 +1,14 @@
-import { expect, type Worker } from "@playwright/test";
-import { MY_PILE_ID } from "@sortpile/core";
-import { badge, clickIcon, install, LAMP, SORTPILE, test } from "./browser.ts";
+import { expect } from "@playwright/test";
+import {
+  badge,
+  clickIcon,
+  install,
+  LAMP,
+  SORTPILE,
+  test,
+  withoutMenu,
+} from "./browser.ts";
 import { Popup } from "./popup.ts";
-
-/** Makes My pile the default, so that a click asks nothing. */
-async function withoutMenu(worker: Worker): Promise<void> {
-  await worker.evaluate(
-    (boardId) =>
-      chrome.storage.local.set({ defaults: { boardId, listIds: {} } }),
-    MY_PILE_ID,
-  );
-  await expect
-    .poll(() => worker.evaluate(() => chrome.action.getPopup({})))
-    .toBe("");
-}
 
 test("a click saves the page to My pile of the open sortpile", async ({
   context,
@@ -31,17 +26,6 @@ test("a click saves the page to My pile of the open sortpile", async ({
 
   const row = sortpile.locator("li.item", { hasText: "Desk lamp" });
   await expect(row).toContainText("39.99");
-});
-
-test("a click with no sortpile open says that the page isn't saved", async ({
-  context,
-  worker,
-}) => {
-  const shop = await context.newPage();
-  await shop.goto(LAMP);
-  await withoutMenu(worker);
-  await clickIcon(shop, worker);
-  await expect.poll(() => badge(worker)).toBe("✕");
 });
 
 test("a page whose address isn't http(s) can't be saved", async ({

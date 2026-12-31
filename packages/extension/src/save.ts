@@ -1,18 +1,33 @@
 // Saves the page in a tab to sortpile, and says on the icon what became of it (SPEC §19.1, §19.4).
-import type { HandedPage, PageDestination, PageResult } from "@sortpile/core";
-import { showMark, type Mark } from "./mark.ts";
+import type { PageDestination, PageResult } from "@sortpile/core";
+import { Delivery, type Sortpile } from "./delivery.ts";
+import { showMark, showWaiting, type Mark } from "./icon.ts";
+import { updateIconMenu } from "./iconMenu.ts";
 import { readTab } from "./page/readTab.ts";
 import { keepBoardsCopy } from "./sortpile/boardsCopy.ts";
-import { askSortpile } from "./sortpile/tabs.ts";
+import { ANSWER_TIMEOUT_MS, askSortpile } from "./sortpile/tabs.ts";
+import { readWaiting, removeWaiting, writeWaiting } from "./store/waiting.ts";
 
-/** What the menu asks of the background script, which goes on when the menu closes. */
-export interface SaveRequest {
-  readonly kind: "save";
-  readonly tabId: number;
-  /** Missing: My pile alone. */
-  readonly destination?: PageDestination;
-}
+/** How long sortpile may take to add the pages that waited, which can be many (default). Nobody waits for it. */
+const WAITED_TIMEOUT_MS = 20_000;
 
+const sortpile: Sortpile = {
+  isReady: async () => (await askSortpile({ kind: "hello" }))?.ready === true,
+  addPages: async (pages, waited) =>
+    (
+      await askSortpile(
+        { kind: "addPages", pages, waited },
+        waited ? WAITED_TIMEOUT_MS : ANSWER_TIMEOUT_MS,
+      )
+    )?.pages,
+};
+
+const delivery = new Delivery(
+  { read: readWaiting, write: writeWaiting, remove: removeWaiting },
+  sortpile,
+);
+
+/** Saves the page. Without a `destination`, it goes to My pile alone. */
 export async function save(
   tab: chrome.tabs.Tab,
   destination: PageDestination | undefined,
@@ -20,32 +35,46 @@ export async function save(
   const read = await readTab(tab);
   if (read === undefined) return showMark("failed");
   const page = { ...read, ...(destination !== undefined && { destination }) };
-  const result = await handOver(page);
+  const result = await delivery.deliver(page);
+  if (result === "waits") {
+    await updateWaiting();
+    // sortpile may have opened meanwhile, or only be slow.
+    return deliverWaiting();
+  }
   await showMark(markOf(result));
-  if (!wasRefused(result)) return;
-  // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the page
-  // isn't added twice, and sortpile says itself what became of it (§18.8). The menu then needs new names.
-  await handOver(page, true);
-  await keepBoardsCopy();
+  if (wasRefused(result)) {
+    // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the page
+    // isn't added twice, and sortpile says itself what became of it (§18.8). The menu then needs new names.
+    await sortpile.addPages([page], true);
+    await keepBoardsCopy();
+  }
+  // sortpile is open, so nothing has to wait any longer.
+  await deliverWaiting();
 }
 
-async function handOver(
-  page: HandedPage,
-  waited = false,
-): Promise<PageResult | undefined> {
-  const answer = await askSortpile({ kind: "addPages", pages: [page], waited });
-  return answer?.pages[0];
+/** Hands over the pages that wait, if sortpile is open. */
+export async function deliverWaiting(): Promise<void> {
+  if ((await delivery.waiting()).length > 0) await delivery.deliverWaiting();
+  await updateWaiting();
+}
+
+/** Shows on the icon and in its menu how many pages aren't in sortpile. */
+export async function updateWaiting(): Promise<void> {
+  const outside = await delivery.waiting();
+  const refused = outside.filter((page) => page.refused).length;
+  const waiting = outside.length - refused;
+  await Promise.all([showWaiting(waiting, refused), updateIconMenu(waiting)]);
 }
 
 /** Whether the page went to My pile because its destination couldn't take it (§18.7). */
-const wasRefused = (result: PageResult | undefined) =>
-  result?.stored === true &&
+const wasRefused = (result: PageResult) =>
+  result.stored &&
   result.outcome.kind === "my-pile" &&
   result.outcome.refused !== undefined;
 
-/** The mark for sortpile's answer, or for none (§19.4.4). */
-export function markOf(result: PageResult | undefined): Mark {
-  if (result?.stored !== true) return "failed";
+/** The mark for sortpile's answer (§19.4.4). */
+export function markOf(result: PageResult): Mark {
+  if (!result.stored) return "failed";
   const { outcome } = result;
   switch (outcome.kind) {
     case "list":

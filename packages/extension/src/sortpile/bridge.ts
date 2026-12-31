@@ -8,9 +8,10 @@ import {
   type EntryPointRequest,
 } from "@sortpile/core";
 import { writeStored, type BoardsCopy } from "../store/store.ts";
+import { tellBackground } from "../requests.ts";
 import type { BridgeRequest } from "./messages.ts";
 
-/** How long the app may take to name its Boards. */
+/** How long the app may take to name its Boards, and to say that it takes pages. */
 const COPY_TIMEOUT_MS = 3_000;
 
 /** Set by the bridge that runs in this tab: whether its extension is still there. */
@@ -30,15 +31,22 @@ if (scope.sortpileBridge?.() !== true) {
       return true;
     },
   );
-  // The names, for when sortpile isn't open (§19.4.3): as it opens, and each time the user turns to something else.
-  void keepCopy();
+  // As sortpile opens, and each time the user turns to it or to something else.
+  void catchUp();
   window.addEventListener("message", ({ source, data }: MessageEvent) => {
-    if (source === window && isReady(data)) void keepCopy();
+    if (source === window && isReady(data)) void catchUp();
   });
-  window.addEventListener("blur", () => void keepCopy());
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") void keepCopy();
-  });
+  window.addEventListener("blur", () => void catchUp());
+  document.addEventListener("visibilitychange", () => void catchUp());
+}
+
+/** Copies the names, for when sortpile isn't open (§19.4.3), and has the pages that wait handed over (§19.4.2). */
+async function catchUp(): Promise<void> {
+  await keepCopy();
+  if (!isAlive()) return;
+  const hello = await ask({ kind: "hello" }, COPY_TIMEOUT_MS);
+  if (hello?.ok === true && "ready" in hello.answer && hello.answer.ready)
+    await tellBackground({ kind: "sortpile-open" });
 }
 
 async function keepCopy(): Promise<void> {

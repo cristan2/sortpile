@@ -6,16 +6,18 @@
     type PageDestination,
   } from "@sortpile/core";
   import { choiceOf, choiceOnBoard, type Choice } from "../destination.ts";
-  import type { SaveRequest } from "../save.ts";
+  import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import { readStored, type Stored } from "../store/store.ts";
-  import { openSortpile } from "./openSortpile.ts";
+  import { openSortpile } from "../sortpile/openSortpile.ts";
+  import WaitingPages from "./WaitingPages.svelte";
 
   /**
    * The small menu under the icon, with only what the defaults leave open (SPEC §19.1): the Board, then its List.
    * It closes with the choice, and the background script saves the page.
    */
 
+  let hasWaiting = $state(false);
   let stored = $state.raw<Stored>();
   /** Undefined until the page and the defaults are known. */
   let choice = $state.raw<Exclude<Choice, { kind: "chosen" }>>();
@@ -63,12 +65,11 @@
     // The menu stays until the background script has started.
     if (isSaving) return;
     isSaving = true;
-    const request: SaveRequest = {
+    await tellBackground({
       kind: "save",
       tabId: tab!.id!,
       ...(destination !== undefined && { destination }),
-    };
-    await chrome.runtime.sendMessage(request);
+    });
     window.close();
   }
 
@@ -102,6 +103,7 @@
 <svelte:window onkeydown={moveFocus} />
 
 <main>
+  <WaitingPages bind:hasWaiting />
   {#if cannotSave}
     <p>This page can't be saved: its address isn't a web page's.</p>
   {:else if choice?.kind === "ask-board"}
@@ -120,9 +122,11 @@
     </div>
     {#if boards === undefined}
       <p class="muted">Open sortpile once to see your Boards here.</p>
-      <button onclick={() => openSortpile().then(() => window.close())}>
-        Open sortpile
-      </button>
+      {#if !hasWaiting}
+        <button onclick={() => openSortpile().then(() => window.close())}>
+          Open sortpile
+        </button>
+      {/if}
     {/if}
   {:else if board !== undefined}
     <h1>Save to {board.name}</h1>

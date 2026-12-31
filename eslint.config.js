@@ -43,7 +43,9 @@ export default ts.config(
   },
   {
     files: ["packages/extension/**/*.svelte"],
-    languageOptions: { globals: globals.webextensions },
+    languageOptions: {
+      globals: { ...globals.webextensions, SORTPILE_MODE: "readonly" },
+    },
   },
   {
     files: ["packages/core/src/**/*.ts"],

@@ -18,12 +18,13 @@ export const LAST_USED_TIMEOUT_MS = 500;
 
 /**
  * Asks a question of the sortpile tab used last. Undefined when none is open, or none answers within
- * `ANSWER_TIMEOUT_MS`, the time to find it included.
+ * `timeoutMs`, the time to find it included.
  */
 export async function askSortpile<K extends EntryPointQuestion["kind"]>(
   question: EntryPointQuestion & { readonly kind: K },
+  timeoutMs = ANSWER_TIMEOUT_MS,
 ): Promise<EntryPointAnswers[K] | undefined> {
-  const deadline = Date.now() + ANSWER_TIMEOUT_MS;
+  const deadline = Date.now() + timeoutMs;
   const tabId = await openSortpile();
   const timeLeft = deadline - Date.now();
   return tabId === undefined || timeLeft <= 0
