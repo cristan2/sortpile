@@ -9,6 +9,7 @@ import {
   isImdbQuery,
   isSteamAppQuery,
   metadataUrl,
+  NEVER_FETCHED,
   neededCatalogQuery,
   type CatalogEntry,
   type CatalogQuery,
@@ -53,7 +54,8 @@ export function neededQueryKey(item: Item): string | undefined {
  * stored on them. Only Items still without an entry and still needing that query take it. When the
  * entry gives an Item another Metadata URL (catalog mode), the preview it had belongs to the old URL
  * (a Letterboxd row's, say), so it goes: otherwise it would look fresh and the TMDB Preview would never
- * be fetched.
+ * be fetched. One stored as never fetched, a row's fallback or a page's own (§18.5), stays until the new
+ * one replaces it: it is asked for all the same.
  */
 export function itemsWithEntries(
   state: State,
@@ -65,7 +67,10 @@ export function itemsWithEntries(
     const entry = key === undefined ? undefined : entries.get(key);
     if (entry === undefined) continue;
     const withEntry: Item = { ...item, catalogEntry: { ...entry } };
-    if (metadataUrl(withEntry) !== metadataUrl(item))
+    if (
+      metadataUrl(withEntry) !== metadataUrl(item) &&
+      item.preview?.fetchedAt !== NEVER_FETCHED
+    )
       delete (withEntry as { preview?: Preview }).preview;
     changed[item.id] = withEntry;
   }

@@ -6,6 +6,7 @@ import type {
   ItemType,
   ManualPreview,
   MetadataMode,
+  Preview,
   Settings,
   Source,
 } from "../model/types.ts";
@@ -127,6 +128,7 @@ export type Operation =
       readonly listId?: Id;
       readonly index?: number;
     }
+  | AddPageOperation
   | {
       readonly kind: "placeItem";
       readonly itemId: Id;
@@ -253,6 +255,40 @@ export type Operation =
       readonly operations: readonly Operation[];
     }
   | RestoreOperation;
+
+/** Where a page's Card goes (§18.3): the end of a List, or a new List in a Column of its own on a Board. */
+export type PageDestination =
+  | { readonly listId: Id }
+  | { readonly boardId: Id; readonly newListTitle: string };
+
+/**
+ * Adds a page to My pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
+ * it should go. `pageOutcome` says beforehand what it will do: a page whose `id` is an Item's already, or
+ * that is Placed on the destination's Board, changes nothing, and a destination that can't take a Card
+ * leaves the Item in My pile without one, and so without its note.
+ */
+export interface AddPageOperation {
+  readonly kind: "addPage";
+  /** The new Item's id, so that a page handed over twice is added once. */
+  readonly id: Id;
+  readonly targetUrl: string;
+  /**
+   * What the page gave. Missing for one that couldn't be read. Its `fetchedAt`, and its Price's, are when it
+   * was read.
+   */
+  readonly preview?: Preview;
+  /** The page's JSON-LD type, which gives a Type (§5.5.1) when neither `type` nor the URL does. */
+  readonly pageType?: string;
+  /** Missing: My pile only, with no Card. */
+  readonly destination?: PageDestination;
+  /** What the user typed or changed: only that, never what the page gave. */
+  readonly type?: ItemType;
+  readonly manualPreview?: ManualPreview;
+  readonly manualPrice?: NewManualPrice;
+  readonly userTags?: readonly string[];
+  /** The Card's note. */
+  readonly note?: string;
+}
 
 /**
  * Moves a List within its Board: into an existing Column at `toIndex` (top to bottom, the List's own Column

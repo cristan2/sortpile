@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
-import { PRICE_MAX_AGE_MS, type FetchedPreview } from "@sortpile/core";
+import {
+  ITAD_SHOPS,
+  itadShopOf,
+  PRICE_MAX_AGE_MS,
+  type FetchedPreview,
+} from "@sortpile/core";
 import { afterEach, describe, expect, it } from "vitest";
 import { MetadataCache, previewFreshMs } from "../../cache.ts";
 import {
@@ -12,8 +17,6 @@ import type { Provider } from "../provider.ts";
 import {
   createItadProvider,
   ITAD_DEFAULT_RETRY_AFTER_MS,
-  ITAD_SHOPS,
-  itadShopOf,
   itadTitleKey,
   lookupTitleOf,
   type ItadGameId,
