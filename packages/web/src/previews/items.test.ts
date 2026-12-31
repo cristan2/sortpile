@@ -1,14 +1,24 @@
 import {
+  apply,
   BOOK_PREVIEW_MAX_AGE_MS,
+  emptyState,
   itemPreview,
+  NEVER_FETCHED,
   PREVIEW_MAX_AGE_MS,
   PRICE_MAX_AGE_MS,
+  sequentialIds,
+  type CatalogEntry,
   type FetchedPreview,
   type Item,
   type Preview,
 } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { needsPreview, withFetchedPreview } from "./items.ts";
+import { itemsWithEntries, neededQueryKey } from "../catalog/items.ts";
+import {
+  itemsWithPreviews,
+  needsPreview,
+  withFetchedPreview,
+} from "./items.ts";
 
 const item = (fields: Partial<Item> = {}): Item =>
   ({
@@ -304,9 +314,10 @@ describe("an Item added from a page (§18.5)", () => {
     expect(later.preview?.price).toEqual(newer);
   });
 
-  it("drops the Price of a known service or a custom Metadata URL that gives none", () => {
+  it("drops the Price of a known service, a custom Metadata URL or a Source's Item that gives none", () => {
     for (const fields of [
       { targetUrl: "https://store.steampowered.com/app/620/" },
+      { originalSourceId: "source" },
       {
         metadataMode: "custom",
         customMetadataUrl: "https://other.example/",
@@ -318,15 +329,43 @@ describe("an Item added from a page (§18.5)", () => {
   });
 
   it("is asked for at once when it holds the page's only until the lookup answers", () => {
-    // Stored with `fetchedAt: 0`, older than any age.
     const portal = item({
       targetUrl: "https://store.steampowered.com/app/620/",
-      preview: read,
+      preview: { ...read, fetchedAt: NEVER_FETCHED },
     } as Partial<Item>);
     const now = Date.UTC(2026, 0, 1);
     expect(needs(portal, now)).toBe(true);
     expect(
       itemPreview(withFetchedPreview(portal, { ...signIn, title: "Portal 2" })),
     ).toEqual({ ...signIn, title: "Portal 2" });
+  });
+
+  it("shows a Letterboxd page's until TMDB's preview comes, not only until the match", () => {
+    const { state } = apply(
+      emptyState(),
+      {
+        kind: "addPage",
+        id: "film",
+        targetUrl: "https://letterboxd.com/film/arrival-2016/",
+        preview: { title: "Arrival", site: "Letterboxd", fetchedAt: day },
+      },
+      { newId: sequentialIds(), now: () => day },
+    );
+    const url = "https://www.themoviedb.org/movie/329865";
+    const entry: CatalogEntry = { catalog: "tmdb", id: "329865", url };
+    const matched = itemsWithEntries(
+      state,
+      new Map([[neededQueryKey(state.items["film"]!)!, entry]]),
+    );
+    expect(matched["film"]?.catalogEntry).toEqual(entry);
+    expect(itemPreview(matched["film"]!)?.title).toBe("Arrival");
+    const now = Date.UTC(2026, 0, 1);
+    expect(needs(matched["film"]!, now)).toBe(true);
+    const tmdb = { title: "Arrival (2016)", site: "TMDB", fetchedAt: now };
+    expect(
+      itemsWithPreviews({ ...state, items: matched }, new Map([[url, tmdb]]))[
+        "film"
+      ]?.preview,
+    ).toEqual(tmdb);
   });
 });

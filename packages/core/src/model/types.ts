@@ -209,7 +209,7 @@ export interface Preview {
   readonly fetchedAt: Timestamp;
 }
 
-/** A title and image typed by hand. It wins over `preview` (§5.4). */
+/** A title and image typed by hand, or taken from the page an Item was added from (§18.5). It wins over `preview` (§5.4). */
 export interface ManualPreview {
   readonly title: string;
   readonly imageUrl?: string;

@@ -174,11 +174,13 @@ export function withFetchedPreview(
 /**
  * Whether an Item keeps its Price when its page is fetched and gives none (§18.5), as one added from a
  * page does: the server may have been given a sign-in page. Nothing marks such an Item, so this goes by the
- * manual preview every one of them has. A link added by hand and then given a manual preview does the same.
+ * manual preview every one of them has, and by no Source having delivered it. A link added by hand and then
+ * given a manual preview does the same.
  */
 function keepsMissingPrice(item: Item): boolean {
   return (
     item.manualPreview !== undefined &&
+    item.originalSourceId === undefined &&
     item.targetUrl !== undefined &&
     metadataUrl(item) === item.targetUrl &&
     !hasLookup(item.targetUrl)

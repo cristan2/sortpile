@@ -38,10 +38,10 @@ export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
   if (destination === undefined) return { kind: "my-pile" };
   const boardId =
     "listId" in destination
-      ? record(state.lists, destination.listId)?.boardId
+      ? ownRecord(state.lists, destination.listId)?.boardId
       : destination.boardId;
   const board =
-    boardId === undefined ? undefined : record(state.boards, boardId);
+    boardId === undefined ? undefined : ownRecord(state.boards, boardId);
   if (board === undefined) return { kind: "my-pile", refused: "gone" };
   const card = placingCardOfUrl(state, board, op.targetUrl);
   if (card !== undefined)
@@ -56,6 +56,6 @@ export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
       };
 }
 
-function record<T>(records: Readonly<Record<Id, T>>, id: Id): T | undefined {
+function ownRecord<T>(records: Readonly<Record<Id, T>>, id: Id): T | undefined {
   return Object.hasOwn(records, id) ? records[id] : undefined;
 }

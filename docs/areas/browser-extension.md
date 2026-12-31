@@ -2,7 +2,7 @@
 
 Part of the [backlog](../BACKLOG.md). [WORKFLOW.md](../WORKFLOW.md) says how to plan, pick up, work and finish a step.
 
-A companion extension that brings Items to sortpile from the page the user is on. Nothing is built yet. New steps' IDs start with `E`. SPEC: §18, §19. ADR 0009, ADR 0010.
+A companion extension that brings Items to sortpile from the page the user is on. The extension isn't built yet. New steps' IDs start with `E`. SPEC: §18, §19. ADR 0009, ADR 0010.
 
 Decisions that bind the steps:
 

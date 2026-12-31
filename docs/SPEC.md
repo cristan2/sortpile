@@ -678,7 +678,7 @@ The main menu shows when this browser last synced, that changes are waiting, tha
 
 ## §18 The entry point for pages (not built)
 
-The messages aren't built. What they will use is: the operation that adds a page (3 to 7).
+The messages aren't built; the operation they will use, which adds a page (3 to 7), is.
 
 Another program in the same browser can hand sortpile a page to add, through messages on the app's own page (ADR 0010). The app doesn't know who sends them and has no setting for it.
 
@@ -691,9 +691,10 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - Its id is the new Item's, so a page handed over twice is added once.
 4. **What the user typed**: a title or image they changed is the Item's `manualPreview`, a Price they changed its Manual price, tags its User tags, a Type its Type, and a note the Card's note. What they left as it was is not stored as theirs. With no Type given, the rules of §5.5.1 apply.
 5. **What the page gave** is kept in the fields every Item has. Its Price is never a Manual price.
-   - For a URL whose key names a known service (§5.2, so a Letterboxd film's and a Goodreads book's too), or an IMDb title page, it is the Item's `preview` only until the usual lookup answers, which is asked at once, as for a link added by hand. The answer replaces all of it. Until then, and when the lookup has no answer, it shows in place of the warning of §7.3.
+   - For a URL whose key names a known service (§5.2, so a Letterboxd film's and a Goodreads book's too), or an IMDb title page, it is the Item's `preview` only until the usual lookup answers, which is asked at once, as for a link added by hand. The answer replaces all of it: a catalog entry alone doesn't, only the preview fetched for it. Until then, and when the lookup has no answer, it shows in place of the warning of §7.3.
    - For any other URL, the page's title and image are the Item's `manualPreview`, under what the user changed in them, so no fetch replaces them: the server may be given a sign-in page instead. All it gave is also the Item's `preview`, as if fetched when the page was read, and is fetched again by the usual ages (§12.3, §5.7.6), which may replace the description and the other details. Humble and Fanatical game pages are asked for at once, as their Prices depend on the Store country (§5.7.3).
-   - When a fetch of such a page succeeds but gives no Price, the Item keeps the old one, muted and dated (§5.7.6). Nothing marks an Item as added from a page, so this holds for every Item with a manual preview whose Metadata URL is its Target URL and isn't a known service's.
+   - When a fetch of such a page succeeds but gives no Price, the Item keeps the old one with its own date, so it is muted once it is due (§5.7.6). Nothing marks an Item as added from a page, so this holds for every Item with a manual preview that no Source delivered and whose Metadata URL is its Target URL and isn't a known service's.
+   - The title and image stay when the Target URL is edited to another page, as typed ones do.
    - A page that gave neither a title nor an image leaves no `preview`, so it is fetched as a link added by hand.
 6. **Already on the Board.** When the URL's Item, or a Duplicate, is Placed on the destination's Board (§3.4), nothing is added, and the answer names the List that holds it, also when the Board is locked. The sender can then ask to move that Card to the destination, which is one operation.
 7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and so without its note, and the answer says so.

@@ -26,6 +26,7 @@ export * from "./filter/filter.ts";
 export { sortItems } from "./filter/sort.ts";
 export * from "./ops/operation.ts";
 export * from "./ops/errors.ts";
+export { NEVER_FETCHED } from "./ops/sources.ts";
 export { pageOutcome, type PageOutcome } from "./ops/pages.ts";
 export { apply, type ApplyResult } from "./ops/apply.ts";
 export { History, HISTORY_LIMIT } from "./ops/history.ts";

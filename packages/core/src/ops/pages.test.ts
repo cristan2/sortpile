@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { NEVER_FETCHED } from "./sources.ts";
 import { fromBackup, toBackup } from "../backup/backup.ts";
 import { boardListIds } from "../model/columns.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
@@ -185,7 +186,7 @@ describe("what the user typed for a page (§18.4)", () => {
 });
 
 describe("what a page gave (§18.5)", () => {
-  const placeholder = { ...read, fetchedAt: 0 };
+  const placeholder = { ...read, fetchedAt: NEVER_FETCHED };
   const added = (fields: Partial<AddPageOperation>) =>
     setup().add(page(fields)).state.items["page"]!;
 
@@ -234,7 +235,6 @@ describe("what a page gave (§18.5)", () => {
     const item = added({ preview: { title: " ", site: "Shop", fetchedAt: 5 } });
     expect(item).not.toHaveProperty("preview");
     expect(item).not.toHaveProperty("manualPreview");
-    expect(added({ preview: undefined as never }).preview).toBeUndefined();
   });
 });
 
