@@ -76,12 +76,24 @@ export function refusedText(count: number): string {
     : `sortpile can't take ${count} pages. The settings show them.`;
 }
 
+let latestForm: Promise<unknown> = Promise.resolve();
+
+/** Sets the icon itself, one change at a time. It never fails: the badge says the same by its shape. */
+function drawForm(): Promise<unknown> {
+  latestForm = latestForm.then(async () => {
+    const next: IconForm = mark ?? (outsideCount > 0 ? "waiting" : "resting");
+    if (next === form) return;
+    try {
+      await chrome.action.setIcon({ path: iconFiles(next) });
+      form = next;
+    } catch (error) {
+      console.error("The icon could not be changed.", error);
+    }
+  });
+  return latestForm;
+}
+
 async function draw(): Promise<void> {
-  const next: IconForm = mark ?? (outsideCount > 0 ? "waiting" : "resting");
-  if (next !== form) {
-    form = next;
-    await chrome.action.setIcon({ path: iconFiles(next) });
-  }
   const badge: Badge =
     mark !== undefined
       ? MARKS[mark]
@@ -91,6 +103,7 @@ async function draw(): Promise<void> {
           background: "#f5b301",
         };
   await Promise.all([
+    drawForm(),
     chrome.action.setBadgeBackgroundColor({ color: badge.background }),
     chrome.action.setBadgeTextColor({ color: badge.color }),
     chrome.action.setBadgeText({ text: badge.text }),

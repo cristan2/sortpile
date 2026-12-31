@@ -20,10 +20,10 @@ It makes one folder for each kind of browser in `packages/extension/dist`: `fire
 
 Normal Firefox keeps only an extension that Mozilla has signed. It is signed without being listed on their site, with a Mozilla account of your own:
 
-1. Raise `version` in `packages/extension/package.json`, unless this version was never uploaded, and commit it. Run `npm install` too, so that the lockfile follows.
+1. Raise `version` in `packages/extension/package.json`, unless this version was never uploaded, run `npm install` so that the lockfile follows, and commit both.
 2. Run `npm run package:extension`. It makes `sortpile-<version>.zip` and `sortpile-<version>-source.zip` in `packages/extension/dist`.
 3. The first time, open <https://addons.mozilla.org/developers/addon/submit/> and choose "On your own". Later, open the add-on under "My Submissions" there and upload a new version of it.
-4. Upload `sortpile-<version>.zip`. Asked about source code, say yes, as the build joins files, and upload `sortpile-<version>-source.zip`.
+4. Upload `sortpile-<version>.zip`. Asked about source code, say yes, as the build joins files, and upload `sortpile-<version>-source.zip`. In the notes for reviewers, write "Build steps: packages/extension/README.md".
 5. Mozilla sends an email once it is signed. Download the `.xpi` file from "My Submissions".
 6. In Firefox, open `about:addons`, click the cog, choose "Install Add-on From File…" and pick the `.xpi` file.
 
@@ -33,7 +33,7 @@ No key is needed for this, and none belongs in the repository.
 
 ### Build it from the source file
 
-For Mozilla's reviewers. It needs Node 26 or later with its npm, on any system:
+For Mozilla's reviewers. It needs Node 26 or later with its npm, on any system. From the root of the unpacked file:
 
 ```
 npm ci
