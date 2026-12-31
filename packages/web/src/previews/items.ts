@@ -6,7 +6,7 @@ import {
   isBookPreviewUrl,
   imdbIdOfUrl,
   isGogSlugKey,
-  itadShopOf,
+  isItadUrl,
   keepsCapturedPreview,
   lacksStoreFacts,
   metadataUrl,
@@ -87,10 +87,7 @@ export function needsPreview(
     normalizeUrl(url)?.startsWith(GOG_PRODUCT_KEY_PREFIX) === true
   )
     return false;
-  if (
-    keepsCapturedPreview(item) &&
-    itadShopOf(normalizeUrl(url) ?? "") === undefined
-  )
+  if (keepsCapturedPreview(item) && !isItadUrl(url))
     return capturedPriceDue(item, now, prices);
   if (item.preview === undefined || lacksStoreFacts(item.preview)) return true;
   const age = now - item.preview.fetchedAt;
@@ -123,7 +120,7 @@ export function needsPreview(
 /**
  * Whether the page of an Item whose captured preview stays must be asked for its Price (§18.5): only when the
  * page gave one, and the one that shows is older than the price age. A page that was asked since and gave no
- * Price is left alone as long.
+ * Price is left alone as long, from when the server got it.
  */
 function capturedPriceDue(
   item: Item,
@@ -158,7 +155,8 @@ export function itemsWithNewMetadataUrl(result: ApplyResult): Id[] {
 
 /**
  * The Item with a fetched preview, whose `providerTags` move to the Item (§5.3). When the preview
- * says its Price couldn't be fetched (`priceFailed`), the Item keeps the Price it had. An Item with no Type
+ * says its Price couldn't be fetched (`priceFailed`), or gives none to an Item whose captured preview stays, the
+ * Item keeps the Price it had. An Item with no Type
  * takes the Type its page's JSON-LD type gives, through core's table and then `mappings` (§5.5.1); a Type
  * already set is never changed. A page type in neither stays on the Item as `pageType`, for the "Type?"
  * chip. An Item whose captured preview stays keeps the type its page gave then: only the Price is fetched for
@@ -187,7 +185,7 @@ export function withFetchedPreview(
   // couldn't update (§5.7.6).
   const oldPrice = item.preview?.price;
   const preview: Preview =
-    priceFailed === true &&
+    (priceFailed === true || captured) &&
     fetchedPreview.price === undefined &&
     oldPrice !== undefined
       ? { ...fetchedPreview, price: oldPrice }

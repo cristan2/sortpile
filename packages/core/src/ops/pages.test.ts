@@ -231,7 +231,7 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
       text: "https://a.example/",
       listId: buy,
     }) as [Id, Id];
-    const [copy] = step({ kind: "addItemsFromLines", text: lamp }) as [Id];
+    const [duplicate] = step({ kind: "addItemsFromLines", text: lamp }) as [Id];
     const catalogEntry = { catalog: "igdb", id: "1", url: "u" } as const;
     const { items } = history.state;
     history.replaceState({
@@ -239,7 +239,7 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
       items: {
         ...items,
         [placed]: { ...items[placed]!, catalogEntry },
-        [copy]: { ...items[copy]!, catalogEntry },
+        [duplicate]: { ...items[duplicate]!, catalogEntry },
       },
     });
     expect(add(page({ destination: { listId: buy } })).outcome).toEqual({

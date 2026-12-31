@@ -114,7 +114,7 @@ export function withCustomMetadataUrl(item: Item, url: string): Item {
     : without(next, "preview");
 }
 
-/** The Item with a manual preview (§5.1), or none. A manual preview wins over `preview`, which it leaves alone. */
+/** The Item with a manual preview (§5.1), or none. It wins over the fetched and the captured one, which it leaves alone. */
 export function withManualPreview(
   item: Item,
   manualPreview: ManualPreview | undefined,
@@ -131,8 +131,8 @@ export function withManualPreview(
 export type NewManualPrice = Omit<Price, "fetchedAt">;
 
 /**
- * The Item with a Manual price typed at `now` (§5.7.4), or none. It wins over `preview.price`, which it
- * leaves alone. Throws for an amount that isn't whole minor units or a currency that isn't an ISO 4217 code.
+ * The Item with a Manual price typed at `now` (§5.7.4), or none. It wins over the fetched and the captured
+ * one, which it leaves alone. Throws for an amount that isn't whole minor units or a currency that isn't an ISO 4217 code.
  */
 export function withManualPrice(
   item: Item,

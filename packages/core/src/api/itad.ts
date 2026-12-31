@@ -1,5 +1,7 @@
 // The store pages whose Price comes from IsThereAnyDeal (SPEC §5.3), shared by the web app and the server.
 
+import { normalizeUrl } from "../urls/normalize.ts";
+
 /** IsThereAnyDeal's shop ids (`/service/shops/v1`). */
 export const ITAD_SHOPS = { humble: 37, fanatical: 6 } as const;
 
@@ -23,4 +25,10 @@ const STORE_PAGES: readonly (readonly [RegExp, number])[] = [
 /** The shop that sells the game of `key`, or undefined when the key isn't one of its game pages. */
 export function itadShopOf(key: string): number | undefined {
   return STORE_PAGES.find(([page]) => page.test(key))?.[1];
+}
+
+/** Whether a URL is one of those game pages, whose Price depends on the Store country (§5.7.3). */
+export function isItadUrl(url: string): boolean {
+  const key = normalizeUrl(url);
+  return key !== undefined && itadShopOf(key) !== undefined;
 }

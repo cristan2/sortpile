@@ -106,10 +106,10 @@ export const EMPTY_PREVIEW_REASON =
 /**
  * Why an Item shows no preview (§5.4), for the "no preview" mark: the server's error for its Metadata URL,
  * or that its preview has neither a title nor an image. Undefined when the Item has a preview, fetched or
- * captured, is still
- * waiting for one (no answer yet), is a Plain-text Item, or has a manual preview. `store.previewErrors` is
- * what the server answered with an error this session, by Metadata URL. It is read only for an Item with no
- * preview, so that a new error doesn't make every other Card work out its face again (§14.1).
+ * captured, is still waiting for one (no answer yet), is a Plain-text Item, or has a manual preview.
+ * `store.previewErrors` is what the server answered with an error this session, by Metadata URL. It is read
+ * only for an Item with no preview, so that a new error doesn't make every other Card work out its face
+ * again (§14.1).
  */
 export function noPreviewReason(
   item: Item,
@@ -163,8 +163,8 @@ const UNREADABLE_SITES: readonly (readonly [string, UnreadableSite])[] = [
 
 /**
  * The unreadable site of an Item with nothing to show (§7.3): no preview, fetched or captured, no manual
- * preview and no catalog entry. Undefined for any other Item. Items of a Letterboxd or IMDb Source have their row's preview, so in
- * practice only hand-added ones whose link has no match (§5.5.4).
+ * preview and no catalog entry. Undefined for any other Item. Items of a Letterboxd or IMDb Source have their
+ * row's preview, so in practice only hand-added ones whose link has no match (§5.5.4).
  */
 export function bareUnreadableSite(item: Item): UnreadableSite | undefined {
   // The cheap facts first: almost every Item has a preview or no Target URL, and normalizing a URL costs.

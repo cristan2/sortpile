@@ -327,7 +327,7 @@ interface ItemFields extends Entity {
    */
   readonly capturedPreview?: Preview;
   readonly manualPreview?: ManualPreview;
-  /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over `preview.price`, which stays. */
+  /** A Price typed by hand (§5.7.4), its `fetchedAt` when it was typed. It wins over the fetched and the captured one, which stay. */
   readonly manualPrice?: Price;
   readonly catalogEntry?: CatalogEntry;
   /** Its game's completion times (§5.8), apart from `preview`, which is usually its store's and not IGDB's. */

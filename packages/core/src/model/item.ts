@@ -1,4 +1,5 @@
 import { withoutTrailingSlashes } from "../urls/http.ts";
+import { isItadUrl } from "../api/itad.ts";
 import { isGenericKey, normalizeUrl } from "../urls/normalize.ts";
 import { siteNameOfUrl } from "../urls/sites.ts";
 import { imdbIdOfUrl } from "./catalog.ts";
@@ -78,8 +79,9 @@ export function keepsCapturedPreview(item: Item): boolean {
 /**
  * The fetched or captured preview an Item shows, with the Price it shows, by §18.5: everything that shows,
  * sorts, filters or adds up a preview reads it here, never `item.preview`. A captured preview that stays
- * (`keepsCapturedPreview`) shows with the newer of the two Prices; any other shows only while nothing was
- * fetched. What was typed by hand, which wins over both, isn't in it: see `itemPreview` and `shownPrice`.
+ * (`keepsCapturedPreview`) shows with the newer of the two Prices, or with the fetched one whatever its age
+ * when it is for the Store country (`isItadUrl`); any other shows only while nothing was fetched, or a blank
+ * preview. What was typed by hand, which wins over both, isn't in it: see `itemPreview` and `shownPrice`.
  */
 export function shownPreview(item: Item): Preview | undefined {
   const { preview, capturedPreview: captured } = item;
@@ -88,7 +90,11 @@ export function shownPreview(item: Item): Preview | undefined {
     return preview === undefined || isBlankPreview(preview)
       ? captured
       : preview;
-  const price = newerPrice(preview?.price, captured.price);
+  const fetchedPrice = preview?.price;
+  const price =
+    fetchedPrice !== undefined && isItadUrl(item.targetUrl!)
+      ? fetchedPrice
+      : newerPrice(fetchedPrice, captured.price);
   return price === undefined || price === captured.price
     ? captured
     : { ...captured, price };

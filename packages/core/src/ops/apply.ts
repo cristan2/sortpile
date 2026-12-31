@@ -288,15 +288,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         const keys = duplicateKeys(tx.require("items", itemId));
         if (keys.some((key) => placed.has(key))) return [];
         for (const key of keys) placed.add(key);
-        const id = tx.newId("cards");
-        tx.put("cards", {
-          id,
-          createdAt: now,
-          updatedAt: now,
-          listId: list.id,
-          itemId,
-        });
-        return [id];
+        return [newCard(tx, list.id, itemId)];
       });
       if (cardIds.length === 0) return;
       tx.update("lists", {
@@ -318,14 +310,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         moveCard(tx, existing, list, op.index);
         return;
       }
-      const id = tx.newId("cards");
-      tx.put("cards", {
-        id,
-        createdAt: now,
-        updatedAt: now,
-        listId: list.id,
-        itemId: op.itemId,
-      });
+      const id = newCard(tx, list.id, op.itemId);
       tx.update("lists", {
         ...list,
         cardIds: insertAt(list.cardIds, op.index, id),
@@ -519,27 +504,25 @@ function addList(
 /** The `addPage` operation (§18.3, §18.4), which does what `pageOutcome` says. */
 function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
   const outcome = pageOutcome(tx.snapshot(), op);
-  if (outcome.kind === "repeated" || outcome.kind === "already-placed") return;
-  const list =
-    outcome.kind === "my-pile"
-      ? undefined
-      : outcome.kind === "list"
-        ? tx.require("lists", outcome.listId)
-        : addList(tx, outcome.boardId, outcome.title, created);
+  let list: List | undefined;
+  switch (outcome.kind) {
+    case "repeated":
+    case "already-placed":
+      return;
+    case "my-pile":
+      break;
+    case "list":
+      list = tx.require("lists", outcome.listId);
+      break;
+    case "new-list":
+      list = addList(tx, outcome.boardId, outcome.title, created);
+  }
   tx.put("items", pageItem(op, tx.now, tx.settings.typeMappings));
   created.push(op.id);
   if (list === undefined) return;
-  const cardId = tx.newId("cards");
-  tx.put("cards", {
-    id: cardId,
-    createdAt: tx.now,
-    updatedAt: tx.now,
-    listId: list.id,
-    itemId: op.id,
-    ...(op.note === undefined || op.note.trim() === ""
-      ? {}
-      : { note: op.note }),
-  });
+  const note =
+    op.note === undefined || op.note.trim() === "" ? {} : { note: op.note };
+  const cardId = newCard(tx, list.id, op.id, note);
   tx.update("lists", { ...list, cardIds: [...list.cardIds, cardId] });
   created.push(cardId);
 }
@@ -595,6 +578,25 @@ function newItem(id: Id, now: number, content: ItemContent): Item {
     inMyPile: true,
     ...content,
   };
+}
+
+/** Makes a Card of an Item and returns its id. The caller puts it in the List's `cardIds`. */
+function newCard(
+  tx: Transaction,
+  listId: Id,
+  itemId: Id,
+  fields: Pick<Card, "note"> = {},
+): Id {
+  const id = tx.newId("cards");
+  tx.put("cards", {
+    id,
+    createdAt: tx.now,
+    updatedAt: tx.now,
+    listId,
+    itemId,
+    ...fields,
+  });
+  return id;
 }
 
 /** A new Column id, unique across every Board's Columns. */

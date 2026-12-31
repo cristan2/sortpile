@@ -337,6 +337,29 @@ describe("a captured preview (§18.5)", () => {
     expect(stored.capturedPreview).toEqual(captured(true));
   });
 
+  it("keeps the newer Price it had when a later fetch gives none", () => {
+    const answer = { title: "Sign in", site: "Shop" };
+    const priced = withFetchedPreview(page(shop, true), {
+      ...answer,
+      price: { ...price(2 * day), amount: 700 },
+      fetchedAt: 2 * day,
+    });
+    const later = withFetchedPreview(priced, { ...answer, fetchedAt: 4 * day });
+    expect(shownPreview(later)?.price).toEqual({
+      ...price(2 * day),
+      amount: 700,
+    });
+  });
+
+  it("shows the Store country's Price on Humble, though the captured one is newer", () => {
+    const humble = page("https://www.humblebundle.com/store/hades", false, {
+      capturedPreview: { ...captured(true), price: price(9) },
+    });
+    const local = { ...price(5), amount: 700, country: "RO" };
+    const stored = withFetchedPreview(humble, { ...fetched(), price: local });
+    expect(shownPreview(stored)).toMatchObject({ title: "Lamp", price: local });
+  });
+
   it("keeps the type its page gave, whatever page the server got", () => {
     const chip = page(shop, true, { pageType: "Recipe" });
     expect(withFetchedPreview(chip, fetched()).pageType).toBe("Recipe");
