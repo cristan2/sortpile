@@ -46,7 +46,7 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     host_permissions: pages,
     // What is saved from a private window would outlive it.
     incognito: "not_allowed",
-    // The background script takes the menu away while the defaults answer everything (§19.1.1).
+    // The background script takes the page away while a click is to save at once (§19.1.1).
     action: { default_title: "Save to sortpile", default_popup: MENU_PAGE },
     options_ui: { page: SETTINGS_PAGE, open_in_tab: true },
     content_scripts: [

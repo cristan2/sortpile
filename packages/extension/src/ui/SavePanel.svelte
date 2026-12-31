@@ -43,6 +43,8 @@
     initial: Stored;
   } = $props();
 
+  /** How long a save waits to hear whether the page is on a Board already (default). */
+  const PLACED_WAIT_MS = 500;
   const NONE = "";
   /** The value of "New List…" in the select. No id has a space. */
   const NEW_LIST = "new list";
@@ -54,11 +56,13 @@
   let cannotSave = $state(false);
   let fields = $state<PageFields>();
   /** The Cards that place this page already. Known only while sortpile is open. */
+  let findingPlaced: Promise<unknown> = Promise.resolve();
   let placed = $state.raw<readonly PlacedPage[]>([]);
   let pickedBoard = $state<string>();
   let pickedList = $state<string>();
   let newListTitle = $state("");
   let form = $state<HTMLFormElement>();
+  let priceInput = $state<HTMLInputElement>();
   let isSaving = false;
 
   const boards = $derived(stored.boardsCopy?.boards);
@@ -76,7 +80,8 @@
   const listId = $derived.by(() => {
     if (board === undefined || pickedList === NEW_LIST)
       return pickedList ?? NONE;
-    const ids = [pickedList, stored.defaults.listIds[board.id], card?.listId];
+    // Before the default: a Card the user has sorted stays where it is until they pick another List.
+    const ids = [pickedList, card?.listId, stored.defaults.listIds[board.id]];
     return ids.find((id) => board.lists.some((list) => list.id === id)) ?? NONE;
   });
   const canMove = $derived(card !== undefined && card.listId !== listId);
@@ -94,11 +99,12 @@
       ? "Type an amount such as 39.99."
       : "",
   );
-  /** What the page says of itself, under the title. The Price only while it has no field. */
+  /** What the page says of itself, under the title. The Price only while no field holds it. */
   const details = $derived(
     [
       read?.page.preview?.site,
-      !shows("price") && read?.page.preview?.price !== undefined
+      read?.page.preview?.price !== undefined &&
+      (!shows("price") || fieldsOf(read.page).amount === "")
         ? formatPrice(read.page.preview.price)
         : undefined,
     ].filter((detail) => detail),
@@ -113,7 +119,7 @@
     read = page;
     fields = fieldsOf(page.page);
     const { targetUrl } = page.page;
-    void askSortpile({ kind: "placed", targetUrl }).then(
+    findingPlaced = askSortpile({ kind: "placed", targetUrl }).then(
       (answer) => (placed = answer?.cards ?? []),
     );
     if ((await keepBoardsCopy()) !== undefined) stored = await readStored();
@@ -124,13 +130,21 @@
     fields = { ...fields!, imageUrl: images[at] };
   }
 
-  async function save(
-    destination: PageDestination | undefined,
-    move: boolean,
-  ): Promise<void> {
-    // The panel stays until the background script has started.
+  /** Saves the page where the panel says, or with `updateOnly` where its Card is. */
+  async function save(updateOnly = false): Promise<void> {
     if (isSaving || read === undefined || fields === undefined) return;
+    // "Update only" isn't held back by what the destination lacks, but by a wrong Price it is.
+    if (priceInput?.reportValidity() === false) return;
+    // The panel stays until the background script has started.
     isSaving = true;
+    await Promise.race([
+      findingPlaced,
+      new Promise((resolve) => setTimeout(resolve, PLACED_WAIT_MS)),
+    ]);
+    const move = canMove && !updateOnly;
+    const destination = updateOnly
+      ? { listId: card!.listId }
+      : pickedDestination();
     const page = editedPage(
       read.page,
       // Copied out of Svelte's proxy, which can't be sent.
@@ -141,15 +155,16 @@
     window.close();
   }
 
+  function pickedDestination(): PageDestination | undefined {
+    if (board === undefined) return undefined;
+    return listId === NEW_LIST
+      ? { boardId: board.id, newListTitle: newListTitle.trim() }
+      : { listId };
+  }
+
   function submit(event: SubmitEvent): void {
     event.preventDefault();
-    const destination: PageDestination | undefined =
-      board === undefined
-        ? undefined
-        : listId === NEW_LIST
-          ? { boardId: board.id, newListTitle: newListTitle.trim() }
-          : { listId };
-    void save(destination, canMove);
+    void save();
   }
 
   function submitOnEnter(event: KeyboardEvent): void {
@@ -274,6 +289,7 @@
           <label>
             Price
             <input
+              bind:this={priceInput}
               inputmode="decimal"
               bind:value={fields.amount}
               {@attach (input) => input.setCustomValidity(priceProblem)}
@@ -295,11 +311,12 @@
           suggestions={stored.boardsCopy?.userTags ?? []}
         />
       {/if}
-      {#if card !== undefined}
-        <p class="note" aria-live="polite">
-          Already in <strong>{card.listTitle}</strong>.
-        </p>
-      {/if}
+      <!-- There from the start, so that a screen reader says what comes into it. -->
+      <div class="already" aria-live="polite">
+        {#if card !== undefined}
+          <p>Already in <strong>{card.listTitle}</strong>.</p>
+        {/if}
+      </div>
       <div class="row">
         <label>
           Board
@@ -371,10 +388,7 @@
           {card === undefined ? "Save" : canMove ? "Move it here" : "Update"}
         </button>
         {#if card !== undefined && canMove}
-          <button
-            type="button"
-            onclick={() => save({ listId: card.listId }, false)}
-          >
+          <button type="button" onclick={() => save(true)}>
             Update only
           </button>
         {/if}
@@ -451,7 +465,12 @@
     overflow-wrap: anywhere;
   }
 
-  .note {
+  /* No gap of its own while it is empty. */
+  .already:empty {
+    margin-top: calc(-1 * var(--space-3));
+  }
+
+  .already p {
     padding: var(--space-2) var(--space-3);
     background: var(--color-surface-hover);
     overflow-wrap: anywhere;

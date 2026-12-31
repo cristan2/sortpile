@@ -116,7 +116,9 @@ test("a page that is on the Board already can be moved, or only updated", async 
   context,
   worker,
 }) => {
-  const { sortpile, shop, first } = await open(context, worker);
+  const { sortpile, shop, first } = await open(context, worker, {
+    shownFields: ["price"],
+  });
   await clickIcon(shop, worker);
   let panel = await Popup.opened(context);
   await expect.poll(() => panel.focused()).toBe("Save");
@@ -143,6 +145,11 @@ test("a page that is on the Board already can be moved, or only updated", async 
     "Update only",
     "Settings…",
   ]);
+  // A wrong Price isn't dropped in silence.
+  await panel.fill("Price", "39.999");
+  await panel.click("Update only");
+  expect(await panel.evaluate(`document.activeElement.value`)).toBe("39.999");
+  await panel.fill("Price", "39.99");
   await panel.click("Update only");
   await expect.poll(() => badge(worker)).toBe("=");
   await expect(cards(sortpile, first.title)).toHaveText([/My lamp/]);
@@ -157,6 +164,18 @@ test("a page that is on the Board already can be moved, or only updated", async 
   await panel.click("Move it here");
   await expect.poll(() => badge(worker)).toBe("✓");
   await expect(cards(sortpile, "Later")).toHaveText([/My lamp/]);
+  await expect(cards(sortpile, first.title)).toHaveCount(0);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  // Enter leaves a Card that was sorted where it is, though another List is the default.
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.buttons()).toContain("Update");
+  await expect.poll(() => panel.focused()).toBe("Update");
+  await panel.press("Enter");
+  await expect.poll(() => badge(worker)).toBe("=");
+  await expect(cards(sortpile, "Later")).toHaveCount(1);
   await expect(cards(sortpile, first.title)).toHaveCount(0);
 });
 

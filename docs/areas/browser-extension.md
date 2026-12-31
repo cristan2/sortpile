@@ -14,8 +14,7 @@ Decisions that bind the steps:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| E7 | [The save panel: see and edit the Card before saving](../build-log/E7.md) | Shared | Agent, Human review | E5 | In progress (step/E7-save-panel) |
-| E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Blocked |
+| E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Ready |
 
 ## Ideas
 

@@ -63,16 +63,17 @@ async function moveCard(
     return markOf(result);
   const { cardId } = result.outcome;
   const answer = await askSortpile({ kind: "moveCard", cardId, destination });
-  return answer?.moved === true ? "saved" : "failed";
+  // The page is stored either way, so a Card that stayed is no failure to save.
+  return answer?.moved === true ? "saved" : markOf(result);
 }
 
 async function followUp(page: HandedPage, result: PageResult): Promise<void> {
   // sortpile is open, so nothing has to wait any longer.
   await deliverWaiting();
   if (!wasRefused(result) && !lostEdits(page, result)) return;
-  // The icon can't say that the List is gone or its Board locked, or that what the user typed was dropped. Handed over again as one that waited, the page
-  // isn't added twice, and sortpile says itself what became of it (§18.8). Last, as each page added takes the
-  // message before it away. The menu then needs new names.
+  // The icon can't say that the List is gone or its Board locked, or that what the user typed was dropped. Handed
+  // over again as one that waited, the page isn't added twice, and sortpile says itself what became of it (§18.8).
+  // Last, as each page added takes the message before it away. The menu then needs new names.
   await sortpile.addPages([page], true);
   await keepBoardsCopy();
 }
@@ -109,8 +110,11 @@ const wasRefused = (result: PageResult) =>
   result.outcome.kind === "my-pile" &&
   result.outcome.refused !== undefined;
 
-/** Whether what the user typed went nowhere: only a Source's Item is on the Board, which a page never changes (§18.6). */
-const lostEdits = (page: HandedPage, result: PageResult) =>
+/**
+ * Whether what the user typed went nowhere: only a Source's Item is on the Board, which a page never changes
+ * (§18.6).
+ */
+export const lostEdits = (page: HandedPage, result: PageResult) =>
   result.stored &&
   result.outcome.kind === "already-placed" &&
   result.outcome.item === undefined &&

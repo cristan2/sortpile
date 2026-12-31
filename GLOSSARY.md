@@ -214,11 +214,11 @@ _Avoid_: Add-on, plugin, clipper
 A page the user saved while sortpile wasn't open. It isn't an Item yet: it is only in the browser extension, until sortpile next opens.
 _Avoid_: Queued item, draft, pending Card, unsynced (Sync is something else)
 
-**Save panel** *(not built)*:
+**Save panel**:
 The small panel the browser extension opens under its icon, showing the Card about to be saved and where it goes.
 _Avoid_: Popup, dialog, preview
 
-**Default Board**, **default List** *(not built)*:
+**Default Board**, **default List**:
 Where the browser extension saves when the user picks nothing else: at most one Board, and at most one List per Board. My pile can take the default Board's place. They belong to the browser extension, and the app doesn't know them.
 _Avoid_: Favourite, inbox
 
