@@ -14,7 +14,7 @@ Decisions that bind the steps:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Ready |
+| E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | In progress (step/E8-daily-use) |
 
 ## Ideas
 
