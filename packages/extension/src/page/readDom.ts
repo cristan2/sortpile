@@ -2,6 +2,8 @@
 
 /** What a page gives. It has only what can be sent out of the page as it is, so no `Map`. */
 export interface ReadPage {
+  /** The address the page had when it was read. */
+  readonly url: string;
   /** `<meta>` contents by lower-case `property` (or `name`), the first of each. */
   readonly meta: readonly (readonly [string, string])[];
   /** "" for none. */
@@ -15,18 +17,29 @@ export interface ReadPage {
   readonly images: readonly string[];
 }
 
-/** Which images are large enough to offer, and how many of them (§19.2.3). */
-export interface ImageLimits {
-  readonly minSize: number;
-  readonly maxCount: number;
+export interface ReadLimits {
+  /** Which images are large enough to offer, and how many of them (§19.2.3). */
+  readonly minImageSize: number;
+  readonly maxImages: number;
+  /** How long to wait for a page that is still arriving, before reading what is there. */
+  readonly loadWaitMs: number;
 }
 
 /**
  * Reads the open page. It runs inside that page, where the browser takes only this function's own text: it must
  * not use anything from outside itself but its argument and the page. It reads what the server reads of a page
  * (`readPage` in the server's `generic/page.ts`), which its test compares.
+ *
+ * Some sites change the address without loading a new page, and may leave the old page's description behind.
+ * When the description names the address the page was loaded at and that isn't the one it has now, only the title
+ * is read.
  */
-export function readDom(limits: ImageLimits): ReadPage {
+export async function readDom(limits: ReadLimits): Promise<ReadPage> {
+  if (document.readyState === "loading")
+    await new Promise((resolve) => {
+      document.addEventListener("DOMContentLoaded", resolve, { once: true });
+      setTimeout(resolve, limits.loadWaitMs);
+    });
   const meta = new Map<string, string>();
   for (const tag of document.querySelectorAll("meta[content]")) {
     const key = (tag.getAttribute("property") ?? tag.getAttribute("name"))
@@ -47,20 +60,37 @@ export function readDom(limits: ImageLimits): ReadPage {
   }
   const images = new Set<string>();
   for (const image of document.querySelectorAll("img")) {
-    if (images.size >= limits.maxCount) break;
+    if (images.size >= limits.maxImages) break;
     const url = image.currentSrc || image.src;
     if (
       /^https?:/i.test(url) &&
-      image.naturalWidth >= limits.minSize &&
-      image.naturalHeight >= limits.minSize
+      image.naturalWidth >= limits.minImageSize &&
+      image.naturalHeight >= limits.minImageSize
     )
       images.add(url);
   }
+  const pathOf = (url: string | null | undefined) => {
+    try {
+      return url ? new URL(url, location.href).pathname : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const loadedAt = pathOf(performance.getEntriesByType("navigation")[0]?.name);
+  const described = pathOf(
+    document.querySelector("link[rel=canonical]")?.getAttribute("href") ??
+      meta.get("og:url"),
+  );
+  const isLeftBehind =
+    described !== undefined &&
+    described === loadedAt &&
+    described !== location.pathname;
   return {
-    meta: [...meta],
+    url: location.href,
+    meta: isLeftBehind ? [] : [...meta],
     title: document.title,
-    ...(imageSrc !== undefined && { imageSrc }),
-    jsonLd,
+    ...(imageSrc !== undefined && !isLeftBehind && { imageSrc }),
+    jsonLd: isLeftBehind ? [] : jsonLd,
     selection: String(getSelection() ?? ""),
     images: [...images],
   };

@@ -10,11 +10,15 @@ const FIXTURES = new URL(
   "../../../server/src/providers/generic/fixtures/",
   import.meta.url,
 );
-const LIMITS = { minSize: 200, maxCount: 2 };
+const LIMITS = { minImageSize: 200, maxImages: 2, loadWaitMs: 50 };
 
 /** Reads `html` as the browser would run the reader in it: from its own text alone. */
-function read(html: string) {
+function read(html: string, loadedAt = "https://shop.example/lamp") {
   const window = new Window({ url: "https://shop.example/lamp" });
+  vi.stubGlobal("location", window.location);
+  vi.spyOn(performance, "getEntriesByType").mockReturnValue([
+    { name: loadedAt } as PerformanceEntry,
+  ]);
   window.document.write(html);
   vi.stubGlobal("document", window.document);
   vi.stubGlobal("getSelection", () => window.getSelection());
@@ -22,7 +26,10 @@ function read(html: string) {
   return { window, read: () => readInPage(LIMITS) };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("readDom", () => {
   it.each([
@@ -32,9 +39,9 @@ describe("readDom", () => {
     "no-title.html",
     "open-graph.html",
     "title-only.html",
-  ])("reads what the server reads of %s", (file) => {
+  ])("reads what the server reads of %s", async (file) => {
     const html = readFileSync(new URL(file, FIXTURES), "utf8");
-    const facts = read(html).read();
+    const facts = await read(html).read();
     const inBrowser: PageFacts = { ...facts, meta: new Map(facts.meta) };
     const url = new URL("https://shop.example/lamp");
     expect(previewOfPage(inBrowser, url, 1)).toEqual(
@@ -43,7 +50,7 @@ describe("readDom", () => {
     expect(inBrowser.meta).toEqual(readPage(html).meta);
   });
 
-  it("gives the page's large images, once each, and the selected text", () => {
+  it("gives the page's large images, once each, and the selected text", async () => {
     const { window, read: readNow } = read(`
       <p>For the desk</p>
       <img src="/small.png"><img src="/wide.png"><img src="/a.png"><img src="/a.png">
@@ -63,9 +70,27 @@ describe("readDom", () => {
     window
       .getSelection()!
       .selectAllChildren(window.document.querySelector("p")!);
-    expect(readNow()).toMatchObject({
+    expect(await readNow()).toMatchObject({
       images: ["https://shop.example/a.png", "https://shop.example/b.png"],
       selection: "For the desk",
     });
+  });
+
+  it("reads only the title when the description is of the page before", async () => {
+    const html = `<title>Desk</title><link rel="canonical" href="/chair">
+      <meta property="og:title" content="Chair">`;
+    const before = await read(html, "https://shop.example/chair").read();
+    expect(before).toMatchObject({ title: "Desk", meta: [] });
+    // A page whose canonical address was never its own, such as a variant's, is read whole.
+    const variant = await read(html, "https://shop.example/lamp").read();
+    expect(variant.meta).toEqual([["og:title", "Chair"]]);
+  });
+
+  it("waits for a page that is still arriving, but not for ever", async () => {
+    const { window, read: readNow } = read("<title>Desk</title>");
+    Object.defineProperty(window.document, "readyState", { value: "loading" });
+    const reading = readNow();
+    window.document.title = "Desk lamp";
+    expect((await reading).title).toBe("Desk lamp");
   });
 });

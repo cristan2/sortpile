@@ -4,6 +4,7 @@ import {
   ENTRY_POINT_VERSION,
   type EntryPointAnswer,
   type EntryPointQuestion,
+  type EntryPointReady,
   type EntryPointRequest,
 } from "@sortpile/core";
 import type { BridgeRequest } from "./messages.ts";
@@ -41,7 +42,9 @@ function ask(
     };
     const listen = ({ source, origin, data }: MessageEvent<unknown>) => {
       if (source !== window || origin !== location.origin) return;
-      const answer = data as Partial<EntryPointAnswer> | null;
+      const answer = data as Partial<EntryPointAnswer | EntryPointReady> | null;
+      // Asked before the app listened, so it was lost.
+      if (answer?.sortpile === "ready" && question.kind === "hello") send();
       if (answer?.sortpile === "answer" && answer.id === id)
         end(answer as EntryPointAnswer);
     };
@@ -53,6 +56,7 @@ function ask(
       id,
       question,
     };
-    window.postMessage(request, location.origin);
+    const send = () => window.postMessage(request, location.origin);
+    send();
   });
 }

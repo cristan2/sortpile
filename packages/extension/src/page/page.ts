@@ -14,6 +14,10 @@ import type { ReadPage } from "./readDom.ts";
 export const MIN_IMAGE_SIZE = 200;
 /** The most images offered of one page (default). */
 export const MAX_IMAGES = 20;
+/** How long the reader waits for a page that is still arriving (default). */
+export const LOAD_WAIT_MS = 1_500;
+/** How long reading a page may take, that wait included, before it counts as one that can't be read (default). */
+export const READ_TIMEOUT_MS = 2_500;
 
 /**
  * The page at `url`, ready to hand over, or undefined when it can't be saved: its address isn't `http(s)`, or is

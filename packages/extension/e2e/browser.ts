@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   chromium,
+  expect,
   test as base,
   type BrowserContext,
   type Page,
@@ -69,12 +70,20 @@ export const test = base.extend<{
     rmSync(profile, { recursive: true, force: true });
   },
   worker: async ({ context }, use) => {
-    await use(
+    const worker =
       context.serviceWorkers()[0] ??
-        (await context.waitForEvent("serviceworker")),
-    );
+      (await context.waitForEvent("serviceworker"));
+    await use(await whenRunning(worker));
   },
 });
+
+/** The browser drops a click that comes before the background script has run for the first time. */
+async function whenRunning(worker: Worker): Promise<Worker> {
+  await expect
+    .poll(() => worker.evaluate(() => chrome.action.onClicked.hasListeners()))
+    .toBe(true);
+  return worker;
+}
 
 /** Clicks the extension's icon with `page` in front, which gives it access to that page as a real click does. */
 export async function clickIcon(page: Page, worker: Worker): Promise<void> {
@@ -94,7 +103,7 @@ export async function install(context: BrowserContext): Promise<Worker> {
   const session = await context.browser()!.newBrowserCDPSession();
   const started = context.waitForEvent("serviceworker");
   await session.send("Extensions.loadUnpacked", { path: EXTENSION });
-  return started;
+  return whenRunning(await started);
 }
 
 /** What the icon's badge says. */

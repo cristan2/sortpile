@@ -17,14 +17,14 @@ let clearing: ReturnType<typeof setTimeout> | undefined;
 
 export async function showMark(mark: Mark): Promise<void> {
   clearTimeout(clearing);
+  clearing = setTimeout(
+    () => void chrome.action.setBadgeText({ text: "" }),
+    MARK_TIME_MS,
+  );
   const { text, color } = MARKS[mark];
   await Promise.all([
     chrome.action.setBadgeBackgroundColor({ color }),
     chrome.action.setBadgeTextColor({ color: MARK_TEXT_COLOR }),
     chrome.action.setBadgeText({ text }),
   ]);
-  clearing = setTimeout(
-    () => void chrome.action.setBadgeText({ text: "" }),
-    MARK_TIME_MS,
-  );
 }

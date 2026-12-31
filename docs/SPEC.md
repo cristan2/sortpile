@@ -750,6 +750,7 @@ The browser extension saves the page the user is on as an Item, with a Card on a
 
 1. The page is read by ADR 0009's limits, in the order the generic provider uses (§5.3), by the same code in `core`: title, site, image, description, Price, rating, release date and JSON-LD type.
 2. The URL is the one in the address bar, without tracking parameters (§5.2). The page's own canonical address is not used, as some pages name another page.
+   When a site has changed the address without loading a new page and still describes the first one, by its canonical address, only the title is read. A page still arriving is read after 1.5 s *(default)*, and one that can't be read within 2.5 s *(default)* counts as one that can't be read at all.
 3. The image is the one the page declares. The user can step to its other large images, at least 200 px *(default)* on both sides and at most 20 *(default)*, or to none. Only the image's address is kept.
 4. Text selected on the page becomes the note.
 
@@ -787,5 +788,5 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 1. It asks for the page clicked on (`activeTab`), for sortpile's own address, and for its own storage. Never for all sites, cookies or history.
 2. It works with `https://sortpile.fly.dev` only. A development build works with localhost instead.
-3. It declares that it collects no data, and sends nothing to any server.
+3. It declares that it collects no data, and sends nothing to any server. It doesn't run in private windows.
 4. At first it is installed by hand: in Firefox from a file Mozilla has signed without listing it, in Chrome and Opera from a folder. Store listings come later. It has its own version, apart from the app's.

@@ -4,6 +4,7 @@ import { pageOf } from "./page.ts";
 import type { ReadPage } from "./readDom.ts";
 
 const READ: ReadPage = {
+  url: "https://shop.example/lamp",
   meta: [["og:site_name", "Shop"]],
   title: "Lamps",
   jsonLd: [

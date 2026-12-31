@@ -69,12 +69,9 @@ export function withoutTracking(url: string): string | undefined {
     return undefined;
   }
   if (!isHttpProtocol(parsed.protocol)) return undefined;
-  parsed.username = "";
-  parsed.password = "";
+  const { protocol, host, pathname, hash } = parsed;
   const query = keptQuery(parsed);
-  // Only for a change, so that nothing else of the URL is written differently.
-  if (`?${query}` !== parsed.search) parsed.search = query;
-  return parsed.href;
+  return `${protocol}//${host}${pathname}${query === "" ? "" : `?${query}`}${hash}`;
 }
 
 /** Whether a key is a generic one, for a URL no known service claims. */

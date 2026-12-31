@@ -25,9 +25,10 @@ export async function askSortpile<K extends EntryPointQuestion["kind"]>(
 ): Promise<EntryPointAnswers[K] | undefined> {
   const deadline = Date.now() + ANSWER_TIMEOUT_MS;
   const tabId = await openSortpile();
-  return tabId === undefined
+  const timeLeft = deadline - Date.now();
+  return tabId === undefined || timeLeft <= 0
     ? undefined
-    : askTab<K>(tabId, question, deadline - Date.now());
+    : askTab<K>(tabId, question, timeLeft);
 }
 
 /** The sortpile tab used last, of those where the app is open. */

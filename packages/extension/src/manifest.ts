@@ -32,6 +32,8 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     // `activeTab` gives the page clicked on, and nothing before the click. Never all sites (ADR 0009).
     permissions: ["activeTab", "scripting"],
     host_permissions: pages,
+    // What is saved from a private window would outlive it.
+    incognito: "not_allowed",
     action: { default_title: "Save to sortpile" },
     content_scripts: [
       { matches: pages, js: [BRIDGE_SCRIPT], run_at: "document_start" },
