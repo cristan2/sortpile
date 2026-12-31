@@ -42,6 +42,10 @@ export default ts.config(
     },
   },
   {
+    files: ["packages/extension/**/*.svelte"],
+    languageOptions: { globals: globals.webextensions },
+  },
+  {
     files: ["packages/core/src/**/*.ts"],
     rules: {
       "no-restricted-imports": [

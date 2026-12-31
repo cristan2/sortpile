@@ -1,10 +1,13 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
 import {
   BACKGROUND_SCRIPT,
   BRIDGE_SCRIPT,
   manifestOf,
+  MENU_PAGE,
+  SETTINGS_PAGE,
   TARGETS,
   type Mode,
 } from "./src/manifest.ts";
@@ -41,17 +44,35 @@ await Promise.all(
       join(folder, "manifest.json"),
       `${JSON.stringify(manifestOf(target, mode, version), null, 2)}\n`,
     );
+    const define = { SORTPILE_MODE: JSON.stringify(mode) };
+    // Readable, as Mozilla's reviewers and the owner may want to read it.
+    const minify = false;
+    await build({
+      root: ROOT,
+      configFile: false,
+      logLevel: "warn",
+      plugins: [svelte({ configFile: false })],
+      define,
+      build: {
+        outDir: folder,
+        emptyOutDir: false,
+        minify,
+        modulePreload: { polyfill: false },
+        rolldownOptions: {
+          input: [MENU_PAGE, SETTINGS_PAGE].map((page) => join(ROOT, page)),
+        },
+      },
+    });
     for (const [name, entry] of Object.entries(SCRIPTS)) {
       await build({
         root: ROOT,
         configFile: false,
         logLevel: "warn",
-        define: { SORTPILE_MODE: JSON.stringify(mode) },
+        define,
         build: {
           outDir: folder,
           emptyOutDir: false,
-          // Readable, as Mozilla's reviewers and the owner may want to read it.
-          minify: false,
+          minify,
           // One file for each script, since a content script can't import another.
           rolldownOptions: {
             input: join(ROOT, entry),

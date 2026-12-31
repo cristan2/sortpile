@@ -45,7 +45,7 @@ export const test = base.extend<{
         "--enable-unsafe-extension-debugging",
       ],
     });
-    await context.route("**/*", (route) =>
+    await context.route(/^https?:/, (route) =>
       route.request().url().startsWith(SORTPILE) &&
       !new URL(route.request().url()).pathname.startsWith("/api/")
         ? route.continue()

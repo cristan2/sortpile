@@ -1,0 +1,109 @@
+/*
+ * The look of the extension's own pages: sortpile's colours and type sizes, copied from the web app's `theme.css`
+ * and `app.css`, which the extension may not import (ADR 0010). As there, components use only these tokens.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  --color-surface: light-dark(#ffffff, #242424);
+  --color-surface-hover: light-dark(#f2f2f2, #303030);
+  --color-text: light-dark(#1a1a1a, #e6e6e6);
+  --color-text-muted: light-dark(#575757, #a6a6a6);
+  --color-border: light-dark(#c8c8c8, #444444);
+  --color-focus: light-dark(#0b57d0, #8ab4f8);
+  --color-danger: light-dark(#b3261e, #f2b8b5);
+
+  --font-size: 13px;
+  --font-size-small: 12px;
+  --font-size-title: 15px;
+  --font-weight-bold: 600;
+
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 16px;
+  --radius: 3px;
+
+  --menu-width: 260px;
+  /* Browsers cut a popup at 600 px; this leaves room for its first and last lines. */
+  --menu-list-height: 400px;
+  --settings-width: 32rem;
+  --disabled-opacity: 0.4;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  font-size: var(--font-size);
+  line-height: 1.35;
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--font-size-title);
+}
+
+h2 {
+  font-size: inherit;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select {
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+button:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+button.plain {
+  border-color: transparent;
+}
+
+input {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.muted {
+  color: var(--color-text-muted);
+}
