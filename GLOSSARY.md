@@ -206,7 +206,7 @@ _Avoid_: Swipe (that scrolls), throw
 
 ## Saving from the browser
 
-**Browser extension** *(not built)*:
+**Browser extension**:
 The companion that saves the page the user is on to sortpile, from the browser's toolbar.
 _Avoid_: Add-on, plugin, clipper
 

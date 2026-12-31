@@ -1,0 +1,55 @@
+// What each browser is told of the extension (SPEC §19.6).
+
+/** The browsers that need a folder of their own. `chromium` is for Chrome, Opera and Edge. */
+export const TARGETS = ["firefox", "chromium"] as const;
+export type Target = (typeof TARGETS)[number];
+
+/** Where sortpile is, for a normal build and for a development one (§19.6.2). A pattern covers every port. */
+export const SORTPILE_PAGES = {
+  production: ["https://sortpile.fly.dev/*"],
+  development: ["http://localhost/*", "http://127.0.0.1/*"],
+} as const;
+export type Mode = keyof typeof SORTPILE_PAGES;
+
+/** The scripts that the build makes, by the names the manifest gives them. */
+export const BACKGROUND_SCRIPT = "background.js";
+export const BRIDGE_SCRIPT = "bridge.js";
+
+/** The first Firefox that knows `data_collection_permissions`. */
+const OLDEST_FIREFOX = "140.0";
+/** The first Chromium that gives a tab's `lastAccessed`. */
+const OLDEST_CHROMIUM = "121";
+/** Firefox keeps an add-on's data and its updates by this id, so it never changes. */
+const FIREFOX_ID = "extension@sortpile.fly.dev";
+
+export function manifestOf(target: Target, mode: Mode, version: string) {
+  const pages = [...SORTPILE_PAGES[mode]];
+  return {
+    manifest_version: 3,
+    name: mode === "production" ? "sortpile" : "sortpile (development)",
+    version,
+    description: "Saves the page you are on to sortpile.",
+    // `activeTab` gives the page clicked on, and nothing before the click. Never all sites (ADR 0009).
+    permissions: ["activeTab", "scripting"],
+    host_permissions: pages,
+    action: { default_title: "Save to sortpile" },
+    content_scripts: [
+      { matches: pages, js: [BRIDGE_SCRIPT], run_at: "document_start" },
+    ],
+    ...(target === "firefox"
+      ? {
+          background: { scripts: [BACKGROUND_SCRIPT] },
+          browser_specific_settings: {
+            gecko: {
+              id: FIREFOX_ID,
+              strict_min_version: OLDEST_FIREFOX,
+              data_collection_permissions: { required: ["none"] },
+            },
+          },
+        }
+      : {
+          background: { service_worker: BACKGROUND_SCRIPT },
+          minimum_chrome_version: OLDEST_CHROMIUM,
+        }),
+  };
+}

@@ -8,6 +8,7 @@ import {
   normalizeUrl,
   urlOfGenericKey,
   urlOfGogSlugKey,
+  withoutTracking,
 } from "./normalize.ts";
 
 describe("normalizeUrl", () => {
@@ -275,5 +276,27 @@ describe("urlOfGogSlugKey", () => {
     expect(urlOfGogSlugKey("gog:slug:")).toBeUndefined();
     expect(isGogSlugKey("gog:product:1")).toBe(false);
     expect(isGogSlugKey("gog:slug:witcher_3")).toBe(true);
+  });
+});
+
+describe("withoutTracking", () => {
+  it.each([
+    [
+      "https://www.shop.example/Lamp/?utm_source=mail&size=2&ref=x#red",
+      "https://www.shop.example/Lamp/?size=2#red",
+    ],
+    ["https://shop.example/lamp?fbclid=1", "https://shop.example/lamp"],
+    [
+      "https://shop.example/a?q=b+c&d=%2F&&e",
+      "https://shop.example/a?q=b+c&d=%2F&e",
+    ],
+    ["http://me:secret@shop.example/", "http://shop.example/"],
+  ])("writes %s as %s", (url, kept) => {
+    expect(withoutTracking(url)).toBe(kept);
+  });
+
+  it("gives undefined for what isn't an http or https URL", () => {
+    expect(withoutTracking("about:config")).toBeUndefined();
+    expect(withoutTracking("lamp")).toBeUndefined();
   });
 });

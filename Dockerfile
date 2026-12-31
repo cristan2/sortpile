@@ -15,6 +15,7 @@ WORKDIR /app
 # Every workspace's package.json, which `npm ci` checks against the lockfile.
 COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
+COPY packages/extension/package.json packages/extension/
 COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci --omit=dev && npm cache clean --force
