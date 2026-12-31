@@ -26,8 +26,8 @@ export const SETTINGS_PAGE = "settings.html";
 
 /** The first Firefox that knows `data_collection_permissions`. */
 const OLDEST_FIREFOX = "140.0";
-/** The first Chromium that gives a tab's `lastAccessed`. */
-const OLDEST_CHROMIUM = "121";
+/** The first Chromium where an extension may open its own menu (`action.openPopup`). */
+const OLDEST_CHROMIUM = "127";
 /** Firefox keeps an add-on's data and its updates by this id, so it never changes. */
 const FIREFOX_ID = "extension@sortpile.fly.dev";
 

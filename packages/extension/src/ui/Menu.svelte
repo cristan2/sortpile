@@ -22,15 +22,13 @@
   let tab: chrome.tabs.Tab | undefined;
   let cannotSave = $state(false);
   let isNamingList = $state(false);
+  let isSaving = false;
   let newListTitle = $state("");
 
   const boards = $derived(stored?.boardsCopy?.boards);
-  /** The Board as it is now: the names may be read again while the menu is open. */
-  const board = $derived.by(() => {
-    if (choice?.kind !== "ask-list") return undefined;
-    const { id } = choice.board;
-    return boards?.find((other) => other.id === id) ?? choice.board;
-  });
+  const board = $derived(
+    choice?.kind === "ask-list" ? choice.board : undefined,
+  );
 
   async function start(): Promise<void> {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -40,7 +38,16 @@
     }
     stored = await readStored();
     pick(choiceOf(stored));
-    if ((await keepBoardsCopy()) !== undefined) stored = await readStored();
+    if ((await keepBoardsCopy()) === undefined) return;
+    stored = await readStored();
+    if (choice?.kind !== "ask-list") return;
+    // The Board as it is now, unless it can't be picked any more.
+    const { id } = choice.board;
+    const now = boards?.find((other) => other.id === id && !other.locked);
+    choice =
+      now === undefined
+        ? { kind: "ask-board" }
+        : { kind: "ask-list", board: now };
   }
 
   function pick(next: Choice): void {
@@ -53,6 +60,9 @@
   }
 
   async function save(destination?: PageDestination): Promise<void> {
+    // The menu stays until the background script has started.
+    if (isSaving) return;
+    isSaving = true;
     const request: SaveRequest = {
       kind: "save",
       tabId: tab!.id!,
@@ -77,7 +87,7 @@
       ...document.querySelectorAll<HTMLElement>("button:not(:disabled), input"),
     ];
     const at = all.indexOf(document.activeElement as HTMLElement);
-    all[(at + step + all.length) % all.length]?.focus();
+    all.at(at === -1 && step === -1 ? -1 : (at + step) % all.length)?.focus();
     event.preventDefault();
   }
 

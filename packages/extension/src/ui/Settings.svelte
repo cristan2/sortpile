@@ -1,7 +1,12 @@
 <script lang="ts">
   import { MY_PILE_ID, type Id } from "@sortpile/core";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
-  import { readStored, writeStored, type Stored } from "../store/store.ts";
+  import {
+    readStored,
+    writeStored,
+    type Defaults,
+    type Stored,
+  } from "../store/store.ts";
   import { openSortpile } from "./openSortpile.ts";
 
   /** The extension's settings (SPEC §19.3): each change is kept at once. */
@@ -26,18 +31,24 @@
   chrome.storage.onChanged.addListener(() => void load());
   void load().then(keepBoardsCopy);
 
-  async function setBoard(id: Id): Promise<void> {
-    const { listIds } = stored!.defaults;
-    await writeStored({
-      defaults: { listIds, ...(id !== ASK && { boardId: id }) },
+  /** Changes the defaults as they are now, one change at a time. */
+  let latest = Promise.resolve();
+  function change(from: (defaults: Defaults) => Defaults): void {
+    latest = latest.then(async () => {
+      const { defaults } = await readStored();
+      await writeStored({ defaults: from(defaults) });
     });
   }
 
-  async function setList(board: Id, list: Id): Promise<void> {
-    const listIds = { ...stored!.defaults.listIds, [board]: list };
-    if (list === ASK) delete listIds[board];
-    await writeStored({ defaults: { ...stored!.defaults, listIds } });
-  }
+  const setBoard = (id: Id) =>
+    change(({ listIds }) => ({ listIds, ...(id !== ASK && { boardId: id }) }));
+
+  const setList = (board: Id, list: Id) =>
+    change((defaults) => {
+      const listIds = { ...defaults.listIds, [board]: list };
+      if (list === ASK) delete listIds[board];
+      return { ...defaults, listIds };
+    });
 </script>
 
 {#if stored !== undefined}

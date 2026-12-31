@@ -152,7 +152,8 @@ test("a locked Board can't be picked, and the settings are kept", async ({
     .poll(() => worker.evaluate(() => chrome.action.getPopup({})))
     .toBe("");
 
-  // Its Board counts as missing once it is locked, which the extension learns as the user leaves sortpile.
+  // Its Board counts as missing once it is locked, which the extension learns as the user leaves sortpile. The
+  // event is simulated, as Playwright keeps every page focused.
   await sortpile.bringToFront();
   await sortpile.getByRole("button", { name: "Lock board" }).click();
   await shop.bringToFront();
@@ -166,4 +167,29 @@ test("a locked Board can't be picked, and the settings are kept", async ({
   const menu = await Popup.opened(context);
   await expect.poll(() => menu.focused()).toBe("My pile");
   expect(await menu.buttons()).toEqual(["My pile", "Settings…"]);
+  expect(
+    await menu.evaluate(
+      `document.querySelector("button:disabled").textContent.trim()`,
+    ),
+  ).toBe(`${board.name} (locked)`);
+});
+
+test("the menu drops a Board that was locked since the names were copied, and saves only once", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop, board, first } = await open(context, worker);
+  await setDefaults(worker, { boardId: board.id, listIds: {} }, true);
+  await sortpile.getByRole("button", { name: "Lock board" }).click();
+  await clickIcon(shop, worker);
+  const menu = await Popup.opened(context);
+  await expect.poll(() => menu.heading()).toBe("Save to…");
+  await expect.poll(() => menu.focused()).toBe("My pile");
+  await menu.evaluate(
+    `document.activeElement.click(); document.activeElement.click()`,
+  );
+  await expect.poll(() => badge(worker)).toBe("✓");
+  // A second save would show "=".
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect(list(sortpile, first.title)).toHaveCount(0);
 });

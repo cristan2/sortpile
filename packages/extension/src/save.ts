@@ -17,30 +17,24 @@ export async function save(
   tab: chrome.tabs.Tab,
   destination: PageDestination | undefined,
 ): Promise<void> {
-  let mark: Mark = "failed";
-  try {
-    const page = await readTab(tab);
-    if (page !== undefined)
-      mark = await handOver({
-        ...page,
-        ...(destination !== undefined && { destination }),
-      });
-  } catch (error) {
-    console.error("The page could not be saved.", error);
-  }
-  await showMark(mark);
+  const read = await readTab(tab);
+  if (read === undefined) return showMark("failed");
+  const page = { ...read, ...(destination !== undefined && { destination }) };
+  const result = await handOver(page);
+  await showMark(markOf(result));
+  if (!wasRefused(result)) return;
+  // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the page
+  // isn't added twice, and sortpile says itself what became of it (§18.8). The menu then needs new names.
+  await handOver(page, true);
+  await keepBoardsCopy();
 }
 
-async function handOver(page: HandedPage): Promise<Mark> {
-  const answer = await askSortpile({ kind: "addPages", pages: [page] });
-  const result = answer?.pages[0];
-  if (wasRefused(result)) {
-    // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the
-    // page isn't added twice, and sortpile says itself what became of it (§18.8). The menu then needs new names.
-    await askSortpile({ kind: "addPages", pages: [page], waited: true });
-    await keepBoardsCopy();
-  }
-  return markOf(result);
+async function handOver(
+  page: HandedPage,
+  waited = false,
+): Promise<PageResult | undefined> {
+  const answer = await askSortpile({ kind: "addPages", pages: [page], waited });
+  return answer?.pages[0];
 }
 
 /** Whether the page went to My pile because its destination couldn't take it (§18.7). */

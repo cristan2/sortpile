@@ -2,6 +2,7 @@
 // stops it when it is idle and starts it again for an event, so it keeps nothing in memory that matters.
 import { choiceOf } from "./destination.ts";
 import { MENU_PAGE } from "./manifest.ts";
+import { showMark } from "./mark.ts";
 import { save, type SaveRequest } from "./save.ts";
 import { readStored } from "./store/store.ts";
 
@@ -16,19 +17,32 @@ void chooseClick();
 chrome.runtime.onStartup.addListener(() => void chooseClick());
 chrome.storage.onChanged.addListener(() => void chooseClick());
 
-// Only without the menu: until the browser has been told so, the menu opens and saves by itself.
-chrome.action.onClicked.addListener((tab) => {
-  void readStored().then((stored) => {
-    const choice = choiceOf(stored);
-    return choice.kind === "chosen"
-      ? save(tab, choice.destination)
-      : // A default was lost a moment ago.
-        chooseClick().then(() => chrome.action.openPopup());
+/** Whatever goes wrong, the icon says that the page isn't saved (§19.4.4). */
+function orShowFailure(saving: Promise<unknown>): void {
+  saving.catch((error: unknown) => {
+    console.error("The page could not be saved.", error);
+    return showMark("failed");
   });
-});
+}
 
-chrome.runtime.onMessage.addListener((request: SaveRequest) => {
-  void chrome.tabs
-    .get(request.tabId)
-    .then((tab) => save(tab, request.destination));
-});
+/** Saves the page where the defaults say. */
+async function saveByDefaults(tab: chrome.tabs.Tab): Promise<void> {
+  const choice = choiceOf(await readStored());
+  if (choice.kind === "chosen") return save(tab, choice.destination);
+  // A default was lost a moment ago.
+  await chooseClick();
+  await chrome.action.openPopup();
+}
+
+// Only without the menu: until the browser has been told so, the menu opens and saves by itself.
+chrome.action.onClicked.addListener((tab) =>
+  orShowFailure(saveByDefaults(tab)),
+);
+
+chrome.runtime.onMessage.addListener((request: SaveRequest) =>
+  orShowFailure(
+    chrome.tabs
+      .get(request.tabId)
+      .then((tab) => save(tab, request.destination)),
+  ),
+);
