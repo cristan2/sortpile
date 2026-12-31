@@ -260,6 +260,30 @@ test("only what the defaults leave open is asked for, and Change shows all for o
   ).toEqual({ defaults });
 });
 
+test("the List select stays, with its focus, when the page turns out to be on the Board", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop, board, first } = await open(context, worker);
+  await clickIcon(shop, worker);
+  let panel = await Popup.opened(context);
+  await expect.poll(() => panel.focused()).toBe("Save");
+  await panel.press("Enter");
+  await expect(cards(sortpile, first.title)).toHaveCount(1);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  await worker.evaluate((defaults) => chrome.storage.local.set({ defaults }), {
+    boardId: board.id,
+    listIds: {},
+  });
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.buttons()).toContain("Update");
+  expect(await fields(panel)).toEqual(["Title", "List"]);
+  expect(await panel.evaluate(`document.activeElement.value`)).toBe(first.id);
+});
+
 test("the panel and the settings say whether sortpile is connected", async ({
   context,
   worker,
@@ -267,7 +291,9 @@ test("the panel and the settings say whether sortpile is connected", async ({
   const { sortpile, shop } = await open(context, worker);
   const settings = await context.newPage();
   await settings.goto(new URL("/settings.html", worker.url()).href);
-  await expect(settings.getByText("Connected to sortpile")).toBeVisible();
+  await expect(
+    settings.getByText("Connected to sortpile", { exact: true }),
+  ).toBeVisible();
   await sortpile.close();
   await expect(
     settings.getByText(

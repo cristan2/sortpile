@@ -16,7 +16,7 @@ import { readWaiting, removeWaiting, writeWaiting } from "./store/waiting.ts";
 const WAITED_TIMEOUT_MS = 20_000;
 
 const sortpile: Sortpile = {
-  isReady: () => isConnected(),
+  isReady: isConnected,
   addPages: async (pages, waited) =>
     (
       await askSortpile(

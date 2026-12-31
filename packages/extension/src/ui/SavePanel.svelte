@@ -65,6 +65,9 @@
   let newListTitle = $state("");
   /** Whether the user wants to pick the whole destination, and not only what the defaults leave open. */
   let isChanging = $state(false);
+  /** A select that was shown stays, as the user may be in it when sortpile's answers fill it in. */
+  let keepsBoard = $state(false);
+  let keepsList = $state(false);
   let boardSelect = $state<HTMLSelectElement>();
   let form = $state<HTMLFormElement>();
   let priceInput = $state<HTMLInputElement>();
@@ -74,9 +77,7 @@
   /** What was picked, or the default. One that is gone or locked counts as missing (§19.3.2). */
   const boardId = $derived(usableBoard(pickedBoard ?? stored.defaults.boardId));
   const asksBoard = $derived(
-    isChanging ||
-      pickedBoard !== undefined ||
-      usableBoard(stored.defaults.boardId) === NONE,
+    isChanging || keepsBoard || usableBoard(stored.defaults.boardId) === NONE,
   );
   const board = $derived(boards?.find(({ id }) => id === boardId));
   const card = $derived(placed.find((card) => card.boardId === board?.id));
@@ -88,13 +89,14 @@
   const listId = $derived(
     pickedList === NEW_LIST ? NEW_LIST : usableList(pickedList) || unpickedList,
   );
-  const asksList = $derived(
-    isChanging || pickedList !== undefined || unpickedList === NONE,
-  );
+  const asksList = $derived(isChanging || keepsList || unpickedList === NONE);
   /** Where the page goes, in one line: "My pile · Wishlist › To buy". */
   const destinationText = $derived.by(() => {
     if (boardId === MY_PILE_ID) return "My pile · No Board";
-    const list = board?.lists.find(({ id }) => id === listId);
+    const list =
+      listId === NEW_LIST
+        ? { title: newListTitle.trim() || "New List…" }
+        : board?.lists.find(({ id }) => id === listId);
     return `My pile${board ? ` · ${board.name}` : ""}${list ? ` › ${list.title}` : ""}`;
   });
   const canMove = $derived(card !== undefined && card.listId !== listId);
@@ -171,6 +173,12 @@
       findingPlaced,
       new Promise((resolve) => setTimeout(resolve, PLACED_WAIT_MS)),
     ]);
+    // sortpile's names may have come meanwhile, without the destination the user saw.
+    await tick();
+    if (!updateOnly && form?.reportValidity() === false) {
+      isSaving = false;
+      return;
+    }
     const move = canMove && !updateOnly;
     const destination = updateOnly
       ? { listId: card!.listId }
@@ -212,6 +220,16 @@
       ?.focus();
   };
 
+  $effect(() => {
+    if (form === undefined) return;
+    if (asksBoard) keepsBoard = true;
+    if (board !== undefined && asksList) keepsList = true;
+  });
+
+  // sortpile's names, once it is opened while the panel is in a window of its own.
+  chrome.storage.onChanged.addListener(
+    () => void readStored().then((now) => (stored = now)),
+  );
   void start();
 </script>
 
@@ -349,7 +367,7 @@
       </div>
       {#if !isChanging}
         <div class="destination muted">
-          <span>{destinationText}</span>
+          <span aria-live="polite">{destinationText}</span>
           {#if boards !== undefined}
             <button type="button" class="link" onclick={change}>Change</button>
           {/if}
@@ -375,6 +393,7 @@
                   (id) => {
                     pickedBoard = id;
                     pickedList = undefined;
+                    keepsList = false;
                   }
                 }
               >
