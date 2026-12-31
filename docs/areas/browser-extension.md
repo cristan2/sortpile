@@ -14,7 +14,7 @@ Decisions that bind the steps:
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | Ready |
+| E5 | [The extension's defaults and its menu](../build-log/E5.md) | Shared | Agent, Human review | E4 | In progress (step/E5-defaults-and-menu) |
 | E6 | [Pages wait while sortpile isn't open](../build-log/E6.md) | Shared | Agent | E5 | Blocked |
 | E7 | [The save panel: see and edit the Card before saving](../build-log/E7.md) | Shared | Agent, Human review | E5 | Blocked |
 | E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Blocked |
