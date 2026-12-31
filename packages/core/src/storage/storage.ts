@@ -71,6 +71,11 @@ export interface Storage {
    * `ReplacedDataError` when the synced copy has replaced the data since `load`.
    */
   write(changes: Changes, options?: WriteOptions): Promise<void>;
+  /**
+   * Whether the data stored has only this storage's own changes since `load`. When it hasn't, another tab has
+   * changed it, and a write made from this one's data could overwrite that.
+   */
+  isCurrent(): Promise<boolean>;
   /** Replaces all data with `state`, which has the shape of `schemaVersion`. It counts as a change. */
   replaceAll(state: State): Promise<void>;
 

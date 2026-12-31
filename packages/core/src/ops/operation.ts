@@ -142,6 +142,12 @@ export type Operation =
       readonly toIndex: number;
     }
   | {
+      /** Moves a Card to a new List of its Board, in a Column of its own (§18.6). */
+      readonly kind: "moveCardToNewList";
+      readonly cardId: Id;
+      readonly title: string;
+    }
+  | {
       /**
        * Moves several Cards as one operation (§7.4's "Move it here"), each within its own Board. All are
        * taken off their Lists first, then put in by ascending `toIndex`, each a position in its List's

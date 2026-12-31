@@ -37,6 +37,8 @@ export class MemoryStorage implements Storage {
   readonly #disk: MemoryDisk;
   /** The disk's `replacements` when this storage loaded the data. */
   #loaded: number;
+  /** The disk's change count as this storage knows it: at the load, with its own changes since. */
+  #seen: number;
 
   constructor(schema: Schema = currentSchema, disk?: MemoryDisk) {
     this.#schema = schema;
@@ -45,6 +47,7 @@ export class MemoryStorage implements Storage {
       state: emptyState(),
     };
     this.#loaded = this.#disk.replacements ?? 0;
+    this.#seen = this.#disk.changeCount ?? 0;
   }
 
   get schemaVersion(): number {
@@ -53,6 +56,7 @@ export class MemoryStorage implements Storage {
 
   async load(): Promise<State> {
     this.#loaded = this.#disk.replacements ?? 0;
+    this.#seen = this.#disk.changeCount ?? 0;
     return this.#read();
   }
 
@@ -85,15 +89,21 @@ export class MemoryStorage implements Storage {
     if (counts) this.#count();
   }
 
+  async isCurrent(): Promise<boolean> {
+    return this.#seen === (this.#disk.changeCount ?? 0);
+  }
+
   async replaceAll(state: State): Promise<void> {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;
     this.#loaded = this.#disk.replacements ?? 0;
     this.#count();
+    this.#seen = this.#disk.changeCount ?? 0;
   }
 
   #count(): void {
     this.#disk.changeCount = (this.#disk.changeCount ?? 0) + 1;
+    this.#seen++;
   }
 
   async syncPosition(): Promise<SyncPosition> {
@@ -117,6 +127,7 @@ export class MemoryStorage implements Storage {
     this.#disk.sync = sync;
     this.#disk.replacements = (this.#disk.replacements ?? 0) + 1;
     this.#loaded = this.#disk.replacements;
+    this.#seen = sync.changeCount;
     return true;
   }
 }

@@ -1,7 +1,7 @@
 // What a page's own description of itself gives, however the page was read: JSON-LD, Open Graph tags,
 // `<title>` and the rest (SPEC §5.3, §19.2). The server fills `PageFacts` from HTML it fetched.
 import type { FetchedPreview } from "../api/previews.ts";
-import { isCurrencyCode, toMinorUnits } from "../model/price.ts";
+import { isCurrencyCode, isMinorAmount, toMinorUnits } from "../model/price.ts";
 import type { Price } from "../model/types.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 
@@ -146,13 +146,15 @@ function priceOf(entity: Json, fetchedAt: number): Price | undefined {
   if (amount === undefined || typeof rawCurrency !== "string") return undefined;
   const currency = rawCurrency.trim().toUpperCase();
   if (!isCurrencyCode(currency)) return undefined;
+  const minorAmount = toMinorUnits(amount, currency);
+  if (!isMinorAmount(minorAmount)) return undefined;
   const original = numberOf(specifications.find(isStrikethrough)?.["price"]);
+  const originalAmount =
+    original === undefined ? undefined : toMinorUnits(original, currency);
   return {
-    amount: toMinorUnits(amount, currency),
+    amount: minorAmount,
     currency,
-    ...(original !== undefined && {
-      originalAmount: toMinorUnits(original, currency),
-    }),
+    ...(isMinorAmount(originalAmount) && { originalAmount }),
     fetchedAt,
   };
 }
@@ -200,7 +202,7 @@ export function previewOfPage(
   if (title === "") return undefined;
   const site =
     text(meta.get("og:site_name"), MAX_SITE_LENGTH) ||
-    siteOfHost(pageUrl.hostname);
+    text(siteOfHost(pageUrl.hostname), MAX_SITE_LENGTH);
   const imageUrl =
     imageUrlOf(stringOf(entity?.["image"]), pageUrl) ??
     imageUrlOf(meta.get("og:image"), pageUrl) ??

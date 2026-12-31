@@ -1,4 +1,5 @@
 import type {
+  AddPageOperation,
   ApplyResult,
   Context,
   Filter,
@@ -6,6 +7,8 @@ import type {
   Item,
   ItemType,
   Operation,
+  PageDestination,
+  PageOutcome,
   SessionResponse,
   State,
   Storage,
@@ -103,8 +106,8 @@ export class AppStore {
   #shownList: { readonly listId: Id } | null = $state.raw(null);
 
   /**
-   * What the last command did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
-   * user's next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
+   * What the last command, or pages that waited (§18.8), did, when the screen alone doesn't show it (§3.2): until it is dismissed, the
+   * next operation, undo or redo, or all data is replaced, or another Board opens. An automatic
    * refresh leaves it. Never stored.
    */
   #notice: string | null = $state(null);
@@ -311,6 +314,28 @@ export class AppStore {
       return false;
     this.#notice = movedToBoardText(before, list, board);
     return true;
+  }
+
+  /** Adds a page handed over by another program (§18.3): where it went, once stored, or undefined when it isn't. */
+  addPage(op: AddPageOperation): Promise<PageOutcome | undefined> {
+    this.#notice = null;
+    return this.#session.addPage(op);
+  }
+
+  /** Loads what another tab changed. Resolves to whether a change can be stored now. */
+  catchUp(): Promise<boolean> {
+    return this.#session.catchUp();
+  }
+
+  /** Moves a Card for another program (§18.6). Resolves to whether that is stored. */
+  moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
+    this.#notice = null;
+    return this.#session.moveCardTo(cardId, destination);
+  }
+
+  /** Shows a message as the notice. */
+  say(message: string): void {
+    this.#notice = message;
   }
 
   drop(drop: Drop): void {

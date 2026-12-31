@@ -90,6 +90,11 @@ export class Sync {
     await this.#followLink(tokens?.accessToken);
   }
 
+  /** Resolves once no synced copy waits for the user to finish what they are doing (§17.2.5). */
+  async holdOver(): Promise<void> {
+    await this.#runner?.holdOver();
+  }
+
   /** Leaves for Dropbox, where the user links this browser (§17.1.1). */
   async turnOn(): Promise<void> {
     try {

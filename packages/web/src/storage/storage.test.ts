@@ -106,6 +106,26 @@ describe.each(backends)("%s", (_name, backend) => {
     });
   });
 
+  it("tells when another tab has changed the data, until it is loaded again", async () => {
+    const open = backend();
+    const other = await open();
+    await other.load();
+    const own = await open();
+    await own.load();
+    const s = session(own);
+    fill(s);
+    await s.flush();
+    expect(await own.isCurrent()).toBe(true);
+    expect(await other.isCurrent()).toBe(false);
+    await other.load();
+    expect(await other.isCurrent()).toBe(true);
+    await other.write({ settings: { theme: "dark" } }, { counts: false });
+    expect(await own.isCurrent()).toBe(true);
+    await other.replaceAll(s.state);
+    expect(await other.isCurrent()).toBe(true);
+    expect(await own.isCurrent()).toBe(false);
+  });
+
   it("stores nothing of a write that fails", async () => {
     const storage = await backend()();
     const s = session(storage);

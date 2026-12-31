@@ -676,9 +676,7 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 
 The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. The time is stored, so it shows after a reload without a connection too. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, Sync stops and the app says so once, with a way to link again, which the main menu keeps offering. Everything else keeps working.
 
-## §18 The entry point for pages (not built)
-
-The messages aren't built; the operation they will use, which adds a page (3 to 7), is.
+## §18 The entry point for pages
 
 Another program in the same browser can hand sortpile a page to add, through messages on the app's own page (ADR 0010). The app doesn't know who sends them and has no setting for it.
 
@@ -704,8 +702,30 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - **On the destination's Board**, when the Item or a Duplicate is Placed there (§3.4), no Card is added and the one there keeps its note. The answer names the List that holds it, also when the Board is locked. The sender can then ask to move that Card to the destination, which is one operation. When My pile doesn't have the page, as when only a Source's Item is Placed there, nothing changes at all, and the answer says so.
    - One undo takes back the Card and what the user typed. A fetched preview is kept through an undo (§9), and one read from a page counts as fetched.
 7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to My pile without a Card, and so without its note, and the answer says so.
-8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. For a page that was already on the Board, the note typed is dropped, and everything typed when My pile doesn't have the page.
-9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page.
+8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. It says nothing of those that went where they were meant to. For a page that was already on the Board, the note typed is dropped, and everything typed when My pile doesn't have the page.
+9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. When another tab has changed the data, it is loaded again first, which clears this tab's undo history. While a download waits for the user to finish something (§17.2.5), pages wait too. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page. So is any page while an earlier change isn't stored, until sortpile is loaded again.
+
+### §18.10 The messages
+
+They are sent with `window.postMessage` to the page's own origin. Their types are in `packages/core/src/api/pages.ts`, with the check of all that comes in and its limits. The version is 1.
+
+- **A request** is `{ sortpile: "request", version, id, question }`. The sender makes the `id`, which the answer repeats.
+- **An answer** is `{ sortpile: "answer", version, id, ok: true, answer }`, or with `ok: false` and a `reason`: `version` for one the app doesn't know, `invalid` for a question it can't read. What isn't a request at all gets no answer.
+- **Ready**, `{ sortpile: "ready", version }`, is sent once, unasked, when the app begins to take pages (9).
+
+| `question` | `answer` |
+|---|---|
+| `{ kind: "hello" }` | `{ ready }`: whether it takes pages yet |
+| `{ kind: "boards" }` | `{ boards: [{ id, name, locked, lists: [{ id, title }] }], userTags }` |
+| `{ kind: "placed", targetUrl }` | `{ cards: [{ cardId, boardId, listId, listTitle }] }`, at most one per Board |
+| `{ kind: "addPages", pages, waited? }` | `{ pages }`: for each page `{ stored: true, outcome, listTitle? }` or `{ stored: false, reason }` |
+| `{ kind: "moveCard", cardId, destination }` | `{ moved: true }` or `{ moved: false, reason }`, with `gone`, `locked` or `not-stored` |
+
+- A page is `{ id, targetUrl, pile, preview?, pageType?, destination?, type?, manualPreview?, manualPrice?, userTags?, note? }`. A destination is `{ listId }` or `{ boardId, newListTitle }`.
+- `outcome` is one of `list`, `new-list`, `my-pile` (with `refused` when the destination can't take it), `already-placed` and `repeated`. Its `item` says what happened in My pile, and is missing when My pile doesn't have the page.
+- Each page is an operation of its own. One that isn't valid is answered `invalid` and doesn't hold back the others. `not-stored` says nothing against the page: the sender keeps it and hands it over again later.
+- Requests that change something are carried out one at a time, in the order they came. Those that arrive before the app is ready wait and are answered then; questions are answered at once.
+- A date later than now counts as now.
 
 ## §19 Browser extension (not built)
 

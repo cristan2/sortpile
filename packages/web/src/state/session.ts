@@ -10,8 +10,10 @@ import {
   PILES_WIDTH_MIN,
   ReplacedDataError,
   OperationError,
+  pageOutcome,
   preferredCurrenciesOf,
   storeCountryOf,
+  type AddPageOperation,
   type ApplyResult,
   type CatalogEntry,
   type Changes,
@@ -23,6 +25,8 @@ import {
   type ItemType,
   type Item,
   type Operation,
+  type PageDestination,
+  type PageOutcome,
   type Settings,
   type Sort,
   type Source,
@@ -75,6 +79,11 @@ function withEntry<T>(
   return value === null ? rest : { ...rest, [pileId]: value };
 }
 
+/** How a write is made. A `quiet` one doesn't tell the user when a synced copy taken in another tab refused it. */
+interface WriteMode extends WriteOptions {
+  readonly quiet?: boolean;
+}
+
 /** Whether there are no Boards, Sources or Items, as on a first run (§3.1). */
 export function hasNoData(state: State): boolean {
   return [state.boards, state.sources, state.items].every(
@@ -105,6 +114,8 @@ export class Session {
   readonly #onCounted: () => void;
   readonly #wantCompletionTimes: (itemIds: readonly Id[]) => void;
   #error: string | null = null;
+  /** Whether a write failed, so that the data here is ahead of what is stored, until it is loaded or replaced. */
+  #unstored = false;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
   /** Those of them that the user asked for, also when an automatic refresh had begun already (§17.3). */
@@ -114,7 +125,7 @@ export class Session {
    * `state` is what `storage.load()` returned. `onChange` runs after every change to what the getters
    * return. `wantPreviews` is given the Items that may need a preview fetched (§5.1): the Items a change
    * added or gave another Metadata URL (a catalog entry stored, too), and a Source's Items after its
-   * refresh (§4.3). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
+   * refresh (§4.3), or one that a page handed over updated (§18.6). `wantCatalogEntries` is given the Items that may need a catalog entry looked up
    * (§5.5.4): every Item a change touched, and a Source's Items after its refresh. `onCounted` runs after
    * every change that Sync uploads (§17.3). `wantCompletionTimes` is given the Items that may need
    * completion times fetched (§5.8): those that got a catalog entry, and every Item a change touched.
@@ -186,7 +197,7 @@ export class Session {
       this.#onChange();
       return undefined;
     }
-    this.#store(result, { counts });
+    void this.#store(result, { counts });
     return result;
   }
 
@@ -314,7 +325,7 @@ export class Session {
     const items = itemsWithPreviews(before, previews);
     if (Object.keys(items).length === 0) return;
     this.#replaceItems(items);
-    this.#write({ items }, { counts: false });
+    void this.#write({ items }, { counts: false });
     this.#onChange();
     const queried = Object.values(items)
       .filter(
@@ -336,7 +347,7 @@ export class Session {
     const ids = Object.keys(items);
     if (ids.length === 0) return;
     this.#replaceItems(items);
-    this.#write({ items }, { counts: false });
+    void this.#write({ items }, { counts: false });
     this.#onChange();
     const moved = ids.filter(
       (id) => metadataUrl(before.items[id]!) !== metadataUrl(items[id]!),
@@ -354,8 +365,82 @@ export class Session {
     const items = itemsWithCompletionTimes(this.#history.state, times);
     if (Object.keys(items).length === 0) return;
     this.#replaceItems(items);
-    this.#write({ items }, { counts: false });
+    void this.#write({ items }, { counts: false });
     this.#onChange();
+  }
+
+  /**
+   * Adds a page handed over by another program (§18.3) and resolves, once that is stored, to where it went.
+   * Resolves to undefined when it isn't stored, so that the sender keeps the page: also when an earlier
+   * change wasn't, as the page may then be here without being stored.
+   */
+  async addPage(op: AddPageOperation): Promise<PageOutcome | undefined> {
+    if (!(await this.catchUp())) return undefined;
+    const outcome = pageOutcome(this.state, op);
+    if (!(await this.#doStored(op))) return undefined;
+    // An updated Item keeps its Metadata URL, so nothing else asks for what its lookup hasn't answered yet.
+    if (outcome.kind !== "repeated" && outcome.item !== undefined)
+      this.#wantPreviews([outcome.item.itemId]);
+    return outcome;
+  }
+
+  /** Moves a Card to the end of another List of its Board, or to a new one (§18.6). Resolves to whether that is stored. */
+  moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
+    return this.#doStored(
+      "listId" in destination
+        ? {
+            kind: "moveCard",
+            cardId,
+            toListId: destination.listId,
+            toIndex: this.state.lists[destination.listId]?.cardIds.length ?? 0,
+          }
+        : {
+            kind: "moveCardToNewList",
+            cardId,
+            title: destination.newListTitle,
+          },
+    );
+  }
+
+  /**
+   * Loads the data again first when another tab has changed it: a List written from the old data would lose
+   * the other tab's Cards. Resolves to whether a change can be stored now.
+   */
+  async catchUp(): Promise<boolean> {
+    if (!this.#canStore) return false;
+    try {
+      if (!(await this.#storage.isCurrent())) await this.reload();
+    } catch (error) {
+      console.error("sortpile could not read its data.", error);
+      return false;
+    }
+    return this.#canStore;
+  }
+
+  get #canStore(): boolean {
+    return this.#replacing === 0 && !this.#unstored;
+  }
+
+  /**
+   * Applies an operation that another program asked for, and resolves to whether the data then holds it,
+   * stored. One that is impossible, or refused because a synced copy came in between (§17.2.5), leaves no
+   * error for the user: the program is told.
+   */
+  async #doStored(op: Operation): Promise<boolean> {
+    if (!this.#canStore) return false;
+    let result: ApplyResult;
+    try {
+      result = this.#history.do(op);
+    } catch (error) {
+      if (!(error instanceof OperationError)) throw error;
+      return false;
+    }
+    const stored = result.changed
+      ? this.#store(result, { quiet: true })
+      : // Writes nothing, but is refused as any write is when this tab's data has been replaced.
+        this.#write({ settings: {} }, { counts: false, quiet: true });
+    // A write before it may have failed meanwhile.
+    return (await stored) && !this.#unstored;
   }
 
   /** Applies the operation a drag's drop makes (§8), if it makes one. */
@@ -367,13 +452,13 @@ export class Session {
   undo(): void {
     if (this.#replacing > 0) return;
     const before = this.#history.state;
-    this.#store(this.#history.undo(), { before });
+    void this.#store(this.#history.undo(), { before });
   }
 
   redo(): void {
     if (this.#replacing > 0) return;
     const before = this.#history.state;
-    this.#store(this.#history.redo(), { before });
+    void this.#store(this.#history.redo(), { before });
   }
 
   /** Creates a Board and opens it. Returns its id, or `undefined` when it was impossible. */
@@ -508,7 +593,7 @@ export class Session {
     const touched = changesOf({ state: list.state, inverse: board.inverse });
     const added = changesOf(list);
     const keys = new Set([...Object.keys(touched), ...Object.keys(added)]);
-    this.#write(
+    void this.#write(
       Object.fromEntries(
         [...keys].map((key) => [
           key,
@@ -532,6 +617,7 @@ export class Session {
     try {
       await this.#storage.replaceAll(state);
       this.#history = new History(state, this.#ctx);
+      this.#unstored = false;
       this.#replacements++;
       this.#error = null;
       this.#onChange();
@@ -562,6 +648,7 @@ export class Session {
         withDeviceSettings(copy, this.state.settings),
         this.#ctx,
       );
+      this.#unstored = false;
       this.#replacements++;
       this.#onChange();
       return true;
@@ -582,6 +669,7 @@ export class Session {
         withDeviceSettings(state, this.state.settings),
         this.#ctx,
       );
+      this.#unstored = false;
       this.#replacements++;
       this.#onChange();
     } finally {
@@ -612,7 +700,7 @@ export class Session {
       ...state,
       settings: { ...state.settings, ...fields },
     });
-    this.#write(
+    void this.#write(
       { settings: fields },
       { counts: counts && !changed.every(isDeviceOnly) },
     );
@@ -649,19 +737,25 @@ export class Session {
       ...state,
       sources: { ...state.sources, [sourceId]: source },
     });
-    this.#write({ sources: { [sourceId]: source } }, { counts: false });
+    void this.#write({ sources: { [sourceId]: source } }, { counts: false });
     this.#onChange();
   }
 
   /**
    * Writes an operation's changes. After an undo or a redo, given the State `before` it, the catalog
    * entries, previews and completion times it would take away are kept (§9.2: fetches are not operations).
+   * Resolves as `#write` does.
    */
   #store(
     result: ApplyResult | undefined,
-    { before, counts = true }: WriteOptions & { readonly before?: State } = {},
-  ): void {
-    if (result === undefined) return;
+    {
+      before,
+      counts = true,
+      quiet = false,
+    }: WriteMode & { readonly before?: State } = {},
+  ): Promise<boolean> {
+    let stored = Promise.resolve(true);
+    if (result === undefined) return stored;
     if (result.changed) {
       const changes = changesOf(result);
       const touched = Object.keys(result.inverse.patch.items ?? {});
@@ -669,12 +763,13 @@ export class Session {
         before === undefined
           ? {}
           : this.#carried(before, result.state, touched);
-      if (Object.keys(carried).length === 0) this.#write(changes, { counts });
+      if (Object.keys(carried).length === 0)
+        stored = this.#write(changes, { counts, quiet });
       else {
         this.#replaceItems(carried);
-        this.#write(
+        stored = this.#write(
           { ...changes, items: { ...changes.items, ...carried } },
-          { counts },
+          { counts, quiet },
         );
       }
       if (touched.length > 0) this.#wantCatalogEntries(touched);
@@ -683,6 +778,7 @@ export class Session {
       if (touched.length > 0) this.#wantCompletionTimes(touched);
     }
     this.#onChange();
+    return stored;
   }
 
   /**
@@ -719,23 +815,34 @@ export class Session {
     });
   }
 
-  #write(changes: Changes, { counts }: Required<WriteOptions>): void {
-    this.#storage.write(changes, { counts }).catch((error: unknown) => {
+  /**
+   * Writes changes, and resolves to whether they are stored; it never rejects.
+   */
+  async #write(
+    changes: Changes,
+    { counts = true, quiet = false }: WriteMode,
+  ): Promise<boolean> {
+    const written = this.#storage.write(changes, { counts });
+    if (counts) this.#onCounted();
+    try {
+      await written;
+      return true;
+    } catch (error) {
       // This tab shows data that is gone, so it loads what replaced it. Fetched data is fetched again
       // when due; a change of the user's is lost, and the message below says so.
       if (error instanceof ReplacedDataError) {
         this.reload().catch((reason: unknown) =>
           console.error("sortpile could not load its data again.", reason),
         );
-        if (!counts) return;
-      }
+        if (!counts || quiet) return false;
+      } else this.#unstored = true;
       // The screen is now ahead of what is stored, and a reload would lose the change.
       this.#error =
         error instanceof ReplacedDataError
           ? "Your last change was not saved, because another tab had just taken the synced copy. The copy shows now: make the change again."
           : `A change could not be saved${reasonOf(error)}. Reloading shows what is stored.`;
       this.#onChange();
-    });
-    if (counts) this.#onCounted();
+      return false;
+    }
   }
 }
