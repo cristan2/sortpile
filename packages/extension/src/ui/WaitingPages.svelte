@@ -48,7 +48,7 @@
         <button
           class="plain"
           aria-label="Remove {titleOf(entry)}"
-          title="Remove: it won't be saved"
+          title="Remove from the extension"
           onclick={() => removeWaiting([entry.page.id])}
         >
           ✕

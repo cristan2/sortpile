@@ -47,7 +47,10 @@ test("pages saved with sortpile closed wait, also through a restart, and are add
   expect(await title(worker)).toBe("Save to sortpile");
   // Nothing comes again.
   await sortpile.reload();
-  await expect(sortpile.locator("li.item")).toHaveCount(3);
+  await savePage(context, worker, "table");
+  await expect(sortpile.locator("li.item")).toHaveCount(4);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect(sortpile.locator("li.item")).toHaveCount(4);
   await context.close();
 });
 
@@ -83,4 +86,30 @@ test("pages wait while the open sortpile doesn't take them, such as signed out, 
   await expect.poll(() => badge(worker)).toBe("");
   await expect(landing.locator("li.item")).toHaveText([/Desk chair/]);
   await expect(settings.getByRole("listitem")).toHaveCount(0);
+});
+
+test("a page that waits is handed over when the user turns to a sortpile that is open already", async ({
+  context,
+  worker,
+}) => {
+  const sortpile = await context.newPage();
+  await sortpile.goto(SORTPILE);
+  // As one left by an answer that was lost.
+  await worker.evaluate(() =>
+    chrome.storage.local.set({
+      "waiting:a": {
+        page: {
+          id: "a",
+          targetUrl: "https://shop.example/lamp",
+          pile: "my-pile",
+        },
+        since: 1,
+      },
+    }),
+  );
+  await expect.poll(() => badge(worker)).toBe("1");
+  // Simulated, as Playwright keeps every page focused.
+  await sortpile.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect(sortpile.locator("li.item")).toHaveCount(1);
 });

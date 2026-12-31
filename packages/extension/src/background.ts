@@ -30,7 +30,9 @@ chrome.storage.onChanged.addListener((changes) => {
   else void chooseClick();
 });
 
-onIconMenu(() => void openSortpile());
+onIconMenu(() => void openSortpile().then(deliverWaiting));
+// The user allowed sortpile's address again (`WaitingPages`): a tab of it that is open gets its bridge now.
+chrome.permissions.onAdded.addListener(() => void deliverWaiting());
 
 /** Whatever goes wrong, the icon says that the page isn't saved (§19.4.4). */
 function orShowFailure(saving: Promise<unknown>): void {

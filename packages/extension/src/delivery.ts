@@ -60,9 +60,14 @@ export class Delivery {
     this.#inFlight.add(page.id);
     try {
       await this.#store.write({ page, since: this.#now() });
+      // Not handed to one that is still opening, which would add it much later, also if the user had removed it.
+      if (!(await this.#sortpile.isReady())) return "waits";
       const result = (await this.#sortpile.addPages([page], false))?.[0];
       if (result === undefined || isLater(result)) return "waits";
-      await this.#store.remove([page.id]);
+      // If it stays, it is handed over again and answered as repeated.
+      await this.#store
+        .remove([page.id])
+        .catch((error: unknown) => console.error(error));
       return result;
     } finally {
       this.#inFlight.delete(page.id);
@@ -75,28 +80,33 @@ export class Delivery {
       this.#again = true;
       return this.#delivering;
     }
-    this.#delivering = this.#deliverWaiting().finally(() => {
-      this.#delivering = undefined;
-    });
-    return this.#delivering;
+    const delivering = this.#deliverWaiting();
+    this.#delivering = delivering;
+    return delivering;
   }
 
   async #deliverWaiting(): Promise<void> {
-    do {
-      this.#again = false;
-      // Before the pages are read: the user may remove one while sortpile is looked for.
-      if (!(await this.#sortpile.isReady())) continue;
-      const waiting = (await this.waiting()).filter(({ refused }) => !refused);
-      for (let at = 0; at < waiting.length; at += MAX_PAGES_PER_MESSAGE) {
-        const some = waiting.slice(at, at + MAX_PAGES_PER_MESSAGE);
-        const results = await this.#sortpile.addPages(
-          some.map(({ page }) => page),
-          true,
+    try {
+      do {
+        this.#again = false;
+        // Before the pages are read: the user may remove one while sortpile is looked for.
+        if (!(await this.#sortpile.isReady())) continue;
+        const waiting = (await this.waiting()).filter(
+          ({ refused }) => !refused,
         );
-        if (results === undefined) break;
-        await this.#settle(some, results);
-      }
-    } while (this.#again);
+        for (let at = 0; at < waiting.length; at += MAX_PAGES_PER_MESSAGE) {
+          const some = waiting.slice(at, at + MAX_PAGES_PER_MESSAGE);
+          const results = await this.#sortpile.addPages(
+            some.map(({ page }) => page),
+            true,
+          );
+          if (results === undefined) break;
+          await this.#settle(some, results);
+        }
+      } while (this.#again);
+    } finally {
+      this.#delivering = undefined;
+    }
   }
 
   async #settle(

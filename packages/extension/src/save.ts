@@ -1,5 +1,5 @@
 // Saves the page in a tab to sortpile, and says on the icon what became of it (SPEC §19.1, §19.4).
-import type { PageDestination, PageResult } from "@sortpile/core";
+import type { HandedPage, PageDestination, PageResult } from "@sortpile/core";
 import { Delivery, type Sortpile } from "./delivery.ts";
 import { showMark, showWaiting, type Mark } from "./icon.ts";
 import { updateIconMenu } from "./iconMenu.ts";
@@ -36,26 +36,40 @@ export async function save(
   if (read === undefined) return showMark("failed");
   const page = { ...read, ...(destination !== undefined && { destination }) };
   const result = await delivery.deliver(page);
-  if (result === "waits") {
-    await updateWaiting();
-    // sortpile may have opened meanwhile, or only be slow.
-    return deliverWaiting();
-  }
+  // sortpile may have opened meanwhile, or only be slow.
+  if (result === "waits") return deliverWaiting();
   await showMark(markOf(result));
-  if (wasRefused(result)) {
-    // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the page
-    // isn't added twice, and sortpile says itself what became of it (§18.8). The menu then needs new names.
-    await sortpile.addPages([page], true);
-    await keepBoardsCopy();
-  }
+  // sortpile has answered, so nothing that goes wrong from here on makes the page unsaved.
+  await followUp(page, result).catch(logError);
+}
+
+async function followUp(page: HandedPage, result: PageResult): Promise<void> {
   // sortpile is open, so nothing has to wait any longer.
   await deliverWaiting();
+  if (!wasRefused(result)) return;
+  // The icon can't say that the List is gone or its Board locked. Handed over again as one that waited, the page
+  // isn't added twice, and sortpile says itself what became of it (§18.8). Last, as each page added takes the
+  // message before it away. The menu then needs new names.
+  await sortpile.addPages([page], true);
+  await keepBoardsCopy();
 }
 
 /** Hands over the pages that wait, if sortpile is open. */
 export async function deliverWaiting(): Promise<void> {
-  if ((await delivery.waiting()).length > 0) await delivery.deliverWaiting();
-  await updateWaiting();
+  try {
+    // First, as looking for sortpile can take seconds.
+    await updateWaiting();
+    if ((await delivery.waiting()).length === 0) return;
+    await delivery.deliverWaiting();
+    await updateWaiting();
+  } catch (error) {
+    // They still wait, for the next time.
+    logError(error);
+  }
+}
+
+function logError(error: unknown): void {
+  console.error("Waiting pages could not be handed over.", error);
 }
 
 /** Shows on the icon and in its menu how many pages aren't in sortpile. */

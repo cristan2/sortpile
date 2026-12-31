@@ -36,21 +36,27 @@ if (scope.sortpileBridge?.() !== true) {
   window.addEventListener("message", ({ source, data }: MessageEvent) => {
     if (source === window && isReady(data)) void catchUp();
   });
+  window.addEventListener("focus", () => void catchUp());
   window.addEventListener("blur", () => void catchUp());
   document.addEventListener("visibilitychange", () => void catchUp());
 }
 
 /** Copies the names, for when sortpile isn't open (§19.4.3), and has the pages that wait handed over (§19.4.2). */
 async function catchUp(): Promise<void> {
-  await keepCopy();
   if (!isAlive()) return;
+  // Its failure, such as a full storage, must not keep the pages here.
+  keepCopy().catch((error: unknown) => console.error(error));
   const hello = await ask({ kind: "hello" }, COPY_TIMEOUT_MS);
-  if (hello?.ok === true && "ready" in hello.answer && hello.answer.ready)
+  if (
+    isAlive() &&
+    hello?.ok === true &&
+    "ready" in hello.answer &&
+    hello.answer.ready
+  )
     await tellBackground({ kind: "sortpile-open" });
 }
 
 async function keepCopy(): Promise<void> {
-  if (!isAlive()) return;
   const message = await ask({ kind: "boards" }, COPY_TIMEOUT_MS);
   if (message?.ok === true && isAlive())
     await writeStored({ boardsCopy: message.answer as BoardsCopy });

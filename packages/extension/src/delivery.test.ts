@@ -1,5 +1,5 @@
 import { MY_PILE_ID, type HandedPage, type PageResult } from "@sortpile/core";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Delivery, type Sortpile, type WaitingStore } from "./delivery.ts";
 import type { WaitingPage } from "./store/waiting.ts";
 
@@ -80,9 +80,28 @@ describe("deliver", () => {
   it("leaves a page waiting when the browser stops the script halfway", async () => {
     answer = () => new Promise(() => {});
     void delivery.deliver(page("a"));
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(asked).toEqual([{ ids: ["a"], waited: false }]);
     delivery = start();
     expect(await waitingIds()).toEqual(["a"]);
+    answer = async () => [{ stored: true, outcome: { kind: "repeated" } }];
+    await delivery.deliverWaiting();
+    expect(kept.size).toBe(0);
+  });
+
+  it("doesn't hand a page to a sortpile that is still opening", async () => {
+    isReady = async () => false;
+    expect(await delivery.deliver(page("a"))).toBe("waits");
+    expect(asked).toEqual([]);
+  });
+
+  it("counts a page as saved though the extension can't let go of it", async () => {
+    answer = async () => [ADDED];
+    const { remove } = store;
+    store.remove = () => Promise.reject(new Error("Full"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await delivery.deliver(page("a"))).toEqual(ADDED);
+    store.remove = remove;
   });
 });
 

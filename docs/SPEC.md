@@ -766,7 +766,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 ### §19.4 Delivery and waiting pages
 
 1. With sortpile open in a tab, the page is handed over at once (§18). With several open, only the one used last gets it. One that takes longer than 0.5 s *(default)* to answer is passed over for another that has: the landing page and a Share link's page never answer.
-2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored. All that wait are handed over together, oldest first, whenever an open sortpile is ready: as it opens, and when the user turns to its tab or saves another page. A page that sortpile refuses as invalid isn't handed over again: a waiting one stays in the extension, listed apart, until the user removes it, and one just saved gets the red mark.
+2. With none open, or none that answers within 3 s *(default)*, it becomes a **waiting page** and is handed over when sortpile next opens. It leaves the extension only once sortpile has answered that it is stored. All that wait are handed over together, oldest first, whenever an open sortpile is ready, with 20 s *(default)* to answer: as it opens, and when the user turns to its tab or saves another page. A page that sortpile refuses as invalid isn't handed over again: a waiting one stays in the extension, listed apart, until the user removes it, and one just saved gets the red mark.
 3. The extension keeps a copy of the names of the Boards and Lists and of the User tags, taken as sortpile opens and each time the user turns from it to something else, so that the menus work without it. Before the first copy, the only destination is My pile, and the panel says to open sortpile once.
 4. The user must always be able to tell which of these happened, by shape as well as colour:
    - a green check for 1.5 s *(default)*: the page is in sortpile;
@@ -786,7 +786,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 
 ### §19.6 Permissions and installing
 
-1. It asks for the page clicked on (`activeTab`), for sortpile's own address, and for its own storage. Never for all sites, cookies or history.
+1. It asks for the page clicked on (`activeTab`), for sortpile's own address, for its own storage, and for its line in the icon's right-click menu. Never for all sites, cookies or history.
 2. It works with `https://sortpile.fly.dev` only. A development build works with localhost instead.
 3. It declares that it collects no data, and sends nothing to any server. It doesn't run in private windows.
 4. At first it is installed by hand: in Firefox from a file Mozilla has signed without listing it, in Chrome and Opera from a folder. Store listings come later. It has its own version, apart from the app's.
