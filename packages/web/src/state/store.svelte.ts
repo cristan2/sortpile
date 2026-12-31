@@ -322,6 +322,11 @@ export class AppStore {
     return this.#session.addPage(op);
   }
 
+  /** Loads what another tab changed. Resolves to whether a change can be stored now. */
+  catchUp(): Promise<boolean> {
+    return this.#session.catchUp();
+  }
+
   /** Moves a Card for another program (§18.6). Resolves to whether that is stored. */
   moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
     this.#notice = null;

@@ -71,6 +71,7 @@ async function setup({
         return session.state;
       },
       addPage: (op) => session.addPage(op),
+      catchUp: () => session.catchUp(),
       moveCardTo: (cardId, destination) =>
         session.moveCardTo(cardId, destination),
       say: (message) => said.push(message),
@@ -412,6 +413,23 @@ describe("moving a Card (§18.6)", () => {
   });
 });
 
+describe("moving a Card that another tab changed", () => {
+  it("reads the Board as that tab left it", async () => {
+    const { add, ask, disk, session, board, buy, later } = await setup();
+    await add(page("lamp", { destination: { listId: buy } }));
+    const cardId = session.state.lists[buy]!.cardIds[0]!;
+    const other = new MemoryStorage(undefined, disk);
+    const tab = new Session(await other.load(), other, {
+      newId: sequentialIds("other"),
+      now: () => NOW,
+    });
+    tab.do({ kind: "setBoardLocked", boardId: board, locked: true });
+    expect(
+      await ask({ kind: "moveCard", cardId, destination: { listId: later } }),
+    ).toEqual({ moved: false, reason: "locked" });
+  });
+});
+
 describe("pages that waited (§18.8)", () => {
   it("says nothing when they went as asked, or when they didn't wait", async () => {
     const { add, buy, said } = await setup();
@@ -478,6 +496,18 @@ describe("pages that waited (§18.8)", () => {
     await add(late);
     await add(late, true);
     expect(said).toEqual([]);
+    // Unless the first one didn't go as asked, which nobody was told: that is said, once.
+    const refused = page("four", {
+      targetUrl,
+      destination: { listId: "gone" },
+      note: "n",
+    });
+    await add(refused);
+    await add(refused, true);
+    await add(refused, true);
+    expect(said).toEqual([
+      "desk is in My pile but got no Card, because its List or Board is gone. Its note was not kept.",
+    ]);
   });
 
   it("counts several, in one message", async () => {

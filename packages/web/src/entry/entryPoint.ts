@@ -21,11 +21,20 @@ import {
 } from "@sortpile/core";
 import { waitedPagesText, type HandledPage } from "./waitedPages.ts";
 
+/**
+ * What became of each page stored since the app opened, by the id its sender made, or null once the app has
+ * said it. A page whose answer came late is handed over again as one that waited: what the app says then is
+ * what the first one did.
+ */
+type Unsaid = Map<Id, HandledPage | null>;
+
 /** What the entry point needs of the app's store. */
 export interface EntryPointStore {
   readonly state: State;
   /** Adds a page, and resolves once that is stored: undefined when it isn't. */
   addPage(op: AddPageOperation): Promise<PageOutcome | undefined>;
+  /** Loads what another tab changed, and resolves to whether a change can be stored now. */
+  catchUp(): Promise<boolean>;
   /** Moves a Card, and resolves to whether that is stored. */
   moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean>;
   /** Shows a message until it is dismissed. */
@@ -52,8 +61,7 @@ export function openEntryPoint(
 ): void {
   const { origin } = target.location;
   let isReady = false;
-  /** The pages stored since the app opened, by the ids their sender made. */
-  const storedIds = new Set<Id>();
+  const unsaid: Unsaid = new Map();
   const send = (message: EntryPointAnswer | EntryPointReady) =>
     target.postMessage(message, origin);
   let latest: Promise<unknown> = ready.then(free).then(() => {
@@ -79,7 +87,7 @@ export function openEntryPoint(
       case "placed":
         return Promise.resolve(placedOf(store.state, question.targetUrl));
       case "addPages":
-        return inTurn(() => addPages(store, question, storedIds, now()));
+        return inTurn(() => addPages(store, question, unsaid, now()));
       case "moveCard":
         return inTurn(() => moveCard(store, question));
     }
@@ -151,7 +159,7 @@ function placedOf(
 async function addPages(
   store: EntryPointStore,
   { pages, waited }: Extract<CheckedQuestion, { kind: "addPages" }>,
-  storedIds: Set<Id>,
+  unsaid: Unsaid,
   now: number,
 ): Promise<EntryPointAnswers["addPages"]> {
   const results: PageResult[] = [];
@@ -167,9 +175,10 @@ async function addPages(
       results.push({ stored: false, reason: "not-stored" });
       continue;
     }
-    // One handed over again, as its answer came late, isn't news: what it says now is what the first one did.
-    if (!storedIds.has(op.id)) handled.push({ op, outcome });
-    storedIds.add(op.id);
+    const first = unsaid.get(op.id);
+    const news = first === undefined ? { op, outcome } : first;
+    if (waited && news !== null) handled.push(news);
+    unsaid.set(op.id, waited ? null : news);
     const list =
       "listId" in outcome ? store.state.lists[outcome.listId] : undefined;
     results.push({
@@ -178,7 +187,7 @@ async function addPages(
       ...(list !== undefined && { listTitle: list.title }),
     });
   }
-  const text = waited ? waitedPagesText(store.state, handled) : undefined;
+  const text = waitedPagesText(store.state, handled);
   if (text !== undefined) store.say(text);
   return { pages: results };
 }
@@ -207,6 +216,7 @@ async function moveCard(
   store: EntryPointStore,
   { cardId, destination }: Extract<CheckedQuestion, { kind: "moveCard" }>,
 ): Promise<EntryPointAnswers["moveCard"]> {
+  if (!(await store.catchUp())) return { moved: false, reason: "not-stored" };
   const { state } = store;
   const from = state.lists[state.cards[cardId]?.listId ?? ""];
   const board = from && state.boards[from.boardId];
