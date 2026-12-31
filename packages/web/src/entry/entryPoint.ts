@@ -52,6 +52,8 @@ export function openEntryPoint(
 ): void {
   const { origin } = target.location;
   let isReady = false;
+  /** The pages stored since the app opened, by the ids their sender made. */
+  const storedIds = new Set<Id>();
   const send = (message: EntryPointAnswer | EntryPointReady) =>
     target.postMessage(message, origin);
   let latest: Promise<unknown> = ready.then(free).then(() => {
@@ -77,7 +79,7 @@ export function openEntryPoint(
       case "placed":
         return Promise.resolve(placedOf(store.state, question.targetUrl));
       case "addPages":
-        return inTurn(() => addPages(store, question, now()));
+        return inTurn(() => addPages(store, question, storedIds, now()));
       case "moveCard":
         return inTurn(() => moveCard(store, question));
     }
@@ -149,6 +151,7 @@ function placedOf(
 async function addPages(
   store: EntryPointStore,
   { pages, waited }: Extract<CheckedQuestion, { kind: "addPages" }>,
+  storedIds: Set<Id>,
   now: number,
 ): Promise<EntryPointAnswers["addPages"]> {
   const results: PageResult[] = [];
@@ -164,7 +167,9 @@ async function addPages(
       results.push({ stored: false, reason: "not-stored" });
       continue;
     }
-    handled.push({ op, outcome });
+    // One handed over again, as its answer came late, isn't news: what it says now is what the first one did.
+    if (!storedIds.has(op.id)) handled.push({ op, outcome });
+    storedIds.add(op.id);
     const list =
       "listId" in outcome ? store.state.lists[outcome.listId] : undefined;
     results.push({

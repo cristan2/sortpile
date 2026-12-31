@@ -375,13 +375,7 @@ export class Session {
    * change wasn't, as the page may then be here without being stored.
    */
   async addPage(op: AddPageOperation): Promise<PageOutcome | undefined> {
-    if (!this.#canStore) return undefined;
-    // Added by another tab, which this one shows only once it is loaded again: a second Card would be made.
-    if (
-      this.state.items[op.id] === undefined &&
-      (await this.#storage.hasItem(op.id))
-    )
-      return { kind: "repeated" };
+    if (!(await this.#caughtUp())) return undefined;
     const outcome = pageOutcome(this.state, op);
     if (!(await this.#doStored(op))) return undefined;
     // An updated Item keeps its Metadata URL, so nothing else asks for what its lookup hasn't answered yet.
@@ -391,7 +385,8 @@ export class Session {
   }
 
   /** Moves a Card to the end of another List of its Board, or to a new one (§18.6). Resolves to whether that is stored. */
-  moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
+  async moveCardTo(cardId: Id, destination: PageDestination): Promise<boolean> {
+    if (!(await this.#caughtUp())) return false;
     return this.#doStored(
       "listId" in destination
         ? {
@@ -406,6 +401,21 @@ export class Session {
             title: destination.newListTitle,
           },
     );
+  }
+
+  /**
+   * Loads the data again first when another tab has changed it: a List written from the old data would lose
+   * the other tab's Cards. Resolves to whether a change can be stored now.
+   */
+  async #caughtUp(): Promise<boolean> {
+    if (!this.#canStore) return false;
+    try {
+      if (!(await this.#storage.isCurrent())) await this.reload();
+    } catch (error) {
+      console.error("sortpile could not read its data.", error);
+      return false;
+    }
+    return this.#canStore;
   }
 
   get #canStore(): boolean {

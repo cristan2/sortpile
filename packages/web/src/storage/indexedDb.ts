@@ -63,9 +63,10 @@ async function positionOf(tx: WriteTransaction): Promise<SyncPosition> {
 }
 
 /** In the transaction of the change it counts, so that a crash can't separate the two (§17.3). */
-async function raiseChangeCount(tx: WriteTransaction): Promise<void> {
+async function raiseChangeCount(tx: WriteTransaction): Promise<number> {
   const { changeCount } = await positionOf(tx);
   queue(tx.objectStore(META).put(changeCount + 1, "changeCount"));
+  return changeCount + 1;
 }
 
 /** `Storage` on IndexedDB (§11.1). Each write is one transaction. */
@@ -74,6 +75,8 @@ export class IndexedDbStorage implements Storage {
   readonly #schema: Schema;
   /** `replacements` when this storage loaded the data; `undefined` before it has. */
   #loaded: number | undefined;
+  /** The change count as this storage knows it: at the load, with its own changes since. */
+  #seen = 0;
 
   private constructor(db: IDBPDatabase, schema: Schema) {
     this.#db = db;
@@ -122,17 +125,19 @@ export class IndexedDbStorage implements Storage {
    * `load` rejects and leaves the data as it is.
    */
   async load(): Promise<State> {
-    const { state, replacements } = await this.#transact(
+    const { state, replacements, changeCount } = await this.#transact(
       allStores,
       async (tx) => {
-        const [state, replacements] = await Promise.all([
+        const [state, replacements, { changeCount }] = await Promise.all([
           this.#read(tx),
           replacementsOf(tx),
+          positionOf(tx),
         ]);
-        return { state, replacements };
+        return { state, replacements, changeCount };
       },
     );
     this.#loaded = replacements;
+    this.#seen = changeCount;
     return state;
   }
 
@@ -200,22 +205,26 @@ export class IndexedDbStorage implements Storage {
         );
       }
     });
+    if (counts) this.#seen++;
   }
 
-  async hasItem(id: Id): Promise<boolean> {
-    return this.#transact(
-      ["items"],
-      async (tx) => (await tx.objectStore("items").getKey(id)) !== undefined,
-    );
+  async isCurrent(): Promise<boolean> {
+    const { changeCount } = await this.syncPosition();
+    return this.#seen === changeCount;
   }
 
   async replaceAll(state: State): Promise<void> {
     // This tab now has the latest data, even if it had not yet loaded a synced copy taken in another.
-    this.#loaded = await this.#transact(allStores, async (tx) => {
-      this.#putAll(tx, state);
-      await raiseChangeCount(tx);
-      return replacementsOf(tx);
-    });
+    const [replacements, changeCount] = await this.#transact(
+      allStores,
+      async (tx) => {
+        this.#putAll(tx, state);
+        const raised = await raiseChangeCount(tx);
+        return [await replacementsOf(tx), raised] as const;
+      },
+    );
+    this.#loaded = replacements;
+    this.#seen = changeCount;
   }
 
   async syncPosition(): Promise<SyncPosition> {
@@ -248,6 +257,7 @@ export class IndexedDbStorage implements Storage {
     });
     if (replacements === undefined) return false;
     this.#loaded = replacements;
+    this.#seen = sync.changeCount;
     return true;
   }
 

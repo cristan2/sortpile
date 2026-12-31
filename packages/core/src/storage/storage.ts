@@ -1,5 +1,4 @@
 import type { State } from "../model/state.ts";
-import type { Id } from "../model/types.ts";
 import type { RestorePatch } from "../ops/operation.ts";
 
 /**
@@ -72,8 +71,11 @@ export interface Storage {
    * `ReplacedDataError` when the synced copy has replaced the data since `load`.
    */
   write(changes: Changes, options?: WriteOptions): Promise<void>;
-  /** Whether an Item with this id is stored, which another tab may have added since `load`. */
-  hasItem(id: Id): Promise<boolean>;
+  /**
+   * Whether the data stored has only this storage's own changes since `load`. When it hasn't, another tab has
+   * changed it, and a write made from this one's data could overwrite that.
+   */
+  isCurrent(): Promise<boolean>;
   /** Replaces all data with `state`, which has the shape of `schemaVersion`. It counts as a change. */
   replaceAll(state: State): Promise<void>;
 

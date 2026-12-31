@@ -1,9 +1,11 @@
 import {
   ENTRY_POINT_VERSION,
   emptyState,
+  fromBackup,
   MemoryStorage,
   MY_PILE_ID,
   sequentialIds,
+  toBackup,
   type EntryPointAnswer,
   type EntryPointAnswers,
   type EntryPointQuestion,
@@ -289,26 +291,45 @@ describe("adding pages (§18.3, §18.9)", () => {
     expect(Object.keys(session.state.items)).toEqual(["lamp", "desk"]);
   });
 
-  it("doesn't add again a page that another tab added", async () => {
-    const { add, disk, buy } = await setup();
-    await settle();
+  it("loses nothing that another tab changed, and adds no page twice", async () => {
+    const { add, disk, session, buy } = await setup();
+    await add(page("desk"));
     const other = new MemoryStorage(undefined, disk);
     const tab = new Session(await other.load(), other, {
       newId: sequentialIds("other"),
       now: () => NOW,
     });
-    const lamp = page("lamp", { destination: { listId: buy } });
-    await tab.addPage({
-      kind: "addPage",
-      id: lamp.id,
-      targetUrl: lamp.targetUrl,
-      destination: { listId: buy },
+    const handOver = ({ id, targetUrl, destination }: HandedPage) =>
+      tab.addPage({
+        kind: "addPage",
+        id,
+        targetUrl,
+        ...(destination !== undefined && { destination }),
+      });
+    const destination = { listId: buy };
+    const lamp = page("lamp", { destination });
+    // My pile has this one already, so its new id is stored nowhere.
+    const desk = page("again", {
+      targetUrl: page("desk").targetUrl,
+      destination,
     });
-    expect(await add(lamp)).toEqual({
-      stored: true,
-      outcome: { kind: "repeated" },
+    await handOver(lamp);
+    await handOver(desk);
+    expect(await add(lamp)).toMatchObject({ outcome: { kind: "repeated" } });
+    expect(await add(desk)).toMatchObject({
+      outcome: { kind: "already-placed" },
     });
-    expect(Object.keys(disk.state.cards)).toHaveLength(1);
+    await add(page("chair", { destination }));
+    expect(session.state.lists[buy]!.cardIds).toHaveLength(3);
+    expect(() => fromBackup(toBackup(disk.state))).not.toThrow();
+  });
+
+  it("answers as not stored when the data can't be read", async () => {
+    const { add, storage } = await setup();
+    vi.spyOn(storage, "isCurrent").mockRejectedValue(new Error("closed"));
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await add(page("lamp"))).toMatchObject({ stored: false });
+    log.mockRestore();
   });
 
   it("dates nothing later than now", async () => {
@@ -435,6 +456,28 @@ describe("pages that waited (§18.8)", () => {
         /in Buy\. What you typed for it was not kept\.$/,
       ) as string,
     ]);
+  });
+
+  it("names a page My pile had by its title, and says nothing of one handed over again", async () => {
+    const { add, buy, said } = await setup();
+    await add(page("desk"));
+    const { targetUrl } = page("desk");
+    await add(
+      page("two", { targetUrl, destination: { listId: "gone" } }),
+      true,
+    );
+    expect(said).toEqual([
+      "desk is in My pile but got no Card, because its List or Board is gone.",
+    ]);
+    said.length = 0;
+    const late = page("three", {
+      targetUrl,
+      destination: { listId: buy },
+      note: "n",
+    });
+    await add(late);
+    await add(late, true);
+    expect(said).toEqual([]);
   });
 
   it("counts several, in one message", async () => {

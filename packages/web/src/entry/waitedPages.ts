@@ -78,7 +78,9 @@ function titleOf(state: State, { op, outcome }: HandledPage): string {
   const itemId =
     outcome.kind === "already-placed"
       ? state.cards[outcome.cardId]?.itemId
-      : op.id;
+      : outcome.kind === "repeated"
+        ? op.id
+        : outcome.item.itemId;
   const item = itemId === undefined ? undefined : state.items[itemId];
   return item === undefined ? op.targetUrl : itemTitle(item);
 }
