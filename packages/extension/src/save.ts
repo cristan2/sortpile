@@ -5,14 +5,18 @@ import { showMark, showWaiting, type Mark } from "./icon.ts";
 import { updateIconMenu } from "./iconMenu.ts";
 import { readTab } from "./page/readTab.ts";
 import { keepBoardsCopy } from "./sortpile/boardsCopy.ts";
-import { ANSWER_TIMEOUT_MS, askSortpile } from "./sortpile/tabs.ts";
+import {
+  ANSWER_TIMEOUT_MS,
+  askSortpile,
+  isConnected,
+} from "./sortpile/tabs.ts";
 import { readWaiting, removeWaiting, writeWaiting } from "./store/waiting.ts";
 
 /** How long sortpile may take to add the pages that waited, which can be many (default). Nobody waits for it. */
 const WAITED_TIMEOUT_MS = 20_000;
 
 const sortpile: Sortpile = {
-  isReady: async () => (await askSortpile({ kind: "hello" }))?.ready === true,
+  isReady: () => isConnected(),
   addPages: async (pages, waited) =>
     (
       await askSortpile(

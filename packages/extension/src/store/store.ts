@@ -3,7 +3,7 @@ import type { EntryPointAnswers, Id } from "@sortpile/core";
 
 /** Where a page goes when the user picks nothing else (§19.3.1). */
 export interface Defaults {
-  /** A Board's id, or My pile's. Missing: ask. */
+  /** A Board's id, or `MY_PILE_ID` for no Board, just the Pile. Missing: ask. */
   readonly boardId?: Id;
   /** The default List of each Board that has one, by the Board's id. */
   readonly listIds: Readonly<Record<Id, Id>>;

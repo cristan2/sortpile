@@ -17,6 +17,7 @@
   import { tick, untrack } from "svelte";
   import { editedPage, fieldsOf, type PageFields } from "../page/edited.ts";
   import { readTab, type TabPage } from "../page/readTab.ts";
+  import { NO_BOARD } from "../destination.ts";
   import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
@@ -26,6 +27,7 @@
     type OptionalField,
     type Stored,
   } from "../store/store.ts";
+  import Connection from "./Connection.svelte";
   import TagsField from "./TagsField.svelte";
   import WaitingPages from "./WaitingPages.svelte";
 
@@ -61,28 +63,39 @@
   let pickedBoard = $state<string>();
   let pickedList = $state<string>();
   let newListTitle = $state("");
+  /** Whether the user wants to pick the whole destination, and not only what the defaults leave open. */
+  let isChanging = $state(false);
+  let boardSelect = $state<HTMLSelectElement>();
   let form = $state<HTMLFormElement>();
   let priceInput = $state<HTMLInputElement>();
   let isSaving = false;
 
   const boards = $derived(stored.boardsCopy?.boards);
   /** What was picked, or the default. One that is gone or locked counts as missing (§19.3.2). */
-  const boardId = $derived.by(() => {
-    if (boards === undefined) return MY_PILE_ID;
-    const id = pickedBoard ?? stored.defaults.boardId;
-    return id === MY_PILE_ID ||
-      boards.some((board) => board.id === id && !board.locked)
-      ? id!
-      : NONE;
-  });
+  const boardId = $derived(usableBoard(pickedBoard ?? stored.defaults.boardId));
+  const asksBoard = $derived(
+    isChanging ||
+      pickedBoard !== undefined ||
+      usableBoard(stored.defaults.boardId) === NONE,
+  );
   const board = $derived(boards?.find(({ id }) => id === boardId));
   const card = $derived(placed.find((card) => card.boardId === board?.id));
-  const listId = $derived.by(() => {
-    if (board === undefined || pickedList === NEW_LIST)
-      return pickedList ?? NONE;
-    // Before the default: a Card the user has sorted stays where it is until they pick another List.
-    const ids = [pickedList, card?.listId, stored.defaults.listIds[board.id]];
-    return ids.find((id) => board.lists.some((list) => list.id === id)) ?? NONE;
+  /** The List while none is picked. A Card the user has sorted stays where it is, so it comes before the default. */
+  const unpickedList = $derived(
+    usableList(card?.listId) ||
+      usableList(board && stored.defaults.listIds[board.id]),
+  );
+  const listId = $derived(
+    pickedList === NEW_LIST ? NEW_LIST : usableList(pickedList) || unpickedList,
+  );
+  const asksList = $derived(
+    isChanging || pickedList !== undefined || unpickedList === NONE,
+  );
+  /** Where the page goes, in one line: "My pile · Wishlist › To buy". */
+  const destinationText = $derived.by(() => {
+    if (boardId === MY_PILE_ID) return "My pile · No Board";
+    const list = board?.lists.find(({ id }) => id === listId);
+    return `My pile${board ? ` · ${board.name}` : ""}${list ? ` › ${list.title}` : ""}`;
   });
   const canMove = $derived(card !== undefined && card.listId !== listId);
 
@@ -109,6 +122,23 @@
         : undefined,
     ].filter((detail) => detail),
   );
+
+  /** The Board's id if a Card can go there, or else NONE. Before the names are known, there is only the Pile. */
+  function usableBoard(id: string | undefined): string {
+    if (boards === undefined || id === MY_PILE_ID) return MY_PILE_ID;
+    return boards.find((board) => board.id === id && !board.locked)?.id ?? NONE;
+  }
+
+  /** The List's id if it is on the Board, or else NONE. */
+  function usableList(id: string | undefined): string {
+    return board?.lists.find((list) => list.id === id)?.id ?? NONE;
+  }
+
+  async function change(): Promise<void> {
+    isChanging = true;
+    await tick();
+    boardSelect?.focus();
+  }
 
   async function start(): Promise<void> {
     const page = tab && (await readTab(tab));
@@ -317,48 +347,68 @@
           <p>Already in <strong>{card.listTitle}</strong>.</p>
         {/if}
       </div>
-      <div class="row">
+      {#if !isChanging}
+        <div class="destination muted">
+          <span>{destinationText}</span>
+          {#if boards !== undefined}
+            <button type="button" class="link" onclick={change}>Change</button>
+          {/if}
+        </div>
+      {:else}
         <label>
-          Board
-          <select
-            required
-            bind:value={
-              () => boardId,
-              (id) => {
-                pickedBoard = id;
-                pickedList = undefined;
-              }
-            }
-          >
-            {#if boardId === NONE}
-              <option value={NONE}>Choose…</option>
-            {/if}
-            {#each boards ?? [] as option (option.id)}
-              <option value={option.id} disabled={option.locked}>
-                {option.name}{option.locked ? " (locked)" : ""}
-              </option>
-            {/each}
-            <option value={MY_PILE_ID}>My pile</option>
+          Pile
+          <select>
+            <option>My pile</option>
           </select>
         </label>
-        {#if board !== undefined}
-          <label>
-            List
-            <select
-              required
-              bind:value={() => listId, (id) => (pickedList = id)}
-            >
-              {#if listId === NONE}
-                <option value={NONE}>Choose…</option>
-              {/if}
-              {#each board.lists as list (list.id)}
-                <option value={list.id}>{list.title}</option>
-              {/each}
-              <option value={NEW_LIST}>New List…</option>
-            </select>
-          </label>
-        {/if}
-      </div>
+      {/if}
+      {#if asksBoard || (board !== undefined && asksList)}
+        <div class="row">
+          {#if asksBoard}
+            <label>
+              Board
+              <select
+                required
+                bind:this={boardSelect}
+                bind:value={
+                  () => boardId,
+                  (id) => {
+                    pickedBoard = id;
+                    pickedList = undefined;
+                  }
+                }
+              >
+                {#if boardId === NONE}
+                  <option value={NONE}>Choose…</option>
+                {/if}
+                {#each boards ?? [] as option (option.id)}
+                  <option value={option.id} disabled={option.locked}>
+                    {option.name}{option.locked ? " (locked)" : ""}
+                  </option>
+                {/each}
+                <option value={MY_PILE_ID}>{NO_BOARD}</option>
+              </select>
+            </label>
+          {/if}
+          {#if board !== undefined && asksList}
+            <label>
+              List
+              <select
+                required
+                bind:value={() => listId, (id) => (pickedList = id)}
+              >
+                {#if listId === NONE}
+                  <option value={NONE}>Choose…</option>
+                {/if}
+                {#each board.lists as list (list.id)}
+                  <option value={list.id}>{list.title}</option>
+                {/each}
+                <option value={NEW_LIST}>New List…</option>
+              </select>
+            </label>
+          {/if}
+        </div>
+      {/if}
       {#if board !== undefined && listId === NEW_LIST}
         <input
           aria-label="New List's title"
@@ -400,6 +450,7 @@
           Settings…
         </button>
       </div>
+      <Connection pages="this page" />
     </form>
   {/if}
 </main>
@@ -463,6 +514,23 @@
   .details {
     font-size: var(--font-size-small);
     overflow-wrap: anywhere;
+  }
+
+  .destination {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--font-size-small);
+    overflow-wrap: anywhere;
+  }
+
+  .link {
+    flex: none;
+    padding: 0;
+    border: none;
+    background: none;
+    text-decoration: underline;
   }
 
   /* No gap of its own while it is empty. */

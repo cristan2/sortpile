@@ -32,6 +32,10 @@ export async function askSortpile<K extends EntryPointQuestion["kind"]>(
     : askTab<K>(tabId, question, timeLeft);
 }
 
+/** Whether an open sortpile takes pages now. One that is signed out doesn't. */
+export const isConnected = async (): Promise<boolean> =>
+  (await askSortpile({ kind: "hello" }))?.ready === true;
+
 /** The sortpile tab used last, of those where the app is open. */
 async function openSortpile(): Promise<number | undefined> {
   const tabs = await chrome.tabs.query({
