@@ -1,6 +1,7 @@
 // What a page's own description of itself gives, however the page was read: JSON-LD, Open Graph tags,
 // `<title>` and the rest (SPEC §5.3, §19.2). The server fills `PageFacts` from HTML it fetched.
 import type { FetchedPreview } from "../api/previews.ts";
+import { isCurrencyCode, toMinorUnits } from "../model/price.ts";
 import type { Price } from "../model/types.ts";
 import { isHttpProtocol, siteOfHost } from "../urls/http.ts";
 
@@ -125,18 +126,6 @@ function numberOf(value: unknown): number | undefined {
   return Number(digits);
 }
 
-/** The number of digits after the decimal point that `currency` uses, such as 2 for EUR and 0 for JPY. */
-function minorDigits(currency: string): number | undefined {
-  try {
-    return new Intl.NumberFormat("en", {
-      style: "currency",
-      currency,
-    }).resolvedOptions().maximumFractionDigits;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * The Price an entity's `offers` ask: the `Offer`'s price, or the first of several, or an
  * `AggregateOffer`'s `lowPrice`. The original comes from a `priceSpecification` of `StrikethroughPrice`.
@@ -156,16 +145,14 @@ function priceOf(entity: Json, fetchedAt: number): Price | undefined {
   const rawCurrency = offer["priceCurrency"] ?? current?.["priceCurrency"];
   if (amount === undefined || typeof rawCurrency !== "string") return undefined;
   const currency = rawCurrency.trim().toUpperCase();
-  const digits = /^[A-Z]{3}$/.test(currency)
-    ? minorDigits(currency)
-    : undefined;
-  if (digits === undefined) return undefined;
-  const minor = (value: number) => Math.round(value * 10 ** digits);
+  if (!isCurrencyCode(currency)) return undefined;
   const original = numberOf(specifications.find(isStrikethrough)?.["price"]);
   return {
-    amount: minor(amount),
+    amount: toMinorUnits(amount, currency),
     currency,
-    ...(original !== undefined && { originalAmount: minor(original) }),
+    ...(original !== undefined && {
+      originalAmount: toMinorUnits(original, currency),
+    }),
     fetchedAt,
   };
 }
