@@ -20,7 +20,7 @@ Decisions that bind the steps:
 | E6 | [Pages wait while sortpile isn't open](../build-log/E6.md) | Shared | Agent | E5 | Blocked |
 | E7 | [The save panel: see and edit the Card before saving](../build-log/E7.md) | Shared | Agent, Human review | E5 | Blocked |
 | E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | Blocked |
-| E9 | [Saving a page again updates its Item](../build-log/E9.md) | Core | Agent | E2 | Ready |
+| E9 | [Saving a page again updates its Item](../build-log/E9.md) | Core | Agent | E2 | In progress (step/E9-save-a-page-again) |
 
 ## Ideas
 
