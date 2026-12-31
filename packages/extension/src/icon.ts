@@ -1,5 +1,6 @@
 // What the icon says: for a moment what became of a click, and else how many pages wait (SPEC §19.4.4). Each has a
 // shape of its own as well as a colour.
+import { iconFiles, type IconForm } from "./iconFiles.ts";
 
 /** How long a mark stays on the icon (default). */
 export const MARK_TIME_MS = 1_500;
@@ -11,7 +12,7 @@ const MARKS = {
   /** The page is in sortpile. */
   saved: { text: "✓", color: LIGHT, background: "#1b6e2e" },
   /** sortpile had the page: no Card or Item was added, though the Item may have been updated. */
-  "already-there": { text: "=", color: LIGHT, background: "#0b57d0" },
+  "already-there": { text: "=", color: LIGHT, background: "#5c5c5c" },
   /** The page couldn't be saved. */
   failed: { text: "✕", color: LIGHT, background: "#b3261e" },
 } as const;
@@ -22,6 +23,9 @@ interface Badge {
   readonly color: string;
   readonly background: string;
 }
+
+/** The icon's form that the browser shows, so that it isn't set again. */
+let form: IconForm | undefined;
 
 const TITLE = "Save to sortpile";
 
@@ -73,6 +77,11 @@ export function refusedText(count: number): string {
 }
 
 async function draw(): Promise<void> {
+  const next: IconForm = mark ?? (outsideCount > 0 ? "waiting" : "resting");
+  if (next !== form) {
+    form = next;
+    await chrome.action.setIcon({ path: iconFiles(next) });
+  }
   const badge: Badge =
     mark !== undefined
       ? MARKS[mark]

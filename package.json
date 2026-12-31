@@ -26,6 +26,7 @@
     "pree2e": "node scripts/install.ts && playwright install chromium --only-shell",
     "e2e": "npm run e2e --workspace @sortpile/web --",
     "build:extension": "npm run build -w @sortpile/extension --",
+    "package:extension": "npm run package -w @sortpile/extension",
     "pree2e:extension": "node scripts/install.ts && playwright install chromium",
     "e2e:extension": "npm run e2e -w @sortpile/extension --",
     "build": "npm run build -w @sortpile/web",

@@ -1,4 +1,10 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { build } from "vite";
@@ -44,6 +50,7 @@ await Promise.all(
       join(folder, "manifest.json"),
       `${JSON.stringify(manifestOf(target, mode, version), null, 2)}\n`,
     );
+    cpSync(join(ROOT, "icons"), join(folder, "icons"), { recursive: true });
     const define = { SORTPILE_MODE: JSON.stringify(mode) };
     // Readable, as Mozilla's reviewers and the owner may want to read it.
     const minify = false;
