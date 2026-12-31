@@ -3,6 +3,7 @@ import {
   isGenericKey,
   isGogSlugKey,
   siteOfHost,
+  skuOfPage,
   urlOfGogSlugKey,
   urlOfGenericKey,
   type FetchedPreview,
@@ -21,7 +22,6 @@ import {
   BLOCKING_STATUSES,
   previewOf,
   readPage,
-  skuOf,
 } from "./page.ts";
 
 /** The media types read as HTML. */
@@ -146,7 +146,7 @@ export function createGenericProvider(
         const facts = readPage(html);
         const preview = previewOf(facts, page.url, now());
         // A GOG game page's product id, which the GOG provider asks its Prices by (§5.7.2).
-        const gogProductId = isGogSlugKey(key) ? skuOf(facts) : undefined;
+        const gogProductId = isGogSlugKey(key) ? skuOfPage(facts) : undefined;
         return gogProductId === undefined
           ? preview
           : { ...preview, gogProductId };

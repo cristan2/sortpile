@@ -62,6 +62,7 @@ export {
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";
+export { previewOfPage, skuOfPage, type PageFacts } from "./page/page.ts";
 export * from "./api/catalog.ts";
 export * from "./api/completion-times.ts";
 export * from "./api/inspect.ts";
