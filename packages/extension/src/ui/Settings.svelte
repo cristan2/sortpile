@@ -2,9 +2,11 @@
   import { MY_PILE_ID, type Id } from "@sortpile/core";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import {
+    OPTIONAL_FIELDS,
     readStored,
     writeStored,
     type Defaults,
+    type OptionalField,
     type Stored,
   } from "../store/store.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
@@ -33,14 +35,28 @@
   chrome.storage.onChanged.addListener(() => void load());
   void load().then(keepBoardsCopy);
 
-  /** Changes the defaults as they are now, one change at a time. */
+  /** Changes the settings as they are now, one change at a time. */
   let latest = Promise.resolve();
-  function change(from: (defaults: Defaults) => Defaults): void {
-    latest = latest.then(async () => {
-      const { defaults } = await readStored();
-      await writeStored({ defaults: from(defaults) });
-    });
+  function changeStored(from: (stored: Stored) => Partial<Stored>): void {
+    latest = latest.then(async () => writeStored(from(await readStored())));
   }
+
+  const change = (from: (defaults: Defaults) => Defaults) =>
+    changeStored(({ defaults }) => ({ defaults: from(defaults) }));
+
+  const FIELD_LABELS: Readonly<Record<OptionalField, string>> = {
+    note: "Note",
+    userTags: "User tags",
+    type: "Type",
+    price: "Price",
+  };
+
+  const showField = (field: OptionalField, isShown: boolean) =>
+    changeStored(({ shownFields }) => ({
+      shownFields: OPTIONAL_FIELDS.filter((other) =>
+        other === field ? isShown : shownFields.includes(other),
+      ),
+    }));
 
   const setBoard = (id: Id) =>
     change(({ listIds }) => ({ listIds, ...(id !== ASK && { boardId: id }) }));
@@ -61,6 +77,29 @@
       They are kept in this browser only. sortpile doesn't sync them or put them
       in a Backup.
     </p>
+    <label class="check">
+      <input
+        type="checkbox"
+        checked={stored.showCard}
+        onchange={({ currentTarget: { checked } }) =>
+          changeStored(() => ({ showCard: checked }))}
+      />
+      Show the Card before saving
+    </label>
+    <fieldset>
+      <legend>Also show, to fill in when you want to</legend>
+      {#each OPTIONAL_FIELDS as field (field)}
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={stored.shownFields.includes(field)}
+            onchange={({ currentTarget }) =>
+              showField(field, currentTarget.checked)}
+          />
+          {FIELD_LABELS[field]}
+        </label>
+      {/each}
+    </fieldset>
     <label>
       Save pages to
       <select
@@ -121,6 +160,24 @@
     justify-content: space-between;
     gap: var(--space-3);
     overflow-wrap: anywhere;
+  }
+
+  .check {
+    justify-content: flex-start;
+  }
+
+  .check input {
+    flex: none;
+    width: auto;
+  }
+
+  fieldset {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
   }
 
   select {

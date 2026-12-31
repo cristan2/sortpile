@@ -37,7 +37,7 @@
   void load();
 
   const titleOf = ({ page }: WaitingPage) =>
-    page.manualPreview?.title ?? page.preview?.title ?? page.targetUrl;
+    page.manualPreview?.title || page.preview?.title || page.targetUrl;
 </script>
 
 {#snippet list(pages: readonly WaitingPage[])}

@@ -64,6 +64,7 @@ test("the menu says when a page can't be saved, and before sortpile was ever ope
   context,
   worker,
 }) => {
+  await worker.evaluate(() => chrome.storage.local.set({ showCard: false }));
   const page = await context.newPage();
   await page.goto("chrome://version");
   await clickIcon(page, worker);

@@ -83,7 +83,7 @@ export class Popup {
   /** What has the focus: a button's text, or a field's label. */
   focused(): Promise<string> {
     return this.evaluate(
-      `document.activeElement.ariaLabel ?? document.activeElement.textContent.trim()`,
+      `document.activeElement?.ariaLabel ?? document.activeElement?.textContent.trim()`,
     );
   }
 
@@ -100,6 +100,23 @@ export class Popup {
       await this.send("Input.dispatchKeyEvent", { type: "keyUp", ...event });
   }
 
+  /** Gives a field, by its label, another value, as a user who picks or types it would. */
+  async fill(label: string, value: string): Promise<void> {
+    await this.evaluate(`(() => {
+      const field = [...document.querySelectorAll("input, select, textarea")].find(
+        (field) => (field.ariaLabel ?? field.labels[0].firstChild.textContent.trim()) === ${JSON.stringify(label)});
+      field.value = ${JSON.stringify(value)};
+      field.dispatchEvent(new Event(field.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+    })()`);
+  }
+
+  /** Clicks the button with this text or label. */
+  async click(name: string): Promise<void> {
+    await this.evaluate(
+      `[...document.querySelectorAll("button")].find((b) => (b.ariaLabel ?? b.textContent.trim()) === ${JSON.stringify(name)}).click()`,
+    );
+  }
+
   async type(text: string): Promise<void> {
     await this.send("Input.insertText", { text });
   }
@@ -108,6 +125,7 @@ export class Popup {
 async function targetOf(session: CDPSession) {
   const { targetInfos } = await session.send("Target.getTargets");
   return targetInfos.find(
-    ({ type, url }) => type === "page" && url.endsWith("/menu.html"),
+    ({ type, url }) =>
+      type === "page" && new URL(url).pathname === "/menu.html",
   );
 }

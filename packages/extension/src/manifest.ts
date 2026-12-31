@@ -23,6 +23,9 @@ export const BRIDGE_SCRIPT = "bridge.js";
 /** The pages that the build makes, likewise. */
 export const MENU_PAGE = "menu.html";
 export const SETTINGS_PAGE = "settings.html";
+/** The menu's page as the save panel, whatever the settings say; with `=` and a tab's id, in a window of its own. */
+export const PANEL_FOR_TAB = "panel";
+export const PANEL_PAGE = `${MENU_PAGE}?${PANEL_FOR_TAB}`;
 
 /** The first Firefox that knows `data_collection_permissions`. */
 const OLDEST_FIREFOX = "140.0";
@@ -43,7 +46,7 @@ export function manifestOf(target: Target, mode: Mode, version: string) {
     host_permissions: pages,
     // What is saved from a private window would outlive it.
     incognito: "not_allowed",
-    // The background script takes the menu away while the defaults answer everything (§19.1.1).
+    // The background script takes the page away while a click is to save at once (§19.1.1).
     action: { default_title: "Save to sortpile", default_popup: MENU_PAGE },
     options_ui: { page: SETTINGS_PAGE, open_in_tab: true },
     content_scripts: [

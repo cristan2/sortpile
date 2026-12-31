@@ -8,6 +8,8 @@ import {
   formatPrice,
   formatTotalAmount,
   listTotal,
+  majorAmountText,
+  parseMinorAmount,
   shownPrice,
   toMinorUnits,
 } from "./price.ts";
@@ -353,5 +355,32 @@ describe("formatListTotal", () => {
     ).toBe("€35.99 + $0.00");
     expect(formatTotalAmount(0, "USD", "en-US")).toBe("$0.00");
     expect(formatListTotal([])).toBe("");
+  });
+});
+
+describe("an amount typed in a Price field", () => {
+  it("shows minor units in major units", () => {
+    expect(majorAmountText(3599, "EUR")).toBe("35.99");
+    expect(majorAmountText(1500, "JPY")).toBe("1500");
+  });
+
+  it("reads a point or a comma, in minor units", () => {
+    expect(parseMinorAmount(" 35.99 ", "EUR")).toBe(3599);
+    expect(parseMinorAmount("35,9", "EUR")).toBe(3590);
+    expect(parseMinorAmount("0", "EUR")).toBe(0);
+    expect(parseMinorAmount("1500", "JPY")).toBe(1500);
+  });
+
+  it("refuses what isn't an amount", () => {
+    expect(parseMinorAmount("", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("-3", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("abc", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("1.2.3", "EUR")).toBeUndefined();
+  });
+
+  it("refuses more decimals than the currency has, and amounts too large to keep", () => {
+    expect(parseMinorAmount("35.999", "EUR")).toBeUndefined();
+    expect(parseMinorAmount("1500.5", "JPY")).toBeUndefined();
+    expect(parseMinorAmount("99999999999999999", "EUR")).toBeUndefined();
   });
 });

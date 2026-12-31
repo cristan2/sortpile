@@ -18,6 +18,9 @@
     type Card,
     type CardColor,
     type Item,
+    majorAmountText,
+    parseMinorAmount,
+    typeLabels,
     type ItemType,
     type ManualPreview,
     type MetadataMode,
@@ -27,7 +30,7 @@
   import { tick, untrack } from "svelte";
   import { getInspector } from "../debug.ts";
   import { showBeside } from "../dialogPlace.ts";
-  import { catalogLabels, typeLabels } from "../names.ts";
+  import { catalogLabels } from "../names.ts";
   import {
     bareUnreadableSite,
     FETCHING_PREVIEW,
@@ -38,7 +41,6 @@
     hoursText,
     parseHours,
   } from "../previews/completionTime.ts";
-  import { majorAmountText, parseMinorAmount } from "../previews/price.ts";
   import { cardPilesOf } from "../state/pileMarks.ts";
   import { isShareLinkUrl } from "../share/encryption.ts";
   import { getStore } from "../state/store.svelte.ts";

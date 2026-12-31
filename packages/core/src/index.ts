@@ -18,6 +18,7 @@ export * from "./model/completion-time.ts";
 export * from "./model/card-color.ts";
 export * from "./model/tags.ts";
 export * from "./model/page-type.ts";
+export * from "./model/type-labels.ts";
 export * from "./model/duplicates.ts";
 export * from "./model/columns.ts";
 export * from "./model/pile-order.ts";
@@ -66,7 +67,13 @@ export {
 } from "./urls/normalize.ts";
 export { isHttpProtocol, siteOfHost } from "./urls/http.ts";
 export { SITE_NAMES, siteNameOfUrl } from "./urls/sites.ts";
-export { previewOfPage, skuOfPage, type PageFacts } from "./page/page.ts";
+export {
+  MAX_IMAGE_URL_LENGTH,
+  MAX_TITLE_LENGTH,
+  previewOfPage,
+  skuOfPage,
+  type PageFacts,
+} from "./page/page.ts";
 export * from "./api/catalog.ts";
 export * from "./api/completion-times.ts";
 export * from "./api/inspect.ts";

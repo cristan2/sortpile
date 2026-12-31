@@ -1,5 +1,6 @@
-// The icon's right-click menu (SPEC §19.4.5).
+// The icon's right-click menu (SPEC §19.1.3, §19.4.5).
 
+const SAVE_WITH_OPTIONS = "save-with-options";
 const OPEN_SORTPILE = "open-sortpile";
 
 let latest: Promise<unknown> = Promise.resolve();
@@ -11,6 +12,11 @@ export function updateIconMenu(waitingCount: number): Promise<unknown> {
     .catch(() => {})
     .then(async () => {
       await chrome.contextMenus.removeAll();
+      chrome.contextMenus.create({
+        id: SAVE_WITH_OPTIONS,
+        contexts: ["action"],
+        title: "Save with options…",
+      });
       if (waitingCount === 0) return;
       chrome.contextMenus.create({
         id: OPEN_SORTPILE,
@@ -21,8 +27,14 @@ export function updateIconMenu(waitingCount: number): Promise<unknown> {
   return latest;
 }
 
-export function onIconMenu(openSortpile: () => void): void {
-  chrome.contextMenus.onClicked.addListener(({ menuItemId }) => {
-    if (menuItemId === OPEN_SORTPILE) openSortpile();
+/** Each is called while the browser still handles the click. */
+export function onIconMenu(does: {
+  readonly openPanel: (tab: chrome.tabs.Tab) => void;
+  readonly openSortpile: () => void;
+}): void {
+  chrome.contextMenus.onClicked.addListener(({ menuItemId }, tab) => {
+    if (menuItemId === OPEN_SORTPILE) does.openSortpile();
+    if (menuItemId === SAVE_WITH_OPTIONS && tab !== undefined)
+      does.openPanel(tab);
   });
 }
