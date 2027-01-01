@@ -134,9 +134,14 @@ test("a locked Board can't be deleted, renamed or changed from elsewhere", async
   await expect(page.getByRole("button", { name: "Delete Sale" })).toHaveCount(
     0,
   );
-  await expect(page.getByRole("button", { name: "Rename Sale" })).toHaveCount(
-    0,
-  );
+  await page.getByRole("button", { name: "Board settings: Sale" }).click();
+  const settings = page.getByRole("dialog", { name: "Board settings" });
+  await expect(settings.getByRole("textbox", { name: "Name" })).toBeDisabled();
+  // How it shows can change.
+  await settings.getByRole("radio", { name: "Teal" }).check();
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator(".top-bar")).toHaveClass(/colored/);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
   await expect(page.getByRole("img", { name: "Locked" })).toHaveCount(1);
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Other");

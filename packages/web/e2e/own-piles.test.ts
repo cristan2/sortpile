@@ -119,6 +119,15 @@ test("making a Pile during a search of all Piles shows it", async ({
   await expect(pileNames(page)).toHaveText(["My pile", "Articles", "Essays"]);
 });
 
+test("a rename is kept when a click outside closes the menu", async ({
+  page,
+}) => {
+  await fromMenu(page, "Articles", "Rename");
+  await page.getByRole("textbox", { name: "Pile name" }).fill("Essays");
+  await page.mouse.click(800, 400);
+  await expect(pileHeader(page, "Essays")).toBeVisible();
+});
+
 test("is renamed from its menu; My pile can't be renamed or deleted", async ({
   page,
 }) => {

@@ -94,6 +94,12 @@ export type Operation =
       readonly color: CardColor | null;
     }
   | {
+      /** The Board colour (§7.7), as `setListColor` sets a List's. */
+      readonly kind: "setBoardColor";
+      readonly boardId: Id;
+      readonly color: CardColor | null;
+    }
+  | {
       /** The Pile colour (§7.7), as `setListColor` sets a List's. */
       readonly kind: "setPileColor";
       readonly pileId: Id;

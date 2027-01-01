@@ -162,6 +162,10 @@ describe("a locked Board (§3.6)", () => {
 
   const allowed: [string, (s: Setup) => Operation][] = [
     [
+      "setBoardColor",
+      (s) => ({ kind: "setBoardColor", boardId: s.sale, color: "red" }),
+    ],
+    [
       "setBoardCompact",
       (s) => ({ kind: "setBoardCompact", boardId: s.sale, compact: true }),
     ],

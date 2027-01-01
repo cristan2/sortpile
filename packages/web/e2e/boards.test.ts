@@ -124,14 +124,19 @@ test("creates two Boards, switches, renames and deletes them", async ({
   await field.press("Enter");
   await expect(boardName(page)).toHaveText("Video games");
 
-  // Rename another Board from the main menu; Esc cancels a rename.
+  // Rename another Board in its settings; Esc discards.
+  const settings = page.getByRole("dialog", { name: "Board settings" });
   await mainMenu(page).click();
-  await page.getByRole("button", { name: "Rename Films" }).click();
-  await page.getByRole("textbox", { name: "Board name" }).fill("Nope");
+  await page.getByRole("button", { name: "Board settings: Films" }).click();
+  await settings.getByRole("textbox", { name: "Name" }).fill("Nope");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Rename Films" }).click();
-  await page.getByRole("textbox", { name: "Board name" }).fill("Movies");
+  await expect(mainMenu(page)).toBeFocused();
+  await mainMenu(page).click();
+  await page.getByRole("button", { name: "Board settings: Films" }).click();
+  await settings.getByRole("textbox", { name: "Name" }).fill("Movies");
   await page.keyboard.press("Enter");
+  await expect(settings).toHaveCount(0);
+  await mainMenu(page).click();
 
   // Reorder by dragging: Movies moves above Video games, and the menu stays open.
   const names = page.locator("li button[aria-current]");
@@ -255,20 +260,6 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await openBoard(page, "Films");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Tonight"]);
-});
-
-test("a rename in the main menu is kept when a click outside closes the menu", async ({
-  page,
-}) => {
-  await createFirstBoard(page, "Games");
-  await mainMenu(page).click();
-  await page.getByRole("button", { name: "Rename Games" }).click();
-  await page.getByRole("textbox", { name: "Board name" }).fill("Video games");
-  await page.mouse.click(600, 300);
-  await expect(
-    page.getByRole("button", { name: "Rename Video games" }),
-  ).toBeHidden();
-  await expect(boardName(page)).toHaveText("Video games");
 });
 
 test("Help opens from the main menu, and with ?, and Esc closes it", async ({

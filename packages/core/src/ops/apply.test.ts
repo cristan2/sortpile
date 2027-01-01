@@ -360,6 +360,19 @@ describe("Lists", () => {
     );
   });
 
+  it("setBoardColor sets and clears the colour, and refuses another value (§7.7)", () => {
+    const f = fixture();
+    const op = { kind: "setBoardColor", boardId: f.board } as const;
+    const { state } = run(f.state, { ...op, color: "teal" });
+    expect(state.boards[f.board]!.color).toBe("teal");
+    const cleared = run(state, { ...op, color: null });
+    expect("color" in cleared.state.boards[f.board]!).toBe(false);
+    expectError(
+      () => apply(f.state, { ...op, color: "wheat" as "teal" }, ctx),
+      "invalid",
+    );
+  });
+
   it("deleteList deletes its Cards and leaves its Items in My pile", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });

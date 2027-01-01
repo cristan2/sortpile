@@ -120,6 +120,7 @@ function setup(): State {
     locked: true,
     hiddenPileIds: ["source-id"],
     defaultPileId: "pile-id",
+    color: "#123456",
     filter: { hasDemo: "include" },
     sort: null,
   };
