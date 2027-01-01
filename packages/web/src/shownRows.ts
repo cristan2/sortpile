@@ -123,7 +123,7 @@ export function refocusRow(row: HTMLElement, scrolls = true): void {
  * the focus to the next Card or row there, or to the previous one when it was the last. With none left, the
  * List's title or the Pile's name takes it, so that the same key pressed again moves nothing else.
  *
- * A Placed row (§3.4) is passed over for one that isn't, since the next key would do nothing on it.
+ * A Placed row (§3.4) is passed over for one that isn't, since a key that sends rows to Lists would do nothing on it.
  */
 export function placeInRows(row: HTMLElement): () => void {
   const isCard = row.matches(CARD);

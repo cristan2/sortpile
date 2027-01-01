@@ -62,6 +62,39 @@ describe("Own piles (§4.9)", () => {
     expect(pileOf(add("c"))).toBe(MY_PILE_ID);
   });
 
+  it("pass Items to each other, which keep their Cards, also on a locked Board", () => {
+    const { add, articles, list, board, pileOf, history, step } = setup();
+    const a = add("a", undefined, list);
+    const b = add("b");
+    step({ kind: "setBoardLocked", boardId: board, locked: true });
+    const before = history.state;
+    step({ kind: "moveItemsToPile", itemIds: [a, b], pileId: articles });
+    expect([pileOf(a), pileOf(b)]).toEqual([articles, articles]);
+    expect(history.state.cards).toBe(before.cards);
+    expect(history.state.lists).toBe(before.lists);
+    step({ kind: "moveItemsToPile", itemIds: [a], pileId: MY_PILE_ID });
+    expect(pileOf(a)).toBe(MY_PILE_ID);
+    history.undo();
+    history.undo();
+    expect(history.state).toEqual(before);
+    // Where it is already: nothing to undo.
+    step({ kind: "moveItemsToPile", itemIds: [a], pileId: MY_PILE_ID });
+    expect(history.canRedo).toBe(true);
+  });
+
+  it("take no Item that only a Source delivers, and no Source's Pile takes one", () => {
+    const { add, articles, source, pileOf, step } = setup();
+    const [wishlist, x] = source("x") as [Id, Id];
+    const a = add("a");
+    const move = (itemIds: Id[], pileId: Id) => () =>
+      step({ kind: "moveItemsToPile", itemIds, pileId });
+    expect(move([a, x], articles)).toThrow(OperationError);
+    expect(pileOf(a)).toBe(MY_PILE_ID);
+    expect(move([a], wishlist)).toThrow(OperationError);
+    expect(move([a], "gone")).toThrow(OperationError);
+    expect(move(["gone"], articles)).toThrow(OperationError);
+  });
+
   it("refuse a long name, an unknown Pile, a Source's Pile, and My pile's renaming or deletion", () => {
     const { step, source, add } = setup();
     const [wishlist] = source("x") as [Id];

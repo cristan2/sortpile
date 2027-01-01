@@ -69,6 +69,17 @@ export class DragLayer {
 
   /** Shows the insertion line at a box, or hides it. */
   showLine(box: Box | null): void {
+    this.#line.classList.remove("around");
+    this.#mark(box);
+  }
+
+  /** Outlines a zone that takes a drop as a whole. */
+  showOutline(box: Box): void {
+    this.#line.classList.add("around");
+    this.#mark(box);
+  }
+
+  #mark(box: Box | null): void {
     const line = this.#line;
     line.hidden = box === null;
     if (box === null) return;

@@ -333,6 +333,7 @@
   }}
 >
   <PileHeader
+    id={pile.id}
     name={pile.name}
     logo={pile.id === MY_PILE_ID}
     mark={role?.mark}
@@ -584,6 +585,7 @@
       {#each shown as item (item.id)}
         <PileItem
           {item}
+          pileId={pile.id}
           placed={placed.has(item.id)}
           ondelete={() => remove(item.id)}
         />

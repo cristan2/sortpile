@@ -1,12 +1,12 @@
 import type { Id } from "@sortpile/core";
 
 /**
- * What is being dragged (§8.4, §8.5): a Card, an Item row of the open Pile (B6), a List by its header,
+ * What is being dragged (§8.4, §8.5): a Card, an Item's row in the Pile it shows in, a List by its header,
  * a Board in the main menu, or a Pile by its header row.
  */
 export type DragSource =
   | { readonly kind: "card"; readonly cardId: Id }
-  | { readonly kind: "item"; readonly itemId: Id }
+  | { readonly kind: "item"; readonly itemId: Id; readonly pileId: Id }
   | { readonly kind: "list"; readonly listId: Id }
   | { readonly kind: "board"; readonly boardId: Id }
   | { readonly kind: "pile"; readonly pileId: Id };
@@ -34,20 +34,21 @@ export function sourceId(source: DragSource): Id {
 
 /**
  * Where it can be dropped: among a List's Cards, among a Board's Columns (a List dropped there becomes a
- * Column of its own), among a Column's Lists, among the Boards, or among the Piles.
+ * Column of its own), among a Column's Lists, among the Boards, among the Piles, or in a Pile.
  */
 export type DropTarget =
   | { readonly kind: "list"; readonly listId: Id }
   | { readonly kind: "board"; readonly boardId: Id }
   | { readonly kind: "column"; readonly columnId: Id }
   | { readonly kind: "boards" }
-  | { readonly kind: "piles" };
+  | { readonly kind: "piles" }
+  | { readonly kind: "pile"; readonly pileId: Id };
 
 /** What the module reports when a drag ends on a drop zone. The app turns it into an operation. */
 export interface Drop {
   readonly source: DragSource;
   readonly target: DropTarget;
-  /** The gap among the zone's entries as they were shown: 0 is before the first. */
+  /** The gap among the zone's entries as they were shown: 0 is before the first. Always 0 in a `whole` zone. */
   readonly gap: number;
   /** The ids of the zone's entries as they were shown when the drag started, in order. */
   readonly shownIds: readonly Id[];

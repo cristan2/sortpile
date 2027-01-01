@@ -13,6 +13,7 @@
     searchRowLimit,
     type Pile,
   } from "../state/piles.ts";
+  import { getDrag } from "../drag/context.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PileHeader from "./PileHeader.svelte";
   import PileItem from "./PileItem.svelte";
@@ -45,6 +46,7 @@
   } = $props();
 
   const store = getStore();
+  const drag = getDrag();
   const nonePlaced: ReadonlySet<Id> = new Set();
   const result = $derived(
     searchPiles(
@@ -143,6 +145,7 @@
   aria-label="Search results"
   tabindex="-1"
   bind:this={results}
+  use:drag.autoscroll={{ axis: "vertical" }}
   onkeydown={ignoreHeldEnter}
 >
   <p class="note" role="status">
@@ -155,6 +158,7 @@
     {@const limit = rowLimit(pile.id)}
     <section aria-label="Found in {pile.name}" data-found-pile={pile.id}>
       <PileHeader
+        id={pile.id}
         name={pile.name}
         logo={pile.id === MY_PILE_ID}
         mark={pile.source === undefined
@@ -171,6 +175,7 @@
           {#each rows.slice(0, limit) as item (item.id)}
             <PileItem
               {item}
+              pileId={pile.id}
               placed={placed.has(item.id)}
               ondelete={() => remove(pile.id, item.id)}
             />

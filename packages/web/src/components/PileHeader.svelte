@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { isCustomCardColor, type CardColor } from "@sortpile/core";
+  import { isCustomCardColor, type CardColor, type Id } from "@sortpile/core";
   import type { Snippet } from "svelte";
+  import { getDrag } from "../drag/context.ts";
+  import { moveToPile } from "../state/pileMoves.ts";
+  import { getStore } from "../state/store.svelte.ts";
   import { colorStyle } from "../colorStyle.ts";
   import Logo from "./Logo.svelte";
 
   /**
    * The header row of a Pile (§7.2), in its Pile colour (§7.7): in the panel, and over what the search of
-   * all Piles found in it. A click anywhere on its name opens and closes the Pile, or its matches.
+   * all Piles found in it. A click anywhere on its name opens and closes the Pile, or its matches. A row of
+   * another Own pile drops on an Own pile's (§8.3).
    */
   let {
+    id,
     name,
     logo = false,
     mark,
@@ -22,6 +27,8 @@
     onkeydown,
     children,
   }: {
+    /** The Pile's id. */
+    id: Id;
     name: string;
     /** Shows the logo before the name: My pile's icon. */
     logo?: boolean;
@@ -44,6 +51,9 @@
     /** What follows the name: the open Pile's menu. */
     children?: Snippet;
   } = $props();
+
+  const store = getStore();
+  const drag = getDrag();
 </script>
 
 <div
@@ -54,6 +64,15 @@
   class:colored={color !== null}
   class:custom={isCustomCardColor(color)}
   style={colorStyle("pile", color)}
+  use:drag.dropzone={{
+    target: { kind: "pile", pileId: id },
+    accepts: ["item"],
+    axis: "vertical",
+    whole: true,
+    takes: (source) =>
+      source.kind === "item" &&
+      moveToPile(store.state, source.itemId, source.pileId, id) !== null,
+  }}
 >
   <button
     class="plain header"

@@ -42,6 +42,8 @@
     parseHours,
   } from "../previews/completionTime.ts";
   import { cardPilesOf } from "../state/pileMarks.ts";
+  import { pilesToMoveTo } from "../state/pileMoves.ts";
+  import { pileName } from "../state/piles.ts";
   import { isShareLinkUrl } from "../share/encryption.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ColorPicker from "./ColorPicker.svelte";
@@ -55,7 +57,7 @@
    * Metadata URL, and its manual preview, a title and an image typed by hand (§5.4). A game has its
    * completion times, IGDB's to read and a Manual completion time in hours (§5.8). Any Item has a
    * Manual price, an amount in major units and a currency (§5.7.4), where a blank amount clears it, and
-   * its User tags (§4.3, `UserTagsField`). The Card's colour is None, a preset or a custom colour
+   * its User tags (§4.3, `UserTagsField`), and an Item of an Own pile can move to another (§4.9). The Card's colour is None, a preset or a custom colour
    * (§7.7), which shows on the Card through `onpreview` before it is saved. Save applies everything
    * changed as one operation; Esc and Cancel discard.
    */
@@ -72,6 +74,14 @@
   } = $props();
 
   const store = getStore();
+  /** The Own piles to choose from: the Item's, then those it can move to. None when there is no choice (§4.9). */
+  const pileChoices = untrack(() => {
+    const own = item.ownPileId;
+    if (own === undefined) return [];
+    const others = pilesToMoveTo(store.state, item.id, own);
+    return others.length === 0 ? [] : [own, ...others];
+  });
+  let ownPileId = $state(untrack(() => item.ownPileId));
   const inspector = getInspector();
   /** What "Inspect" inspects (§16.3.5): the saved Item's Metadata URL, in debug mode only. Never a Share link (§13.2.2). */
   const inspectUrl = $derived.by(() => {
@@ -266,6 +276,12 @@
             titleOverride: keptText,
           });
     }
+    if (ownPileId !== undefined && ownPileId !== item.ownPileId)
+      operations.push({
+        kind: "moveItemsToPile",
+        itemIds: [item.id],
+        pileId: ownPileId,
+      });
     const contentChanged = next !== before || newUrl !== "";
     const nextType = type === "" ? null : type;
     const typeChanged = isUrlItem && nextType !== (item.type ?? null);
@@ -422,6 +438,16 @@
       <legend>Item</legend>
       <p id="{id}-shared">Changes to the Item show on every Board.</p>
       <p class="piles">{piles}</p>
+      {#if pileChoices.length > 0}
+        <label>
+          Pile
+          <select bind:value={ownPileId}>
+            {#each pileChoices as pileId (pileId)}
+              <option value={pileId}>{pileName(store.state, pileId)}</option>
+            {/each}
+          </select>
+        </label>
+      {/if}
       <label>
         {isUrlItem ? "Target URL" : "Text"}
         <input bind:value={content} />

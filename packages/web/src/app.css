@@ -156,6 +156,13 @@ dialog p {
   background: var(--color-accent);
 }
 
+/* Around what takes a drop as a whole: the header row of an Own pile (§8.3). */
+.drag-indicator.around {
+  box-sizing: border-box;
+  border: var(--found-outline-width) solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
 .drag-source {
   opacity: var(--drag-source-opacity);
 }

@@ -94,13 +94,21 @@ export function keyDirection(key: string): Direction | undefined {
  * a dialog, and on what has a use of its own for these keys.
  */
 export function moveShortcut(event: KeyInfo): MoveShortcut | null {
-  if (event.ctrlKey || event.metaKey || event.altKey) return null;
   const direction = keyDirection(event.key);
-  if (direction === undefined) return null;
-  const { target } = event;
-  if (isTyping(target) || inDialog(target) || hasOwnKeys(target)) return null;
+  if (direction === undefined || !isRowShortcut(event)) return null;
   const vertical = direction === "up" || direction === "down";
   return { moves: vertical === event.shiftKey ? "card" : "focus", direction };
+}
+
+/** `P` on a focused Pile row asks which Own pile its Item moves to (§7.5). Ignored where `moveShortcut` is. */
+export function isMoveToPileShortcut(event: KeyInfo): boolean {
+  return !event.shiftKey && isRowShortcut(event) && /^p$/i.test(event.key);
+}
+
+/** Whether a key may act on the focused Card or row: no modifier but Shift, and nothing else wants it. */
+function isRowShortcut({ ctrlKey, metaKey, altKey, target }: KeyInfo): boolean {
+  if (ctrlKey || metaKey || altKey) return false;
+  return !isTyping(target) && !inDialog(target) && !hasOwnKeys(target);
 }
 
 /**

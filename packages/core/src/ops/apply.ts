@@ -339,6 +339,19 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       addPage(tx, op, created);
       return;
     }
+    case "moveItemsToPile": {
+      requireOwnPile(tx, op.pileId);
+      for (const itemId of op.itemIds) {
+        const item = tx.require("items", itemId);
+        if (item.ownPileId === undefined)
+          throw new OperationError(
+            "invalid",
+            "Only an Item of an Own pile can move to another.",
+          );
+        tx.update("items", { ...item, ownPileId: op.pileId });
+      }
+      return;
+    }
     case "placeItem": {
       tx.require("items", op.itemId);
       const list = tx.require("lists", op.listId);

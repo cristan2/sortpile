@@ -354,7 +354,7 @@
   /*
    * The Card that has the focus, which the next key acts on (§7.2): also after a click, where
    * `:focus-visible` doesn't show, and while the Card's popup of Lists has the focus (`data-choosing`, set by
-   * `ListChooser`). Before the Card colours, which keep their place over this tint. No transition (§1).
+   * `MoveChooser`). Before the Card colours, which keep their place over this tint. No transition (§1).
    */
   .card:is(:focus-within, :global([data-choosing])) {
     background: var(--color-found-bg);
