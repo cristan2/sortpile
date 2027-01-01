@@ -61,7 +61,7 @@ const fields = (panel: Popup) =>
 
 /** All that the panel says. */
 const text = (panel: Popup) =>
-  panel.evaluate<string>(`document.body.innerText`);
+  panel.evaluate<string>(`document.body?.innerText ?? ""`);
 
 test("an unedited page is saved with a click and Enter, and the panel shows no more than it needs", async ({
   context,
@@ -143,7 +143,7 @@ test("a page that is on the Board already can be moved, or only updated", async 
   await expect
     .poll(() => panel.buttons())
     .toEqual(["‹", "›", "Change", "Update", "Settings…"]);
-  expect(await panel.evaluate(`document.body.innerText`)).toContain(
+  expect(await panel.evaluate(`document.body?.innerText ?? ""`)).toContain(
     `Already in ${first.title}.`,
   );
   await panel.fill("Title", "My lamp");
@@ -225,6 +225,47 @@ test("a missing Board is asked for, and the settings choose the fields", async (
     .toBe("");
 });
 
+test("the next page's panel has the last Board and List selected, and still shows them", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop, board, first } = await open(context, worker, {
+    defaults: { listIds: {} },
+  });
+  await clickIcon(shop, worker);
+  let panel = await Popup.opened(context);
+  await expect.poll(() => panel.focused()).toContain("Choose…");
+  await panel.fill("Board", board.id);
+  await expect.poll(() => fields(panel)).toContain("List");
+  await panel.fill("List", first.id);
+  await panel.click("Save");
+  await expect(cards(sortpile, first.title)).toHaveCount(1);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  await shop.goto("https://shop.example/chair");
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.focused()).toBe("Save");
+  expect(await fields(panel)).toEqual(["Title", "Board", "List"]);
+  await panel.press("Enter");
+  await expect(cards(sortpile, first.title)).toHaveCount(2);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  // A default comes before the last pick.
+  await worker.evaluate((defaults) => chrome.storage.local.set({ defaults }), {
+    boardId: "my-pile",
+    listIds: {},
+  });
+  await shop.goto("https://shop.example/table");
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.focused()).toBe("Save");
+  expect(await fields(panel)).toEqual(["Title"]);
+  expect(await text(panel)).toContain("My pile · No Board");
+});
+
 test("only what the defaults leave open is asked for, and Change shows all for one save", async ({
   context,
   worker,
@@ -273,10 +314,12 @@ test("the List select stays, with its focus, when the page turns out to be on th
   await expect.poll(() => badge(worker)).toBe("");
   await expect.poll(() => panel.isOpen()).toBe(false);
 
-  await worker.evaluate((defaults) => chrome.storage.local.set({ defaults }), {
-    boardId: board.id,
-    listIds: {},
-  });
+  // With no last pick either, the List is missing until sortpile answers.
+  await worker.evaluate(
+    (defaults) =>
+      chrome.storage.local.set({ defaults, lastPicked: { listIds: {} } }),
+    { boardId: board.id, listIds: {} },
+  );
   await clickIcon(shop, worker);
   panel = await Popup.opened(context);
   await expect.poll(() => panel.buttons()).toContain("Update");

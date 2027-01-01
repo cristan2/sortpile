@@ -30,6 +30,12 @@ async function open(context: BrowserContext, worker: Worker) {
   return { sortpile, shop, board, first: board.lists[0]! };
 }
 
+/** Locks the only Board, in the picker that its name opens. */
+async function lockBoard(sortpile: Page) {
+  await sortpile.getByRole("heading", { level: 1 }).getByRole("button").click();
+  await sortpile.getByRole("button", { name: /^Lock board: / }).click();
+}
+
 /** Sets the defaults, and waits until the icon follows them. */
 async function setDefaults(worker: Worker, defaults: Defaults, asks: boolean) {
   await worker.evaluate(
@@ -116,6 +122,22 @@ test("the menu asks for the Board alone when it has a default List", async ({
   await expect.poll(() => menu.isOpen()).toBe(false);
 });
 
+test("the menu opens on the last pick", async ({ context, worker }) => {
+  const { shop, board } = await open(context, worker);
+  await setDefaults(worker, { listIds: {} }, true);
+  await clickIcon(shop, worker);
+  let menu = await Popup.opened(context);
+  await expect.poll(() => menu.focused()).toBe(board.name);
+  await menu.click(NO_BOARD);
+  await expect.poll(() => badge(worker)).toBe("✓");
+  await expect.poll(() => menu.isOpen()).toBe(false);
+
+  await shop.goto("https://shop.example/chair");
+  await clickIcon(shop, worker);
+  menu = await Popup.opened(context);
+  await expect.poll(() => menu.focused()).toBe(NO_BOARD);
+});
+
 test("with a default Board, the menu asks for the List alone, which can be a new one", async ({
   context,
   worker,
@@ -163,7 +185,7 @@ test("a locked Board can't be picked, and the settings are kept", async ({
   // Its Board counts as missing once it is locked, which the extension learns as the user leaves sortpile. The
   // event is simulated, as Playwright keeps every page focused.
   await sortpile.bringToFront();
-  await sortpile.getByRole("button", { name: "Lock board" }).click();
+  await lockBoard(sortpile);
   await shop.bringToFront();
   await expect
     .poll(async () => {
@@ -188,7 +210,7 @@ test("the menu drops a Board that was locked since the names were copied, and sa
 }) => {
   const { sortpile, shop, board, first } = await open(context, worker);
   await setDefaults(worker, { boardId: board.id, listIds: {} }, true);
-  await sortpile.getByRole("button", { name: "Lock board" }).click();
+  await lockBoard(sortpile);
   await clickIcon(shop, worker);
   const menu = await Popup.opened(context);
   await expect.poll(() => menu.heading()).toBe("Save to…");

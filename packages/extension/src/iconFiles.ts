@@ -1,9 +1,12 @@
 // The extension's icon in all its forms (SPEC §19.4.4). `scripts/logo.ts` draws the files.
 
-/** The logo's colour in each form. The app's own tomato is too close to the red of a page that couldn't be saved. */
+/**
+ * The logo's colour in each form. At rest it is the app's own tomato, close to the red of a page that couldn't be
+ * saved: the badge of that one (`icon.ts`) tells them apart.
+ */
 export const ICON_COLORS = {
   /** Nothing to say. */
-  resting: "#3d7ff0",
+  resting: "#e0452c",
   /** Pages wait. */
   waiting: "#f5b301",
   saved: "#2e9e4a",

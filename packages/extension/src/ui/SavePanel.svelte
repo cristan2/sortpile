@@ -24,6 +24,7 @@
   import { askSortpile } from "../sortpile/tabs.ts";
   import {
     readStored,
+    rememberPick,
     type OptionalField,
     type Stored,
   } from "../store/store.ts";
@@ -53,6 +54,8 @@
 
   let hasWaiting = $state(false);
   let stored = $state.raw(untrack(() => initial));
+  /** As it was when this opened, so that a save in another window changes nothing here. */
+  const { lastPicked } = untrack(() => initial);
   /** Undefined until it is read. */
   let read = $state.raw<TabPage>();
   let cannotSave = $state(false);
@@ -75,20 +78,28 @@
   let isSaving = false;
 
   const boards = $derived(stored.boardsCopy?.boards);
-  /** What was picked, or the default. One that is gone or locked counts as missing (§19.3.2). */
-  const boardId = $derived(usableBoard(pickedBoard ?? stored.defaults.boardId));
+  /** What was picked, the default, or the last pick. One that is gone or locked counts as missing (§19.3.2). */
+  const boardId = $derived(
+    pickedBoard !== undefined
+      ? usableBoard(pickedBoard)
+      : usableBoard(stored.defaults.boardId) || usableBoard(lastPicked.boardId),
+  );
   const asksBoard = $derived(
     isChanging || keepsBoard || usableBoard(stored.defaults.boardId) === NONE,
   );
   const board = $derived(boards?.find(({ id }) => id === boardId));
   const card = $derived(placed.find((card) => card.boardId === board?.id));
-  /** The List while none is picked. A Card the user has sorted stays where it is, so it comes before the default. */
+  /** The List that needs no question. A Card the user has sorted stays where it is, so it comes before the default. */
   const unpickedList = $derived(
     usableList(card?.listId) ||
       usableList(board && stored.defaults.listIds[board.id]),
   );
   const listId = $derived(
-    pickedList === NEW_LIST ? NEW_LIST : usableList(pickedList) || unpickedList,
+    pickedList === NEW_LIST
+      ? NEW_LIST
+      : usableList(pickedList) ||
+          unpickedList ||
+          usableList(board && lastPicked.listIds[board.id]),
   );
   const asksList = $derived(isChanging || keepsList || unpickedList === NONE);
   /** The Pile picked for this save, or the default, which follows the Board (§19.3.4). */
@@ -199,7 +210,13 @@
       // Only a pick is sent: sortpile knows the default as it is by then.
       ...(pile.id === pickedPile && { pile: pile.id }),
     };
-    await tellBackground({ kind: "save-page", page, move });
+    await Promise.all([
+      tellBackground({ kind: "save-page", page, move }),
+      // Before the names are known there was nothing to pick, and a Card that stays says nothing of the next page.
+      boards !== undefined &&
+        (card === undefined || move) &&
+        rememberPick(board?.id ?? MY_PILE_ID, destination),
+    ]);
     window.close();
   }
 
