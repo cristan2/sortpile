@@ -121,6 +121,10 @@
   );
   const custom = $derived(isCustomCardColor(color));
   const style = $derived(colorStyle("list", color));
+  /** What its Cards with no colour of their own take: in Simple view alone, they show the List's (§7.7). */
+  const cardsColor = $derived(
+    store.state.boards[list.boardId]?.simple ? (color ?? undefined) : undefined,
+  );
   let choosingColor = $state(false);
   let choosingBoard = $state(false);
   let askingDelete = $state(false);
@@ -555,6 +559,7 @@
               {alsoOnBoard}
               {prices}
               {locked}
+              listColor={cardsColor}
               onedit={() => {
                 if (!locked) editingId = card.id;
               }}
@@ -642,8 +647,8 @@
     box-shadow: var(--draggable-hover-shadow);
   }
 
-  /* The List colour (§7.7): it fills the List behind its Cards, which keep their own. The ghost of a
-     dragged List is a copy of its header alone, so the header brings the colour there. */
+  /* The List colour (§7.7): it fills the List behind its Cards, which keep their own, or in Simple view
+     take this one (`cardsColor`). The ghost of a dragged List is a copy of its header alone, so the header brings the colour there. */
   .list.colored,
   :global(.drag-ghost > header.colored) {
     background: var(--list-bg);

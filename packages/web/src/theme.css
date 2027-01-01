@@ -36,6 +36,9 @@
   --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
+  /* Those two on a List colour preset, where they would miss AA in the light theme (SPEC §7.7). */
+  --color-accent-on-list: light-dark(#0842a0, #8ab4f8);
+  --color-danger-on-list: light-dark(#9c1f18, #f2b8b5);
   /* The small logo (SPEC §7.1): tomato, as in the tab, whose file, logo.svg, has the same two shades. */
   --color-logo: light-dark(#d23a22, #ff8a75);
   --color-success: light-dark(#1b6e2e, #8fd19e);
@@ -104,7 +107,7 @@
   --menu-width: 280px;
   --resize-handle-width: 6px;
   /* Between Lists, side by side and stacked (SPEC §7.1) (default). */
-  --list-gap: 10px;
+  --list-gap: 13px;
   --pile-image-width: 50px;
   /* What a Pile row leaves free at its right edge for its ✕, when a chip would be under it. */
   --pile-delete-room: 36px;

@@ -13,6 +13,7 @@
     itemPreview,
     textColorOn,
     type Card,
+    type CardColor,
     type Item,
   } from "@sortpile/core";
   import { countRender } from "../devCounters.ts";
@@ -51,6 +52,7 @@
     alsoOnBoard,
     prices,
     locked,
+    listColor,
     onedit,
     ondelete,
   }: {
@@ -66,6 +68,8 @@
     prices: PriceContext | undefined;
     /** Whether the Board is locked (§3.6): the Card then takes no change. */
     locked: boolean;
+    /** In Simple view, its List's colour, which a Card with none of its own takes (§7.7). */
+    listColor: CardColor | undefined;
     onedit: () => void;
     ondelete: (scope: DeleteScope) => void;
   } = $props();
@@ -82,7 +86,8 @@
     countRender("card");
     const preview = itemPreview(item);
     const { targetUrl } = item;
-    const { color, note } = card;
+    const { note } = card;
+    const color = card.color ?? listColor;
     const bareSite = bareUnreadableSite(item);
     /** Why the Item has no preview, when it has none (§5.4). */
     const noPreview = noPreviewReason(item, store);
@@ -122,17 +127,22 @@
       ].join(" "),
       /**
        * The Card colour (§7.7): a preset adds its class; a custom colour adds `custom` and its background
-       * and text colours as custom properties. A Card with no colour gets neither.
+       * and text colours as custom properties. A Card with no colour gets neither. A preset that is its
+       * List's adds `on-list`, and the List's shade of it as a custom property.
        */
       colorClass:
         color === undefined
           ? "card"
           : isCustomCardColor(color)
             ? "card custom"
-            : `card color-${color}`,
+            : card.color === undefined
+              ? "card on-list"
+              : `card color-${color}`,
       colorStyle: isCustomCardColor(color)
         ? `--card-bg:${color};--card-fg:${textColorOn(color)}`
-        : undefined,
+        : color !== undefined && card.color === undefined
+          ? `--card-bg:var(--color-list-${color})`
+          : undefined,
     };
   });
   /**
@@ -358,6 +368,14 @@
    */
   .card:is(:focus-within, :global([data-choosing])) {
     background: var(--color-found-bg);
+  }
+
+  /* In Simple view, a Card with no colour of its own on a List with a preset (§7.7): it shows the List's
+     colour. Painted, not transparent, for the drag ghost and the control over the Price. */
+  .card.on-list {
+    --color-accent: var(--color-accent-on-list);
+    --color-danger: var(--color-danger-on-list);
+    background: var(--card-bg);
   }
 
   /* The Card colour (§7.7). Before a found Card's highlight below, which replaces it while it lasts. */
@@ -775,8 +793,8 @@
   }
 
   /*
-   * Simple view (§7.3): the compact face, whose rules above apply too, without the box. The background stays,
-   * for a List colour, the drag ghost and the control over the Price.
+   * Simple view (§7.3): the compact face, whose rules above apply too, without the box. The background stays:
+   * its own colour, its List's or the plain surface.
    */
   :global(.simple) .card {
     min-height: calc(
