@@ -14,7 +14,7 @@
 
   /**
    * The Board of a Share link (§13.4.2), shown by the app's own components as a Locked one, with what a
-   * viewer can do in place of the top bar: search, filter and compact. What they change stays in `store`,
+   * viewer can do in place of the top bar: search, filter, Compact view and Simple view. What they change stays in `store`,
    * which keeps nothing.
    */
   let { store }: { store: AppStore } = $props();
@@ -87,7 +87,20 @@
           compact: event.currentTarget.checked,
         })}
     />
-    Compact
+    Compact view
+  </label>
+  <label>
+    <input
+      type="checkbox"
+      checked={board.simple === true}
+      onchange={(event) =>
+        store.do({
+          kind: "setBoardSimple",
+          boardId: board.id,
+          simple: event.currentTarget.checked,
+        })}
+    />
+    Simple view
   </label>
 </header>
 {#if board.filter !== null}

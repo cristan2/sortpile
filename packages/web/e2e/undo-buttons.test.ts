@@ -181,7 +181,7 @@ test.describe("on a phone", () => {
   });
 
   test("a tap undoes and redoes", async ({ page }) => {
-    const compact = page.getByRole("checkbox", { name: "Compact" });
+    const compact = page.getByRole("checkbox", { name: "Compact view" });
     await compact.tap();
     await expect(compact).toBeChecked();
     await undo(page).tap();

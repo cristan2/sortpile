@@ -149,7 +149,7 @@ test("compact Cards show the final Price without the discount", async ({
   page,
 }) => {
   await addCard(page, SALE);
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   const price = card(page, "On sale").locator(".price");
   await expect(price.locator(".amount")).toHaveText("€21.59");
   await expect(price.locator(".discount")).toBeHidden();

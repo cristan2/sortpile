@@ -115,7 +115,8 @@ function setup(): State {
       { id: "column-1", listIds: ["list-1", "list-2"] },
       { id: "column-2", listIds: ["list-3"] },
     ],
-    compact: true,
+    compact: false,
+    simple: true,
     showPrices: true,
     locked: true,
     hiddenPileIds: ["source-id"],
@@ -218,7 +219,8 @@ describe("makeSharedCopy", () => {
     expect(makeSharedCopy(setup(), "board-id", all)).toStrictEqual({
       version: SHARED_COPY_VERSION,
       name: "Games",
-      compact: true,
+      compact: false,
+      simple: true,
       columns: [
         {
           lists: [

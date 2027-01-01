@@ -152,10 +152,21 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "setBoardCompact": {
+      const board = tx.require("boards", op.boardId);
       tx.update("boards", {
-        ...tx.require("boards", op.boardId),
+        ...(op.compact ? omit(board, "simple") : board),
         compact: op.compact,
       });
+      return;
+    }
+    case "setBoardSimple": {
+      const board = tx.require("boards", op.boardId);
+      tx.update(
+        "boards",
+        op.simple
+          ? { ...board, compact: false, simple: true }
+          : omit(board, "simple"),
+      );
       return;
     }
     case "setBoardShowPrices": {

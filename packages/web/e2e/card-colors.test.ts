@@ -58,7 +58,7 @@ test("a preset fills the Card in both faces and both themes, and undo takes it b
   expect(await background(card(page))).toBe(BLUE.light);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await background(card(page))).toBe(BLUE.dark);
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   expect(await background(card(page))).toBe(BLUE.dark);
 
   // The editor shows the Card's colour as chosen.

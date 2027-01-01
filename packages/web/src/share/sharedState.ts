@@ -116,6 +116,7 @@ export function sharedState(copy: SharedCopy, ownHost: string): State {
     name: copy.name,
     columns,
     compact: copy.compact,
+    ...(copy.simple && { simple: true }),
     // A copy has none (§13.1.4).
     showPrices: false,
     locked: true,

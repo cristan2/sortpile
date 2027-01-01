@@ -262,11 +262,13 @@
       </div>
     </div>
   {/if}
-  <!-- The drag layer goes in here, so that a ghost keeps the compact face (data-drag-host). -->
+  <!-- The drag layer goes in here, so that a ghost keeps the Board's face (data-drag-host). Simple view is
+    the compact face with more taken away, so it has both classes. -->
   <div
     bind:this={boardElement}
     class="board"
-    class:compact={board.compact}
+    class:compact={board.compact || board.simple}
+    class:simple={board.simple}
     class:locked={board.locked}
     style:--compact-card-scale={cardScale}
     data-drag-host

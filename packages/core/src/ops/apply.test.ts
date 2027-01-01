@@ -171,6 +171,41 @@ describe("Boards", () => {
     expect(again.changed).toBe(false);
   });
 
+  it("setBoardSimple and setBoardCompact turn each other off, never on", () => {
+    const f = fixture();
+    const view = (state: State) => {
+      const { compact, simple } = state.boards[f.board]!;
+      return { compact, simple };
+    };
+    const set = (
+      state: State,
+      kind: "setBoardCompact" | "setBoardSimple",
+      on: boolean,
+    ) =>
+      run(
+        state,
+        kind === "setBoardCompact"
+          ? { kind, boardId: f.board, compact: on }
+          : { kind, boardId: f.board, simple: on },
+      );
+    const simple = set(
+      set(f.state, "setBoardCompact", true).state,
+      "setBoardSimple",
+      true,
+    );
+    expect(view(simple.state)).toEqual({ compact: false, simple: true });
+    expect(set(simple.state, "setBoardSimple", true).changed).toBe(false);
+    expect(set(simple.state, "setBoardCompact", false).changed).toBe(false);
+
+    const compact = set(simple.state, "setBoardCompact", true).state;
+    expect(view(compact)).toEqual({ compact: true });
+    expect(compact.boards[f.board]).not.toHaveProperty("simple");
+    expect(set(compact, "setBoardSimple", false).changed).toBe(false);
+
+    const normal = set(simple.state, "setBoardSimple", false).state;
+    expect(view(normal)).toEqual({ compact: false });
+  });
+
   it("setBoardFilter keeps the active fields in order, and the same or no filter changes nothing", () => {
     const f = fixture();
     const set = (state: State, filter: Filter) =>
@@ -1613,6 +1648,7 @@ describe("apply", () => {
       { kind: "deleteBoard", boardId: "x" },
       { kind: "reorderBoards", boardId: "x", toIndex: 0 },
       { kind: "setBoardCompact", boardId: "x", compact: true },
+      { kind: "setBoardSimple", boardId: "x", simple: true },
       { kind: "setBoardFilter", boardId: "x", filter: null },
       { kind: "renameList", listId: "x", title: "t" },
       { kind: "moveColumn", columnId: "x", toIndex: 0 },

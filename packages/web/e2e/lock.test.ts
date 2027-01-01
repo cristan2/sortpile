@@ -110,7 +110,7 @@ test("a locked Board takes no change by mouse, keyboard or drag until it is unlo
   // It stays locked after a reload, and what only chooses how it shows still works.
   await page.reload();
   await expect(lock(page)).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await expect(page.locator(".board")).toHaveClass(/compact/);
   await page.getByRole("searchbox", { name: "Search cards" }).fill("tun");
   await expect(titles(page)).toHaveText(["Tunic"]);
@@ -319,7 +319,7 @@ test("a locked Board's Cards keep no room for the control they don't have", asyn
 
   await checkFace();
 
-  const compact = page.getByRole("checkbox", { name: "Compact" });
+  const compact = page.getByRole("checkbox", { name: "Compact view" });
   await compact.check();
   await checkFace();
   await compact.uncheck();

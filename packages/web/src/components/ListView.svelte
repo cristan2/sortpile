@@ -421,6 +421,7 @@
 <section
   class="list"
   data-list-id={list.id}
+  class:open
   class:shrunk
   class:colored={color !== null}
   class:custom
@@ -690,6 +691,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
+  }
+
+  /* Simple view (§7.3): a line under the title, in its colour. A List that shows its header alone keeps the
+     line's room, so that its Column measures the same header either way (§7.12). */
+  :global(.simple) .list > header {
+    border-bottom: 1px solid transparent;
+  }
+
+  :global(.simple) .list.open > header {
+    border-bottom-color: currentColor;
   }
 
   /* The title and its count, together in the DOM; laid out as the header's own items. */

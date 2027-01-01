@@ -140,6 +140,10 @@
   --search-clear-width: 24px;
   --dialog-width: 28rem;
   --card-image-width: 64px;
+  /* Simple view (SPEC §7.3): the room above and below a Card's line of text, and how much of its text colour the
+     line under it has (default). */
+  --simple-card-padding: 3px;
+  --simple-card-line-mix: 12%;
   /* A Card colour swatch in the Card editor (SPEC §7.7). */
   --swatch-size: 20px;
   --swatch-ring-width: 3px;

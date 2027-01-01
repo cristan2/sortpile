@@ -22,7 +22,7 @@
 
   /**
    * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board name and its
-   * lock (§3.6), the text search with the Board's filter beside it, and the compact and Show prices toggles;
+   * lock (§3.6), the text search with the Board's filter beside it, and the Compact view, Simple view and Show prices toggles;
    * under it, the active filters' chips (§10.2). The Board colour fills it (§7.7).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
@@ -169,7 +169,20 @@
             compact: event.currentTarget.checked,
           })}
       />
-      Compact
+      Compact view
+    </label>
+    <label class="toggle">
+      <input
+        type="checkbox"
+        checked={board.simple === true}
+        onchange={(event) =>
+          store.do({
+            kind: "setBoardSimple",
+            boardId: board.id,
+            simple: event.currentTarget.checked,
+          })}
+      />
+      Simple view
     </label>
     <label class="toggle">
       <input
