@@ -143,6 +143,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand. Its menu renames and deletes it, and deleting asks whether its Items move to My pile",
         },
         {
+          keys: "✎",
+          does: "Beside a Board in the main menu, open its settings: its name, a colour for the top bar, and its Default Pile",
+        },
+        {
           keys: "Make default, Use for this board",
           does: "In a Pile's menu, choose which Pile takes what you add to a List: on every Board, or only on the one that is open. It is My pile until you choose, and a Board with no choice of its own follows the one for every Board",
         },

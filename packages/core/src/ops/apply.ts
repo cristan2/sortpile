@@ -182,6 +182,15 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.update("boards", withDefaultPile(board, op.pileId));
       return;
     }
+    case "setBoardColor": {
+      checkColor(op.color, "A Board colour");
+      const rest = omit(tx.require("boards", op.boardId), "color");
+      tx.update(
+        "boards",
+        op.color === null ? rest : { ...rest, color: op.color },
+      );
+      return;
+    }
     case "setBoardFilter": {
       const board = tx.require("boards", op.boardId);
       if (sameFilter(board.filter, op.filter)) return;

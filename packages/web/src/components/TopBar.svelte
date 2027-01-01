@@ -1,10 +1,14 @@
 <script lang="ts">
   import {
     boardItems,
+    isCustomCardColor,
     knownFilterFields,
     type Board,
+    type CardColor,
     type Filter,
+    type Id,
   } from "@sortpile/core";
+  import { colorStyle } from "../colorStyle.ts";
   import { getInspector } from "../debug.ts";
   import { commandKeyName } from "../keyboard.ts";
   import { displayName } from "../names.ts";
@@ -19,7 +23,7 @@
   /**
    * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board name and its
    * lock (§3.6), the text search with the Board's filter beside it, and the compact and Show prices toggles;
-   * under it, the active filters' chips (§10.2).
+   * under it, the active filters' chips (§10.2). The Board colour fills it (§7.7).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
@@ -35,6 +39,16 @@
       board === undefined ? [] : boardItems(store.state, board),
       store.state.sources,
     ),
+  );
+  /** A colour picked in a Board's settings, which shows before it is saved. */
+  let colorPreview = $state.raw<{
+    boardId: Id;
+    color: CardColor | null;
+  } | null>(null);
+  const color = $derived(
+    colorPreview !== null && colorPreview.boardId === board?.id
+      ? colorPreview.color
+      : (board?.color ?? null),
   );
   let filterButton: FilterButton | undefined = $state();
   let header: HTMLElement | undefined = $state();
@@ -62,10 +76,16 @@
   }
 </script>
 
-<header class="top-bar" bind:this={header}>
+<header
+  class="top-bar"
+  class:colored={color !== null}
+  class:custom={isCustomCardColor(color)}
+  style={colorStyle("board", color)}
+  bind:this={header}
+>
   <div class="first-line">
     <span class="brand"><Logo /></span>
-    <MainMenu {onhelp} />
+    <MainMenu {onhelp} onpreviewcolor={(preview) => (colorPreview = preview)} />
     <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
          which would drop the focus of the button that just took the last step back. So a press with nothing to
          do is ignored here: the store's undo and redo would still clear its notice. -->
@@ -194,7 +214,45 @@
     min-height: var(--top-bar-height);
     padding-inline: var(--space-3);
     border-bottom: 1px solid var(--color-border);
-    background: var(--color-surface);
+    background: var(--board-bg, var(--color-surface));
+  }
+
+  /* The logo could vanish into the Board colour, so it takes the text's, as on a Pile colour. */
+  .colored .brand {
+    color: inherit;
+  }
+
+  .colored .first-line > :global(.menu > button .news-dot) {
+    background: currentColor;
+  }
+
+  /*
+   * A custom colour: what sits on the bar itself takes its black or white text. Each is named, as the tokens
+   * that a List's header changes would reach the menus and dialogs in the bar. Its other buttons and its fields
+   * have a surface of their own.
+   */
+  .custom .brand,
+  .custom .toggle,
+  .custom .first-line > :global(.menu > button),
+  .custom .board-name :global(.name) {
+    color: var(--board-fg);
+  }
+
+  /* A hovered one keeps the colour, so a border is its cue. */
+  .custom .first-line > :global(.menu > button:hover),
+  .custom .board-name :global(button.name:hover) {
+    border-color: var(--hover-control-border);
+    background: none;
+  }
+
+  .custom .toggle input:focus-visible,
+  .custom .history button:focus-visible,
+  .custom .lock:focus-visible,
+  .custom .search :global(input:focus-visible),
+  .custom > :global(button:focus-visible),
+  .custom .first-line > :global(.menu > button:focus-visible),
+  .custom .board-name :global(:focus-visible) {
+    outline-color: var(--board-fg);
   }
 
   /*

@@ -173,6 +173,10 @@ describe("a locked Board (§3.6)", () => {
       (s) => ({ kind: "deleteList", listId: s.there, keepItems: true }),
     ],
     [
+      "setBoardColor",
+      (s) => ({ kind: "setBoardColor", boardId: s.sale, color: "red" }),
+    ],
+    [
       "setBoardCompact",
       (s) => ({ kind: "setBoardCompact", boardId: s.sale, compact: true }),
     ],

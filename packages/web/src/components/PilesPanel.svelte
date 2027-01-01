@@ -24,6 +24,7 @@
   import { sourceAdapters } from "../sources/adapters.ts";
   import ChoosePiles from "./ChoosePiles.svelte";
   import ConfirmRefreshDialog from "./ConfirmRefreshDialog.svelte";
+  import DefaultPileDialog from "./DefaultPileDialog.svelte";
   import DeletePileDialog from "./DeletePileDialog.svelte";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
@@ -224,6 +225,7 @@
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
   let deletePileDialog: DeletePileDialog;
+  let defaultPileDialog: DefaultPileDialog;
   let refreshDialog: ConfirmRefreshDialog;
 </script>
 
@@ -337,6 +339,8 @@
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
           ondeletepile={() => askDelete(pile.id)}
+          onboarddefault={(pileId) =>
+            board && defaultPileDialog.choose(board, pileId)}
           onexport={(upload) => sourceDialog.addFromExport(upload)}
           onchooserefresh={(choices) => refreshDialog.ask(choices)}
         />
@@ -397,6 +401,7 @@
 <SourceDialog bind:this={sourceDialog} />
 <DeleteSourceDialog bind:this={deleteDialog} />
 <DeletePileDialog bind:this={deletePileDialog} ondeleted={focusAfterDelete} />
+<DefaultPileDialog bind:this={defaultPileDialog} />
 <ConfirmRefreshDialog bind:this={refreshDialog} />
 
 <style>

@@ -163,6 +163,10 @@ _Avoid_: Column colour, theme
 The background colour the user gives a Pile's header row in the Piles panel, from the same choices as a List colour. The Pile's Items stay plain. It belongs to the Pile, so it shows whichever Board is open.
 _Avoid_: Source colour
 
+**Board colour**:
+The colour the user gives a Board, from the same choices as a List colour. It fills the top bar while that Board is open. Its Lists and Cards keep their own.
+_Avoid_: Theme, background
+
 **Pile mark**:
 The small outlined logo on a Card that stands for one Pile holding the Card's Item or a Duplicate of it, in a stronger shade of the Pile's colour. A Card in three Piles has three.
 _Avoid_: Duplicate marker, Pile icon

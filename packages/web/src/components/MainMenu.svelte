@@ -4,6 +4,7 @@
     preferredCurrenciesOf,
     STORE_COUNTRIES,
     type Board,
+    type CardColor,
     type Id,
     type Theme,
   } from "@sortpile/core";
@@ -15,6 +16,7 @@
   import { endingLinksText } from "../share/text.ts";
   import { getStore } from "../state/store.svelte.ts";
   import AboutDialog from "./AboutDialog.svelte";
+  import BoardSettingsDialog from "./BoardSettingsDialog.svelte";
   import DataCommands from "./DataCommands.svelte";
   import Menu from "./Menu.svelte";
   import RestoreDialog from "./RestoreDialog.svelte";
@@ -24,13 +26,22 @@
   import TextField from "./TextField.svelte";
 
   /**
-   * The main menu of §7.1: switch, rename, delete (with confirmation) and reorder Boards, and create one;
+   * The main menu of §7.1: switch, set up, delete (with confirmation) and reorder Boards, and create one;
    * the theme, Store country and Preferred currencies settings; Backup, Restore, Sync, Export and Share
    * links; Source support, Help and About; then how the person signed in (§7.10). A Board's row drags to
-   * reorder (§8), or moves with Alt+↑/↓. A locked Board (§3.6) can't be renamed or deleted. Its button has a dot while the
+   * reorder (§8), or moves with Alt+↑/↓. A locked Board (§3.6) can't be deleted. Its button has a dot while the
    * user hasn't seen the version's notes.
    */
-  let { onhelp }: { onhelp: () => void } = $props();
+  let {
+    onhelp,
+    onpreviewcolor,
+  }: {
+    onhelp: () => void;
+    /** A Board colour picked in its settings and not saved yet, or null once they close. */
+    onpreviewcolor: (
+      preview: { boardId: Id; color: CardColor | null } | null,
+    ) => void;
+  } = $props();
 
   const store = getStore();
   const shareLinks = getShareLinks();
@@ -42,13 +53,17 @@
     settings.boardOrder.flatMap((id) => store.state.boards[id] ?? []),
   );
 
-  /** The Board whose row is a rename field, or whose deletion awaits confirmation. */
-  let renaming: Id | null = $state(null);
+  /** The Board whose deletion awaits confirmation. */
   let confirmingDelete: Id | null = $state(null);
   let creating = $state(false);
 
   // The dialogs live outside the menu, so that they stay when it closes.
   let menu: Menu;
+  /** The Board whose settings are open. They close with it, should another tab delete it. */
+  let settingsBoardId: Id | null = $state(null);
+  const settingsBoard = $derived(
+    settingsBoardId === null ? undefined : store.state.boards[settingsBoardId],
+  );
   let restoreDialog: RestoreDialog;
   let shareDialog: ShareDialog;
   let aboutDialog: AboutDialog;
@@ -70,10 +85,22 @@
     close();
   }
 
-  function rename(board: Board, name: string): void {
-    renaming = null;
-    if (name !== board.name)
-      store.do({ kind: "renameBoard", boardId: board.id, name });
+  function openSettings(board: Board, close: () => void): void {
+    close();
+    // The dialog gives it the focus back.
+    menu.focus();
+    settingsBoardId = board.id;
+  }
+
+  // Gone by another tab, the Board takes its settings along: they don't open again should it come back.
+  $effect(() => {
+    if (settingsBoardId !== null && settingsBoard === undefined)
+      closeSettings();
+  });
+
+  function closeSettings(): void {
+    settingsBoardId = null;
+    onpreviewcolor(null);
   }
 
   let list: HTMLUListElement | undefined = $state();
@@ -126,15 +153,7 @@
               }}
               onkeydown={(event) => onkeydown(event, board, index)}
             >
-              {#if renaming === board.id}
-                <TextField
-                  value={board.name}
-                  label="Board name"
-                  submitOnBlur
-                  onsubmit={(name) => rename(board, name)}
-                  oncancel={() => (renaming = null)}
-                />
-              {:else if confirmingDelete === board.id}
+              {#if confirmingDelete === board.id}
                 <span class="question">
                   Delete “{board.name}”?{endingLinksText(
                     shareLinks.of(board.id).length,
@@ -155,23 +174,24 @@
                 >
                   {displayName(board.name)}
                 </button>
+                <button
+                  class="plain"
+                  aria-label="Board settings: {board.name}"
+                  title="Board settings"
+                  onclick={() => openSettings(board, close)}
+                >
+                  ✎
+                </button>
                 {#if board.locked}
                   <span
                     class="locked"
                     role="img"
                     aria-label="Locked"
-                    title="Locked: unlock the board to rename or delete it"
+                    title="Locked: unlock the board to delete it"
                   >
                     🔒
                   </span>
                 {:else}
-                  <button
-                    class="plain"
-                    aria-label="Rename {board.name}"
-                    onclick={() => (renaming = board.id)}
-                  >
-                    ✎
-                  </button>
                   <button
                     class="plain danger"
                     aria-label="Delete {board.name}"
@@ -272,6 +292,14 @@
     <SignedIn />
   {/snippet}
 </Menu>
+{#if settingsBoard !== undefined}
+  {@const { id } = settingsBoard}
+  <BoardSettingsDialog
+    board={settingsBoard}
+    onpreview={(color) => onpreviewcolor({ boardId: id, color })}
+    onclose={closeSettings}
+  />
+{/if}
 <RestoreDialog bind:this={restoreDialog} />
 <ShareDialog bind:this={shareDialog} />
 <SourceSupportDialog bind:this={sourceSupportDialog} />
