@@ -119,12 +119,12 @@ export function helpGroups(platform: string): HelpGroup[] {
       title: "Boards, Lists and Piles",
       rows: [
         {
-          keys: "🔓 Lock",
-          does: "Beside the Board's name, lock the Board, so that nothing on it changes by accident; click it again to unlock",
+          keys: "🔓",
+          does: "Beside a Board in the list that the Board's name opens, lock the Board, so that nothing on it changes by accident; click it again to unlock",
         },
         {
           keys: "Alt+↑ / Alt+↓",
-          does: "On a Board's name in the main menu, move the Board up or down",
+          does: "In the list that the Board's name opens, on a Board's name, move the Board up or down",
         },
         {
           keys: "Alt+↑ / Alt+↓",
@@ -132,7 +132,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Share board…",
-          does: "In the main menu, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists the links made in this browser, and deletes them",
+          does: "Under the list that the Board's name opens, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists the links made in this browser, and deletes them",
         },
         {
           keys: "Delete list…",
@@ -143,8 +143,8 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand. Its menu renames and deletes it, and deleting asks whether its Items move to My pile",
         },
         {
-          keys: "✎",
-          does: "Beside a Board in the main menu, open its settings: its name, a colour for the top bar, and its Default Pile",
+          keys: "Board settings",
+          does: "The cog beside a Board in the list that the Board's name opens. Open its settings: its name, a colour for the top bar, and its Default Pile",
         },
         {
           keys: "Make default, Use for this board",

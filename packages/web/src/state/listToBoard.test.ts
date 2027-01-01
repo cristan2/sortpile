@@ -29,7 +29,7 @@ function setup() {
 }
 
 describe("otherBoards", () => {
-  it("lists the other Boards in the main menu's order", () => {
+  it("lists the other Boards in the Board picker's order", () => {
     const s = setup();
     s.step({ kind: "reorderBoards", boardId: s.third, toIndex: 0 });
     const state = s.get();

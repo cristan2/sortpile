@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard } from "./start.ts";
 
 /** User flows of U3: Checked Cards (SPEC §7.8, §7.6, §11.5). */
 
@@ -42,8 +42,12 @@ async function price(page: Page, text: string, amount: string): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
-async function download(page: Page, command: string): Promise<string> {
-  await mainMenu(page).click();
+async function download(
+  page: Page,
+  command: string,
+  menu = mainMenu(page),
+): Promise<string> {
+  await menu.click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: command }).click();
   return readFile(await (await pending).path(), "utf8");
@@ -179,9 +183,9 @@ test("a Backup round trip keeps Checked, and the Markdown Export strikes it thro
 }) => {
   await card(page, "Hades").focus();
   await page.keyboard.press("Space");
-  expect(await download(page, "Export board: Markdown")).toContain(
-    "- ~~Hades~~",
-  );
+  expect(
+    await download(page, "Export board: Markdown", boardPicker(page)),
+  ).toContain("- ~~Hades~~");
   await page.keyboard.press("Escape");
   const backup = await download(page, "Download backup");
   await page.keyboard.press("Escape");

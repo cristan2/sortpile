@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { boardPicker } from "./start.ts";
 
 /**
  * User flows of V9: filtering every List of a Board (SPEC §7.6, §10.2, §10.3). Each test restores a Backup
@@ -137,7 +138,7 @@ async function expectAll(page: Page): Promise<void> {
 }
 
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }

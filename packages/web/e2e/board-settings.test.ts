@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard } from "./start.ts";
 
 /**
  * User flows of B23: the Board settings (SPEC §7.1, §7.7), and moving the Items on a Board to its new Default Pile
@@ -14,8 +14,6 @@ const pileHeader = (page: Page, name: string) =>
     .getByRole("region", { name, exact: true })
     .locator("button.header");
 const bar = (page: Page) => page.locator(".top-bar");
-const menuButton = (page: Page) =>
-  page.getByRole("button", { name: "Menu", exact: true });
 const settings = (page: Page) =>
   page.getByRole("dialog", { name: "Board settings" });
 const offer = (page: Page) => settings(page).getByRole("checkbox");
@@ -34,7 +32,7 @@ async function makePile(page: Page, name: string): Promise<void> {
 }
 
 async function openSettings(page: Page, name = "Reading"): Promise<void> {
-  await menuButton(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: `Board settings: ${name}` }).click();
   await expect(settings(page)).toBeVisible();
 }
@@ -86,7 +84,7 @@ test("a Save changes the name, the colour and the default Pile as one step", asy
     .click();
   await save(page);
   await expect(settings(page)).toHaveCount(0);
-  await expect(menuButton(page)).toBeFocused();
+  await expect(boardPicker(page)).toBeFocused();
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Books");
   await expect(bar(page)).toHaveClass(/colored/);
@@ -139,18 +137,18 @@ test("a picked colour shows on the bar before it is saved, and Esc brings the ol
       .locator(selector)
       .first()
       .evaluate((node) => getComputedStyle(node).color);
-  expect(await color(".board-name .name")).toBe("rgb(255, 255, 255)");
+  expect(await color(".picker h1 button")).toBe("rgb(255, 255, 255)");
   for (const part of [".toggle", ".brand", ".menu > button"])
     expect(await color(`.top-bar ${part}`), part).toBe("rgb(255, 255, 255)");
   expect(await background(page, "dialog[open]")).toBe(plain);
   await page.keyboard.press("Escape");
   await expect.poll(() => background(page, ".top-bar")).toBe(plain);
-  await menuButton(page).click();
-  expect(await background(page, ".top-bar .menu .panel")).toBe(plain);
+  await boardPicker(page).click();
+  expect(await background(page, ".top-bar .picker .panel")).toBe(plain);
 });
 
 test("another Board's colour shows only once it is open", async ({ page }) => {
-  await menuButton(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill("Play");
   await page.keyboard.press("Enter");
@@ -160,7 +158,7 @@ test("another Board's colour shows only once it is open", async ({ page }) => {
   await expect(bar(page)).not.toHaveClass(/colored/);
   await save(page);
   await expect(bar(page)).not.toHaveClass(/colored/);
-  await menuButton(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Reading", exact: true }).click();
   await expect(bar(page)).toHaveClass(/colored/);
 });

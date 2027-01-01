@@ -10,6 +10,7 @@ import {
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { AUTO_SCROLL_EDGE_PX, TOUCH_HOLD_MS } from "../src/drag/constants.ts";
 import { pointAt, touch } from "./pointer.ts";
+import { toggleLock } from "./start.ts";
 
 /**
  * User flows of U34: a finger flicks a picked-up Card or Pile Item to the next Column (SPEC §8.11). Each
@@ -352,7 +353,7 @@ test("a flick that starts slowly by the Board's edge doesn't scroll it", async (
 
 test("a flick changes nothing on a locked Board", async ({ page }) => {
   const finger = await touch(page);
-  await page.getByRole("button", { name: "Lock board" }).tap();
+  await toggleLock(page);
   await finger.flick(row(page, "Yak"), "right", REST_MS);
   await hidePiles(page);
   await centre(card(page, "Fox"));

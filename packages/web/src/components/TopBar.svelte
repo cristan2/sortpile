@@ -13,16 +13,16 @@
   import { commandKeyName } from "../keyboard.ts";
   import { displayName } from "../names.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import BoardPicker from "./BoardPicker.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
   import MainMenu from "./MainMenu.svelte";
-  import InlineEdit from "./InlineEdit.svelte";
   import Logo from "./Logo.svelte";
   import SearchBox from "./SearchBox.svelte";
 
   /**
-   * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board name and its
-   * lock (§3.6), the text search with the Board's filter beside it, and the Compact view, Simple view and
+   * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board picker with
+   * the Board's name, the text search with the Board's filter beside it, and the Compact view, Simple view and
    * Show prices toggles; under it, the active filters' chips (§10.2). The Board colour fills it (§7.7).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
@@ -51,7 +51,7 @@
       : (board?.color ?? null),
   );
   let filterButton: FilterButton | undefined = $state();
-  let header: HTMLElement | undefined = $state();
+  let picker: BoardPicker;
 
   function setFilter(changed: Filter, step?: object): void {
     if (board === undefined) return;
@@ -59,16 +59,6 @@
       { kind: "setBoardFilter", boardId: board.id, filter: changed },
       step,
     );
-  }
-
-  /**
-   * The Filter button is gone. A locked Board's name takes no focus, so its lock does. Not the search box:
-   * Ctrl+Z would be the field's own there.
-   */
-  function focusName(): void {
-    header
-      ?.querySelector<HTMLElement>(".board-name button.name, .lock")
-      ?.focus();
   }
 
   export function focusSearch(): void {
@@ -81,11 +71,10 @@
   class:colored={color !== null}
   class:custom={isCustomCardColor(color)}
   style={colorStyle("board", color)}
-  bind:this={header}
 >
   <div class="first-line">
     <span class="brand"><Logo /></span>
-    <MainMenu {onhelp} onpreviewcolor={(preview) => (colorPreview = preview)} />
+    <MainMenu {onhelp} />
     <!-- With no Board open too, so that deleting the last one can be undone. `aria-disabled`, not `disabled`,
          which would drop the focus of the button that just took the last step back. So a press with nothing to
          do is ignored here: the store's undo and redo would still clear its notice. -->
@@ -107,34 +96,13 @@
         ↷
       </button>
     </div>
-    {#if board !== undefined}
-      <h1 class="board-name">
-        <InlineEdit
-          value={board.name}
-          label="Board name"
-          locked={board.locked === true}
-          onsave={(name) =>
-            store.do({ kind: "renameBoard", boardId: board.id, name })}
-        />
-      </h1>
-      <button
-        class="lock"
-        aria-label="Lock board"
-        aria-pressed={board.locked === true}
-        title={board.locked
-          ? "This board is locked: its lists and cards can't change. Click to unlock"
-          : "Lock this board, so that its lists and cards can't change by accident"}
-        onclick={() =>
-          store.do({
-            kind: "setBoardLocked",
-            boardId: board.id,
-            locked: !board.locked,
-          })}
-      >
-        {board.locked ? "🔒" : "🔓"}
-        <span class="lock-word">{board.locked ? "Locked" : "Lock"}</span>
-      </button>
-    {/if}
+    <div class="picker">
+      <BoardPicker
+        bind:this={picker}
+        {board}
+        onpreviewcolor={(preview) => (colorPreview = preview)}
+      />
+    </div>
   </div>
   {#if board !== undefined}
     <div class="search">
@@ -147,6 +115,7 @@
         leaveOnEscape
       />
     </div>
+    <!-- Once it is gone the picker takes the focus, not the search box: Ctrl+Z would be the field's own there. -->
     <!-- Another Board gets a dropdown of its own, closed. -->
     {#key board.id}
       <FilterButton
@@ -155,7 +124,7 @@
         {filter}
         known={knownFields}
         onchange={setFilter}
-        ongone={focusName}
+        ongone={() => picker.focus()}
       />
     {/key}
     <label class="toggle">
@@ -249,24 +218,23 @@
   .custom .brand,
   .custom .toggle,
   .custom .first-line > :global(.menu > button),
-  .custom .board-name :global(.name) {
+  .custom .picker > :global(.menu > h1 > button) {
     color: var(--board-fg);
   }
 
   /* A hovered one keeps the colour, so a border is its cue. */
   .custom .first-line > :global(.menu > button:hover),
-  .custom .board-name :global(button.name:hover) {
+  .custom .picker > :global(.menu > h1 > button:hover) {
     border-color: var(--hover-control-border);
     background: none;
   }
 
   .custom .toggle input:focus-visible,
   .custom .history button:focus-visible,
-  .custom .lock:focus-visible,
   .custom .search :global(input:focus-visible),
   .custom > :global(button:focus-visible),
   .custom .first-line > :global(.menu > button:focus-visible),
-  .custom .board-name :global(:focus-visible) {
+  .custom .picker > :global(.menu > h1 > button:focus-visible) {
     outline-color: var(--board-fg);
   }
 
@@ -312,9 +280,8 @@
     min-height: var(--phone-button-size);
   }
 
-  .board-name {
+  .picker {
     min-width: 0;
-    font-size: var(--font-size-title);
   }
 
   .search {
@@ -357,10 +324,10 @@
   }
 
   /*
-   * The menu, undo and redo, the Board name and the lock stay on one line, the name cut short, and the lock is
-   * its padlock alone. The search joins them only where the name keeps enough room to be read.
+   * The menu, undo and redo, and the Board name stay on one line, the name cut short. The search joins them only where the name keeps enough room to be read.
    */
   :global([data-phone]) .first-line {
+    position: relative;
     display: flex;
     flex: 1 1 var(--phone-first-line-width);
     align-items: center;
@@ -369,8 +336,9 @@
     max-width: max-content;
   }
 
-  :global([data-phone]) .lock-word {
-    display: none;
+  /* Its panel opens from the start of the line there: from the name it would run off the screen. */
+  :global([data-phone]) .picker > :global(.menu) {
+    position: static;
   }
 
   /* The toggles are one word each there, "Compact", "Simple" and "Prices", so that the bar keeps to two lines.
