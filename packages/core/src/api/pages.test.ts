@@ -151,10 +151,8 @@ describe("checkRequest", () => {
 
 describe("a page handed over", () => {
   it("becomes an operation with everything it gave", () => {
-    expect({ ...pageOf(full), pile: full.pile }).toEqual({
-      kind: "addPage",
-      ...full,
-    });
+    const { pile, ...rest } = full;
+    expect(pageOf(full)).toEqual({ kind: "addPage", ...rest, pileId: pile });
   });
 
   it("leaves out fields that are undefined or unknown, which would override an Item's", () => {

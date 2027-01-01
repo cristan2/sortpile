@@ -69,7 +69,7 @@ import {
   refreshSource,
   topUpSource,
 } from "./sources.ts";
-import { pageOutcome, withPage } from "./pages.ts";
+import { pageOutcome, pileOfPage, withPage } from "./pages.ts";
 import { isEmptyPatch, Transaction } from "./transaction.ts";
 
 export interface ApplyResult {
@@ -583,13 +583,19 @@ function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
       "A Target URL starts with http:// or https://.",
     );
   }
-  const outcome = pageOutcome(tx.snapshot(), op);
+  const state = tx.snapshot();
+  const outcome = pageOutcome(state, op);
   if (outcome.kind === "repeated") return;
   if (outcome.item !== undefined) {
     const { itemId, change } = outcome.item;
     const { typeMappings } = tx.settings;
     if (change === "added") {
-      const item = newItem(itemId, tx.now, { targetUrl }, MY_PILE_ID);
+      const item = newItem(
+        itemId,
+        tx.now,
+        { targetUrl },
+        pileOfPage(state, op),
+      );
       const metadataMode = handAddedMetadataMode(targetUrl);
       tx.put(
         "items",

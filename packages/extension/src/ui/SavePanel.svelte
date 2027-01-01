@@ -17,7 +17,7 @@
   import { tick, untrack } from "svelte";
   import { editedPage, fieldsOf, type PageFields } from "../page/edited.ts";
   import { readTab, type TabPage } from "../page/readTab.ts";
-  import { NO_BOARD } from "../destination.ts";
+  import { NO_BOARD, pileFor, pilesOf } from "../destination.ts";
   import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
@@ -60,6 +60,7 @@
   /** The Cards that place this page already. Known only while sortpile is open. */
   let findingPlaced: Promise<unknown> = Promise.resolve();
   let placed = $state.raw<readonly PlacedPage[]>([]);
+  let pickedPile = $state<string>();
   let pickedBoard = $state<string>();
   let pickedList = $state<string>();
   let newListTitle = $state("");
@@ -90,19 +91,24 @@
     pickedList === NEW_LIST ? NEW_LIST : usableList(pickedList) || unpickedList,
   );
   const asksList = $derived(isChanging || keepsList || unpickedList === NONE);
+  /** The Pile picked for this save, or the default, which follows the Board (§19.3.4). */
+  const pile = $derived(pileFor(stored.boardsCopy, board, pickedPile));
   /** Where the page goes, in one line: "My pile · Wishlist › To buy". */
   const destinationText = $derived.by(() => {
-    if (boardId === MY_PILE_ID) return "My pile · No Board";
+    if (boardId === MY_PILE_ID) return `${pile.name} · No Board`;
     const list =
       listId === NEW_LIST
         ? { title: newListTitle.trim() || "New List…" }
         : board?.lists.find(({ id }) => id === listId);
-    return `My pile${board ? ` · ${board.name}` : ""}${list ? ` › ${list.title}` : ""}`;
+    const place = `${board?.name ?? ""}${list ? ` › ${list.title}` : ""}`;
+    // A page on the Board already stays in the Pile it is in, which isn't known here (§18.6).
+    if (card !== undefined) return place;
+    return place === "" ? pile.name : `${pile.name} · ${place}`;
   });
   const canMove = $derived(card !== undefined && card.listId !== listId);
 
   const shows = (field: OptionalField) => stored.shownFields.includes(field);
-  /** Only a new Card takes a note: not My pile's Item, nor a Card that is there already. */
+  /** Only a new Card takes a note: not an Item alone, nor a Card that is there already. */
   const takesNote = $derived(boardId !== MY_PILE_ID && card === undefined);
   /** The images to step through, and "No image" after them. */
   const images = $derived([...(read?.images ?? []), undefined]);
@@ -183,12 +189,16 @@
     const destination = updateOnly
       ? { listId: card!.listId }
       : pickedDestination();
-    const page = editedPage(
-      read.page,
-      // Copied out of Svelte's proxy, which can't be sent.
-      { ...$state.snapshot(fields), ...(!takesNote && { note: "" }) },
-      destination,
-    );
+    const page = {
+      ...editedPage(
+        read.page,
+        // Copied out of Svelte's proxy, which can't be sent.
+        { ...$state.snapshot(fields), ...(!takesNote && { note: "" }) },
+        destination,
+      ),
+      // Only a pick is sent: sortpile knows the default as it is by then.
+      ...(pile.id === pickedPile && { pile: pile.id }),
+    };
     await tellBackground({ kind: "save-page", page, move });
     window.close();
   }
@@ -372,11 +382,13 @@
             <button type="button" class="link" onclick={change}>Change</button>
           {/if}
         </div>
-      {:else}
+      {:else if card === undefined}
         <label>
           Pile
-          <select>
-            <option>My pile</option>
+          <select bind:value={() => pile.id, (id) => (pickedPile = id)}>
+            {#each pilesOf(stored.boardsCopy) as option (option.id)}
+              <option value={option.id}>{option.name}</option>
+            {/each}
           </select>
         </label>
       {/if}

@@ -1,9 +1,17 @@
 import type { State } from "./state.ts";
-import { MY_PILE_ID, type Board, type Entity, type Id } from "./types.ts";
+import {
+  MY_PILE_ID,
+  type Board,
+  type Entity,
+  type Id,
+  type Settings,
+} from "./types.ts";
 
 /** Whether an id names a Pile that the user fills by hand: My pile, or one they made. */
-export const isOwnPile = ({ piles }: Pick<State, "piles">, id: Id): boolean =>
-  id === MY_PILE_ID || Object.hasOwn(piles, id);
+export const isOwnPile = (
+  { piles }: { readonly piles: Readonly<Record<Id, unknown>> },
+  id: Id,
+): boolean => id === MY_PILE_ID || Object.hasOwn(piles, id);
 
 /** Whether an id names any Pile, an Own pile or a Source's. */
 export const isPile = (
@@ -16,8 +24,14 @@ export const isPile = (
  * pile. With no Board it is the main default. An id that names no Own pile counts as missing, so there is always one.
  */
 export function defaultPileId(
-  { piles, settings }: Pick<State, "piles" | "settings">,
-  board?: Board,
+  {
+    piles,
+    settings,
+  }: {
+    readonly piles: Readonly<Record<Id, unknown>>;
+    readonly settings: Pick<Settings, "defaultPileId">;
+  },
+  board?: Pick<Board, "defaultPileId">,
 ): Id {
   const chosen = [board?.defaultPileId, settings.defaultPileId];
   return (

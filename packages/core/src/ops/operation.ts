@@ -303,7 +303,7 @@ export type PageDestination =
   | { readonly boardId: Id; readonly newListTitle: string };
 
 /**
- * Adds a page to My pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
+ * Adds a page to an Own pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
  * it should go. When an Own pile already has the page, its Item is updated instead (§18.6). `pageOutcome` says
  * beforehand what it will do: a page whose `id` is an Item's already changes nothing, one Placed on the
  * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in its
@@ -311,6 +311,11 @@ export type PageDestination =
  */
 export interface AddPageOperation {
   readonly kind: "addPage";
+  /**
+   * The Own pile a new Item goes to. Any other id, such as `DEFAULT_PILE_ID` or that of a Pile deleted since, or none:
+   * the Default Pile of the destination's Board (§4.9). An Item that an Own pile has already stays there.
+   */
+  readonly pileId?: Id;
   /** The new Item's id, if one is made, so that a page handed over twice is added once. */
   readonly id: Id;
   readonly targetUrl: string;
@@ -321,7 +326,7 @@ export interface AddPageOperation {
   readonly preview?: Preview;
   /** The page's JSON-LD type, which gives a Type (§5.5.1) when neither `type` nor the URL does. */
   readonly pageType?: string;
-  /** Missing: My pile only, with no Card. */
+  /** Missing: its Pile alone, with no Card. */
   readonly destination?: PageDestination;
   /** What the user typed or changed: only that, never what the page gave. */
   readonly type?: ItemType;

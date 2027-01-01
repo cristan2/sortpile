@@ -9,7 +9,7 @@ export interface Defaults {
   readonly listIds: Readonly<Record<Id, Id>>;
 }
 
-/** The Boards with their Lists, and the User tags, as they were when sortpile was last open. */
+/** The Boards with their Lists, the Own piles with the defaults among them, and the User tags, as they were when sortpile was last open. */
 export type BoardsCopy = EntryPointAnswers["boards"];
 
 /** The save panel's fields that show only when the user wants them (§19.5.2). */

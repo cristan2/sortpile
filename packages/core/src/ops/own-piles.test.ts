@@ -3,10 +3,10 @@ import { fromBackup, toBackup } from "../backup/backup.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { pileIdsInOrder } from "../model/pile-order.ts";
 import { emptyState, type State } from "../model/state.ts";
-import { MY_PILE_ID, type Id } from "../model/types.ts";
+import { DEFAULT_PILE_ID, MY_PILE_ID, type Id } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import { History } from "./history.ts";
-import type { Operation } from "./operation.ts";
+import type { AddPageOperation, Operation } from "./operation.ts";
 
 /** A Board with a List, and the Own pile "Articles", empty. */
 function setup() {
@@ -243,6 +243,55 @@ describe("a page that an Own pile already has (§18.6)", () => {
     expect(Object.keys(history.state.items)).toEqual([item]);
     expect(history.state.items[item]!.userTags).toEqual(["later"]);
     expect(pileOf(item)).toBe(articles);
+  });
+});
+
+describe("the Pile of a saved page (§18.3)", () => {
+  /** A page's Pile, with "Games" the main default and "Articles" that of the Board, whose List is "l". */
+  function pages() {
+    const { step, board, articles, pileOf } = setup();
+    const [games] = step({ kind: "createPile", name: "Games" }) as [Id];
+    const [listId] = step({
+      kind: "addList",
+      boardId: board,
+      title: "To buy",
+    }) as [Id];
+    step({ kind: "setDefaultPile", pileId: games });
+    step({ kind: "setBoardDefaultPile", boardId: board, pileId: articles });
+    let next = 0;
+    const pileOfPage = (fields: Partial<AddPageOperation>) => {
+      const id = `page-${++next}`;
+      const targetUrl = `https://example.com/${id}`;
+      step({ kind: "addPage", id, targetUrl, ...fields });
+      return pileOf(id);
+    };
+    return { step, board, listId, articles, games, pileOfPage };
+  }
+
+  it("is the default of its Board, or the main one without a Board", () => {
+    const { board, listId, articles, games, pileOfPage } = pages();
+    expect(pileOfPage({ destination: { listId } })).toBe(articles);
+    const destination = { boardId: board, newListTitle: "New" };
+    expect(pileOfPage({ destination })).toBe(articles);
+    expect(pileOfPage({})).toBe(games);
+    expect(pileOfPage({ destination: { listId: "gone" } })).toBe(games);
+  });
+
+  it("is the one it names, and the default for an id that names no Own pile", () => {
+    const { step, listId, articles, games, pileOfPage } = pages();
+    const destination = { listId };
+    expect(pileOfPage({ destination, pileId: games })).toBe(games);
+    expect(pileOfPage({ destination, pileId: MY_PILE_ID })).toBe(MY_PILE_ID);
+    expect(pileOfPage({ destination, pileId: DEFAULT_PILE_ID })).toBe(articles);
+    step({ kind: "deletePile", pileId: games, keepItems: true });
+    expect(pileOfPage({ destination, pileId: games })).toBe(articles);
+    expect(pileOfPage({ pileId: games })).toBe(MY_PILE_ID);
+  });
+
+  it("is the Board's also when that is locked, which gives no Card", () => {
+    const { step, board, listId, articles, pileOfPage } = pages();
+    step({ kind: "setBoardLocked", boardId: board, locked: true });
+    expect(pileOfPage({ destination: { listId } })).toBe(articles);
   });
 });
 

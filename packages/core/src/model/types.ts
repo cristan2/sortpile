@@ -408,6 +408,12 @@ export type Theme = (typeof themes)[number];
  */
 export const MY_PILE_ID = "my-pile";
 
+/**
+ * In place of a Pile's id, the Default Pile (§4.9) of the Board a page goes to (§18.3). It names no Pile, and is never
+ * stored in sortpile's data.
+ */
+export const DEFAULT_PILE_ID = "default-pile";
+
 /** Stored as `Settings.openPileId` when the owner closed the open Pile: no Pile is open. (`null` means none chosen: My pile shows.) */
 export const NO_OPEN_PILE_ID = "no-pile";
 

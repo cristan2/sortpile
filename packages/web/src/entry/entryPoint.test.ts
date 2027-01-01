@@ -1,4 +1,5 @@
 import {
+  DEFAULT_PILE_ID,
   ENTRY_POINT_VERSION,
   emptyState,
   fromBackup,
@@ -195,7 +196,31 @@ describe("what it can be asked (§18.2)", () => {
         { id: other, name: "Other", locked: true, lists: [] },
       ],
       userTags: ["home"],
+      piles: [{ id: MY_PILE_ID, name: "My pile" }],
     });
+  });
+
+  it("gives the Own piles in the panel's order, and the defaults among them", async () => {
+    const { session, ask, board } = await setup();
+    const pile = (name: string) =>
+      session.do({ kind: "createPile", name })!.createdIds[0] as Id;
+    const [articles, games] = [pile("Articles"), pile("Games")];
+    session.do({
+      kind: "addSource",
+      source: { name: "Shop", kind: "text-file", type: "mixed", config: {} },
+      rows: [],
+    });
+    session.do({ kind: "reorderPiles", pileId: games, toIndex: 0 });
+    session.do({ kind: "setDefaultPile", pileId: articles });
+    session.do({ kind: "setBoardDefaultPile", boardId: board, pileId: games });
+    const answer = await ask({ kind: "boards" });
+    expect(answer.piles).toEqual([
+      { id: games, name: "Games" },
+      { id: MY_PILE_ID, name: "My pile" },
+      { id: articles, name: "Articles" },
+    ]);
+    expect(answer.defaultPileId).toBe(articles);
+    expect(answer.boards[0]!.defaultPileId).toBe(games);
   });
 
   it("gives the Cards that hold a URL", async () => {
@@ -507,6 +532,30 @@ describe("pages that waited (§18.8)", () => {
     await add(refused, true);
     expect(said).toEqual([
       "desk is in My pile but got no Card, because its List or Board is gone. Its note was not kept.",
+    ]);
+  });
+
+  it("names the Own pile that holds the page, or says your Piles for several", async () => {
+    const { ask, add, session, said } = await setup();
+    const articles = session.do({ kind: "createPile", name: "Articles" })!
+      .createdIds[0] as Id;
+    const destination = { listId: "gone" };
+    await add(page("desk", { pile: articles }));
+    // Another Pile than the one that has it: the Item stays there.
+    const { targetUrl } = page("desk");
+    await add(page("two", { targetUrl, destination }), true);
+    session.do({ kind: "setDefaultPile", pileId: articles });
+    await ask({
+      kind: "addPages",
+      waited: true,
+      pages: [
+        page("lamp", { destination, pile: DEFAULT_PILE_ID }),
+        page("chair", { destination }),
+      ],
+    });
+    expect(said).toEqual([
+      "desk is in Articles but got no Card, because its List or Board is gone.",
+      "2 saved pages are in your Piles but got no Card, because their Lists or Boards are gone or locked.",
     ]);
   });
 
