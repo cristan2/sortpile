@@ -15,6 +15,7 @@ export * from "./model/currencies.ts";
 export * from "./model/price.ts";
 export * from "./model/rating.ts";
 export * from "./model/completion-time.ts";
+export * from "./model/runtime.ts";
 export * from "./model/card-color.ts";
 export * from "./model/tags.ts";
 export * from "./model/page-type.ts";

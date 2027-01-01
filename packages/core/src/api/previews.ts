@@ -52,6 +52,24 @@ export function lacksStoreFacts(preview: Preview): boolean {
   );
 }
 
+/** Starts every key of a TMDB film's page (§5.2). A TMDB series page has no such key. */
+export const TMDB_FILM_KEY_PREFIX = "tmdb:movie:";
+
+/**
+ * Whether the preview of a normalized key is a TMDB film's from before its runtime was kept (§5.1), so it is
+ * out of date whatever its age (§12.3). It goes by the key and not by the preview's site, which a TMDB series
+ * page has too: that one never gets a runtime, and would be out of date for ever.
+ */
+export function lacksRuntime(
+  preview: Preview,
+  key: string | undefined,
+): boolean {
+  return (
+    preview.runtime === undefined &&
+    key?.startsWith(TMDB_FILM_KEY_PREFIX) === true
+  );
+}
+
 /** Longest URL accepted, in characters. Longer ones are refused with the whole request. */
 export const MAX_PREVIEW_URL_LENGTH = 2048;
 

@@ -1,6 +1,7 @@
 import { isCardColor } from "../model/card-color.ts";
 import { isCompletionTime } from "../model/completion-time.ts";
 import { isUrl } from "../model/item.ts";
+import { isRuntime } from "../model/runtime.ts";
 import {
   deckCompatibilities,
   itemTypes,
@@ -47,6 +48,7 @@ const count = only<number>(
 const boolean = only<boolean>((v) => typeof v === "boolean");
 const yes = only<true>((v) => v === true);
 const completionTime = only<number>(isCompletionTime);
+const runtime = only<number>(isRuntime);
 const color = only<NonNullable<SharedCard["color"]>>(isCardColor);
 
 const oneOf = <const T extends string>(allowed: readonly T[]): Read<T> =>
@@ -109,6 +111,7 @@ const cardFields = object<CardFields>({
   rating: optional(rating),
   ratingLabel: optional(string),
   releaseDate: optional(string),
+  runtime: optional(runtime),
   storeFacts: optional(
     object<SharedStoreFacts>({
       platforms: optional(array(oneOf(storePlatforms))),

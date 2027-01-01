@@ -109,6 +109,7 @@ describe("the TMDB provider", () => {
         "https://image.tmdb.org/t/p/w342/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
       rating: 82,
       releaseDate: "1999-03-31",
+      runtime: 136,
       description:
         "Set in the 22nd century, The Matrix tells the story of a computer hacker who joins a group of underground insurgents fighting the vast and powerful computers who now rule the earth.",
       fetchedAt: NOW,
@@ -140,9 +141,19 @@ describe("the TMDB provider", () => {
     expect(await fetchOne("tmdb:movie:999999901")).toEqual({
       title: "Invented Short Film",
       site: "TMDB",
+      runtime: 0,
       fetchedAt: NOW,
       providerTags: [],
     });
+  });
+
+  it("gives a runtime of 0 when TMDB gives null, none, or no whole number of minutes", async () => {
+    for (const runtime of [null, undefined, -1, 90.5]) {
+      const tmdb = fakeTmdb(() => answer({ title: "T", runtime }));
+      expect(await fetchOne("tmdb:movie:603", tmdb)).toMatchObject({
+        runtime: 0,
+      });
+    }
   });
 
   it("fails an unknown id with a failure that is cached", async () => {

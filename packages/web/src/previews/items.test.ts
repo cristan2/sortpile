@@ -156,6 +156,42 @@ describe("needsPreview and the store facts (§12.3)", () => {
   });
 });
 
+describe("needsPreview and a film's runtime (§12.3)", () => {
+  const MAX_AGE = 100;
+  const FILM = "https://www.themoviedb.org/movie/949-heat";
+  const page = (targetUrl: string, preview: Partial<Preview> = {}) =>
+    item({
+      targetUrl,
+      preview: { title: "T", site: "TMDB", fetchedAt: 5, ...preview },
+    });
+
+  it("asks at once for a film fetched before the runtime was kept, until it has it, or TMDB has none", () => {
+    expect(needsPreview(page(FILM), 5, MAX_AGE)).toBe(true);
+    for (const runtime of [170, 0]) {
+      const stored = page(FILM, { runtime });
+      expect(needsPreview(stored, 5 + MAX_AGE, MAX_AGE)).toBe(false);
+      expect(needsPreview(stored, 6 + MAX_AGE, MAX_AGE)).toBe(true);
+    }
+  });
+
+  it("asks for a Letterboxd film's in catalog mode, by its catalog entry", () => {
+    const film = {
+      ...page("https://letterboxd.com/film/heat-1995/"),
+      metadataMode: "catalog",
+      catalogEntry: { catalog: "tmdb", id: "949", url: FILM },
+    } as Item;
+    expect(needsPreview(film, 5, MAX_AGE)).toBe(true);
+  });
+
+  it("leaves alone a TMDB series page, which never gets one, and other sites' pages", () => {
+    for (const url of [
+      "https://www.themoviedb.org/tv/1399",
+      "https://example.com/?from=themoviedb.org/movie/949",
+    ])
+      expect(needsPreview(page(url), 5, MAX_AGE)).toBe(false);
+  });
+});
+
 describe("GOG games (§6)", () => {
   const gog = (fields: Partial<Item> = {}): Item =>
     item({

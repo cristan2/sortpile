@@ -87,7 +87,13 @@ const COPY: SharedCopy = {
         {
           title: "Films",
           cards: [
-            { targetUrl: "https://films.example/1", title: "Night Ferry" },
+            {
+              targetUrl: "https://films.example/1",
+              title: "Night Ferry",
+              type: "film",
+              site: "Films",
+              runtime: 136,
+            },
           ],
         },
       ],
@@ -221,6 +227,9 @@ test("shows the Lists and Cards to someone with no session, and asks for nothing
   await expect(titles(page)).toHaveText(ALL);
   await expect(list(page, "Play next").locator(".count")).toHaveText("(3)");
   const hades = card(page, "Hades");
+  await expect(card(page, "Night Ferry").locator(".facts")).toHaveText(
+    "Films · 2h 16min",
+  );
   await expect(hades.locator(".facts")).toHaveText(
     "Example Store · ★\u00a093 · 20 h",
   );
