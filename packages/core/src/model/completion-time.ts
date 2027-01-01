@@ -85,8 +85,8 @@ export function shownCompletionTime(
 }
 
 /**
- * A completion time as it shows (§5.8): `45 min` under an hour, `8½ h` to the nearest half hour under
- * 10 hours, and `73 h` in whole hours from there.
+ * A completion time as it shows (§5.8): `45min` under an hour, `8.5h` to the nearest half hour under
+ * 10 hours, and `73h` in whole hours from there.
  */
 export function formatCompletionTime(seconds: number): string {
   const hours = seconds / SECONDS_PER_HOUR;
@@ -97,9 +97,9 @@ export function formatCompletionTime(seconds: number): string {
       minutes <
       HALF_HOURS_FROM_HOURS * (SECONDS_PER_HOUR / SECONDS_PER_MINUTE)
     )
-      return `${minutes} min`;
+      return `${minutes}min`;
   }
-  if (hours >= WHOLE_HOURS_FROM_HOURS) return `${Math.round(hours)} h`;
+  if (hours >= WHOLE_HOURS_FROM_HOURS) return `${Math.round(hours)}h`;
   const halves = Math.max(2, Math.round(hours * 2));
-  return `${Math.floor(halves / 2)}${halves % 2 === 1 ? "½" : ""} h`;
+  return `${halves / 2}h`;
 }

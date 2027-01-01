@@ -14,8 +14,8 @@ import {
 const HOUR_DECIMALS = 2;
 
 /**
- * IGDB's times in words, such as "Time to complete, from 37 submissions to IGDB: 4½ h hastily, 10 h
- * normally, 27 h completely", or undefined when it has none.
+ * IGDB's times in words, such as "Time to complete, from 37 submissions to IGDB: 4.5h hastily, 10h
+ * normally, 27h completely", or undefined when it has none.
  */
 export function completionTimesText(
   times: CompletionTimes,

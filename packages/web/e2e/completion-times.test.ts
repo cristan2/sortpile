@@ -37,7 +37,7 @@ const PREVIEWS: Readonly<Record<string, object>> = {
   [HEARTS]: { title: "Hearts of Iron IV", site: "Steam", rating: 90 },
 };
 const PORTAL_TIMES =
-  "Time to complete, from 37 submissions to IGDB: 4½ h hastily, 10 h normally, 27 h completely";
+  "Time to complete, from 37 submissions to IGDB: 4.5h hastily, 10h normally, 27h completely";
 
 /** Routes the server. `answerTimes` answers a request for completion times. Returns the game ids asked for. */
 async function mockServer(
@@ -135,7 +135,7 @@ test("a Steam and a GOG game show their time on the Card and in the Pile row's t
   await open(page);
   await add(page, PORTAL, CYBERPUNK, HEARTS);
 
-  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10 h");
+  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10h");
   await expect(facts(page, "Portal 2")).toHaveAttribute(
     "title",
     `Overwhelmingly Positive\n${PORTAL_TIMES}`,
@@ -143,11 +143,11 @@ test("a Steam and a GOG game show their time on the Card and in the Pile row's t
   await expect(
     card(page, "Portal 2").getByRole("img", { name: PORTAL_TIMES }),
   ).toBeVisible();
-  await expect(facts(page, "Cyberpunk")).toHaveText("GOG.com · 73 h");
+  await expect(facts(page, "Cyberpunk")).toHaveText("GOG.com · 73h");
   await expect(facts(page, "Hearts")).toHaveText("Steam · ★ 90");
   await expect(row(page, "Portal 2")).toHaveAttribute(
     "title",
-    `Portal 2 · Steam · ★\u00a098 · 10 h\n${PORTAL_TIMES}`,
+    `Portal 2 · Steam · ★\u00a098 · 10h\n${PORTAL_TIMES}`,
   );
   await expect(row(page, "Hearts")).toHaveAttribute(
     "title",
@@ -156,7 +156,7 @@ test("a Steam and a GOG game show their time on the Card and in the Pile row's t
   expect([...asked].sort()).toEqual(["15894", "1877", "72"]);
 
   await page.reload();
-  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10 h");
+  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10h");
   await add(page, "plain text");
   await expect(card(page, "plain text")).toHaveCount(1);
   expect(asked).toHaveLength(3);
@@ -187,7 +187,7 @@ test("Cards show with their previews while the times are held back, and a time t
     );
   const before = await renders();
   release();
-  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10 h");
+  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 10h");
   expect(await renders()).toBe(before + 1);
 });
 
@@ -209,7 +209,7 @@ test("a typed time shows in place of IGDB's, survives a reload, undoes and clear
   await mockServer(page);
   await open(page);
   await add(page, PORTAL);
-  await expect(facts(page, "Portal 2")).toHaveText(/10 h$/);
+  await expect(facts(page, "Portal 2")).toHaveText(/10h$/);
 
   let dialog = await edit(page, "Portal 2");
   await expect(dialog).toContainText(PORTAL_TIMES);
@@ -226,24 +226,24 @@ test("a typed time shows in place of IGDB's, survives a reload, undoes and clear
   await field.fill("8.5");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 8½ h");
+  await expect(facts(page, "Portal 2")).toHaveText("Steam · ★ 98 · 8.5h");
   await expect(facts(page, "Portal 2")).toHaveAttribute(
     "title",
     "Overwhelmingly Positive\nYour time",
   );
 
   await page.keyboard.press("Control+z");
-  await expect(facts(page, "Portal 2")).toHaveText(/10 h$/);
+  await expect(facts(page, "Portal 2")).toHaveText(/10h$/);
   await page.keyboard.press("Control+y");
-  await expect(facts(page, "Portal 2")).toHaveText(/8½ h$/);
+  await expect(facts(page, "Portal 2")).toHaveText(/8\.5h$/);
 
   await page.reload();
-  await expect(facts(page, "Portal 2")).toHaveText(/8½ h$/);
+  await expect(facts(page, "Portal 2")).toHaveText(/8\.5h$/);
   dialog = await edit(page, "Portal 2");
   await expect(field).toHaveValue("8.5");
   await dialog.getByRole("button", { name: "Clear your time" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(facts(page, "Portal 2")).toHaveText(/10 h$/);
+  await expect(facts(page, "Portal 2")).toHaveText(/10h$/);
 });
 
 test("a typed time stays in sight when the Type changes, so that one that isn't a time can be corrected", async ({

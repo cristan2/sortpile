@@ -96,19 +96,19 @@ describe("neededCompletionTimes (§5.8)", () => {
 
 describe("formatCompletionTime (§5.8)", () => {
   it.each([
-    [1, "1 min"],
-    [45 * 60, "45 min"],
-    [59 * 60 + 29, "59 min"],
-    [59 * 60 + 30, "1 h"],
-    [HOUR, "1 h"],
-    [1.25 * HOUR, "1½ h"],
-    [8.6 * HOUR, "8½ h"],
-    [9.74 * HOUR, "9½ h"],
-    [9.9 * HOUR, "10 h"],
-    [10.4 * HOUR, "10 h"],
-    [10.5 * HOUR, "11 h"],
-    [73 * HOUR, "73 h"],
-    [5225 * HOUR, "5225 h"],
+    [1, "1min"],
+    [45 * 60, "45min"],
+    [59 * 60 + 29, "59min"],
+    [59 * 60 + 30, "1h"],
+    [HOUR, "1h"],
+    [1.25 * HOUR, "1.5h"],
+    [8.6 * HOUR, "8.5h"],
+    [9.74 * HOUR, "9.5h"],
+    [9.9 * HOUR, "10h"],
+    [10.4 * HOUR, "10h"],
+    [10.5 * HOUR, "11h"],
+    [73 * HOUR, "73h"],
+    [5225 * HOUR, "5225h"],
   ])("writes %d s as %s", (seconds, text) => {
     expect(formatCompletionTime(seconds)).toBe(text);
   });

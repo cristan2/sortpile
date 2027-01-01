@@ -26,17 +26,17 @@ const game = (fields: Partial<Item> = {}): Item =>
     ...fields,
   }) as Item;
 const NOTE =
-  "Time to complete, from 37 submissions to IGDB: 4½ h hastily, 10 h normally, 27 h completely";
+  "Time to complete, from 37 submissions to IGDB: 4.5h hastily, 10h normally, 27h completely";
 
 describe("the completion time in the facts (§7.3)", () => {
   it("comes after the rating, and its note after the rating's", () => {
     const item = game({ completionTimes: times });
     const preview = { rating: 98, ratingLabel: "Very Positive" };
     const facts = previewFacts(item, preview);
-    expect(facts).toBe("Steam · ★\u00a098 · 10 h");
+    expect(facts).toBe("Steam · ★\u00a098 · 10h");
     expect(factsNotes(item, preview, facts)).toEqual({
       tooltip: `Very Positive\n${NOTE}`,
-      label: `Steam · ★\u00a098 · 10 h. Very Positive. ${NOTE}`,
+      label: `Steam · ★\u00a098 · 10h. Very Positive. ${NOTE}`,
     });
   });
 
@@ -52,7 +52,7 @@ describe("the completion time in the facts (§7.3)", () => {
 
   it("says a typed time is the user's", () => {
     const item = game({ completionTimes: times, manualCompletionTime: 30600 });
-    expect(previewFacts(item, {})).toBe("Steam · 8½ h");
+    expect(previewFacts(item, {})).toBe("Steam · 8.5h");
     expect(completionTimeNote(item)).toBe("Your time");
   });
 });
@@ -60,7 +60,7 @@ describe("the completion time in the facts (§7.3)", () => {
 describe("completionTimesText", () => {
   it("gives the times there are, and none without any", () => {
     expect(completionTimesText({ hastily: 320400, count: 1 })).toBe(
-      "Time to complete, from 1 submission to IGDB: 89 h hastily",
+      "Time to complete, from 1 submission to IGDB: 89h hastily",
     );
     expect(completionTimesText({})).toBeUndefined();
   });

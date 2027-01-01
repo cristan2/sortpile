@@ -91,7 +91,7 @@ describe("sharedState", () => {
     });
     const [first] = cardsOf(copy);
     expect(previewFacts(first!.item, first!.item.preview!)).toBe(
-      "Example Store · An Author · ★\u00a093 · 20 h",
+      "Example Store · An Author · ★\u00a093 · 20h",
     );
     const { items } = sharedState(copy, OWN_HOST);
     const index = duplicatesIndex(items);
