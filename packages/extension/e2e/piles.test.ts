@@ -110,9 +110,7 @@ test("a page goes to its Board's own default Pile", async ({
   // Once it is on the Board it stays in its Pile, so none is named or offered.
   await clickIcon(shop, worker);
   const again = await Popup.opened(context);
-  await expect
-    .poll(() => line(again))
-    .toMatch(new RegExp(`^${board.name} › ${first.title}`));
+  await expect.poll(() => line(again)).toBe(`${board.name} › ${first.title}`);
   await again.click("Change");
   await expect
     .poll(() =>
