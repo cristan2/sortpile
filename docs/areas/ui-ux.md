@@ -14,7 +14,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
 | U51 | [Improvement - A Card's note opens from its icon](../build-log/U51.md) | Web | Agent | — | Ready |
 | U55 | [Improvement - Cards show a film's runtime](../build-log/U55.md) | Shared | Agent | — | Ready |
-| U56 | [Improvement - The Piles a Board shows are chosen in its settings too](../build-log/U56.md) | Web | Agent | U54 | Ready |
+| U56 | [Improvement - The Piles a Board shows are chosen in its settings too](../build-log/U56.md) | Web | Agent | U54 | In progress (step/U56-piles-in-board-settings) |
 
 ## Ideas
 
