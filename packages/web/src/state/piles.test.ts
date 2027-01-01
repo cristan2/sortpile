@@ -13,6 +13,7 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   cardCount,
+  defaultRole,
   pileDeletion,
   pileIdsOf,
   pileName,
@@ -146,6 +147,66 @@ describe("Own piles (§4.9)", () => {
     expect(own).not.toHaveProperty("source");
     expect(pileIdsOf(own!.items[0]!)).toEqual([pileId]);
     expect(pileName(state, pileId)).toBe("Articles");
+  });
+
+  it("say which one takes what is added on the open Board, and what can be chosen", () => {
+    const { state, pileId } = articles();
+    const [a, b] = state.settings.boardOrder as [string, string];
+    const role = (of: State, board: string | undefined, id: string) =>
+      defaultRole(of, board === undefined ? undefined : of.boards[board], id);
+    expect(role(twoBoards().state, undefined, MY_PILE_ID)).toEqual({
+      canBeMain: false,
+      canBeBoards: false,
+      isBoards: false,
+    });
+    expect(role(state, a, MY_PILE_ID)).toEqual({
+      mark: "default",
+      canBeMain: false,
+      canBeBoards: true,
+      isBoards: false,
+    });
+    expect(role(state, undefined, pileId)).toEqual({
+      canBeMain: true,
+      canBeBoards: false,
+      isBoards: false,
+    });
+    const own = run(state, {
+      kind: "setBoardDefaultPile",
+      boardId: a,
+      pileId,
+    }).state;
+    expect(role(own, a, pileId)).toEqual({
+      mark: "default here",
+      canBeMain: true,
+      canBeBoards: false,
+      isBoards: true,
+    });
+    expect(role(own, a, MY_PILE_ID)).not.toHaveProperty("mark");
+    expect(role(own, b, MY_PILE_ID).mark).toBe("default");
+    expect(pileDeletion(own, pileId).defaults).toEqual({
+      main: false,
+      boards: 1,
+      successor: "My pile",
+    });
+    // My pile pinned on a Board, and then left alone: nothing to say or to choose.
+    const pinned = run(state, {
+      kind: "setBoardDefaultPile",
+      boardId: a,
+      pileId: MY_PILE_ID,
+    }).state;
+    expect(role(pinned, a, MY_PILE_ID).isBoards).toBe(true);
+    const alone = run(pinned, { kind: "deletePile", pileId, keepItems: true });
+    expect(role(alone.state, a, MY_PILE_ID)).toEqual({
+      canBeMain: false,
+      canBeBoards: false,
+      isBoards: false,
+    });
+    const both = run(own, { kind: "setDefaultPile", pileId }).state;
+    expect(pileDeletion(both, pileId).defaults).toEqual({
+      main: true,
+      boards: 1,
+      successor: "My pile",
+    });
   });
 
   it("say what deleting them reaches, without what a Source delivers too", () => {

@@ -164,16 +164,18 @@ export class Transaction {
 
   /**
    * Changes some Settings fields. Only those are recorded, so undoing an operation restores the fields
-   * it changed and leaves the rest (the theme, the open Pile, …) as they are by then.
+   * it changed and leaves the rest (the theme, the open Pile, …) as they are by then. An optional field that
+   * was missing is recorded as `undefined`, and setting that, as the undo does, removes it again.
    */
   setSettings(changes: Partial<Settings>): void {
     const next: MutableSettings = { ...this.#settings };
     const previous = this.#previousSettings as Record<string, unknown>;
     for (const key of Object.keys(changes) as (keyof Settings)[]) {
       const value = changes[key];
-      if (value === undefined || sameValue(value, next[key])) continue;
+      if (sameValue(value, next[key])) continue;
       if (!Object.hasOwn(previous, key)) previous[key] = next[key];
-      (next as Record<string, unknown>)[key] = value;
+      if (value === undefined) delete next[key];
+      else (next as Record<string, unknown>)[key] = value;
     }
     this.#settings = next;
   }

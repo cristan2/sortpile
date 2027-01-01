@@ -119,6 +119,7 @@ function setup(): State {
     showPrices: true,
     locked: true,
     hiddenPileIds: ["source-id"],
+    defaultPileId: "pile-id",
     filter: { hasDemo: "include" },
     sort: null,
   };

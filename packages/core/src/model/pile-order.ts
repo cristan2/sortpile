@@ -1,5 +1,5 @@
 import type { State } from "./state.ts";
-import { MY_PILE_ID, type Entity, type Id } from "./types.ts";
+import { MY_PILE_ID, type Board, type Entity, type Id } from "./types.ts";
 
 /** Whether an id names a Pile that the user fills by hand: My pile, or one they made. */
 export const isOwnPile = ({ piles }: Pick<State, "piles">, id: Id): boolean =>
@@ -10,6 +10,21 @@ export const isPile = (
   state: Pick<State, "piles" | "sources">,
   id: Id,
 ): boolean => isOwnPile(state, id) || Object.hasOwn(state.sources, id);
+
+/**
+ * The Default Pile (§4.9), which takes what is added on a Board: the Board's own, else the main default, else My
+ * pile. With no Board it is the main default. An id that names no Own pile counts as missing, so there is always one.
+ */
+export function defaultPileId(
+  { piles, settings }: Pick<State, "piles" | "settings">,
+  board?: Board,
+): Id {
+  const chosen = [board?.defaultPileId, settings.defaultPileId];
+  return (
+    chosen.find((id) => id !== undefined && isOwnPile({ piles }, id)) ??
+    MY_PILE_ID
+  );
+}
 
 /**
  * Every Pile's id in the order of the Piles panel (§4.6): the user's (`Settings.pilesPanelOrder`), then the

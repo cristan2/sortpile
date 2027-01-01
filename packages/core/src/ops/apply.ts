@@ -11,7 +11,7 @@ import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
-import { pileIdsInOrder } from "../model/pile-order.ts";
+import { defaultPileId, pileIdsInOrder } from "../model/pile-order.ts";
 import {
   MY_PILE_ID,
   type Board,
@@ -38,6 +38,7 @@ import {
   removeItemsInNoPile,
   requireOwnPile,
   requirePile,
+  withDefaultPile,
   withHiddenPiles,
   withoutOwnPile,
   without,
@@ -175,6 +176,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       tx.update("boards", withHiddenPiles(board, op.pileIds));
       return;
     }
+    case "setBoardDefaultPile": {
+      const board = tx.require("boards", op.boardId);
+      if (op.pileId !== null) requireOwnPile(tx, op.pileId);
+      tx.update("boards", withDefaultPile(board, op.pileId));
+      return;
+    }
     case "setBoardFilter": {
       const board = tx.require("boards", op.boardId);
       if (sameFilter(board.filter, op.filter)) return;
@@ -212,6 +219,13 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         pileColors:
           op.color === null ? rest : { ...rest, [op.pileId]: op.color },
       });
+      return;
+    }
+    case "setDefaultPile": {
+      requireOwnPile(tx, op.pileId);
+      // My pile is the main default until another is chosen.
+      if (op.pileId === (tx.settings.defaultPileId ?? MY_PILE_ID)) return;
+      tx.setSettings({ defaultPileId: op.pileId });
       return;
     }
     case "createPile": {
@@ -280,7 +294,12 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "addItemsFromLines": {
       const list =
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
-      const { pileId = MY_PILE_ID } = op;
+      const {
+        pileId = defaultPileId(
+          { piles: tx.records("piles"), settings: tx.settings },
+          list && tx.require("boards", list.boardId),
+        ),
+      } = op;
       requireOwnPile(tx, pileId);
       const contents = parseLines(op.text);
       // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:

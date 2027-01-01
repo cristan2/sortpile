@@ -11,6 +11,7 @@
   let {
     name,
     logo = false,
+    mark,
     color,
     expanded,
     count,
@@ -24,6 +25,8 @@
     name: string;
     /** Shows the logo before the name: My pile's icon. */
     logo?: boolean;
+    /** Said after the name: that it is the Default Pile (§4.9). */
+    mark?: string | undefined;
     /** The Pile colour as it shows, `null` for none. */
     color: CardColor | null;
     expanded: boolean;
@@ -64,6 +67,7 @@
     {#if logo}<span class="icon"><Logo /></span>{/if}
     <!-- On one line, the name is cut with an ellipsis and the count always shows (§7.2). -->
     <span class="name">{name}</span>
+    {#if mark !== undefined}<span class="mark">{mark}</span>{/if}
     <span class="counts">{detail ?? `(${count})`}</span>
   </button>
   {@render children?.()}
@@ -156,6 +160,22 @@
   }
 
   .one-line .icon + .name {
+    margin-inline-end: 0;
+  }
+
+  /* Beside the name too, which then leaves the free space to it. */
+  .mark {
+    flex: none;
+    margin-inline-end: auto;
+    padding-inline: var(--space-1);
+    border: 1px solid currentcolor;
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-small);
+  }
+
+  .name:has(+ .mark),
+  .one-line .mark {
     margin-inline-end: 0;
   }
 

@@ -45,7 +45,7 @@ import { isCardColor } from "../model/card-color.ts";
 import { damaged } from "./errors.ts";
 import { boardListIds } from "../model/columns.ts";
 import { isOwnPile, isPile } from "../model/pile-order.ts";
-import { withHiddenPiles } from "../ops/helpers.ts";
+import { omit, withDefaultPile, withHiddenPiles } from "../ops/helpers.ts";
 
 /**
  * Checks that a Backup's data, already migrated to today's schema, really has the shape of `State`.
@@ -57,7 +57,9 @@ export function checkState(data: unknown): State {
   // The cast is safe: `state` has checked every field.
   const checked = data as State;
   checkReferences(checked);
-  return withKnownOwnPiles(withKnownHiddenPiles(withOpenPile(checked)));
+  return withKnownOwnPiles(
+    withKnownDefaults(withKnownHiddenPiles(withOpenPile(checked))),
+  );
 }
 
 /** Puts the Items of an Own pile that doesn't exist in My pile, so that none is lost from sight. */
@@ -71,6 +73,22 @@ function withKnownOwnPiles(state: State): State {
     ]),
   );
   return { ...state, items };
+}
+
+/** Drops the Default Piles that name no Own pile, so that the next one in line takes their place (§4.9). */
+function withKnownDefaults(state: State): State {
+  const stale = (id: string | undefined) =>
+    id !== undefined && !isOwnPile(state, id);
+  const boards = Object.fromEntries(
+    Object.entries(state.boards).map(([id, board]) => [
+      id,
+      stale(board.defaultPileId) ? withDefaultPile(board, null) : board,
+    ]),
+  );
+  const settings = stale(state.settings.defaultPileId)
+    ? omit(state.settings, "defaultPileId")
+    : state.settings;
+  return { ...state, boards, settings };
 }
 
 /** Drops the hidden Piles that name no Pile: like the open Pile, they only choose what to show. */
@@ -247,6 +265,7 @@ const board = object<Board>({
   showPrices: boolean,
   locked: optional(is((value): value is true => value === true)),
   hiddenPileIds: optional(ids),
+  defaultPileId: optional(string),
   filter: nullable(activeFilter),
   sort: nothing,
 });
@@ -399,6 +418,7 @@ const state = object<State>({
       for (const [id, color] of Object.entries(value))
         is(isCardColor)(color, `${path}.${id}`);
     },
+    defaultPileId: optional(string),
     storeCountry: optional(is(isCountryCode)),
     preferredCurrencies: optional((value, path) => {
       if (!Array.isArray(value) || new Set(value).size !== value.length)

@@ -299,6 +299,7 @@
     {#if searching}
       <PilesSearchResults
         all={shown}
+        {board}
         {query}
         {filter}
         {placed}
@@ -321,6 +322,7 @@
       {#each shown as pile, index (pile.id)}
         <PileView
           {pile}
+          {board}
           {placed}
           {showPlaced}
           open={pile.id === openId}

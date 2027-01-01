@@ -1,6 +1,12 @@
 import { boardListIds } from "../model/columns.ts";
 import { isOwnPile } from "../model/pile-order.ts";
-import type { Board, Card, Id, Item } from "../model/types.ts";
+import {
+  MY_PILE_ID,
+  type Board,
+  type Card,
+  type Id,
+  type Item,
+} from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -122,6 +128,12 @@ export function withHiddenPiles(board: Board, pileIds: readonly Id[]): Board {
   return hiddenPileIds.length === 0 ? rest : { ...rest, hiddenPileIds };
 }
 
+/** The Board with this Own pile as its own default, or with none (§4.9). */
+export function withDefaultPile(board: Board, pileId: Id | null): Board {
+  const rest = omit(board, "defaultPileId");
+  return pileId === null ? rest : { ...rest, defaultPileId: pileId };
+}
+
 /** Throws `unknown-id` unless the id names an Own pile: only those take Items by hand (§4.9). */
 export function requireOwnPile(tx: Transaction, pileId: Id): void {
   if (!isOwnPile({ piles: tx.records("piles") }, pileId))
@@ -149,12 +161,17 @@ export function forgetPile(tx: Transaction, pileId: Id): void {
   if (Object.hasOwn(pileColors, pileId))
     tx.setSettings({ pileColors: omit(pileColors, pileId) });
   tx.setSettings({ pilesPanelOrder: without(pilesPanelOrder, pileId) });
-  for (const board of tx.all("boards"))
-    if (board.hiddenPileIds?.includes(pileId))
-      tx.update(
-        "boards",
-        withHiddenPiles(board, without(board.hiddenPileIds, pileId)),
-      );
+  if (tx.settings.defaultPileId === pileId)
+    tx.setSettings({ defaultPileId: MY_PILE_ID });
+  for (const board of tx.all("boards")) {
+    const { hiddenPileIds = [], defaultPileId = null } = board;
+    if (!hiddenPileIds.includes(pileId) && defaultPileId !== pileId) continue;
+    const shown = withHiddenPiles(board, without(hiddenPileIds, pileId));
+    tx.update(
+      "boards",
+      withDefaultPile(shown, defaultPileId === pileId ? null : defaultPileId),
+    );
+  }
 }
 
 /** A copy of an object without some of its keys. */
