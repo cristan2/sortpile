@@ -374,15 +374,7 @@
   }
 
   /* The toggles are one word each there, "Compact", "Simple" and "Prices", so that the bar keeps to two lines.
-     A screen reader still hears the whole name. */
-  :global([data-phone]) .toggle-word {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
+     `app.css` hides the other word, which a screen reader still hears. */
   :global([data-phone]) .prices {
     display: inline-block;
   }

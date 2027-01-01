@@ -122,8 +122,10 @@ dialog p {
   color: var(--color-danger);
 }
 
-/* For text only screen readers need, e.g. a label the layout makes obvious. */
-.visually-hidden {
+/* For text only screen readers need, e.g. a label the layout makes obvious. On a phone, also the words that a
+   toggle of the top bar can do without (SPEC §7.1). */
+.visually-hidden,
+[data-phone] .toggle-word {
   position: absolute;
   width: 1px;
   height: 1px;

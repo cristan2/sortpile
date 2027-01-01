@@ -463,6 +463,15 @@ for (const colorScheme of ["light", "dark"] as const)
         document.documentElement.scrollHeight,
       ]),
     ).toEqual([PHONE.width, PHONE.height]);
+    // On the narrowest phones too, the toggles stay on the line of the search box.
+    await page.setViewportSize({ width: 360, height: PHONE.height });
+    const search = (await page
+      .getByRole("searchbox", { name: "Search cards" })
+      .boundingBox())!;
+    const last = (await page
+      .getByRole("checkbox", { name: "Simple view", exact: true })
+      .boundingBox())!;
+    expect(last.y).toBeLessThan(search.y + search.height);
     const background = await page.evaluate(
       () => getComputedStyle(document.documentElement).backgroundColor,
     );

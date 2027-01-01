@@ -115,9 +115,9 @@
   --phone-button-size: 44px;
   /* The room the top bar's first line on a phone, up to the lock, takes before the search box joins it, so that
      a long Board name can be read (SPEC §7.1) (default). */
-  --phone-first-line-width: 26em;
+  --phone-first-line-width: 28em;
   /* The least width of the search box there, before it takes a line of its own (default). */
-  --phone-search-width: 6em;
+  --phone-search-width: 5em;
   /* A button that has nothing to do, such as undo with no history (default). */
   --disabled-opacity: 0.4;
   /* The least height of a filter's chips and its Off / Include / Exclude on a phone (default). */

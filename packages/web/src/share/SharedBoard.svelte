@@ -87,7 +87,7 @@
           compact: event.currentTarget.checked,
         })}
     />
-    Compact view
+    <span>Compact <span class="toggle-word">view</span></span>
   </label>
   <label>
     <input
@@ -100,7 +100,7 @@
           simple: event.currentTarget.checked,
         })}
     />
-    Simple view
+    <span>Simple <span class="toggle-word">view</span></span>
   </label>
 </header>
 {#if board.filter !== null}

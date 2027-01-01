@@ -176,6 +176,26 @@ test.describe("on a phone", () => {
       expect(last.x + last.width).toBeLessThanOrEqual(width);
     }
 
+    // With a filter on, its button is wider, as it says how many fields it has.
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.getByRole("button", { name: "Filter Everything to play" }).tap();
+    await page
+      .getByRole("group", { name: "Filters", exact: true })
+      .getByText("Include")
+      .first()
+      .tap();
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("button", { name: /^Filter Everything to play.*\(1\)$/ }),
+    ).toBeVisible();
+    const filtered = await box(
+      page.getByRole("searchbox", { name: "Search cards" }),
+    );
+    const prices = await box(
+      page.getByRole("checkbox", { name: "Show prices" }),
+    );
+    expect(prices.y).toBeLessThan(filtered.y + filtered.height);
+
     // The widest phone held upright has room for the search box too, and still for the name.
     await page.setViewportSize({ width: PHONE_MAX_WIDTH_PX, height: 740 });
     expect((await box(name)).width).toBeGreaterThan(100);
