@@ -43,9 +43,7 @@ test("the Cards go back to their Piles, and one undo brings the List back", asyn
   page,
 }) => {
   await deleteList(page, "Next");
-  await dialog(page)
-    .getByRole("button", { name: "Move 2 Cards to their Piles" })
-    .click();
+  await dialog(page).getByRole("button", { name: "Move to Piles" }).click();
   await expect(list(page, "Next")).toHaveCount(0);
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
   await expect(
@@ -61,7 +59,7 @@ test("the Items are deleted with the List, and one undo brings all back", async 
 }) => {
   await deleteList(page, "Next");
   await expect(dialog(page)).not.toContainText("in other Lists");
-  await dialog(page).getByRole("button", { name: "Delete 2 Items" }).click();
+  await dialog(page).getByRole("button", { name: "Delete Items" }).click();
   await expect(list(page, "Next")).toHaveCount(0);
   await expect(
     list(page, "Later").getByRole("button", { name: "Later", exact: true }),
@@ -92,6 +90,40 @@ test("Cancel, which has the focus, and Esc change nothing", async ({
   ).toBeFocused();
 });
 
+test("the buttons are on one row, each on one line, also on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await deleteList(page, "Next");
+  await expect(dialog(page)).toContainText("Its 2 Cards can go back");
+  const buttons = dialog(page).getByRole("button");
+  await expect(buttons).toHaveText(["Cancel", "Move to Piles", "Delete Items"]);
+  const places = await buttons.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const text = document.createRange();
+      text.selectNodeContents(node);
+      const lines = new Set([...text.getClientRects()].map((r) => r.top));
+      return { top: node.getBoundingClientRect().top, lines: lines.size };
+    }),
+  );
+  expect(new Set(places.map((place) => place.top)).size).toBe(1);
+  expect(places.map((place) => place.lines)).toEqual([1, 1, 1]);
+});
+
+test("names a single Card and its Item as one", async ({ page }) => {
+  const box = page.getByRole("textbox", { name: "Add card to Later" });
+  await box.fill("Charlie");
+  await box.press("Enter");
+  await deleteList(page, "Later");
+  const asked = page.getByRole("dialog", { name: "Delete “Later”" });
+  await expect(asked).toContainText("Its Card can go back to its Pile");
+  await expect(asked.getByRole("button")).toHaveText([
+    "Cancel",
+    "Move to Pile",
+    "Delete Item",
+  ]);
+});
+
 test("says how many of the Cards the search hides, and takes them too", async ({
   page,
 }) => {
@@ -100,7 +132,7 @@ test("says how many of the Cards the search hides, and takes them too", async ({
   await deleteList(page, "Next");
   await expect(dialog(page)).toContainText("1 Card hidden by the search");
   await expect(
-    dialog(page).getByRole("button", { name: "Delete 2 Items" }),
+    dialog(page).getByRole("button", { name: "Delete Items" }),
   ).toBeVisible();
 });
 

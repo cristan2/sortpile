@@ -207,7 +207,7 @@ test("a List stays, and its menu keeps the focus, when deleting its Items is ref
   await page.getByRole("button", { name: "Delete list…" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete “There”" });
   await expect(dialog).toContainText("also deletes 1 Card in other Lists");
-  await dialog.getByRole("button", { name: "Delete 2 Items" }).click();
+  await dialog.getByRole("button", { name: "Delete Items" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "The Board “Sale” is locked",
   );
