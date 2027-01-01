@@ -8,7 +8,7 @@ import {
 } from "@sortpile/core";
 import { displayName } from "../names.ts";
 
-/** The Boards a List can move to (§3.2), in the main menu's order: the others, but for locked ones (§3.6). */
+/** The Boards a List can move to (§3.2), in the Board picker's order: the others, but for locked ones (§3.6). */
 export function otherBoards(state: State, list: List): Board[] {
   return state.settings.boardOrder.flatMap((id) => {
     const board = state.boards[id];

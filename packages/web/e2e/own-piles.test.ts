@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { startOnBoard } from "./start.ts";
+import { startOnBoard, toggleLock } from "./start.ts";
 
 /**
  * User flows of B20: the Piles the user makes and fills by hand (SPEC §4.9, §7.2, §7.4). Each test starts on
@@ -188,12 +188,12 @@ test("deleting a Pile can delete its Items and Cards, but not a locked Board's",
     name: "Delete 2 Items and 1 Card",
   });
 
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await fromMenu(page, "Articles", "Delete pile…");
   await deleteAll.click();
   await expect(page.getByRole("alert")).toContainText("is locked");
   await expect(pileNames(page)).toHaveText(["My pile", "Articles"]);
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
 
   await fromMenu(page, "Articles", "Delete pile…");
   // The three buttons don't fit one row: they take another rather than break their texts.

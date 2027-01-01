@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
 
 /**
  * User flows of B21: the Default Pile, which takes what is added in a List's box, and a Board's own (SPEC
@@ -48,7 +48,7 @@ async function choose(page: Page, name: string, item: string): Promise<void> {
 }
 
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
@@ -79,7 +79,7 @@ test.beforeEach(async ({ page }) => {
   await startOnBoard(page, "Play");
   await addList(page, "Soon");
   await expect(marks(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill("Reading");
   await page.keyboard.press("Enter");
@@ -147,11 +147,10 @@ test("a Board's own default comes first there, until it is cleared", async ({
 test("a locked Board can get its own default, and a hidden Pile can be it", async ({
   page,
 }) => {
-  const lock = page.getByRole("button", { name: "Lock board" });
-  await lock.click();
+  await toggleLock(page);
   await choose(page, "Games", "Use for this board");
   await expect(marks(page)).toHaveText(/^\s*Games\s+default here\s/);
-  await lock.click();
+  await toggleLock(page);
   await choose(page, "Games", "Hide on this board");
   await expect(marks(page)).toHaveCount(0);
   const box = list(page, "Next").getByRole("textbox");

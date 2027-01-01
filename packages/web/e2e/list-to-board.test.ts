@@ -8,6 +8,7 @@ import {
   type Operation,
 } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
+import { boardPicker } from "./start.ts";
 
 /**
  * User flows of L1: moving a List to another Board (SPEC §3.2, §3.4, §5.6.4). Each test restores a Backup
@@ -112,7 +113,7 @@ async function moveTo(page: Page, title: string, board: string) {
 }
 
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   await page.keyboard.press("Escape");

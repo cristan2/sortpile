@@ -16,6 +16,7 @@ import {
 import { STARTER_LIST_TITLE } from "../src/names.ts";
 import { FakeDropbox } from "./dropbox.ts";
 import { BUILT_PORT } from "./ports.ts";
+import { toggleLock } from "./start.ts";
 
 /** The entry point for pages (SPEC §18), used by a script in the page as another program would. */
 
@@ -159,7 +160,7 @@ test("a page already on the Board can be moved, and a locked Board takes none", 
   });
   await expect(titles(page, "Later")).toHaveText(["Lamp"]);
 
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   // Nobody reads the answer to a page that waited, so the app says it.
   await ask(page, {
     kind: "addPages",

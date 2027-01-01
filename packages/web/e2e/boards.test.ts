@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, lockSign, startOnBoard } from "./start.ts";
 import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../src/names.ts";
 
-/** User flows of B4a: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
+/** User flows of B4a and U54: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
 
 const mainMenu = (page: Page) =>
   page.getByRole("button", { name: "Menu", exact: true });
@@ -21,7 +21,7 @@ async function createFirstBoard(page: Page, name: string): Promise<void> {
 }
 
 async function createBoard(page: Page, name: string): Promise<void> {
-  await mainMenu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill(name);
   await page.keyboard.press("Enter");
@@ -38,9 +38,9 @@ async function addLists(page: Page, ...titles: string[]): Promise<void> {
   await field.press("Escape");
 }
 
-/** Switches Boards from the main menu. */
+/** Switches Boards from the Board picker. */
 async function openBoard(page: Page, name: string): Promise<void> {
-  await mainMenu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(boardName(page)).toHaveText(name);
 }
@@ -65,7 +65,7 @@ test("a first run opens on the starter Board with one empty List, which Undo lea
   await createFirstBoard(page, "Games");
   await page.reload();
   await expect(boardName(page)).toHaveText("Games");
-  await mainMenu(page).click();
+  await boardPicker(page).click();
   await expect(page.locator("li button[aria-current]")).toHaveText(["Games"]);
 });
 
@@ -117,26 +117,26 @@ test("creates two Boards, switches, renames and deletes them", async ({
 
   await openBoard(page, "Games");
 
-  // Rename the open Board from its name in the top bar.
-  await boardName(page).getByRole("button").click();
-  const field = page.getByRole("textbox", { name: "Board name" });
-  await field.fill("Video games");
-  await field.press("Enter");
+  // Rename the open Board in its settings.
+  const settings = page.getByRole("dialog", { name: "Board settings" });
+  await boardPicker(page).click();
+  await page.getByRole("button", { name: "Board settings: Games" }).click();
+  await settings.getByRole("textbox", { name: "Name" }).fill("Video games");
+  await page.keyboard.press("Enter");
   await expect(boardName(page)).toHaveText("Video games");
 
-  // Rename another Board in its settings; Esc discards.
-  const settings = page.getByRole("dialog", { name: "Board settings" });
-  await mainMenu(page).click();
+  // And another Board; Esc discards.
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Board settings: Films" }).click();
   await settings.getByRole("textbox", { name: "Name" }).fill("Nope");
   await page.keyboard.press("Escape");
-  await expect(mainMenu(page)).toBeFocused();
-  await mainMenu(page).click();
+  await expect(boardPicker(page)).toBeFocused();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Board settings: Films" }).click();
   await settings.getByRole("textbox", { name: "Name" }).fill("Movies");
   await page.keyboard.press("Enter");
   await expect(settings).toHaveCount(0);
-  await mainMenu(page).click();
+  await boardPicker(page).click();
 
   // Reorder by dragging: Movies moves above Video games, and the menu stays open.
   const names = page.locator("li button[aria-current]");
@@ -292,7 +292,7 @@ test("Help opens from the main menu, and with ?, and Esc closes it", async ({
 
   // Over an open menu, Esc closes Help alone, and the focus goes back into the menu.
   await mainMenu(page).click();
-  const firstInMenu = page.getByRole("button", { name: "Games" }).first();
+  const firstInMenu = page.getByRole("combobox", { name: "Theme" });
   await expect(firstInMenu).toBeFocused();
   await page.keyboard.press("?");
   await expect(help).toBeVisible();
@@ -301,13 +301,13 @@ test("Help opens from the main menu, and with ?, and Esc closes it", async ({
   await expect(firstInMenu).toBeFocused();
 });
 
-test("Source support opens from the main menu, below the Boards and Export", async ({
+test("Source support opens from the main menu, and the menu has nothing of the Boards", async ({
   page,
 }) => {
   await createFirstBoard(page, "Games");
   await mainMenu(page).click();
 
-  // "+ New board" ends the Boards' section, and a line parts Export and Share from Source support.
+  // A line parts Sync from Source support. The open Board's commands are in its picker.
   const panelId = await mainMenu(page).getAttribute("aria-controls");
   const commands = page.locator(`[id="${panelId}"]`).locator("button, hr");
   const names = await commands.evaluateAll((elements) =>
@@ -315,18 +315,9 @@ test("Source support opens from the main menu, below the Boards and Export", asy
       element.tagName === "HR" ? "—" : (element.textContent ?? "").trim(),
     ),
   );
-  const newBoard = names.indexOf("+ New board");
-  // The settings' first button is the ✕ of the first Preferred currency.
-  expect(names.slice(newBoard - 3, newBoard + 2)).toEqual([
-    "Games",
-    "✎",
-    "✕",
-    "+ New board",
-    "✕",
-  ]);
+  for (const name of names) expect(name).not.toMatch(/board|Games/);
   const help = names.indexOf("Help");
-  expect(names.slice(help - 3, help + 2)).toEqual([
-    "Share board…",
+  expect(names.slice(help - 2, help + 2)).toEqual([
     "—",
     "Source support",
     "Help",
@@ -392,4 +383,129 @@ test("a Column's edge resizes it by mouse and keyboard, within limits, and a rel
   ).not.toBeNull();
   await handle.dblclick();
   expect(await width("Backlog")).toBe(338);
+});
+
+test("the Board picker lists the Boards, then the open one's commands, and works from the keyboard", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await createBoard(page, "Films");
+  await boardPicker(page).focus();
+  await page.keyboard.press("Enter");
+  const panelId = await boardPicker(page).getAttribute("aria-controls");
+  const panel = page.locator(`[id="${panelId}"]`);
+  const names = await panel
+    .getByRole("button")
+    .evaluateAll((buttons) =>
+      buttons.map(
+        (button) =>
+          button.getAttribute("aria-label") ?? button.textContent!.trim(),
+      ),
+    );
+  expect(names).toEqual([
+    "Games",
+    "Lock board: Games",
+    "Board settings: Games",
+    "Delete Games",
+    "Films",
+    "Lock board: Films",
+    "Board settings: Films",
+    "Delete Films",
+    "+ New board",
+    "Share board…",
+    "Export board: Markdown",
+    "Export board: Text",
+  ]);
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(boardPicker(page)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByRole("button", { name: "Games", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(boardName(page)).toHaveText("Games");
+  await expect(panel).toHaveCount(0);
+  await expect(boardPicker(page)).toBeFocused();
+});
+
+test("the picker keeps the focus, and forgets a question that was left open", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await createBoard(page, "Films");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await boardPicker(page).press("Enter");
+  await button("Delete Games").press("Enter");
+  await expect(button("Cancel")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button("Delete Games")).toBeFocused();
+
+  // Closed over its question, it opens on the Boards again.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(button("Games")).toBeFocused();
+  await expect(button("Delete board")).toHaveCount(0);
+
+  await button("+ New board").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(button("+ New board")).toBeFocused();
+
+  await button("Delete Games").press("Enter");
+  await button("Delete board").press("Enter");
+  await expect(page.locator("li button[aria-current]")).toBeFocused();
+});
+
+test("any Board locks from its row, and the rows are as close as the commands", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await createBoard(page, "Films");
+  await boardPicker(page).click();
+  const sign = lockSign(page);
+  const top = async (name: string) =>
+    (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+  const games = await top("Games");
+  const markdown = await top("Export board: Markdown");
+  expect((await top("Lock board: Films")).y - games.y).toBeCloseTo(
+    (await top("Export board: Text")).y - markdown.y,
+    0,
+  );
+
+  // Not the open one: its row says so, and the name doesn't. The buttons stay where they were.
+  const lock = page.getByRole("button", { name: "Lock board: Games" });
+  const settings = page.getByRole("button", { name: "Board settings: Games" });
+  const before = await settings.boundingBox();
+  await lock.click();
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+  await expect(sign).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Delete Games" })).toHaveCount(
+    0,
+  );
+  expect(await settings.boundingBox()).toEqual(before);
+
+  await page.getByRole("button", { name: "Lock board: Films" }).click();
+  await expect(sign).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(sign).toHaveCount(0);
+  await expect(lock).toHaveAttribute("aria-pressed", "true");
+});
+
+test("on a phone the Board picker stays on the screen, with rows for a finger", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await boardPicker(page).click();
+  const panel = (await page.locator(".picker .panel").boundingBox())!;
+  expect(panel.x).toBeGreaterThanOrEqual(0);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(360);
+  for (const name of [STARTER_BOARD_NAME, "Lock board", "Board settings"]) {
+    const button = page.locator(".picker .panel").getByRole("button", { name });
+    expect((await button.first().boundingBox())!.height).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
 });

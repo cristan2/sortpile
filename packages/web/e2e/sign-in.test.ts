@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { GATED_PORT } from "./ports.ts";
 import { PASSWORD } from "./sign-in.ts";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard } from "./start.ts";
 
 /** Signing in on the real server, with the password as its only way in (SPEC §7.10, §12.7). */
 
@@ -44,7 +44,7 @@ test("the password opens the app, and signing out keeps the Boards", async ({
   // Signing in again shows the same Boards: they never left this browser.
   await password.fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await boards.click();
+  await boardPicker(page).click();
   await expect(
     page
       .getByRole("listitem")

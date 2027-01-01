@@ -9,6 +9,7 @@ import {
 } from "@sortpile/core";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragTo, startDrag } from "./pointer.ts";
+import { toggleLock } from "./start.ts";
 
 /**
  * User flows of U33: the keyboard moves Cards and Pile Items (SPEC §7.5) and highlights the one it acts on
@@ -370,7 +371,7 @@ test("an undo or a redo cancels the popup, whose Lists may no longer be beside t
   expect(await layout(page)).toEqual(START);
 
   // A redo that locks the Board.
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await press(page, "Control+z");
   await card(page, "Ape").focus();
   await press(page, "ArrowRight");
@@ -474,7 +475,7 @@ test("on a locked Board the keys move the focus and no Card", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await card(page, "Ape").focus();
   await press(page, "ArrowRight", "Shift+ArrowDown");
   await expect(popup(page)).toHaveCount(0);

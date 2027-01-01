@@ -16,7 +16,7 @@ export function pileCount(count: number): string {
 }
 
 /** The name of the Board a first run starts on (§3.1). */
-export const STARTER_BOARD_NAME = "My first board (click to rename me)";
+export const STARTER_BOARD_NAME = "My first board";
 
 /** The title of the starter Board's one List (§3.1). */
 export const STARTER_LIST_TITLE = "My first list (click to rename me)";

@@ -17,6 +17,7 @@ import { SHARE_LINKS_KEY } from "../src/share/rememberedLinks.ts";
 import { FakeDropbox } from "./dropbox.ts";
 import { BUILT_PORT, GATED_PORT } from "./ports.ts";
 import { PASSWORD } from "./sign-in.ts";
+import { boardPicker } from "./start.ts";
 
 /** Making, listing and deleting Share links in the app (SPEC §13.5), on the real server. */
 
@@ -101,7 +102,7 @@ async function restore(page: Page, state: State): Promise<void> {
     buffer: Buffer.from(toBackup(state)),
   });
   await page.getByRole("button", { name: "Replace all data" }).click();
-  await expect(heading(page)).toHaveText("Sale");
+  await expect(heading(page)).toContainText("Sale");
 }
 
 async function open(page: Page, state: State): Promise<void> {
@@ -110,7 +111,7 @@ async function open(page: Page, state: State): Promise<void> {
 }
 
 async function share(page: Page): Promise<void> {
-  await menu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Share board…" }).click();
   await expect(dialog(page)).toBeVisible();
 }
@@ -257,7 +258,7 @@ test("says why a Board can't be shared", async ({ page }) => {
   await expect(inDialog(page, "Make link")).toBeEnabled();
   await page.keyboard.press("Escape");
 
-  await menu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await share(page);
   await expect(dialog(page)).toContainText("This Board has no Cards yet");
@@ -278,7 +279,7 @@ test("a deleted Board takes its links along, and undo brings back only the Board
   // With no server to tell, the links wait for the app to open again.
   const api = `**${SHARES_PATH}/*`;
   await page.route(api, (route) => route.abort());
-  await menu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Delete Sale" }).click();
   await expect(
     page.getByText("Delete “Sale”? Its 2 Share links will stop working."),
@@ -311,7 +312,7 @@ test("a deleted Board takes its links along, and undo brings back only the Board
   // With the server there, they go at once.
   await share(page);
   const third = await visit(browser, await make(page));
-  await menu(page).click();
+  await boardPicker(page).click();
   const gone = page.waitForResponse(api);
   await deleteBoard(page, "Sale");
   expect((await gone).status()).toBe(204);
@@ -407,7 +408,7 @@ test("says what went wrong, and tries again", async ({ page }) => {
 
 test("shares a locked Board from the keyboard alone", async ({ page }) => {
   await open(page, saleState({ locked: true }));
-  await menu(page).focus();
+  await boardPicker(page).focus();
   await page.keyboard.press("Enter");
   await page.getByRole("button", { name: "Share board…" }).focus();
   await page.keyboard.press("Enter");
@@ -427,7 +428,7 @@ test("shares a locked Board from the keyboard alone", async ({ page }) => {
   await expect(dialog(page)).toContainText("(1 day left)");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
-  await expect(menu(page)).toBeFocused();
+  await expect(boardPicker(page)).toBeFocused();
 });
 
 test.describe("on a phone", () => {

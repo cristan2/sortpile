@@ -9,12 +9,18 @@
    */
   let {
     label,
+    title,
+    heading = false,
     align = "start",
     trigger,
     children,
   }: {
-    /** The accessible name of the button. */
-    label: string;
+    /** The accessible name of the button, when its content doesn't say it. */
+    label?: string;
+    /** The button's tooltip. */
+    title?: string;
+    /** Whether the button is the page's heading. The panel stays out of it. */
+    heading?: boolean;
     /** Which edge of the button the panel lines up with. */
     align?: "start" | "end";
     /** The button's visible content. */
@@ -60,17 +66,26 @@
 
 <svelte:window {onpointerdown} {onkeydown} />
 
-<div class="menu" bind:this={root}>
+{#snippet opener()}
   <button
     bind:this={button}
     class="plain"
     aria-label={label}
+    {title}
     aria-expanded={open}
     aria-controls={panelId}
     onclick={() => (open = !open)}
   >
     {@render trigger()}
   </button>
+{/snippet}
+
+<div class="menu" bind:this={root}>
+  {#if heading}
+    <h1>{@render opener()}</h1>
+  {:else}
+    {@render opener()}
+  {/if}
   {#if open}
     <div
       id={panelId}
@@ -87,6 +102,10 @@
 <style>
   .menu {
     position: relative;
+  }
+
+  h1 > button {
+    max-width: 100%;
   }
 
   .panel {
