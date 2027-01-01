@@ -68,7 +68,7 @@ describe("addPage (§18.3)", () => {
       targetUrl: lamp,
       metadataMode: "target",
       preview: read,
-      inMyPile: true,
+      ownPileId: "my-pile",
     });
     expect(state.cards[createdIds[1]!]!.note).toBe("for the hall");
     expect(fromBackup(toBackup(state))).toEqual(state);
@@ -82,7 +82,7 @@ describe("addPage (§18.3)", () => {
     const { add } = setup();
     const { before, outcome, state } = add(page({ note: "dropped" }));
     expect(outcome).toEqual({ kind: "my-pile", item: added });
-    expect(state.items["page"]!.inMyPile).toBe(true);
+    expect(state.items["page"]!.ownPileId).toBe("my-pile");
     expect(state.cards).toBe(before.cards);
   });
 
@@ -306,7 +306,7 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
     });
     const list = add(page({ id: "a", destination: { listId: buy } }));
     expect(list.outcome).toEqual(refused({ itemId: "a", change: "added" }));
-    expect(list.state.items["a"]!.inMyPile).toBe(true);
+    expect(list.state.items["a"]!.ownPileId).toBe("my-pile");
     expect(Object.keys(list.state.cards)).toHaveLength(0);
     const board = add(
       page({ id: "b", destination: { boardId: other, newListTitle: "New" } }),
@@ -333,7 +333,7 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
         refused: "locked",
         item: { itemId: id, change: "added" },
       });
-      expect(state.items[id]!.inMyPile).toBe(true);
+      expect(state.items[id]!.ownPileId).toBe("my-pile");
       expect(state.boards).toBe(before.boards);
       expect(state.cards).toBe(before.cards);
     }

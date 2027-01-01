@@ -173,15 +173,16 @@ export function pileOrder(
   return entries.map((entry) => entry.item);
 }
 
-/** Whether a Pile other than this Source's holds the Item too: My pile, or another Source's. */
+/** Whether a Pile other than this Source's holds the Item too: an Own pile, or another Source's. */
 function inAnotherPile(item: Item, sourceId: Id): boolean {
   return (
-    item.inMyPile || item.origins.some((origin) => origin.sourceId !== sourceId)
+    item.ownPileId !== undefined ||
+    item.origins.some((origin) => origin.sourceId !== sourceId)
   );
 }
 
 /**
- * How many of a Source's Items another Pile holds too (My pile, or another Source's after a merge): what
+ * How many of a Source's Items another Pile holds too (an Own pile, or another Source's after a merge): what
  * "apply import options to all Items" also changes there (§5.5.3), since an Item is shared.
  */
 export function itemsInOtherPiles(state: State, sourceId: Id): number {

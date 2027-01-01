@@ -28,6 +28,7 @@ export function sameData(a: State, b: State): boolean {
     equalData(a.cards, b.cards) &&
     equalRecords(a.items, b.items, FETCHED_ITEM_FIELDS) &&
     equalRecords(a.sources, b.sources, FETCHED_SOURCE_FIELDS) &&
+    equalData(a.piles, b.piles) &&
     equalData(sharedSettings(a.settings), sharedSettings(b.settings))
   );
 }

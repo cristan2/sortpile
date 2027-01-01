@@ -39,7 +39,7 @@ describe("metadataUrl", () => {
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: true,
+    ownPileId: "my-pile",
   };
   const target = "https://store.steampowered.com/app/1/";
   const catalogEntry = {
@@ -83,7 +83,7 @@ describe("itemSite", () => {
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: true,
+    ownPileId: "my-pile",
   };
   const letterboxd = "https://letterboxd.com/film/arrival-2016/";
   const tmdb = "https://www.themoviedb.org/movie/329865";
@@ -222,7 +222,7 @@ describe("itemPreview", () => {
       providerTags: [],
       userTags: [],
       origins: [],
-      inMyPile: true,
+      ownPileId: "my-pile",
       targetUrl: "https://www.goodreads.com/book/show/1371",
       metadataMode: "catalog",
       rowTitle: { title: "The Iliad", authors: ["Homer"] },

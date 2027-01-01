@@ -30,7 +30,7 @@ const item = (fields: Partial<Item> = {}): Item =>
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: true,
+    ownPileId: "my-pile",
     ...fields,
   }) as Item;
 

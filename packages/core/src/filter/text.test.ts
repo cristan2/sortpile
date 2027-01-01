@@ -14,7 +14,7 @@ const base = {
   providerTags: [],
   userTags: [],
   origins: [],
-  inMyPile: true,
+  ownPileId: "my-pile",
 } as const;
 const card: Card = {
   id: "c",

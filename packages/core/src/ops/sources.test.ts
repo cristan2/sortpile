@@ -46,7 +46,7 @@ function expectConsistent(state: State): void {
     }
   }
   for (const item of Object.values(state.items)) {
-    expect(item.inMyPile || item.origins.length > 0).toBe(true);
+    expect(item.ownPileId !== undefined || item.origins.length > 0).toBe(true);
     for (const origin of item.origins)
       expect(state.sources[origin.sourceId]?.itemIds).toContain(item.id);
   }
@@ -87,7 +87,7 @@ const itemAt = (state: State, sourceId: Id, path: string) =>
   )!;
 const myPile = (state: State) =>
   Object.values(state.items)
-    .filter((item) => item.inMyPile)
+    .filter((item) => item.ownPileId === "my-pile")
     .map(pathOf);
 
 describe("addSource", () => {
@@ -112,7 +112,6 @@ describe("addSource", () => {
     expect(pile(result.state, sourceId)).toEqual(["Hades", "a"]);
     const item = result.state.items[itemIds[0]!]!;
     expect(item).toMatchObject({
-      inMyPile: false,
       originalSourceId: sourceId,
       origins: [{ sourceId, receivedIndex: 0 }],
     });
@@ -273,7 +272,7 @@ describe("refreshSource", () => {
       rows: urls("b", "c"),
     });
     expect(result.state.items[a.id]).toMatchObject({
-      inMyPile: true,
+      ownPileId: "my-pile",
       origins: [],
       originalSourceId: sourceId,
     });
@@ -304,7 +303,6 @@ describe("refreshSource", () => {
     expect(result.createdIds).toEqual([]);
     expect(pile(result.state, sourceId)).toEqual(["a", "b"]);
     expect(result.state.items[a.id]).toMatchObject({
-      inMyPile: false,
       originalSourceId: sourceId,
       origins: [
         { sourceId, sourceRank: 1, receivedIndex: 1, addedToSourceAt: 7 },
@@ -334,7 +332,7 @@ describe("refreshSource", () => {
     });
     expect(result.createdIds).toHaveLength(2);
     expect(result.state.items[x.id]).toMatchObject({
-      inMyPile: true,
+      ownPileId: "my-pile",
       origins: [],
       originalSourceId: other,
     });
@@ -371,7 +369,6 @@ describe("refreshSource", () => {
       rows: urls("c"),
     });
     expect(result.state.items[a.id]).toMatchObject({
-      inMyPile: false,
       origins: [{ sourceId: other }],
     });
     expect(itemAt(result.state, other, "a")).toBeDefined();
@@ -387,11 +384,11 @@ describe("refreshSource", () => {
     const a = itemAt(state(), sourceId, "a");
     const base: State = {
       ...state(),
-      items: { ...state().items, [a.id]: { ...a, inMyPile: true } },
+      items: { ...state().items, [a.id]: { ...a, ownPileId: "my-pile" } },
     };
     const result = run(base, { kind: "refreshSource", sourceId, rows: [] });
     expect(result.state.items[a.id]).toMatchObject({
-      inMyPile: true,
+      ownPileId: "my-pile",
       origins: [],
     });
     expect(pile(result.state, sourceId)).toEqual([]);
@@ -578,7 +575,7 @@ describe("deleteSource", () => {
     expect(result.state.sources[sourceId]).toBeUndefined();
     expect(Object.keys(result.state.items)).toEqual([a.id]);
     expect(result.state.items[a.id]).toMatchObject({
-      inMyPile: true,
+      ownPileId: "my-pile",
       origins: [],
       originalSourceId: sourceId,
     });
@@ -734,7 +731,7 @@ describe("deleteSource", () => {
     const { state, sourceId, list, a } = placedFixture();
     const base: State = {
       ...state(),
-      items: { ...state().items, [a.id]: { ...a, inMyPile: true } },
+      items: { ...state().items, [a.id]: { ...a, ownPileId: "my-pile" } },
     };
     expect(cardsOnlyFromSource(base, sourceId)).toBe(0);
     const result = run(base, {
@@ -1134,7 +1131,6 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
     expect(result.state.items[dune]).toMatchObject({
       targetUrl: "https://boxd.it/du",
       catalogEntry: { catalog: "tmdb", id: "2021" },
-      inMyPile: false,
     });
     expect(result.state.lists[list]!.cardIds).toEqual(cards);
     expect(titles(result.state, sourceId)).toEqual([
@@ -1153,7 +1149,7 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
       sourceId,
       rows: [zipRow("hf", "Hot Fuzz", 2007, -10)],
     });
-    expect(state().items[arrival]!.inMyPile).toBe(true);
+    expect(state().items[arrival]!.ownPileId).toBe("my-pile");
     const result = run(state(), {
       kind: "topUpSource",
       sourceId,
@@ -1161,7 +1157,6 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
     });
     expect(result.createdIds).toEqual([]);
     expect(result.state.items[arrival]).toMatchObject({
-      inMyPile: false,
       targetUrl: "https://boxd.it/aa",
       origins: [{ sourceId, sourceRank: -20 }],
       catalogEntry: { catalog: "tmdb", id: "2016" },

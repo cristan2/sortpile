@@ -11,7 +11,7 @@ const item = (id: string, text: string): Item => ({
   providerTags: [],
   userTags: [],
   origins: [],
-  inMyPile: true,
+  ownPileId: "my-pile",
 });
 
 const ids = (items: readonly Item[]) => items.map((i) => i.id);

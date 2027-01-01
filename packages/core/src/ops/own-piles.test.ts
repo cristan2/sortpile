@@ -1,0 +1,217 @@
+import { describe, expect, it } from "vitest";
+import { fromBackup, toBackup } from "../backup/backup.ts";
+import { sequentialIds, type Context } from "../model/ids.ts";
+import { pileIdsInOrder } from "../model/pile-order.ts";
+import { emptyState, type State } from "../model/state.ts";
+import { MY_PILE_ID, type Id } from "../model/types.ts";
+import { OperationError } from "./errors.ts";
+import { History } from "./history.ts";
+import type { Operation } from "./operation.ts";
+
+/** A Board with a List, and the Own pile "Articles", empty. */
+function setup() {
+  let time = 1;
+  const ctx: Context = { newId: sequentialIds("id"), now: () => time++ };
+  const history = new History(emptyState(), ctx);
+  const step = (op: Operation): readonly Id[] => history.do(op).createdIds;
+  const [board] = step({ kind: "createBoard", name: "Reading" }) as [Id];
+  const [list] = step({ kind: "addList", boardId: board, title: "Next" }) as [
+    Id,
+  ];
+  const [articles] = step({ kind: "createPile", name: "Articles" }) as [Id];
+  const add = (text: string, pileId?: Id, listId?: Id) =>
+    step({
+      kind: "addItemsFromLines",
+      text,
+      ...(pileId !== undefined && { pileId }),
+      ...(listId !== undefined && { listId }),
+    })[0] as Id;
+  /** The Source's id, then its Items'. */
+  const source = (...texts: string[]) =>
+    step({
+      kind: "addSource",
+      source: { kind: "fake", name: "Wishlist", config: {} },
+      rows: texts.map((text) => ({ text })),
+    }) as Id[];
+  const pileOf = (item: Id) => history.state.items[item]?.ownPileId;
+  return { history, step, board, list, articles, add, source, pileOf };
+}
+
+/** The State with an Item put in another Own pile, as a move between them leaves it. */
+const moved = (state: State, item: Id, ownPileId: Id): State => ({
+  ...state,
+  items: { ...state.items, [item]: { ...state.items[item]!, ownPileId } },
+});
+
+describe("Own piles (§4.9)", () => {
+  it("are made with a name and renamed, and undone", () => {
+    const { history, step, articles } = setup();
+    expect(history.state.piles[articles]!.name).toBe("Articles");
+    step({ kind: "renamePile", pileId: articles, name: "Essays" });
+    expect(history.state.piles[articles]!.name).toBe("Essays");
+    history.undo();
+    history.undo();
+    expect(history.state.piles).toEqual({});
+  });
+
+  it("take Items by hand, with a Card or without; no Pile named means My pile", () => {
+    const { add, articles, list, pileOf, history } = setup();
+    expect(pileOf(add("a", articles))).toBe(articles);
+    expect(pileOf(add("b", articles, list))).toBe(articles);
+    expect(history.state.lists[list]!.cardIds).toHaveLength(1);
+    expect(pileOf(add("c"))).toBe(MY_PILE_ID);
+  });
+
+  it("refuse a long name, an unknown Pile, a Source's Pile, and My pile's renaming or deletion", () => {
+    const { step, source, add } = setup();
+    const [wishlist] = source("x") as [Id];
+    const name = "n".repeat(201);
+    const refused = (op: Operation) =>
+      expect(() => step(op)).toThrow(OperationError);
+    refused({ kind: "createPile", name });
+    for (const pileId of ["gone", wishlist, MY_PILE_ID]) {
+      refused({ kind: "renamePile", pileId, name: "x" });
+      refused({ kind: "deletePile", pileId, keepItems: true });
+    }
+    expect(() => add("a", wishlist)).toThrow(OperationError);
+    expect(() => add("a", "gone")).toThrow(OperationError);
+  });
+
+  it("come after My pile and before the Sources, oldest first, until moved", () => {
+    const { history, step, source, articles } = setup();
+    const [wishlist] = source("x") as [Id];
+    const [essays] = step({ kind: "createPile", name: "Essays" }) as [Id];
+    expect(pileIdsInOrder(history.state)).toEqual([
+      MY_PILE_ID,
+      articles,
+      essays,
+      wishlist,
+    ]);
+    step({ kind: "reorderPiles", pileId: essays, toIndex: 0 });
+    expect(pileIdsInOrder(history.state)).toEqual([
+      essays,
+      MY_PILE_ID,
+      articles,
+      wishlist,
+    ]);
+  });
+});
+
+describe("deletePile (§4.9)", () => {
+  it("moves the Items to My pile with their Cards, and undo brings everything back", () => {
+    const { history, step, add, board, list, articles, pileOf } = setup();
+    const item = add("a", articles, list);
+    step({ kind: "setPileColor", pileId: articles, color: "#ff0000" });
+    step({ kind: "reorderPiles", pileId: articles, toIndex: 0 });
+    step({ kind: "setBoardHiddenPiles", boardId: board, pileIds: [articles] });
+    const before = history.state;
+    step({ kind: "deletePile", pileId: articles, keepItems: true });
+    const { state } = history;
+    expect(pileOf(item)).toBe(MY_PILE_ID);
+    expect(state.lists).toEqual(before.lists);
+    expect(state.piles).toEqual({});
+    expect(state.settings.pileColors).toEqual({});
+    expect(state.settings.pilesPanelOrder).toEqual([MY_PILE_ID]);
+    expect(state.boards[board]).not.toHaveProperty("hiddenPileIds");
+    history.undo();
+    expect(history.state).toEqual(before);
+  });
+
+  it("deletes the Items and their Cards otherwise, but not one a Source delivers", () => {
+    const { history, add, source, list, articles } = setup();
+    const mine = add("a", articles, list);
+    const [wishlist, shared] = source("b") as [Id, Id];
+    const other = new History(moved(history.state, shared, articles), {
+      newId: sequentialIds("other"),
+      now: () => 100,
+    });
+    other.do({ kind: "deletePile", pileId: articles, keepItems: false });
+    expect(other.state.items).not.toHaveProperty(mine);
+    expect(other.state.lists[list]!.cardIds).toEqual([]);
+    expect(other.state.items[shared]).not.toHaveProperty("ownPileId");
+    expect(other.state.sources[wishlist]!.itemIds).toEqual([shared]);
+  });
+
+  it("is refused when it would delete a Card on a locked Board, and works with keepItems", () => {
+    const { step, add, board, list, articles, pileOf } = setup();
+    const item = add("a", articles, list);
+    step({ kind: "setBoardLocked", boardId: board, locked: true });
+    const remove = (keepItems: boolean) =>
+      step({ kind: "deletePile", pileId: articles, keepItems });
+    expect(() => remove(false)).toThrow(OperationError);
+    remove(true);
+    expect(pileOf(item)).toBe(MY_PILE_ID);
+  });
+});
+
+describe("Orphans and Own piles (§4.3)", () => {
+  /** An Orphan of a Source, and a way to have the Source deliver it again, with the Orphan in `pileId`. */
+  function redeliver(pileId: Id) {
+    const { history, step, source, list } = setup();
+    const [wishlist, item] = source("x") as [Id, Id];
+    step({ kind: "placeItem", itemId: item, listId: list, index: 0 });
+    step({ kind: "refreshSource", sourceId: wishlist, rows: [] });
+    expect(history.state.items[item]!.ownPileId).toBe(MY_PILE_ID);
+    const own =
+      pileId === "articles" ? Object.keys(history.state.piles)[0]! : pileId;
+    const next = new History(moved(history.state, item, own), {
+      newId: sequentialIds("next"),
+      now: () => 100,
+    });
+    next.do({
+      kind: "refreshSource",
+      sourceId: wishlist,
+      rows: [{ text: "x" }],
+    });
+    const { state } = next;
+    return { item, own, state, held: state.sources[wishlist]!.itemIds };
+  }
+
+  it("re-adopts one from My pile", () => {
+    const { item, state, held } = redeliver(MY_PILE_ID);
+    expect(held).toEqual([item]);
+    expect(state.items[item]).not.toHaveProperty("ownPileId");
+  });
+
+  it("leaves one in another Own pile, and gives the Source an Item of its own", () => {
+    const { item, own, state, held } = redeliver("articles");
+    expect(held).toHaveLength(1);
+    expect(held).not.toContain(item);
+    expect(state.items[item]!.ownPileId).toBe(own);
+  });
+});
+
+describe("a page that an Own pile already has (§18.6)", () => {
+  it("is updated there, and no Item is added", () => {
+    const { history, step, add, articles, pileOf } = setup();
+    const item = add("https://example.com/a", articles);
+    step({
+      kind: "addPage",
+      id: "page",
+      targetUrl: "https://example.com/a",
+      userTags: ["later"],
+    });
+    expect(Object.keys(history.state.items)).toEqual([item]);
+    expect(history.state.items[item]!.userTags).toEqual(["later"]);
+    expect(pileOf(item)).toBe(articles);
+  });
+});
+
+describe("a Backup with Own piles (§11.4)", () => {
+  const read = (state: State) => fromBackup(toBackup(state));
+
+  it("keeps them", () => {
+    const { history, add, articles } = setup();
+    add("a", articles);
+    expect(read(history.state)).toEqual(history.state);
+  });
+
+  it("puts the Items of a Pile that doesn't exist in My pile, and drops its id from what shows", () => {
+    const { history, step, add, board, articles } = setup();
+    const item = add("a", articles);
+    step({ kind: "setBoardHiddenPiles", boardId: board, pileIds: [articles] });
+    const state = read({ ...history.state, piles: {} });
+    expect(state.items[item]!.ownPileId).toBe(MY_PILE_ID);
+    expect(state.boards[board]).not.toHaveProperty("hiddenPileIds");
+  });
+});

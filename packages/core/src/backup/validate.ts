@@ -22,6 +22,7 @@ import {
   type List,
   type ManualPreview,
   type Origin,
+  type OwnPile,
   type Preview,
   type Price,
   type RowTitle,
@@ -43,6 +44,7 @@ import { isOwnRating } from "../model/rating.ts";
 import { isCardColor } from "../model/card-color.ts";
 import { damaged } from "./errors.ts";
 import { boardListIds } from "../model/columns.ts";
+import { isOwnPile, isPile } from "../model/pile-order.ts";
 import { withHiddenPiles } from "../ops/helpers.ts";
 
 /**
@@ -55,13 +57,25 @@ export function checkState(data: unknown): State {
   // The cast is safe: `state` has checked every field.
   const checked = data as State;
   checkReferences(checked);
-  return withKnownHiddenPiles(withOpenPile(checked));
+  return withKnownOwnPiles(withKnownHiddenPiles(withOpenPile(checked)));
 }
 
-/** Drops the hidden Piles that name no Source: like the open Pile, they only choose what to show. */
+/** Puts the Items of an Own pile that doesn't exist in My pile, so that none is lost from sight. */
+function withKnownOwnPiles(state: State): State {
+  const items = Object.fromEntries(
+    Object.entries(state.items).map(([id, item]) => [
+      id,
+      item.ownPileId === undefined || isOwnPile(state, item.ownPileId)
+        ? item
+        : { ...item, ownPileId: MY_PILE_ID },
+    ]),
+  );
+  return { ...state, items };
+}
+
+/** Drops the hidden Piles that name no Pile: like the open Pile, they only choose what to show. */
 function withKnownHiddenPiles(state: State): State {
-  const known = (id: string) =>
-    id === MY_PILE_ID || Object.hasOwn(state.sources, id);
+  const known = (id: string) => isPile(state, id);
   const boards = Object.fromEntries(
     Object.entries(state.boards).map(([id, board]) => [
       id,
@@ -74,16 +88,15 @@ function withKnownHiddenPiles(state: State): State {
 }
 
 /**
- * Closes the open Pile when it names no Source. This only chooses what to show, so a stale one is
+ * Closes the open Pile when it names no Pile. This only chooses what to show, so a stale one is
  * no reason to refuse the Backup. (`originalSourceId` may name a deleted Source, §4.5.)
  */
 function withOpenPile(state: State): State {
   const { openPileId } = state.settings;
   if (
     openPileId === null ||
-    openPileId === MY_PILE_ID ||
     openPileId === NO_OPEN_PILE_ID ||
-    Object.hasOwn(state.sources, openPileId)
+    isPile(state, openPileId)
   )
     return state;
   return { ...state, settings: { ...state.settings, openPileId: null } };
@@ -319,7 +332,7 @@ const itemFields = object<Item>({
     }),
   ),
   originalSourceId: optional(string),
-  inMyPile: boolean,
+  ownPileId: optional(string),
 });
 
 /** An Item has text or a Target URL, exactly one of the two. */
@@ -349,6 +362,8 @@ const source = object<Source>({
   itemIds: ids,
 });
 
+const ownPile = object<OwnPile>({ ...entity, name: string });
+
 const pileSort = object<NonNullable<Sort>>({
   field: oneOf("title"),
   direction: oneOf("asc", "desc"),
@@ -360,6 +375,7 @@ const state = object<State>({
   cards: records(card),
   items: records(item),
   sources: records(source),
+  piles: records(ownPile),
   settings: object<Settings>({
     theme: oneOf(...themes),
     pilesPanelOpen: boolean,

@@ -1,13 +1,14 @@
 // The Source operations of SPEC §4: refresh with the Orphan rule, top-up, and Source deletion.
 import { metadataUrl } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
-import type {
-  Id,
-  Item,
-  ItemContent,
-  Origin,
-  Source,
-  Timestamp,
+import {
+  MY_PILE_ID,
+  type Id,
+  type Item,
+  type ItemContent,
+  type Origin,
+  type Source,
+  type Timestamp,
 } from "../model/types.ts";
 import {
   identifiesByFilm,
@@ -17,7 +18,7 @@ import {
   type SourceRow,
 } from "../sources/rows.ts";
 import { OperationError } from "./errors.ts";
-import { omit, removeItems, withHiddenPiles, without } from "./helpers.ts";
+import { forgetPile, omit, removeItems, withoutOwnPile } from "./helpers.ts";
 import { importedOptions, withImportedOptions } from "./itemOptions.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -77,7 +78,7 @@ function withRowData(base: Item, row: SourceRow, now: Timestamp): Item {
 
 /**
  * Takes this Source's origin off Items that it no longer holds, and applies §4.3's rule to those left
- * with no origin and not in My pile: one with a Card becomes an Orphan when `keepCards`, otherwise it
+ * with no origin and in no Own pile: one with a Card becomes an Orphan when `keepCards`, otherwise it
  * is deleted with its Cards. The caller takes the Items out of the Source's `itemIds` first, or removes
  * the Source.
  */
@@ -91,7 +92,7 @@ function release(
   const doomed = new Set<Id>();
   for (const item of items) {
     const origins = item.origins.filter((o) => o.sourceId !== sourceId);
-    if (origins.length > 0 || item.inMyPile) {
+    if (origins.length > 0 || item.ownPileId !== undefined) {
       tx.update("items", { ...item, origins });
       continue;
     }
@@ -100,7 +101,7 @@ function release(
       tx.update("items", {
         ...item,
         origins,
-        inMyPile: true,
+        ownPileId: MY_PILE_ID,
         originalSourceId: item.originalSourceId ?? sourceId,
       });
     } else doomed.add(item.id);
@@ -275,7 +276,7 @@ export function refreshSource(
       item = withRowData(
         withRowContent(
           source,
-          { ...orphan, inMyPile: false, origins: [origin] },
+          { ...withoutOwnPile(orphan), origins: [origin] },
           content,
         ),
         row,
@@ -384,7 +385,7 @@ export function topUpSource(
     if (orphan !== undefined) {
       // Re-adopted: back in the Pile and out of My pile, with its Cards and its content as they are.
       item = withRowData(
-        { ...orphan, inMyPile: false, origins: [origin] },
+        { ...withoutOwnPile(orphan), origins: [origin] },
         row,
         tx.now,
       );
@@ -423,7 +424,7 @@ function withToppedUpOrigin(item: Item, sourceId: Id, row: SourceRow): Item {
 /**
  * This Source's Orphans by identity: Items in My pile with no origin whose `originalSourceId` is the
  * Source. Of several with one identity, the oldest. A refresh re-adopts them rather than adding the
- * Item again (§4.3).
+ * Item again (§4.3). One that was moved to another Own pile isn't an Orphan any more: the user put it there.
  */
 function orphansOf(tx: Transaction, source: Source): Map<string, Item> {
   const sourceId = source.id;
@@ -433,7 +434,7 @@ function orphansOf(tx: Transaction, source: Source): Map<string, Item> {
     .all("items")
     .filter(
       (item) =>
-        item.inMyPile &&
+        item.ownPileId === MY_PILE_ID &&
         item.origins.length === 0 &&
         item.originalSourceId === sourceId,
     )
@@ -464,7 +465,6 @@ function newSourceItem(
     userTags: [],
     origins: [origin],
     originalSourceId: source.id,
-    inMyPile: false,
     ...content,
   };
 }
@@ -488,22 +488,7 @@ export function deleteSource(
   keepCards: boolean,
 ): void {
   tx.remove("sources", source.id);
-  const { pileSorts, pileFilters, pileColors } = tx.settings;
-  if (Object.hasOwn(pileSorts, source.id))
-    tx.setSettings({ pileSorts: omit(pileSorts, source.id) });
-  if (Object.hasOwn(pileFilters, source.id))
-    tx.setSettings({ pileFilters: omit(pileFilters, source.id) });
-  if (Object.hasOwn(pileColors, source.id))
-    tx.setSettings({ pileColors: omit(pileColors, source.id) });
-  tx.setSettings({
-    pilesPanelOrder: without(tx.settings.pilesPanelOrder, source.id),
-  });
-  for (const board of tx.all("boards"))
-    if (board.hiddenPileIds?.includes(source.id))
-      tx.update(
-        "boards",
-        withHiddenPiles(board, without(board.hiddenPileIds, source.id)),
-      );
+  forgetPile(tx, source.id);
   release(
     tx,
     source.id,

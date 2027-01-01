@@ -41,7 +41,7 @@ function idOf(state: State, content: string, pile?: string): Id {
     (item) =>
       (item.targetUrl === content || item.text === content) &&
       (sourceId === undefined
-        ? item.inMyPile
+        ? item.ownPileId === "my-pile"
         : item.origins.some((o) => o.sourceId === sourceId)),
   );
   expect(found).toHaveLength(1);

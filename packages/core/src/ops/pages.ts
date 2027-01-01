@@ -23,10 +23,10 @@ import { withManualPrice, withType } from "./itemOptions.ts";
 import type { AddPageOperation } from "./operation.ts";
 import { NEVER_FETCHED } from "./sources.ts";
 
-/** What `addPage` does with the page's Item in My pile. */
+/** What `addPage` does with the page's Item in the Own piles. */
 export interface PageItem {
   readonly itemId: Id;
-  /** `unchanged`: My pile had it, and the page says nothing new. */
+  /** `unchanged`: an Own pile had it, and the page says nothing new. */
   readonly change: "added" | "updated" | "unchanged";
 }
 
@@ -52,7 +52,7 @@ export type PageOutcome =
     }
   /**
    * No new Card (§18.6): this one, on this List, already places the page's Item or a Duplicate on the
-   * destination's Board. `item` is missing when My pile doesn't have the page: then nothing changes.
+   * destination's Board. `item` is missing when no Own pile has the page: then nothing changes.
    */
   | {
       readonly kind: "already-placed";
@@ -66,7 +66,7 @@ export type PageOutcome =
 /**
  * What `addPage` will do with a page in this State. The operation follows it, so a caller that asks right
  * before applying can tell the user where the page went. A page already on a locked Board counts as already
- * there. It checks nothing for the operation, which may still throw; for a page My pile has, it throws for the
+ * there. It checks nothing for the operation, which may still throw; for a page an Own pile has, it throws for the
  * same Manual price.
  */
 export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
@@ -93,7 +93,7 @@ export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
       kind: "already-placed",
       cardId: card.id,
       listId: card.listId,
-      // A second Item in My pile would be a Duplicate nobody asked for.
+      // A second Item in an Own pile would be a Duplicate nobody asked for.
       ...(known !== undefined && { item }),
     };
   if (board.locked === true)
@@ -119,7 +119,7 @@ function changeOf(
 }
 
 /**
- * The Item in My pile with a page's address (its normalized Target URL, §5.2). Of several, one with a Card on
+ * The Item in the Own piles with a page's address (its normalized Target URL, §5.2). Of several, one with a Card on
  * the destination's Board, or else the newest.
  */
 function itemOfPage(
@@ -129,7 +129,7 @@ function itemOfPage(
 ): Item | undefined {
   const key = targetKey(targetUrl);
   const items = Object.values(state.items).filter(
-    (item) => item.inMyPile && duplicateKeys(item).includes(key),
+    (item) => item.ownPileId !== undefined && duplicateKeys(item).includes(key),
   );
   if (items.length < 2) return items[0];
   const onBoard = new Set(board === undefined ? [] : boardItems(state, board));
@@ -140,7 +140,7 @@ function itemOfPage(
 }
 
 /**
- * An Item of My pile, new or not, with what its page gave and what the user typed (§18.4, §18.5). What the
+ * An Item of an Own pile, new or not, with what its page gave and what the user typed (§18.4, §18.5). What the
  * user typed wins, and a title, an image, a Type or tags the Item has stay unless they typed another. The same
  * object when nothing changes, so that a page handed over twice changes it once.
  */

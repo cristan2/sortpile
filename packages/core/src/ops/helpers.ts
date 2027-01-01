@@ -1,5 +1,6 @@
 import { boardListIds } from "../model/columns.ts";
-import type { Board, Card, Id } from "../model/types.ts";
+import { isOwnPile } from "../model/pile-order.ts";
+import type { Board, Card, Id, Item } from "../model/types.ts";
 import { OperationError } from "./errors.ts";
 import type { Transaction } from "./transaction.ts";
 
@@ -96,8 +97,8 @@ export function removeItems(tx: Transaction, itemIds: ReadonlySet<Id>): void {
 }
 
 /**
- * §2's last rule: of the given Items, those in no Pile (no origins, not in My pile) are deleted, with
- * their Cards. Every operation that removes origins or takes Items out of My pile calls this once,
+ * §2's last rule: of the given Items, those in no Pile (no origins, in no Own pile) are deleted, with
+ * their Cards. Every operation that removes origins or takes Items out of an Own pile calls this once,
  * with all the Items it touched. Returns the ids deleted.
  */
 export function removeItemsInNoPile(
@@ -107,7 +108,8 @@ export function removeItemsInNoPile(
   const doomed = new Set<Id>();
   for (const itemId of itemIds) {
     const item = tx.require("items", itemId);
-    if (!item.inMyPile && item.origins.length === 0) doomed.add(itemId);
+    if (item.ownPileId === undefined && item.origins.length === 0)
+      doomed.add(itemId);
   }
   removeItems(tx, doomed);
   return doomed;
@@ -118,6 +120,42 @@ export function withHiddenPiles(board: Board, pileIds: readonly Id[]): Board {
   const rest = omit(board, "hiddenPileIds");
   const hiddenPileIds = [...new Set(pileIds)].sort();
   return hiddenPileIds.length === 0 ? rest : { ...rest, hiddenPileIds };
+}
+
+/** Throws `unknown-id` unless the id names an Own pile: only those take Items by hand (§4.9). */
+export function requireOwnPile(tx: Transaction, pileId: Id): void {
+  if (!isOwnPile({ piles: tx.records("piles") }, pileId))
+    tx.require("piles", pileId);
+}
+
+/** Throws `unknown-id` unless the id names a Pile, an Own pile or a Source's. */
+export function requirePile(tx: Transaction, pileId: Id): void {
+  if (!isOwnPile({ piles: tx.records("piles") }, pileId))
+    tx.require("sources", pileId);
+}
+
+/** The Item in no Own pile. One that no Source delivers either must then be removed (`removeItemsInNoPile`). */
+export function withoutOwnPile(item: Item): Item {
+  // The cast is needed: `Omit` loses that an Item has either a text or a Target URL.
+  return omit(item, "ownPileId") as Item;
+}
+
+/** Drops what Settings and the Boards keep by the id of a Pile that is deleted (§4.5, §4.9). */
+export function forgetPile(tx: Transaction, pileId: Id): void {
+  const { pileSorts, pileFilters, pileColors, pilesPanelOrder } = tx.settings;
+  if (Object.hasOwn(pileSorts, pileId))
+    tx.setSettings({ pileSorts: omit(pileSorts, pileId) });
+  if (Object.hasOwn(pileFilters, pileId))
+    tx.setSettings({ pileFilters: omit(pileFilters, pileId) });
+  if (Object.hasOwn(pileColors, pileId))
+    tx.setSettings({ pileColors: omit(pileColors, pileId) });
+  tx.setSettings({ pilesPanelOrder: without(pilesPanelOrder, pileId) });
+  for (const board of tx.all("boards"))
+    if (board.hiddenPileIds?.includes(pileId))
+      tx.update(
+        "boards",
+        withHiddenPiles(board, without(board.hiddenPileIds, pileId)),
+      );
 }
 
 /** A copy of an object without some of its keys. */

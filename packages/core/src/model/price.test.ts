@@ -36,7 +36,6 @@ function item(fields: Partial<Item>): Item {
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: false,
     preview: { title: "T", site: "S", price: fetched, fetchedAt: now - 1 },
     ...fields,
   } as Item;
@@ -93,12 +92,12 @@ describe("shownPrice", () => {
 
   it("always includes prices in My pile", () => {
     expect(
-      shownPrice(item({ inMyPile: true }), { sources }, now)?.price,
+      shownPrice(item({ ownPileId: "my-pile" }), { sources }, now)?.price,
     ).toEqual(fetched);
   });
 
   it("shows nothing for an Item with no Price", () => {
-    const bare = item({ inMyPile: true });
+    const bare = item({ ownPileId: "my-pile" });
     expect(
       shownPrice(
         { ...bare, preview: { title: "T", site: "S", fetchedAt: 1 } },
@@ -131,7 +130,7 @@ describe("shownPrice", () => {
   it("marks a fetched Price older than the price age as stale", () => {
     const old = { ...fetched, fetchedAt: now - PRICE_MAX_AGE_MS - 1 };
     const stale = item({
-      inMyPile: true,
+      ownPileId: "my-pile",
       preview: { title: "T", site: "S", price: old, fetchedAt: now },
     });
     expect(shownPrice(stale, { sources }, now)?.stale).toBe(true);
@@ -142,7 +141,7 @@ describe("shownPrice", () => {
     expect(
       shownPrice(
         item({
-          inMyPile: true,
+          ownPileId: "my-pile",
           preview: { title: "T", site: "S", price: fresh, fetchedAt: now },
         }),
         { sources },
@@ -202,7 +201,8 @@ describe("listTotal", () => {
     fetchedAt: now - 1,
     ...(country === undefined ? {} : { country }),
   });
-  const mine = (fields: Partial<Item>) => item({ inMyPile: true, ...fields });
+  const mine = (fields: Partial<Item>) =>
+    item({ ownPileId: "my-pile", ...fields });
   const total = (items: Item[], country?: string) =>
     listTotal(
       items.map((item) => ({ card: {}, item })),

@@ -8,7 +8,11 @@ import { emptyState, type State } from "../model/state.ts";
 import type { Filter, Id, Item, Source } from "../model/types.ts";
 import { apply } from "./apply.ts";
 import { OperationError } from "./errors.ts";
-import { MAX_NAME_LENGTH, removeItemsInNoPile } from "./helpers.ts";
+import {
+  MAX_NAME_LENGTH,
+  removeItemsInNoPile,
+  withoutOwnPile,
+} from "./helpers.ts";
 import type { Operation } from "./operation.ts";
 import { Transaction } from "./transaction.ts";
 
@@ -58,7 +62,7 @@ function expectConsistent(state: State, repeated = false): void {
   for (const source of Object.values(sources))
     for (const itemId of source.itemIds) expect(items[itemId]).toBeDefined();
   for (const item of Object.values(items))
-    expect(item.inMyPile || item.origins.length > 0).toBe(true);
+    expect(item.ownPileId !== undefined || item.origins.length > 0).toBe(true);
 }
 
 /**
@@ -365,12 +369,12 @@ describe("Lists", () => {
     ]);
     expect(state.lists[f.l1]).toBeUndefined();
     expect(Object.keys(state.cards)).toHaveLength(0);
-    expect(Object.values(state.items).map((i) => [i.text, i.inMyPile])).toEqual(
-      [
-        ["a", true],
-        ["b", true],
-      ],
-    );
+    expect(
+      Object.values(state.items).map((i) => [i.text, i.ownPileId]),
+    ).toEqual([
+      ["a", "my-pile"],
+      ["b", "my-pile"],
+    ]);
   });
 
   it("deleteList keeps its Column while other Lists are in it", () => {
@@ -690,7 +694,7 @@ describe("addItemsFromLines", () => {
     const [a, b] = createdIds.map((id) => state.items[id]!);
     expect(a).toMatchObject({
       text: "Hades",
-      inMyPile: true,
+      ownPileId: "my-pile",
       metadataMode: "target",
       origins: [],
       providerTags: [],
@@ -774,7 +778,9 @@ describe("addItemsFromLines", () => {
     // Three Items, all in My pile, and Cards for the two lines that weren't Placed.
     expect(createdIds).toHaveLength(5);
     expect(
-      createdIds.slice(0, 3).every((id) => state.items[id]!.inMyPile),
+      createdIds
+        .slice(0, 3)
+        .every((id) => state.items[id]!.ownPileId === "my-pile"),
     ).toBe(true);
     expect(cardItems(state, f.l1)).toEqual(["a", "b"]);
     expect(cardItems(state, f.l2)).toEqual([url]);
@@ -924,7 +930,7 @@ describe("Cards", () => {
     const { state } = run(f.get(), { kind: "deleteCard", cardId: card });
     expect(state.cards[card]).toBeUndefined();
     expect(state.lists[f.l1]!.cardIds).toEqual([]);
-    expect(state.items[item]!.inMyPile).toBe(true);
+    expect(state.items[item]!.ownPileId).toBe("my-pile");
   });
 
   it("editCard sets, keeps and clears the title override and note", () => {
@@ -1466,10 +1472,9 @@ describe("removeItemsInNoPile (§2)", () => {
         ...state,
         items: {
           ...state.items,
-          [a]: { ...state.items[a]!, inMyPile: false },
+          [a]: withoutOwnPile(state.items[a]!),
           [b]: {
-            ...state.items[b]!,
-            inMyPile: false,
+            ...withoutOwnPile(state.items[b]!),
             origins: [{ sourceId: "s1", receivedIndex: 0 }],
           },
         },

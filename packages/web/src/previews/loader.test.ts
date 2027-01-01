@@ -3,6 +3,7 @@ import {
   emptyState,
   sequentialIds,
   type FetchedPreview,
+  type Item,
   type PreviewResult,
   type PreviewsResponse,
   type State,
@@ -143,6 +144,10 @@ describe("PreviewLoader", () => {
       ...preview("Priced"),
       price: price(fetchedAt, country),
     });
+    // The cast is needed: the rest type loses that an Item has either a text or a Target URL.
+    const { ownPileId, ...rest } = excluded!;
+    expect(ownPileId).toBeDefined();
+    const notInMyPile = rest as Item;
     state = {
       ...state,
       items: {
@@ -151,8 +156,7 @@ describe("PreviewLoader", () => {
         [other!.id]: { ...other!, preview: priced(NOW, "US") },
         // In no Pile that includes prices: its Price isn't kept fresh.
         [excluded!.id]: {
-          ...excluded!,
-          inMyPile: false,
+          ...notInMyPile,
           preview: priced(NOW - PRICE_MAX_AGE - 1),
         },
         [failing!.id]: {

@@ -10,6 +10,7 @@ const singular: Record<Collection, string> = {
   cards: "Card",
   items: "Item",
   sources: "Source",
+  piles: "Own pile",
 };
 
 type Maps = { -readonly [C in Collection]: Record<Id, RecordOf<C>> };
