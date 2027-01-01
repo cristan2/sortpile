@@ -385,6 +385,16 @@
     touch-action: none;
   }
 
+  /* Always there, so that the separator can be found without a hover. In the colour of the solid bar
+     below, so that it disappears into it. */
+  .resize::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    border-left: 1px dashed var(--color-border);
+  }
+
   .resize:hover,
   .resize:focus-visible {
     background: var(--color-border);
