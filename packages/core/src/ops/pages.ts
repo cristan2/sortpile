@@ -42,7 +42,7 @@ export type PageOutcome =
       readonly item: PageItem;
     }
   /**
-   * No new Card. `refused` says why the destination asked for can't take one (§18.7): its List or Board is
+   * No new Card: the Item is in My pile, or in the Own pile that had it already. `refused` says why the destination asked for can't take one (§18.7): its List or Board is
    * gone, or the Board is locked. Missing when none was asked for.
    */
   | {

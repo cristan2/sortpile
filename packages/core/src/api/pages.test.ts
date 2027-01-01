@@ -161,6 +161,7 @@ describe("a page handed over", () => {
     const op = pageOf({
       ...lamp,
       note: undefined,
+      ownPileId: "articles",
       preview: { ...full.preview, imageUrl: undefined, country: "RO" },
       manualPreview: { title: "", imageUrl: undefined },
     })!;

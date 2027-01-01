@@ -289,8 +289,8 @@ export type PageDestination =
  * Adds a page to My pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
  * it should go. When an Own pile already has the page, its Item is updated instead (§18.6). `pageOutcome` says
  * beforehand what it will do: a page whose `id` is an Item's already changes nothing, one Placed on the
- * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in My
- * pile without one, and so without its note.
+ * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in its
+ * Pile without one, and so without its note.
  */
 export interface AddPageOperation {
   readonly kind: "addPage";

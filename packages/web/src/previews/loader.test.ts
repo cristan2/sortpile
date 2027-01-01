@@ -147,7 +147,7 @@ describe("PreviewLoader", () => {
     // The cast is needed: the rest type loses that an Item has either a text or a Target URL.
     const { ownPileId, ...rest } = excluded!;
     expect(ownPileId).toBeDefined();
-    const notInMyPile = rest as Item;
+    const inNoOwnPile = rest as Item;
     state = {
       ...state,
       items: {
@@ -156,7 +156,7 @@ describe("PreviewLoader", () => {
         [other!.id]: { ...other!, preview: priced(NOW, "US") },
         // In no Pile that includes prices: its Price isn't kept fresh.
         [excluded!.id]: {
-          ...notInMyPile,
+          ...inNoOwnPile,
           preview: priced(NOW - PRICE_MAX_AGE - 1),
         },
         [failing!.id]: {

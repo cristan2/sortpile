@@ -115,6 +115,7 @@ describe("addSource", () => {
       originalSourceId: sourceId,
       origins: [{ sourceId, receivedIndex: 0 }],
     });
+    expect(item).not.toHaveProperty("ownPileId");
     expect(item.type).toBeUndefined();
   });
 
@@ -371,6 +372,7 @@ describe("refreshSource", () => {
     expect(result.state.items[a.id]).toMatchObject({
       origins: [{ sourceId: other }],
     });
+    expect(result.state.items[a.id]).not.toHaveProperty("ownPileId");
     expect(itemAt(result.state, other, "a")).toBeDefined();
     expect(Object.values(result.state.items).map(pathOf).sort()).toEqual([
       "a",
@@ -712,7 +714,7 @@ describe("deleteSource", () => {
     ).toThrow("A Pile colour");
     expect(() =>
       run(state(), { kind: "setPileColor", pileId: "gone", color: "teal" }),
-    ).toThrow('No Source has the id "gone"');
+    ).toThrow('No Pile has the id "gone"');
   });
 
   it("with Delete Cards, deletes its Items and their Cards", () => {
@@ -1161,6 +1163,7 @@ describe("the Letterboxd diary: top-up and identity by title and year", () => {
       origins: [{ sourceId, sourceRank: -20 }],
       catalogEntry: { catalog: "tmdb", id: "2016" },
     });
+    expect(result.state.items[arrival]).not.toHaveProperty("ownPileId");
     expect(titles(result.state, sourceId)).toEqual(["Arrival", "Hot Fuzz"]);
     expect(result.state.lists[list]!.cardIds).toHaveLength(1);
   });

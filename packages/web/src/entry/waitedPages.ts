@@ -86,8 +86,8 @@ function titleOf(state: State, { op, outcome }: HandledPage): string {
 }
 
 /**
- * What was lost of what the user typed for a page that got no Card: its note, or everything when My pile
- * doesn't have the page either (§18.6). Undefined for nothing.
+ * What was lost of what the user typed for a page that got no Card: its note, or everything when no Own
+ * pile has the page either (§18.6). Undefined for nothing.
  */
 function lossOf({ op, outcome }: HandledPage): "note" | "all" | undefined {
   const note = op.note !== undefined && op.note.trim() !== "";

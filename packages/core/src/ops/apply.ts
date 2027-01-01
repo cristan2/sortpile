@@ -970,20 +970,21 @@ function withOptions(source: Source, options: SourceOptions): Source {
 }
 
 /**
- * The Settings to put back. Of the Piles' sorts and filters, only those of the Sources that the patch
- * brings back or removes: the user may have changed another Pile's since, which undo leaves alone.
+ * The Settings to put back. Of the Piles' sorts and filters, only those of the Sources and Own
+ * piles that the patch brings back or removes: the user may have changed another Pile's since, which undo leaves alone.
  */
 function restoredSettings(
   tx: Transaction,
-  { settings = {}, sources = {} }: RestorePatch,
+  { settings = {}, sources = {}, piles = {} }: RestorePatch,
 ): Partial<Settings> {
+  const ids = [...Object.keys(sources), ...Object.keys(piles)];
   const merge = <T>(
     current: Readonly<Record<Id, T>>,
     before: Readonly<Record<Id, T>>,
   ): Record<Id, T> => ({
-    ...omit(current, ...Object.keys(sources)),
+    ...omit(current, ...ids),
     ...Object.fromEntries(
-      Object.entries(before).filter(([id]) => Object.hasOwn(sources, id)),
+      Object.entries(before).filter(([id]) => ids.includes(id)),
     ),
   });
   const { pileSorts, pileFilters } = settings;

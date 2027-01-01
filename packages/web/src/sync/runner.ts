@@ -87,10 +87,11 @@ interface Attempt {
 type Outcome = "done" | "again";
 
 /** Whether a browser has nothing of the user's yet, so that it takes a synced copy unasked (§17.1.3). */
-function isFresh({ items, sources, boards }: State): boolean {
+function isFresh({ items, sources, piles, boards }: State): boolean {
   return (
     Object.keys(items).length === 0 &&
     Object.keys(sources).length === 0 &&
+    Object.keys(piles).length === 0 &&
     Object.keys(boards).length <= 1
   );
 }

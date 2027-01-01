@@ -130,8 +130,7 @@ export function requireOwnPile(tx: Transaction, pileId: Id): void {
 
 /** Throws `unknown-id` unless the id names a Pile, an Own pile or a Source's. */
 export function requirePile(tx: Transaction, pileId: Id): void {
-  if (!isOwnPile({ piles: tx.records("piles") }, pileId))
-    tx.require("sources", pileId);
+  if (tx.get("sources", pileId) === undefined) requireOwnPile(tx, pileId);
 }
 
 /** The Item in no Own pile. One that no Source delivers either must then be removed (`removeItemsInNoPile`). */

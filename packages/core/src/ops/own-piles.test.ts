@@ -99,22 +99,38 @@ describe("Own piles (§4.9)", () => {
 
 describe("deletePile (§4.9)", () => {
   it("moves the Items to My pile with their Cards, and undo brings everything back", () => {
-    const { history, step, add, board, list, articles, pileOf } = setup();
+    const { history, step, add, board, list, articles } = setup();
     const item = add("a", articles, list);
     step({ kind: "setPileColor", pileId: articles, color: "#ff0000" });
     step({ kind: "reorderPiles", pileId: articles, toIndex: 0 });
     step({ kind: "setBoardHiddenPiles", boardId: board, pileIds: [articles] });
-    const before = history.state;
-    step({ kind: "deletePile", pileId: articles, keepItems: true });
-    const { state } = history;
-    expect(pileOf(item)).toBe(MY_PILE_ID);
+    // The sort and the filter aren't operations, so the State takes them as the app stores them.
+    const before: State = {
+      ...history.state,
+      settings: {
+        ...history.state.settings,
+        pileSorts: { [articles]: { field: "title", direction: "asc" } },
+        pileFilters: { [articles]: { onSale: "include" } },
+      },
+    };
+    const next = new History(before, {
+      newId: sequentialIds("next"),
+      now: () => 100,
+    });
+    next.do({ kind: "deletePile", pileId: articles, keepItems: true });
+    const { state } = next;
+    expect(state.items[item]!.ownPileId).toBe(MY_PILE_ID);
     expect(state.lists).toEqual(before.lists);
     expect(state.piles).toEqual({});
-    expect(state.settings.pileColors).toEqual({});
+    expect(state.settings).toMatchObject({
+      pileColors: {},
+      pileSorts: {},
+      pileFilters: {},
+    });
     expect(state.settings.pilesPanelOrder).toEqual([MY_PILE_ID]);
     expect(state.boards[board]).not.toHaveProperty("hiddenPileIds");
-    history.undo();
-    expect(history.state).toEqual(before);
+    next.undo();
+    expect(next.state).toEqual(before);
   });
 
   it("deletes the Items and their Cards otherwise, but not one a Source delivers", () => {
