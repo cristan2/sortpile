@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { listDeletion } from "./listDeletion.ts";
 
 describe("listDeletion", () => {
-  it("counts a repeated Item once, and its Items' Cards in other Lists", () => {
+  it("counts its Cards, and its Items' Cards in other Lists", () => {
     let time = 1;
     const ctx: Context = { newId: sequentialIds("id"), now: () => time++ };
     let state = emptyState();
@@ -35,7 +35,6 @@ describe("listDeletion", () => {
       step({ kind: "placeItem", itemId: hades, listId, index: 0 });
     expect(listDeletion(state, state.lists[rpgs]!)).toEqual({
       cards: 2,
-      items: 2,
       otherCards: 2,
     });
 
@@ -45,7 +44,6 @@ describe("listDeletion", () => {
     step({ kind: "moveCard", cardId, toListId: rpgs, toIndex: 0 });
     expect(listDeletion(state, state.lists[rpgs]!)).toEqual({
       cards: 3,
-      items: 2,
       otherCards: 1,
     });
   });

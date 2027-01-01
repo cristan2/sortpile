@@ -24,6 +24,7 @@
   const store = getStore();
   const id = $props.id();
   const deletion = $derived(listDeletion(store.state, list));
+  const one = $derived(deletion.cards === 1);
   let dialog: HTMLDialogElement;
 
   // Closing it, rather than removing it, hands the focus back to the menu.
@@ -46,11 +47,18 @@
 >
   <h2 id="{id}-heading">Delete “{displayName(list.title)}”</h2>
   <p>
-    Its Cards can go back to their Piles, or their Items can be deleted, from
-    every Board and Pile.
+    {#if one}
+      Its Card can go back to its Pile, or its Item can be deleted, from every
+      Board and Pile.
+    {:else}
+      Its {deletion.cards} Cards can go back to their Piles, or their Items can be
+      deleted, from every Board and Pile.
+    {/if}
     {#if deletion.otherCards > 0}
-      Deleting the Items also deletes {countOf(deletion.otherCards, "Card")} in other
-      Lists.
+      Deleting {one ? "it" : "them"} also deletes {countOf(
+        deletion.otherCards,
+        "Card",
+      )} in other Lists.
     {/if}
   </p>
   {#if hidden > 0}
@@ -62,12 +70,10 @@
     <!-- First, so that it has the focus when the dialog opens. -->
     <button onclick={close}>Cancel</button>
     <button onclick={() => pick(true)}>
-      Move {countOf(deletion.cards, "Card")} to {deletion.cards === 1
-        ? "its Pile"
-        : "their Piles"}
+      {one ? "Move to Pile" : "Move to Piles"}
     </button>
     <button class="danger" onclick={() => pick(false)}>
-      Delete {countOf(deletion.items, "Item")}
+      {one ? "Delete Item" : "Delete Items"}
     </button>
   </div>
 </dialog>

@@ -110,8 +110,10 @@ dialog p {
   margin: var(--space-3) 0;
 }
 
+/* They wrap onto another row rather than shrink, as a shrunk button breaks its text anywhere, even "Cancel". */
 .dialog-buttons {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-3);
 }
