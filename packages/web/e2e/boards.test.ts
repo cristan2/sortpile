@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
-import { boardPicker, startOnBoard } from "./start.ts";
+import { boardPicker, lockSign, startOnBoard } from "./start.ts";
 import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../src/names.ts";
 
 /** User flows of B4a and U54: Boards and Lists (SPEC §3.1, §3.2, §7.1, §7.5). Each test starts with no data. */
@@ -430,13 +430,42 @@ test("the Board picker lists the Boards, then the open one's commands, and works
   await expect(boardPicker(page)).toBeFocused();
 });
 
+test("the picker keeps the focus, and forgets a question that was left open", async ({
+  page,
+}) => {
+  await createFirstBoard(page, "Games");
+  await createBoard(page, "Films");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await boardPicker(page).press("Enter");
+  await button("Delete Games").press("Enter");
+  await expect(button("Cancel")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(button("Delete Games")).toBeFocused();
+
+  // Closed over its question, it opens on the Boards again.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await expect(button("Games")).toBeFocused();
+  await expect(button("Delete board")).toHaveCount(0);
+
+  await button("+ New board").press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(button("+ New board")).toBeFocused();
+
+  await button("Delete Games").press("Enter");
+  await button("Delete board").press("Enter");
+  await expect(page.locator("li button[aria-current]")).toBeFocused();
+});
+
 test("any Board locks from its row, and the rows are as close as the commands", async ({
   page,
 }) => {
   await createFirstBoard(page, "Games");
   await createBoard(page, "Films");
   await boardPicker(page).click();
-  const sign = boardName(page).getByRole("img", { name: "Locked" });
+  const sign = lockSign(page);
   const top = async (name: string) =>
     (await page.getByRole("button", { name, exact: true }).boundingBox())!;
   const games = await top("Games");

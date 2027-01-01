@@ -6,8 +6,8 @@
   import WhatsNewLink from "./WhatsNewLink.svelte";
 
   /**
-   * The main menu's commands: Backup, Restore, Sync (§17), then, past a line, the new
-   * version's notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
+   * The main menu's commands: Backup, Restore, Sync (§17), then, past a line, the new version's
+   * notes while there is news (§7.1), Source support (§7.11), Help (§7.9) and About.
    */
   let {
     close,

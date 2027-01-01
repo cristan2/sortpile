@@ -69,9 +69,46 @@
     { label: "Text", write: exportText, extension: "txt", type: "text/plain" },
   ];
 
-  function create(name: string): void {
+  let panel: HTMLElement | undefined;
+
+  /** A question or a field left open doesn't wait for the next opening, when a second Enter would delete. */
+  function forgetOnClose(element: HTMLElement): () => void {
+    panel = element;
+    return () => {
+      panel = undefined;
+      confirmingDelete = null;
+      creating = false;
+    };
+  }
+
+  /** Focuses `selector` in the panel when the control that had the focus is gone. */
+  async function keepFocus(selector: string): Promise<void> {
+    await tick();
+    if (document.activeElement === document.body)
+      panel?.querySelector<HTMLElement>(selector)?.focus();
+  }
+
+  const inRow = (id: Id, selector: string) =>
+    `[data-drag-id="${CSS.escape(id)}"] ${selector}`;
+
+  function endCreating(): void {
     creating = false;
+    void keepFocus(".new-board");
+  }
+
+  function create(name: string): void {
     store.createBoard(name);
+    endCreating();
+  }
+
+  function askToDelete(board: Board): void {
+    confirmingDelete = board.id;
+    void keepFocus(inRow(board.id, ".cancel"));
+  }
+
+  function cancelDelete(board: Board): void {
+    confirmingDelete = null;
+    void keepFocus(inRow(board.id, ".delete"));
   }
 
   function open(board: Board, close: () => void): void {
@@ -89,16 +126,17 @@
 
   // Gone by another tab, the Board takes its settings along: they don't open again should it come back.
   $effect(() => {
-    if (settingsBoardId !== null && settingsBoard === undefined)
+    if (settingsBoardId !== null && settingsBoard === undefined) {
       closeSettings();
+      // Removed and not closed, the dialog gives no focus back.
+      menu?.focus();
+    }
   });
 
   function closeSettings(): void {
     settingsBoardId = null;
     onpreviewcolor(null);
   }
-
-  let list: HTMLUListElement | undefined = $state();
 
   /** Alt+↑/↓ moves a Board one place, and its name keeps the focus. */
   async function onkeydown(event: KeyboardEvent, board: Board, index: number) {
@@ -109,16 +147,13 @@
     if (toIndex < 0 || toIndex >= boards.length) return;
     store.do({ kind: "reorderBoards", boardId: board.id, toIndex });
     await tick();
-    list
-      ?.querySelector<HTMLElement>(
-        `[data-drag-id="${CSS.escape(board.id)}"] .name`,
-      )
-      ?.focus();
+    panel?.querySelector<HTMLElement>(inRow(board.id, ".name"))?.focus();
   }
 
   function remove(board: Board): void {
     confirmingDelete = null;
     store.do({ kind: "deleteBoard", boardId: board.id });
+    void keepFocus(".name");
   }
 
   /** Runs a command for the open Board. The button takes the focus, which a dialog gives back. */
@@ -145,102 +180,95 @@
       </span>
     {/snippet}
     {#snippet children(close)}
-      <div class="boards">
-        {#if boards.length > 0}
-          <ul
-            bind:this={list}
-            use:drag.dropzone={{
-              target: { kind: "boards" },
-              accepts: ["board"],
-              axis: "vertical",
-            }}
-          >
-            {#each boards as row, index (row.id)}
-              <!-- Keys come from the row's buttons; Alt+↑/↓ reorders. -->
-              <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-              <li
-                use:drag.draggable={{
-                  source: { kind: "board", boardId: row.id },
-                }}
-                onkeydown={(event) => onkeydown(event, row, index)}
-              >
-                {#if confirmingDelete === row.id}
-                  <span class="question">
-                    Delete “{row.name}”?{endingLinksText(
-                      shareLinks.of(row.id).length,
-                    )}
-                  </span>
-                  <button class="danger" onclick={() => remove(row)}>
-                    Delete board
-                  </button>
-                  <button onclick={() => (confirmingDelete = null)}>
-                    Cancel
-                  </button>
-                {:else}
-                  <button
-                    class="plain name"
-                    aria-current={row.id === settings.activeBoardId}
-                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                    onclick={() => open(row, close)}
-                  >
-                    {displayName(row.name)}
-                  </button>
-                  <button
-                    class="plain icon lock"
-                    aria-label="Lock board: {row.name}"
-                    aria-pressed={row.locked === true}
-                    title={row.locked
-                      ? "This board is locked: its lists and cards can't change. Click to unlock"
-                      : "Lock this board, so that its lists and cards can't change by accident"}
-                    onclick={() =>
-                      store.do({
-                        kind: "setBoardLocked",
-                        boardId: row.id,
-                        locked: !row.locked,
-                      })}
-                  >
-                    {row.locked ? "🔒" : "🔓"}
-                  </button>
-                  <button
-                    class="plain icon"
-                    aria-label="Board settings: {row.name}"
-                    title="Board settings"
-                    onclick={() => openSettings(row, close)}
-                  >
-                    <!-- Drawn, as ⚙ turns into an emoji on some phones. -->
-                    <svg
-                      viewBox="0 0 16 16"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="M6.7 2.9L6.8 0.8L9.2 0.8L9.3 2.9L10.7 3.4L12.2 2L14 3.8L12.6 5.3L13.1 6.7L15.2 6.8L15.2 9.2L13.1 9.3L12.6 10.7L14 12.2L12.2 14L10.7 12.6L9.3 13.1L9.2 15.2L6.8 15.2L6.7 13.1L5.3 12.6L3.8 14L2 12.2L3.4 10.7L2.9 9.3L0.8 9.2L0.8 6.8L2.9 6.7L3.4 5.3L2 3.8L3.8 2L5.3 3.4ZM8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"
-                        fill="currentColor"
-                        fill-rule="evenodd"
-                      />
-                    </svg>
-                  </button>
-                  <!-- Hidden, not left out, so that the rows' buttons line up. -->
-                  <button
-                    class="plain icon danger"
-                    class:absent={row.locked}
-                    aria-label="Delete {row.name}"
-                    onclick={() => (confirmingDelete = row.id)}
-                  >
-                    ✕
-                  </button>
-                {/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+      <div class="boards" {@attach forgetOnClose}>
+        <ul
+          use:drag.dropzone={{
+            target: { kind: "boards" },
+            accepts: ["board"],
+            axis: "vertical",
+          }}
+        >
+          {#each boards as row, index (row.id)}
+            <!-- Keys come from the row's buttons; Alt+↑/↓ reorders. -->
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+            <li
+              use:drag.draggable={{
+                source: { kind: "board", boardId: row.id },
+              }}
+              onkeydown={(event) => onkeydown(event, row, index)}
+            >
+              {#if confirmingDelete === row.id}
+                <span class="question">
+                  Delete “{row.name}”?{endingLinksText(
+                    shareLinks.of(row.id).length,
+                  )}
+                </span>
+                <button class="danger" onclick={() => remove(row)}>
+                  Delete board
+                </button>
+                <button class="cancel" onclick={() => cancelDelete(row)}>
+                  Cancel
+                </button>
+              {:else}
+                <button
+                  class="plain name"
+                  aria-current={row.id === settings.activeBoardId}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                  onclick={() => open(row, close)}
+                >
+                  {displayName(row.name)}
+                </button>
+                <button
+                  class="plain icon lock"
+                  aria-label="Lock board: {row.name}"
+                  aria-pressed={row.locked === true}
+                  title={row.locked
+                    ? "This board is locked: its lists and cards can't change. Click to unlock"
+                    : "Lock this board, so that its lists and cards can't change by accident"}
+                  onclick={() =>
+                    store.do({
+                      kind: "setBoardLocked",
+                      boardId: row.id,
+                      locked: !row.locked,
+                    })}
+                >
+                  {row.locked ? "🔒" : "🔓"}
+                </button>
+                <button
+                  class="plain icon"
+                  aria-label="Board settings: {row.name}"
+                  title="Board settings"
+                  onclick={() => openSettings(row, close)}
+                >
+                  <!-- Drawn, as ⚙ turns into an emoji on some phones. -->
+                  <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+                    <path
+                      d="M6.7 2.9L6.8 0.8L9.2 0.8L9.3 2.9L10.7 3.4L12.2 2L14 3.8L12.6 5.3L13.1 6.7L15.2 6.8L15.2 9.2L13.1 9.3L12.6 10.7L14 12.2L12.2 14L10.7 12.6L9.3 13.1L9.2 15.2L6.8 15.2L6.7 13.1L5.3 12.6L3.8 14L2 12.2L3.4 10.7L2.9 9.3L0.8 9.2L0.8 6.8L2.9 6.7L3.4 5.3L2 3.8L3.8 2L5.3 3.4ZM8 5.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5Z"
+                      fill="currentColor"
+                      fill-rule="evenodd"
+                    />
+                  </svg>
+                </button>
+                <!-- Hidden, not left out, so that the rows' buttons line up. -->
+                <button
+                  class="plain icon danger delete"
+                  class:absent={row.locked}
+                  aria-label="Delete {row.name}"
+                  onclick={() => askToDelete(row)}
+                >
+                  ✕
+                </button>
+              {/if}
+            </li>
+          {/each}
+        </ul>
         <div class="new">
           {#if creating}
             <TextField
               label="New board name"
               placeholder="Board name"
               onsubmit={create}
-              oncancel={() => (creating = false)}
+              oncancel={endCreating}
             />
           {:else}
             <button
@@ -340,7 +368,6 @@
   .name,
   .new-board {
     flex: 1;
-    text-align: start;
   }
 
   .name[aria-current="true"] {

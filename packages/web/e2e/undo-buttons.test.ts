@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SEED_DEMO_QUERY } from "../src/dev/seed.ts";
 import { PHONE_MAX_WIDTH_PX } from "../src/phone.ts";
 import { STARTER_LIST_TITLE } from "../src/names.ts";
-import { boardPicker, toggleLock } from "./start.ts";
+import { boardPicker, lockSign, toggleLock } from "./start.ts";
 
 /** User flows of U35: the Undo and Redo buttons of the top bar (SPEC §7.1, §9). */
 
@@ -89,9 +89,7 @@ test("on a locked Board the button unlocks it before it takes back what came bef
   await page.goto("/");
   await addCard(page, "Hades");
   await toggleLock(page);
-  const sign = page
-    .getByRole("heading", { level: 1 })
-    .getByRole("img", { name: "Locked" });
+  const sign = lockSign(page);
   await expect(sign).toBeVisible();
 
   await undo(page).click();
@@ -154,7 +152,7 @@ test.describe("on a phone", () => {
       expect(height).toBeGreaterThanOrEqual(44);
     }
 
-    const sign = name.getByRole("img", { name: "Locked" });
+    const sign = lockSign(page);
     // Locked too: its sign leaves the name room. And on wider phones,
     // where the search box must not take the name's room on the first line.
     for (const [width, locked] of [
@@ -172,7 +170,11 @@ test.describe("on a phone", () => {
       expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
       const found = await box(name);
       expect(found.y + found.height).toBeLessThanOrEqual(second.y);
-      // The ▾ ends the button, inside the screen.
+      // Only the name is cut: what follows it, the ▾ included, fits in the button.
+      const [content, room] = await boardPicker(page)
+        .locator(".trigger")
+        .evaluate((node) => [node.scrollWidth, node.clientWidth]);
+      expect(content).toBeLessThanOrEqual(room!);
       expect(found.x + found.width).toBeLessThanOrEqual(width);
       expect((await box(name)).width).toBeGreaterThan(100);
       const last = await box(

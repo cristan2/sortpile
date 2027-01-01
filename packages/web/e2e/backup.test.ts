@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { version } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
-import { boardPicker, startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
 import { STARTER_BOARD_NAME } from "../src/names.ts";
 
 /** User flows of B7: Backup, Restore, Export and About (SPEC §11.2, §11.4, §11.5). */
@@ -101,8 +101,11 @@ test("refuses a file that is not a Backup", async ({ page }) => {
   await expect(boardName(page)).toHaveText("Games");
 });
 
-test("exports the open Board as markdown and as text", async ({ page }) => {
+test("exports the open Board as markdown and as text, a locked one too", async ({
+  page,
+}) => {
   await createBoardWithList(page);
+  await toggleLock(page);
   expect(
     await downloadFrom(page, "Export board: Markdown", boardPicker(page)),
   ).toEqual({

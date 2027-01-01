@@ -10,7 +10,7 @@ import {
 import { expect, test, type Page } from "@playwright/test";
 import { STACKED_FACE_CLASS } from "../src/stackedFace.ts";
 import { dragTo } from "./pointer.ts";
-import { boardPicker, toggleLock } from "./start.ts";
+import { boardPicker, lockSign, toggleLock } from "./start.ts";
 
 /**
  * User flows of U36: a locked Board (SPEC §3.6). Each test restores a Backup whose open Board "Sale" has
@@ -59,9 +59,6 @@ const card = (page: Page, title: string) =>
 const row = (page: Page, title: string) =>
   page.locator("li.item", { hasText: title });
 const titles = (page: Page) => page.locator(".board .card .title");
-/** The sign beside the Board's name. */
-const lockSign = (page: Page) =>
-  page.getByRole("heading", { level: 1 }).getByRole("img", { name: "Locked" });
 const lists = (page: Page) =>
   page
     .locator("section.list")

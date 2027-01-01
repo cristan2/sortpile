@@ -5,11 +5,13 @@ import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../src/names.ts";
 export const boardPicker = (page: Page) =>
   page.getByRole("heading", { level: 1 }).getByRole("button");
 
+/** The 🔒 beside the open Board's name while it is locked (§3.6). */
+export const lockSign = (page: Page) =>
+  page.getByRole("heading", { level: 1 }).getByRole("img", { name: "Locked" });
+
 /** Locks the open Board, or unlocks it, in the Board picker (§3.6), and closes the picker. */
 export async function toggleLock(page: Page): Promise<void> {
-  const sign = page
-    .getByRole("heading", { level: 1 })
-    .getByRole("img", { name: "Locked" });
+  const sign = lockSign(page);
   const signs = await sign.count();
   await boardPicker(page).click();
   await page

@@ -84,7 +84,6 @@ Deleting an Item removes its Cards everywhere and takes it out of every Pile, Ow
    - **User tags** a Source delivers are kept apart from the user's own: each origin holds the tags its Source last delivered, and a refresh replaces them, while the user's own (`Item.userTags`) are never touched by a refresh. The Item shows both together, each once. A Source's tags are not editable in sortpile: the user changes them at the Source; the user's own they add and remove in the Item editor (§3.3). An Item that loses an origin loses that Source's tags with it. Tags compare without case and surrounding spaces, and keep the spelling they first had.
 
    A **top-up** is a refresh that only adds: it adds new Items and re-adopts Orphans as above, and never removes or reranks an Item. The Letterboxd diary uses it with its RSS feed, which holds only the latest entries (§6). For an Item the Pile already holds, a top-up row gives only its like and its Own rating (the feed brings no tags, so the origin's User tags stay): the rating replaces the origin's unless the origin's `ownRatedAt` is later than the row's, and a row without one keeps the origin's.
-
 4. **Refresh controls**: an entry in each Source's Pile menu (§7.2), and "Refresh all" at the top of the Piles panel. Automatic refresh is per Source and **off by default**. When on, the Source refreshes when the app opens if it is older than 24 h *(default)*. File Sources refresh only when a new file is uploaded to them, whatever its name. A text file refreshes the Pile it is uploaded to; a file that isn't text, or has no line to import, is refused and changes nothing (rule 7). An IMDb export does the same, and is refused too when it is the other kind than the Pile's: the ratings for a list, or a list for the ratings (§6). One Letterboxd export ZIP refreshes every Letterboxd Source of that user whose file is in it. Afterwards the Pile it was uploaded to says how many Piles it refreshed and, when the export holds files that aren't Sources yet, offers them with an "Add…" button; no dialog opens by itself. A Goodreads export doesn't name its member, so the user chooses which Piles it refreshes (rule 8). The Letterboxd diary also tops up from its RSS feed, by its Pile menu and by automatic refresh.
 5. **Deleting a Source** asks: "Delete its N Cards from your Boards too?" with **Delete Cards** / **Keep Cards** / Cancel. Kept Cards' Items become Orphans in My pile (rule 3). Items with no Cards are deleted.
 6. **My pile** is first in the Piles panel. The other Own piles (rule 9) follow, then the Sources' Piles, the oldest first in each, until the user moves a Pile, My pile included, by dragging its header row (§8.5) or with Alt+↑/↓ (§7.5). The order is saved in Settings by Pile id. Once the user has moved one, the Piles added later come after those already there, in that same order among themselves. A deleted Pile's place goes with it, as does its entry among the Piles a Board hides (§7.2). My pile is never refreshed. Every Own pile has its own add box (§7.4). Deleting an Item from its Pile row asks for confirmation when the Item has Cards.
@@ -111,7 +110,6 @@ A Steam game's preview also holds its **store facts**, what the store says about
 ### §5.2 Identity and normalization
 
 `core/urls` normalizes known URLs into a stable key, used as the cache key and as Item identity within a Source:
-
 - `store.steampowered.com/app/<id>/...` → `steam:app:<id>`
 - `gog.com/<lang>/game/<slug>` → `gog:slug:<slug>`, from a GOG Source as from a link added by hand, so the two are the same Target URL. The GOG product id is not part of the key: an Item keeps it only to look up its catalog entry (§5.5.4)
 - a GOG library game whose store page is a pack's, shared with other games of the same delivery → `gog:product:<id>`, which no provider handles: its preview is its row's (§6). Its Target URL is the pack's page with the product id in its fragment, `gog.com/en/game/<slug>#product=<id>`, which only a GOG Source writes; the fragment never reaches GOG
@@ -123,7 +121,6 @@ A Steam game's preview also holds its **store facts**, what the store says about
 ### §5.3 Metadata providers (server, §12)
 
 The server picks a provider by the normalized key:
-
 - Steam: `IStoreBrowseService/GetItems`, with `include_platforms` for the store facts (§5.1): `platforms.windows`, `.mac`, `.steamos_linux`, `.steam_deck_compat_category` (3 Verified, 2 Playable, 1 Unsupported, 0 Unknown) and `.vr_support.vrhmd` and `.vrhmd_only` (either one means VR is supported), then `is_early_access`, `is_coming_soon`, `related_items.demo_appid` (a game with a demo) and `type` (0 game, 4 DLC, 6 software, 11 soundtrack, any other value other). GetItems leaves out a flag that is false, and the demos of a game without one; without `platforms`, the platforms, Deck and VR facts are unknown (measurements/T2.md §4)
 - TMDB: details by id
 - IGDB: `games` by slug, many in one query: title, cover, rating (`total_rating`, shown from 5 ratings *(default)*), first release date, summary, and genres as Provider tags. Only an Item in catalog mode shows it, or one whose Target URL is an IGDB game page itself. Completion times are apart from it (§5.8)
@@ -147,7 +144,6 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
 1. Types: `game`, `film`, `book`, `product`, `other`, a fixed set (user-made Types are an idea for later). A Source may also be `mixed`: each Item's type then comes from its URL (Steam, GOG and IGDB → game, Letterboxd, TMDB and IMDb → film, Open Library and Goodreads books → book) or stays unset.
 
    A hand-added Item with a URL takes the Type its URL implies, by the same rule as a `mixed` Source's Items, when the line is added, and a Plain-text Item with no Type does when it is given a Target URL (§3.3); any other URL, and plain text, has none. An Item with no Type then takes one from its page's JSON-LD type through a table in core (`Product`, `ProductGroup`, `IndividualProduct` → product; `VideoGame`, `VideoGameSeries` → game; `Movie` → film; `Book` → book), then through the user's own mappings (`Settings.typeMappings`). A Type already set, by the user or a Source, is never changed. When the page's type is in neither, the Item's Pile row and Card show a small "Type?" chip, with no dialog; choosing a Type there sets it and remembers the mapping, so later pages of that type need no asking. A page with no JSON-LD type gets no chip.
-
 2. Catalogs: **IGDB** for games, **TMDB** for films, **Open Library** for books. `product` and `other` have no Catalog. Their previews always come from their own page (the generic provider).
 3. **Import options** per Source are defaults for its Items:
    - **type**;
@@ -160,7 +156,6 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
    The IMDb title links, Letterboxd film links and Goodreads book links of a text file (§6) take `catalog` by the same rule when the file first brings them, though the Source's "use shared metadata" is off by default. Turned on, the option gives `catalog` to every link of the file; turned off, and applied to all Items, it leaves `catalog` to those links. A refresh keeps the mode of an Item the Pile already holds.
 
    Each Item can override these in its editor, and the Source settings dialog has "Save and apply to all Items", which saves the options and gives them to every Item of the Pile in one undoable step. Save alone changes only Items added later.
-
 4. **Catalog entries are set only by an exact match**, never by fuzzy search:
    - Steam appid or GOG product id → IGDB `external_games` by `external_game_source` (1 = Steam, 5 = GOG; the old `category` field matches nothing, measurements/G1.md §5), many in one query, accepted only when the id's rows name exactly one game, for Items from Sources and Items added by hand alike. A Steam game's appid comes from its Target URL; a GOG game's product id from its Source row, or for a GOG link added by hand from its page's JSON-LD `sku`, which the generic provider returns with the preview (`gogProductId`, not stored in it) and the web app keeps as the Item's `catalogQuery`;
    - IMDb tt-id → TMDB `/find`;
@@ -172,7 +167,6 @@ A page that refuses the fetch (401, 403, 429, 511, or a bot check) gives an erro
    - Goodreads book id, of a Goodreads export row with no match by ISBN or of a Goodreads link → Open Library's `id_goodreads`, by the same rule. No Goodreads page is fetched (ADR 0004). A book's title and author are never searched for: the one work they gave was mostly the wrong one (K1).
 
    Anything else has no catalog entry. "Hades" typed by hand is a Plain-text Item.
-
 5. Catalog data never silently replaces a Source's preview. It shows only when `metadataMode = catalog`. A book from a file keeps its row's title and author even then (`rowTitle`), and takes the rest from its entry: an Open Library work often has its title in the original language (K1). They are kept apart from the preview, show with none, and give way to a manual preview's title and to the preview of a custom Metadata URL. Another Target URL drops them.
 
 ### §5.6 Duplicates

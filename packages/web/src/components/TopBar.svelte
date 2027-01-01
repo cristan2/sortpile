@@ -115,8 +115,8 @@
         leaveOnEscape
       />
     </div>
-    <!-- Once it is gone the picker takes the focus, not the search box: Ctrl+Z would be the field's own there. -->
-    <!-- Another Board gets a dropdown of its own, closed. -->
+    <!-- Another Board gets a dropdown of its own, closed. Once the Filter button is gone the picker takes the
+         focus, not the search box: Ctrl+Z would be the field's own there. -->
     {#key board.id}
       <FilterButton
         bind:this={filterButton}
@@ -324,7 +324,8 @@
   }
 
   /*
-   * The menu, undo and redo, and the Board name stay on one line, the name cut short. The search joins them only where the name keeps enough room to be read.
+   * The menu, undo and redo, and the Board name stay on one line, the name cut short. The search joins
+   * them only where the name keeps enough room to be read.
    */
   :global([data-phone]) .first-line {
     position: relative;
