@@ -181,6 +181,10 @@ describe("a locked Board (§3.6)", () => {
       (s) => ({ kind: "setBoardCompact", boardId: s.sale, compact: true }),
     ],
     [
+      "setBoardSimple",
+      (s) => ({ kind: "setBoardSimple", boardId: s.sale, simple: true }),
+    ],
+    [
       "setBoardShowPrices",
       (s) => ({
         kind: "setBoardShowPrices",

@@ -262,6 +262,7 @@ const board = object<Board>({
   name: string,
   columns: array(object<Column>({ id: nonEmptyString, listIds: ids })),
   compact: boolean,
+  simple: optional(is((value): value is true => value === true)),
   showPrices: boolean,
   locked: optional(is((value): value is true => value === true)),
   hiddenPileIds: optional(ids),

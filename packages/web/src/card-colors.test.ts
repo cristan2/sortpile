@@ -93,6 +93,23 @@ describe("List colour presets (§7.7)", () => {
   });
 });
 
+describe("A Card that shows its List's preset, in Simple view (§7.7)", () => {
+  // The muted text is checked on every List preset above.
+  describe.each(CARD_COLOR_PRESETS)("%s", (preset) => {
+    const list = token(`color-list-${preset}`);
+    it.each(["color-accent-on-list", "color-danger-on-list"])(
+      "--%s meets AA on it in both themes",
+      (name) => {
+        const text = token(name);
+        expect(contrastRatio(text.light, list.light)).toBeGreaterThanOrEqual(
+          AA,
+        );
+        expect(contrastRatio(text.dark, list.dark)).toBeGreaterThanOrEqual(AA);
+      },
+    );
+  });
+});
+
 describe("Pile marks (§5.6.4)", () => {
   const themes = ["light", "dark"] as const;
   /** What a mark can be on: a plain Card, a found or focused one, and each Card colour preset. */

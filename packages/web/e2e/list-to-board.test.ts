@@ -196,10 +196,10 @@ test("both Cards of one Item show ⧉ with the other's List, also after a Backup
   };
   await whole();
   await phone();
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await whole();
   await phone();
-  await page.getByRole("checkbox", { name: "Compact" }).uncheck();
+  await page.getByRole("checkbox", { name: "Compact view" }).uncheck();
 
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const download = page.waitForEvent("download");

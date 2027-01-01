@@ -36,6 +36,9 @@
   --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
   --color-accent: light-dark(#0b57d0, #8ab4f8);
   --color-danger: light-dark(#b3261e, #f2b8b5);
+  /* Those two on a List colour preset, where they would miss AA in the light theme (SPEC §7.7). */
+  --color-accent-on-list: light-dark(#0842a0, #8ab4f8);
+  --color-danger-on-list: light-dark(#9c1f18, #f2b8b5);
   /* The small logo (SPEC §7.1): tomato, as in the tab, whose file, logo.svg, has the same two shades. */
   --color-logo: light-dark(#d23a22, #ff8a75);
   --color-success: light-dark(#1b6e2e, #8fd19e);
@@ -104,7 +107,7 @@
   --menu-width: 280px;
   --resize-handle-width: 6px;
   /* Between Lists, side by side and stacked (SPEC §7.1) (default). */
-  --list-gap: 10px;
+  --list-gap: 13px;
   --pile-image-width: 50px;
   /* What a Pile row leaves free at its right edge for its ✕, when a chip would be under it. */
   --pile-delete-room: 36px;
@@ -115,9 +118,9 @@
   --phone-button-size: 44px;
   /* The room the top bar's first line on a phone, up to the lock, takes before the search box joins it, so that
      a long Board name can be read (SPEC §7.1) (default). */
-  --phone-first-line-width: 24em;
+  --phone-first-line-width: 28em;
   /* The least width of the search box there, before it takes a line of its own (default). */
-  --phone-search-width: 8em;
+  --phone-search-width: 5em;
   /* A button that has nothing to do, such as undo with no history (default). */
   --disabled-opacity: 0.4;
   /* The least height of a filter's chips and its Off / Include / Exclude on a phone (default). */
@@ -140,6 +143,10 @@
   --search-clear-width: 24px;
   --dialog-width: 28rem;
   --card-image-width: 64px;
+  /* Simple view (SPEC §7.3): the room above and below a Card's line of text, and how much of its text colour the
+     line under it has (default). */
+  --simple-card-padding: 3px;
+  --simple-card-line-mix: 12%;
   /* A Card colour swatch in the Card editor (SPEC §7.7). */
   --swatch-size: 20px;
   --swatch-ring-width: 3px;

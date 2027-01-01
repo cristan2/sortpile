@@ -33,6 +33,7 @@ function fullState(): State {
   run({ kind: "setListColor", listId: list, color: "teal" });
   run({ kind: "setPileColor", pileId: MY_PILE_ID, color: "blue" });
   run({ kind: "setBoardColor", boardId: board, color: "#1a2b3c" });
+  run({ kind: "setBoardSimple", boardId: board, simple: true });
   const [urlItem, , card] = run({
     kind: "addItemsFromLines",
     text: "https://example.com/a\nbuy milk",
@@ -407,6 +408,10 @@ describe("Backup", () => {
     [
       "a Card checked that isn't true",
       (f: any) => (first(f.data.cards).checked = false),
+    ],
+    [
+      "a Board in Simple view that isn't true",
+      (f: any) => (first(f.data.boards).simple = false),
     ],
     [
       "a Board locked that isn't true",

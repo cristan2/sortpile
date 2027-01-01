@@ -162,6 +162,7 @@ const copy = object<SharedCopy>({
   version: only<SharedCopy["version"]>((v) => v === SHARED_COPY_VERSION),
   name: string,
   compact: boolean,
+  simple: optional(yes),
   columns: array(column),
 });
 

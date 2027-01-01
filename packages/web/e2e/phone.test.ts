@@ -138,7 +138,7 @@ test("a normal Card shows its parts under each other, beside its badge", async (
 test("compact Cards are taller than on a desktop", async ({ page }) => {
   const height = async () =>
     (await box(list(page, "Play next").locator(".card").first())).height;
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   const tall = await height();
   await page.setViewportSize(DESKTOP);
   await expect

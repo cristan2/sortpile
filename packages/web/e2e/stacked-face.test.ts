@@ -132,7 +132,7 @@ test("a dragged Pile row's ghost keeps the face of the panel", async ({
 test("a compact Card in a narrow Column stays on one line", async ({
   page,
 }) => {
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   const { height } = await box(card(page));
   await columnEdge(page).press("Home");
   await expect(columnEdge(page)).toHaveAttribute(

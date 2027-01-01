@@ -220,7 +220,7 @@ test("Ctrl+Z undoes the compact toggle while the checkbox has focus", async ({
   page,
 }) => {
   await createFirstBoard(page, "Games");
-  const compact = page.getByRole("checkbox", { name: "Compact" });
+  const compact = page.getByRole("checkbox", { name: "Compact view" });
   await compact.check();
   await expect(compact).toBeFocused();
   await page.keyboard.press("Control+z");
@@ -244,7 +244,7 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
   await createBoard(page, "Films");
   await addLists(page, "Tonight");
   await openBoard(page, "Games");
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await mainMenu(page).click();
   await page.getByRole("combobox", { name: "Theme" }).selectOption("dark");
   await page.keyboard.press("Escape");
@@ -256,7 +256,9 @@ test("keeps Boards, Lists, the open Board and the settings after a reload", asyn
     "Next",
     "Later",
   ]);
-  await expect(page.getByRole("checkbox", { name: "Compact" })).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: "Compact view" }),
+  ).toBeChecked();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await openBoard(page, "Films");
   await expect(page.getByRole("heading", { level: 2 })).toHaveText(["Tonight"]);

@@ -223,6 +223,8 @@ test("a drag that stops before the release drops where it is", async ({
   page,
 }) => {
   await hidePiles(page);
+  // The middle of both Cards is then on the screen.
+  await scrollTo(page, 50);
   const finger = await touch(page);
   await finger.slide(card(page, "Ape"), card(page, "Dog"), "before", REST_MS);
   await expect

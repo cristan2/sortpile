@@ -294,7 +294,7 @@ test("shows the compact face: the badge and the title", async ({ page }) => {
   await cards(page).dblclick();
   await page.getByRole("textbox", { name: "Note" }).fill("On sale");
   await page.getByRole("button", { name: "Save" }).click();
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await expect(titles(page)).toHaveText(["Hades"]);
   await expect(page.locator(".card .rank")).toBeVisible();
   await expect(noteIcon(page)).toBeHidden();

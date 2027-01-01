@@ -264,7 +264,7 @@ test("the compact face shows no Pile marks, but ⧉ for an Item twice on the Boa
   await expect(twice).toHaveAttribute("title", "also on this Board, in: Later");
   await expect(list(page).locator(".repeated")).toHaveCount(2);
   await expect(card(page, "example.com/broken")).toContainText("no preview");
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await expect(twice).toBeVisible();
   const box = (await names(page, "In three Piles").boundingBox())!;
   expect(box.width).toBeLessThanOrEqual(1);
