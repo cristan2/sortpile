@@ -222,7 +222,7 @@ test("after a delete the focus goes to the Pile that took its place, or to what 
   await expect(pileNames(page)).toHaveText(["My pile", "Essays"]);
   await expect(pileHeader(page, "Essays")).toBeFocused();
 
-  await pileHeader(page, "My pile").click();
+  // Open since the open Pile went.
   await fromMenu(page, "My pile", "Hide on this board");
   await pileHeader(page, "Essays").click();
   await fromMenu(page, "Essays", "Delete pile…");
