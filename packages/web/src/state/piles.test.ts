@@ -13,6 +13,9 @@ import {
 import { describe, expect, it } from "vitest";
 import {
   cardCount,
+  pileDeletion,
+  pileIdsOf,
+  pileName,
   piles,
   PILES_SEARCH_FIRST_ROWS,
   PILES_SEARCH_SHOW_ALL_MAX,
@@ -99,6 +102,64 @@ describe("piles", () => {
       "Second a",
       "Second b",
     ]);
+  });
+});
+
+describe("Own piles (§4.9)", () => {
+  /** "Articles", holding a and b, with b also delivered by a Source, and a Card for each on two Boards. */
+  function articles() {
+    const { state: boards, listA, listB } = twoBoards();
+    let { state, ids } = run(boards, { kind: "createPile", name: "Articles" });
+    const pileId = ids[0]!;
+    ({ state, ids } = run(state, {
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      pileId,
+      listId: listA,
+    }));
+    const [a, b] = ids as [string, string];
+    ({ state } = run(state, {
+      kind: "placeItem",
+      itemId: a,
+      listId: listB,
+      index: 0,
+    }));
+    const shared: State = {
+      ...state,
+      items: {
+        ...state.items,
+        [b]: {
+          ...state.items[b]!,
+          origins: [{ sourceId: "s", receivedIndex: 0 }],
+        },
+      },
+    };
+    return { state, shared, pileId };
+  }
+
+  it("stand after My pile with their name and Items, and no Source", () => {
+    const { state, pileId } = articles();
+    const [mine, own] = piles(state);
+    expect(mine).toMatchObject({ id: MY_PILE_ID, name: "My pile", items: [] });
+    expect(own).toMatchObject({ id: pileId, name: "Articles" });
+    expect(own!.items.map((item) => item.text)).toEqual(["a", "b"]);
+    expect(own).not.toHaveProperty("source");
+    expect(pileIdsOf(own!.items[0]!)).toEqual([pileId]);
+    expect(pileName(state, pileId)).toBe("Articles");
+  });
+
+  it("say what deleting them reaches, without what a Source delivers too", () => {
+    const { state, shared, pileId } = articles();
+    expect(pileDeletion(state, pileId)).toEqual({
+      items: 2,
+      deleted: 2,
+      cards: 3,
+    });
+    expect(pileDeletion(shared, pileId)).toEqual({
+      items: 2,
+      deleted: 1,
+      cards: 2,
+    });
   });
 });
 

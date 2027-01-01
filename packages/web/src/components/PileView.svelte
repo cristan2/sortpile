@@ -34,8 +34,9 @@
 
   /**
    * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7),
-   * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. My
-   * pile has an add box on top, and its Items get no Card (§4.6, §7.4). A Source's Pile also has the time
+   * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. An
+   * Own pile has an add box on top, and its Items get no Card (§4.9, §7.4); one the user made also has rename
+   * and delete in its menu. A Source's Pile also has the time
    * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour and
    * hiding it on the open Board, rename, refresh, settings and delete (§7.2). A Source read from a file
    * refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
@@ -57,6 +58,7 @@
     onhide,
     onsettings,
     ondeletesource,
+    ondelete,
     onexport,
     onchooserefresh,
   }: {
@@ -75,6 +77,8 @@
     onhide: (() => void) | undefined;
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
+    /** Deletes this Own pile, which the user made. */
+    ondelete: () => void;
     onexport: (upload: ExportUpload) => void;
     /** Asks which Piles an uploaded export that doesn't say whose it is refreshes (§4.8). */
     onchooserefresh: (
@@ -224,19 +228,30 @@
     timeStyle: "short",
   });
 
-  function rename(target: Source, name: string, close: () => void): void {
+  /** An Own pile the user made, which they can rename and delete; My pile is neither (§4.9). */
+  const made = $derived(source === undefined && pile.id !== MY_PILE_ID);
+
+  function rename(name: string, close: () => void): void {
     renaming = false;
     close();
     menu?.focus();
-    if (name !== target.name)
-      store.do({ kind: "renameSource", sourceId: target.id, name });
+    if (name === pile.name) return;
+    store.do(
+      source === undefined
+        ? { kind: "renamePile", pileId: pile.id, name }
+        : { kind: "renameSource", sourceId: source.id, name },
+    );
   }
 
   let section: HTMLElement | undefined = $state();
   let itemList: HTMLUListElement | undefined = $state();
 
   async function add(text: string): Promise<boolean> {
-    const added = store.do({ kind: "addItemsFromLines", text });
+    const added = store.do({
+      kind: "addItemsFromLines",
+      text,
+      pileId: pile.id,
+    });
     if (added === undefined) return false;
     await tick();
     itemList?.scrollTo({ top: itemList.scrollHeight });
@@ -316,19 +331,21 @@
       <Menu bind:this={menu} label="Pile menu: {pile.name}" align="end">
         {#snippet trigger()}⋯{/snippet}
         {#snippet children(close)}
-          {#if source !== undefined && renaming}
+          {#if renaming}
             <TextField
-              value={source.name}
-              label="Source name"
+              value={pile.name}
+              label={source === undefined ? "Pile name" : "Source name"}
               submitOnBlur
-              onsubmit={(name) => rename(source, name, close)}
+              onsubmit={(name) => rename(name, close)}
               oncancel={() => (renaming = false)}
             />
           {:else}
-            {#if source !== undefined}
+            {#if source !== undefined || made}
               <button class="plain command" onclick={() => (renaming = true)}>
                 Rename
               </button>
+            {/if}
+            {#if source !== undefined}
               <!-- §4.4: a file Source refreshes only from a newer file, and the diary from its RSS feed too. -->
               {#if !needsUpload(source)}
                 <button
@@ -410,6 +427,18 @@
                 }}
               >
                 Delete source…
+              </button>
+            {:else if made}
+              <button
+                class="plain command danger"
+                onclick={() => {
+                  close();
+                  // For the question to give the focus back to, when it is cancelled.
+                  menu?.focus();
+                  ondelete();
+                }}
+              >
+                Delete pile…
               </button>
             {/if}
           {/if}
@@ -500,7 +529,7 @@
         </span>
       </div>
     {/if}
-    {#if pile.id === MY_PILE_ID}
+    {#if source === undefined}
       <AddBox
         label="Add to {pile.name}"
         placeholder="Paste a link or write something…"

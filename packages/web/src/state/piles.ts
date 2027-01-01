@@ -139,6 +139,29 @@ export function pileIdsOf(item: Item): Id[] {
 export const pileName = (state: State, id: Id): string =>
   (state.sources[id] ?? state.piles[id])?.name ?? MY_PILE_NAME;
 
+/** What deleting an Own pile reaches (§4.9), for the question before it. */
+export interface PileDeletion {
+  /** The Items it holds, which can move to My pile. */
+  readonly items: number;
+  /** Those that can be deleted instead: one that a Source delivers too only leaves the Pile. */
+  readonly deleted: number;
+  /** The Cards, on all Boards, that go with the deleted ones. */
+  readonly cards: number;
+}
+
+export function pileDeletion(state: State, pileId: Id): PileDeletion {
+  const held = Object.values(state.items).filter(
+    (item) => item.ownPileId === pileId,
+  );
+  const deleted = new Set(
+    held.filter((item) => item.origins.length === 0).map((item) => item.id),
+  );
+  const cards = Object.values(state.cards).filter((card) =>
+    deleted.has(card.itemId),
+  );
+  return { items: held.length, deleted: deleted.size, cards: cards.length };
+}
+
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */
 export function cardCount(state: State, itemId: Id): number {
   return Object.values(state.cards).filter((card) => card.itemId === itemId)

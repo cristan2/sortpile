@@ -24,6 +24,7 @@
   import { sourceAdapters } from "../sources/adapters.ts";
   import ChoosePiles from "./ChoosePiles.svelte";
   import ConfirmRefreshDialog from "./ConfirmRefreshDialog.svelte";
+  import DeletePileDialog from "./DeletePileDialog.svelte";
   import DeleteSourceDialog from "./DeleteSourceDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
@@ -31,6 +32,7 @@
   import SearchBox from "./SearchBox.svelte";
   import PileView from "./PileView.svelte";
   import SourceDialog from "./SourceDialog.svelte";
+  import TextField from "./TextField.svelte";
 
   /**
    * The Piles panel of §7.2, left of the Board: a header row per Pile, and the Items of the one open
@@ -101,7 +103,7 @@
 
   async function showPile(id: Id): Promise<void> {
     await tick();
-    const pile = scroller?.children[shown.findIndex((p) => p.id === id)];
+    const pile = pileElement(id);
     if (!phone.current || scroller === undefined || pile === undefined) return;
     const view = scroller.getBoundingClientRect();
     const { top } = pile.getBoundingClientRect();
@@ -155,7 +157,51 @@
     if (next !== undefined) store.setPilesPanelWidth(next);
   }
 
-  const hasSources = $derived(all.length > 1);
+  const hasSources = $derived(Object.keys(store.state.sources).length > 0);
+
+  /** Whether the name of a new Own pile is being typed (§4.9). */
+  let naming = $state(false);
+  let newPile: HTMLButtonElement | undefined = $state();
+
+  /** Makes the Pile and opens it, ready for its first Item. */
+  async function createPile(name: string): Promise<void> {
+    naming = false;
+    const id = store.do({ kind: "createPile", name })?.createdIds[0];
+    if (id === undefined) return;
+    // The results of a search would stand in its place.
+    query = "";
+    filter = null;
+    store.openPile(id);
+    await tick();
+    pileElement(id)?.querySelector<HTMLElement>("textarea")?.focus();
+  }
+
+  /** Esc, or Enter with no name, gives the focus back; leaving the field already put it elsewhere. */
+  async function cancelNaming(): Promise<void> {
+    const leaving = document.activeElement === document.body;
+    naming = false;
+    if (leaving) return;
+    await tick();
+    newPile?.focus();
+  }
+
+  const pileElement = (id: Id | undefined) =>
+    scroller?.children[shownIds.findIndex((shownId) => shownId === id)];
+
+  /** Where the Pile being deleted stands, for the focus to go to the one that takes its place. */
+  let deletedIndex = 0;
+
+  function askDelete(id: Id): void {
+    deletedIndex = shownIds.indexOf(id);
+    deletePileDialog.show(id);
+  }
+
+  async function focusAfterDelete(): Promise<void> {
+    await tick();
+    pileElement(shownIds[Math.min(deletedIndex, shownIds.length - 1)])
+      ?.querySelector<HTMLElement>("button.header")
+      ?.focus();
+  }
   const searching = $derived(
     severalShown && (query.trim() !== "" || filter !== null),
   );
@@ -174,6 +220,7 @@
   let choosePiles: ChoosePiles | undefined = $state();
   let sourceDialog: SourceDialog;
   let deleteDialog: DeleteSourceDialog;
+  let deletePileDialog: DeletePileDialog;
   let refreshDialog: ConfirmRefreshDialog;
 </script>
 
@@ -279,24 +326,41 @@
           onopen={() => store.openPile(pile.id)}
           onclose={() => store.closePile()}
           onheaderkeydown={(event) => movePile(event, index)}
-          onhide={board !== undefined && hasSources
+          onhide={board !== undefined && all.length > 1
             ? () => choosePiles?.hide(pile.id)
             : undefined}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
+          ondelete={() => askDelete(pile.id)}
           onexport={(upload) => sourceDialog.addFromExport(upload)}
           onchooserefresh={(choices) => refreshDialog.ask(choices)}
         />
       {/each}
     </div>
-    {#if sourceAdapters.length > 0}
-      <button
-        class="plain create add-source"
-        onclick={() => sourceDialog.add()}
-      >
-        + Create pile from source
-      </button>
-    {/if}
+    <div class="create-piles">
+      {#if naming}
+        <TextField
+          label="New pile name"
+          placeholder="Pile name"
+          onsubmit={createPile}
+          oncancel={cancelNaming}
+        />
+      {:else}
+        <button
+          bind:this={newPile}
+          class="plain create"
+          title="Make a pile you fill by hand"
+          onclick={() => (naming = true)}
+        >
+          + New pile
+        </button>
+      {/if}
+      {#if sourceAdapters.length > 0}
+        <button class="plain create" onclick={() => sourceDialog.add()}>
+          + Create pile from source
+        </button>
+      {/if}
+    </div>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
       class="resize"
@@ -327,6 +391,7 @@
 </aside>
 <SourceDialog bind:this={sourceDialog} />
 <DeleteSourceDialog bind:this={deleteDialog} />
+<DeletePileDialog bind:this={deletePileDialog} ondeleted={focusAfterDelete} />
 <ConfirmRefreshDialog bind:this={refreshDialog} />
 
 <style>
@@ -447,9 +512,15 @@
     overflow-y: auto;
   }
 
-  .add-source {
+  .create-piles {
+    display: flex;
     flex: none;
+    flex-direction: column;
+    gap: var(--space-1);
     margin-top: auto;
+  }
+
+  .create-piles button {
     text-align: start;
   }
 

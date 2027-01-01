@@ -12,7 +12,7 @@ _Avoid_: Provider (that word is for metadata providers), feed, import, connectio
 A starting group of Items that every Board can take Items from: the Items one Source has delivered, or an Own pile. There is exactly one Pile per Source. The user never edits a Source's Pile; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
 _Avoid_: Shelf, backlog, base list, library, deck
 
-**Own pile** (planned, B19 to B22):
+**Own pile**:
 A Pile that no Source fills, so the user does, by hand. My pile is one, and the user can make and name others. An Item is in at most one Own pile.
 _Avoid_: Custom pile, manual pile
 
