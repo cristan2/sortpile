@@ -63,7 +63,10 @@ describe("a locked Board (§3.6)", () => {
       "setListColor",
       (s) => ({ kind: "setListColor", listId: s.buy, color: "red" }),
     ],
-    ["deleteList", (s) => ({ kind: "deleteList", listId: s.later })],
+    [
+      "deleteList",
+      (s) => ({ kind: "deleteList", listId: s.later, keepItems: true }),
+    ],
     [
       "moveColumn",
       (s) => ({ kind: "moveColumn", columnId: s.laterColumn, toIndex: 0 }),
@@ -131,12 +134,16 @@ describe("a locked Board (§3.6)", () => {
       (s) => ({ kind: "deleteItem", itemId: s.hades }),
     ],
     [
+      "deleteList on another Board, with the Item of a Card there",
+      (s) => ({ kind: "deleteList", listId: s.there, keepItems: false }),
+    ],
+    [
       "a batch that unlocks it first",
       (s) => ({
         kind: "batch",
         operations: [
           { kind: "setBoardLocked", boardId: s.sale, locked: false },
-          { kind: "deleteList", listId: s.later },
+          { kind: "deleteList", listId: s.later, keepItems: true },
         ],
       }),
     ],
@@ -161,6 +168,10 @@ describe("a locked Board (§3.6)", () => {
   });
 
   const allowed: [string, (s: Setup) => Operation][] = [
+    [
+      "deleteList on another Board, which keeps the Item of a Card there",
+      (s) => ({ kind: "deleteList", listId: s.there, keepItems: true }),
+    ],
     [
       "setBoardCompact",
       (s) => ({ kind: "setBoardCompact", boardId: s.sale, compact: true }),

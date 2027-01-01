@@ -363,7 +363,11 @@ describe("Lists", () => {
   it("deleteList deletes its Cards and leaves its Items in My pile", () => {
     const f = fixture();
     f.step({ kind: "addItemsFromLines", text: "a\nb", listId: f.l1 });
-    const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
+    const { state } = run(f.get(), {
+      kind: "deleteList",
+      listId: f.l1,
+      keepItems: true,
+    });
     expect(state.boards[f.board]!.columns).toEqual([
       f.state.boards[f.board]!.columns[1],
     ]);
@@ -377,11 +381,37 @@ describe("Lists", () => {
     ]);
   });
 
+  it("deleteList without keepItems deletes its Items from every Board and Pile", () => {
+    const f = fixture();
+    const [a] = f.step({
+      kind: "addItemsFromLines",
+      text: "a\nb",
+      listId: f.l1,
+    }) as [Id];
+    f.step({ kind: "addItemsFromLines", text: "c", listId: f.l2 });
+    f.step({ kind: "placeItem", itemId: a, listId: f.l3, index: 0 });
+    const withSource = addSource(f.get(), [a]);
+    const { state } = run(withSource, {
+      kind: "deleteList",
+      listId: f.l1,
+      keepItems: false,
+    });
+    expect(state.lists[f.l1]).toBeUndefined();
+    expect(Object.values(state.items).map((i) => i.text)).toEqual(["c"]);
+    expect(cardItems(state, f.l2)).toEqual(["c"]);
+    expect(state.lists[f.l3]!.cardIds).toEqual([]);
+    expect(state.sources.s1!.itemIds).toEqual([]);
+  });
+
   it("deleteList keeps its Column while other Lists are in it", () => {
     const f = fixture();
     const [c1] = columnIds(f.state, f.board);
     f.step({ kind: "moveList", listId: f.l2, toColumnId: c1!, toIndex: 1 });
-    const { state } = run(f.get(), { kind: "deleteList", listId: f.l1 });
+    const { state } = run(f.get(), {
+      kind: "deleteList",
+      listId: f.l1,
+      keepItems: true,
+    });
     expect(state.boards[f.board]!.columns).toEqual([
       { id: c1, listIds: [f.l2] },
     ]);
@@ -626,7 +656,12 @@ describe("Lists", () => {
       "unknown-id",
     );
     expectError(
-      () => apply(f.state, { kind: "deleteList", listId: "nope" }, ctx),
+      () =>
+        apply(
+          f.state,
+          { kind: "deleteList", listId: "nope", keepItems: true },
+          ctx,
+        ),
       "unknown-id",
     );
   });

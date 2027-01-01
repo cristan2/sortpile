@@ -130,7 +130,7 @@ test("the List menu offers no stacking, and its entries line up left, even one t
     "Move down",
     "Move to own column",
     "Colour…",
-    "Delete list",
+    "Delete list…",
   ]);
 
   // Narrow the panel so that the longest entry wraps, then check where each of its lines starts.

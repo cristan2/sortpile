@@ -41,6 +41,7 @@
   import CardEditor from "./CardEditor.svelte";
   import CardView from "./CardView.svelte";
   import ColorDialog from "./ColorDialog.svelte";
+  import DeleteListDialog from "./DeleteListDialog.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Menu from "./Menu.svelte";
   import MoveListDialog from "./MoveListDialog.svelte";
@@ -122,6 +123,7 @@
   const style = $derived(colorStyle("list", color));
   let choosingColor = $state(false);
   let choosingBoard = $state(false);
+  let askingDelete = $state(false);
   const hasOtherBoard = $derived(otherBoards(store.state, list).length > 0);
   let menu: Menu | undefined = $state();
 
@@ -341,18 +343,32 @@
   }
 
   /**
-   * Moves the List to another Board, while this one stays open (§3.2). The focus goes to the next List's
-   * title, or the previous one's, or to "+ Add list" when none is left.
+   * Takes the List off the Board with `act`, which says whether it did. The focus then goes to the next
+   * List's title, or the previous one's, or to "+ Add list" when none is left.
    */
-  async function moveToBoard(boardId: Id): Promise<void> {
+  async function leaveBoard(act: () => boolean): Promise<void> {
     const next = neighbourList(store.state.boards[list.boardId], list.id);
-    if (!store.moveListToBoard(list.id, boardId)) return;
+    if (!act()) return;
     await tick();
     const target =
       next === undefined
         ? ".add-list :is(button, input)"
         : `section[data-list-id="${CSS.escape(next)}"] header .name`;
     document.querySelector<HTMLElement>(target)?.focus();
+  }
+
+  /** Moves the List to another Board, while this one stays open (§3.2). */
+  function moveToBoard(boardId: Id): void {
+    void leaveBoard(() => store.moveListToBoard(list.id, boardId));
+  }
+
+  /** Deletes the List with its Cards, and their Items too unless `keepItems` (§3.2). */
+  function deleteList(keepItems: boolean): void {
+    void leaveBoard(
+      () =>
+        store.do({ kind: "deleteList", listId: list.id, keepItems }) !==
+        undefined,
+    );
   }
 
   /**
@@ -506,10 +522,13 @@
               class="plain danger"
               onclick={() => {
                 close();
-                store.do({ kind: "deleteList", listId: list.id });
+                // For the dialog to give the focus back to, once the entry is gone.
+                menu?.focus();
+                if (list.cardIds.length === 0) deleteList(true);
+                else askingDelete = true;
               }}
             >
-              Delete list
+              Delete list…
             </button>
           {/snippet}
         </Menu>
@@ -577,8 +596,16 @@
   {#if choosingBoard}
     <MoveListDialog
       {list}
-      onpick={(boardId) => void moveToBoard(boardId)}
+      onpick={moveToBoard}
       onclose={() => (choosingBoard = false)}
+    />
+  {/if}
+  {#if askingDelete}
+    <DeleteListDialog
+      {list}
+      hidden={list.cardIds.length - shown.length}
+      onpick={deleteList}
+      onclose={() => (askingDelete = false)}
     />
   {/if}
   {#if choosingColor}

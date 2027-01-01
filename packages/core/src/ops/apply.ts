@@ -272,7 +272,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         ...board,
         columns: withoutList(board.columns, list.id),
       });
+      const itemIds = new Set(
+        list.cardIds.map((id) => tx.require("cards", id).itemId),
+      );
       deleteList(tx, list);
+      if (!op.keepItems) removeItems(tx, itemIds);
       return;
     }
     case "moveColumn": {

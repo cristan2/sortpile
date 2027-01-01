@@ -135,6 +135,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "In the main menu, make a link that shows anyone who has it a read-only copy of the open Board, for as long as you choose, a week at most. The same dialog lists the links made in this browser, and deletes them",
         },
         {
+          keys: "Delete list…",
+          does: "In a List's menu, delete the List. It asks whether its Cards go back to their Piles, or their Items are deleted from every Board and Pile",
+        },
+        {
           keys: "+ New pile",
           does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand. Its menu renames and deletes it, and deleting asks whether its Items move to My pile",
         },

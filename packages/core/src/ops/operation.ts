@@ -119,9 +119,13 @@ export type Operation =
       readonly keepItems: boolean;
     }
   | {
-      /** Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). */
+      /**
+       * Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). With `keepItems` the
+       * Cards' Items stay in their Piles. Otherwise they are deleted too, from every Board and Pile.
+       */
       readonly kind: "deleteList";
       readonly listId: Id;
+      readonly keepItems: boolean;
     }
   | {
       /** Moves a Column, with all its Lists, to an index among its Board's Columns. */
