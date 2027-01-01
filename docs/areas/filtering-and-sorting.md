@@ -19,7 +19,7 @@ Not planned, roughly in the order they build on each other.
 - List filters, and the Board's "reset all". The List total follows its "what the List shows" rule (§7.6).
 - Sorting and the Initial order: Pile and List sorts, Board sort of Lists, Reset, "Keep this order".
 - Drag rules while sorted (§8.9, §10.5).
-- Completion time as a filter range and a sort. It needs ranges and field sorts first. [V5](../build-log/V5.md), now Closed, holds its rules.
+- Completion time, and a film's runtime ([U55](../build-log/U55.md)), as filter ranges and sorts. They need ranges and field sorts first. [V5](../build-log/V5.md), now Closed, holds the rules for completion time.
 - Provider tags as a filter field (Steam store tags, TMDB genres).
 - Named filter views.
 - An owner trial.
