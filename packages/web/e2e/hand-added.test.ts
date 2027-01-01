@@ -50,7 +50,13 @@ async function mockServer(page: Page): Promise<void> {
       urls.map((url) => [
         url,
         url === TMDB_HEAT
-          ? { title: "Heat", site: "TMDB", rating: 79, fetchedAt: Date.now() }
+          ? {
+              title: "Heat",
+              site: "TMDB",
+              rating: 79,
+              runtime: 170,
+              fetchedAt: Date.now(),
+            }
           : url === OPEN_LIBRARY_DUNE
             ? {
                 title: "Dune",
@@ -113,12 +119,12 @@ test("a hand-added Letterboxd link is a film whose editor offers a Manual price,
 });
 
 for (const [site, url] of Object.entries(KNOWN))
-  test(`a hand-added film link (${site}) shows TMDB's title and rating, and opens its own page`, async ({
+  test(`a hand-added film link (${site}) shows TMDB's title, rating and runtime, and opens its own page`, async ({
     page,
   }) => {
     await addCard(page, url);
     const heat = card(page, "Heat");
-    await expect(heat.locator(".facts")).toContainText("★ 79");
+    await expect(heat.locator(".facts")).toContainText("★ 79 · 2 h 50 min");
     await expect(heat.getByRole("link")).toHaveAttribute("href", url);
     await expect(heat.getByRole("img", { name: /can't be read/ })).toHaveCount(
       0,

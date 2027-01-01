@@ -51,6 +51,7 @@ async function mockServer(page: Page): Promise<Requests> {
               site: "TMDB",
               imageUrl: POSTER,
               rating: 76,
+              runtime: 116,
               fetchedAt: Date.now(),
             }
           : { error: "Unknown" },
@@ -142,7 +143,7 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   await expect(arrival.locator(".title")).toHaveText("Arrival");
   await expect(arrival).toHaveAttribute(
     "title",
-    "Arrival · Letterboxd · ★\u00a076",
+    "Arrival · Letterboxd · ★\u00a076 · 1 h 56 min",
   );
   await expect(arrival.locator("img")).toHaveAttribute("src", POSTER);
   await expect(rows(page).nth(1).locator(".title")).toHaveText("boxd.it/shaun");

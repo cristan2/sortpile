@@ -1,5 +1,10 @@
 // The TMDB provider: film previews and Provider tags from `GET /3/movie/{id}` (SPEC §5.3, §12.4, §12.6).
-import { SITE_NAMES, type FetchedPreview } from "@sortpile/core";
+import {
+  isRuntime,
+  SITE_NAMES,
+  TMDB_FILM_KEY_PREFIX,
+  type FetchedPreview,
+} from "@sortpile/core";
 import { UncachedError } from "../../cache.ts";
 import type { Env } from "../../env.ts";
 import type { Provider } from "../provider.ts";
@@ -27,7 +32,6 @@ export const TMDB_BATCH_SIZE = 1;
 /** `vote_average` is out of 10; a Preview's rating is out of 100. */
 const RATING_SCALE = 10;
 
-const KEY_PREFIX = "tmdb:movie:";
 const TMDB_KEY = /^tmdb:movie:(\d+)$/;
 
 /** The answer for an id TMDB doesn't know. It is cached, like any fact about the film. */
@@ -50,6 +54,8 @@ interface Movie {
   readonly vote_count?: number | null;
   /** `YYYY-MM-DD`, or "" when TMDB has none. */
   readonly release_date?: string | null;
+  /** In minutes, or 0 when TMDB has none. */
+  readonly runtime?: number | null;
   readonly overview?: string | null;
   readonly genres?: readonly { readonly name?: string | null }[] | null;
 }
@@ -89,14 +95,14 @@ export function createTmdbProvider(
           try {
             const movie = await fetchMovie(id);
             results.set(
-              KEY_PREFIX + id,
+              TMDB_FILM_KEY_PREFIX + id,
               movie.title
                 ? previewOf(movie, movie.title, now())
                 : new UncachedError("TMDB gave no title. Ask again later"),
             );
           } catch (error) {
             results.set(
-              KEY_PREFIX + id,
+              TMDB_FILM_KEY_PREFIX + id,
               error instanceof Error ? error : new Error(String(error)),
             );
           }
@@ -131,6 +137,8 @@ function previewOf(
       ? { rating: Math.round((movie.vote_average ?? 0) * RATING_SCALE) }
       : {}),
     ...(releaseDate === undefined ? {} : { releaseDate }),
+    // 0 tells "TMDB has none" from a preview fetched before the runtime was kept (§12.3).
+    runtime: isRuntime(movie.runtime) ? movie.runtime : 0,
     ...(description === undefined ? {} : { description }),
     fetchedAt,
     providerTags,

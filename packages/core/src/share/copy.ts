@@ -66,6 +66,8 @@ export type SharedCard = ItemContent & {
   readonly rating?: number;
   readonly ratingLabel?: string;
   readonly releaseDate?: string;
+  /** A film's runtime in whole minutes. Missing when none is known. */
+  readonly runtime?: number;
   readonly storeFacts?: SharedStoreFacts;
   readonly completionTimes?: SharedCompletionTimes;
 };
@@ -156,6 +158,8 @@ function sharedCard(card: Card, item: Item, choices: ShareChoices): SharedCard {
       rating: preview.rating,
       ratingLabel: preview.ratingLabel,
       releaseDate: preview.releaseDate,
+      // 0 is TMDB's answer that it has none.
+      runtime: preview.runtime || undefined,
       site: itemSite(item),
       // An image typed by hand can be any text, and the view would drop what isn't a web address.
       imageUrl:

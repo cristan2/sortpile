@@ -38,6 +38,7 @@ const full: Required<Omit<SharedCard, "text">> & { text?: never } = {
   rating: 93,
   ratingLabel: "Very Positive",
   releaseDate: "2020-09-17",
+  runtime: 136,
   storeFacts: { platforms: ["windows"], hasDemo: true, vrOnly: false },
   completionTimes: {
     hastily: 3600,

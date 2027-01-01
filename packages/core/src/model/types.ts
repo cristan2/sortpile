@@ -203,6 +203,11 @@ export interface Preview {
   readonly ratingLabel?: string;
   /** An ISO date, or only a year, as for a book. */
   readonly releaseDate?: string;
+  /**
+   * A film's runtime in whole minutes, 0 when TMDB has none. Missing for providers other than TMDB, and for
+   * TMDB previews fetched before it was kept.
+   */
+  readonly runtime?: number;
   readonly description?: string;
   readonly price?: Price;
   /**

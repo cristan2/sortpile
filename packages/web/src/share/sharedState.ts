@@ -39,7 +39,8 @@ function sharedItem(
   ownHost: string,
 ): Item {
   const { targetUrl, text, type, completionTimes } = card;
-  const { authors, rating, ratingLabel, releaseDate, storeFacts } = card;
+  const { authors, rating, ratingLabel, releaseDate, runtime, storeFacts } =
+    card;
   const imageUrl = otherSitePicture(card.imageUrl, ownHost);
   const content = targetUrl === undefined ? { text } : { targetUrl };
   const title = [card.title, text].find((t) => t !== undefined && t.trim());
@@ -56,6 +57,7 @@ function sharedItem(
       ...(rating !== undefined && { rating }),
       ...(ratingLabel !== undefined && { ratingLabel }),
       ...(releaseDate !== undefined && { releaseDate }),
+      ...(runtime !== undefined && { runtime }),
       ...(storeFacts && { storeFacts }),
       fetchedAt: 0,
     },

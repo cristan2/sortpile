@@ -61,6 +61,7 @@ function fullState(): State {
       imageUrl: "https://example.com/i.png",
       rating: 5,
       releaseDate: "2020",
+      runtime: 136,
       description: "d",
       price: {
         amount: 3599,
@@ -312,6 +313,21 @@ describe("Backup", () => {
     expect(() =>
       fromBackup(toBackup(withBook({ goodreadsId: "dune" }))),
     ).toThrow(/catalogQuery/);
+  });
+
+  it("keeps a film's runtime, 0 and none included, and refuses one that isn't a whole number of minutes", () => {
+    const withRuntime = (runtime: unknown) => {
+      const file = JSON.parse(toBackup(fullState()));
+      const item = Object.values<any>(file.data.items).find((i) => i.preview);
+      if (runtime === undefined) delete item.preview.runtime;
+      else item.preview.runtime = runtime;
+      return () =>
+        fromBackup(JSON.stringify(file)).items[item.id]?.preview?.runtime;
+    };
+    for (const runtime of [136, 0, undefined])
+      expect(withRuntime(runtime)()).toBe(runtime);
+    for (const runtime of [-1, 90.5, "136"])
+      expect(withRuntime(runtime)).toThrow(/runtime/);
   });
 
   it("restores a Backup whose previews have no store facts, or only some", () => {

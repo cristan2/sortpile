@@ -39,6 +39,7 @@ import { GOG_PRODUCT_ID, GOODREADS_BOOK_ID } from "../api/catalog.ts";
 import { isCountryCode } from "../model/countries.ts";
 import { isKnownCurrency } from "../model/currencies.ts";
 import { isCompletionTime } from "../model/completion-time.ts";
+import { isRuntime } from "../model/runtime.ts";
 import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { isOwnRating } from "../model/rating.ts";
 import { isCardColor } from "../model/card-color.ts";
@@ -308,6 +309,7 @@ const itemFields = object<Item>({
       rating: optional(number),
       ratingLabel: optional(string),
       releaseDate: optional(string),
+      runtime: optional(is(isRuntime)),
       description: optional(string),
       price: optional(price),
       country: optional(is(isCountryCode)),

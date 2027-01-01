@@ -39,6 +39,26 @@ describe("previewFacts", () => {
   });
 });
 
+describe("previewFacts of a film", () => {
+  const facts = (preview: Record<string, unknown>, fields = {}) =>
+    previewFacts(item({ type: "film", preview, ...fields }), preview);
+
+  it("shows its runtime after its rating, and nothing for 0 or none", () => {
+    const film = { site: "TMDB", rating: 82 };
+    expect(facts({ ...film, runtime: 136 })).toBe(
+      "TMDB · ★\u00a082 · 2 h 16 min",
+    );
+    expect(facts({ ...film, runtime: 0 })).toBe("TMDB · ★\u00a082");
+    expect(facts(film)).toBe("TMDB · ★\u00a082");
+  });
+
+  it("shows only the completion time when the Item has both", () => {
+    expect(
+      facts({ site: "TMDB", runtime: 136 }, { manualCompletionTime: 36000 }),
+    ).toBe("TMDB · 10 h");
+  });
+});
+
 describe("bareUnreadableSite", () => {
   it("is the site of a Letterboxd or Goodreads Target URL with nothing to show", () => {
     expect(bareUnreadableSite(item({ targetUrl: letterboxd }))?.name).toBe(
