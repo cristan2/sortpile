@@ -184,7 +184,7 @@
     top: 0;
     bottom: 0;
     left: calc(-1 * var(--resize-handle-width) / 2);
-    z-index: var(--z-menu);
+    z-index: var(--z-handle);
     width: var(--resize-handle-width);
     cursor: col-resize;
     touch-action: none;

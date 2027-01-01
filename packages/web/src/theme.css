@@ -172,7 +172,9 @@
   /* The longest comfortable line of running text. */
   --text-max-width: 40rem;
 
-  /* Stacking: what floats above the Board. */
+  /* Stacking: what floats above the Board. A side panel's resize handle is over what uses 1 in
+     the Board and the panels, and under every menu. */
+  --z-handle: 2;
   --z-menu: 10;
   --z-drag: 20;
 
