@@ -150,6 +150,7 @@ test.describe("on a phone", () => {
     // Locked too: its button is the padlock alone there, so the name keeps its room. And on wider phones,
     // where the search box must not take the name's room on the first line.
     for (const [width, locked] of [
+      [360, false],
       [375, false],
       [375, true],
       [430, true],

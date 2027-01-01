@@ -14,8 +14,8 @@
 
   /**
    * The Board of a Share link (§13.4.2), shown by the app's own components as a Locked one, with what a
-   * viewer can do in place of the top bar: search, filter, Compact view and Simple view. What they change stays in `store`,
-   * which keeps nothing.
+   * viewer can do in place of the top bar: search, filter, Compact view and Simple view. What they
+   * change stays in `store`, which keeps nothing.
    */
   let { store }: { store: AppStore } = $props();
   // A page opens one copy, so the store is never replaced.

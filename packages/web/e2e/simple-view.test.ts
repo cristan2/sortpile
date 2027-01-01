@@ -161,8 +161,27 @@ test("an open List has a line under its header in its title's colour, and keeps 
   expect(await line()).toBe("rgb(255, 255, 255)");
   expect(await css(title, "color")).toBe("rgb(255, 255, 255)");
 
+  const open = await height(header(page));
   await page.getByRole("button", { name: "Collapse list" }).click();
-  expect(await line()).toBe("rgba(0, 0, 0, 0)");
+  expect(await css(header(page), "border-bottom-width")).toBe("0px");
+  expect(await height(header(page))).toBe(open);
+});
+
+test("on a dark custom Card colour the title is white, hovered or not", async ({
+  page,
+}) => {
+  await simple(page).check();
+  const hades = card(page, "Hades");
+  await hades.dblclick();
+  await cardEditor(page).getByLabel("Custom colour").fill("#1a2b3c");
+  await cardEditor(page).getByRole("button", { name: "Save" }).click();
+  await expect(cardEditor(page)).toBeHidden();
+  await leave(page);
+  expect(await css(hades, "background-color")).toBe("rgb(26, 43, 60)");
+  const link = hades.getByRole("link");
+  expect(await css(link, "color")).toBe("rgb(255, 255, 255)");
+  await hades.hover();
+  expect(await css(link, "color")).toBe("rgb(255, 255, 255)");
 });
 
 test("a Card drags by its line, and a double-click edits it", async ({

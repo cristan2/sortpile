@@ -105,7 +105,7 @@ test("the badge turns into a box on hover, and checking strikes the Card through
   ).toContain("line-through");
   await page.getByRole("checkbox", { name: "Compact view" }).uncheck();
 
-  // The two Compact toggles, then the check.
+  // Compact view on and off, then the check.
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");

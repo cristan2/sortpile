@@ -39,10 +39,9 @@
    * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site
    * and rating line, and the Price on the right. The compact face is the same markup, restyled under the
    * Board's `.compact` class: the badge, the title on one line, and the final Price. Simple view
-   * (`.simple`) takes the box away from that. Double-click or
-   * Enter opens the editor, Delete and the `<` control move the Card back to its Pile (with Ctrl, they
-   * delete the Item), Space checks or unchecks, and Esc clears the search. It drags within and between
-   * the Board's Lists (§8).
+   * (`.simple`) takes the box away from that. Double-click or Enter opens the editor, Delete and the `<`
+   * control move the Card back to its Pile (with Ctrl, they delete the Item), Space checks or unchecks, and
+   * Esc clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,

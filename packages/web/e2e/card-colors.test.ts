@@ -50,7 +50,7 @@ test.beforeEach(async ({ page }) => {
   await add.blur();
 });
 
-test("a preset fills the Card in both faces and both themes, and undo takes it back", async ({
+test("a preset fills the Card in every face and both themes, and undo takes it back", async ({
   page,
 }) => {
   expect(await background(card(page))).toBe(await uncoloured(page));
@@ -58,8 +58,10 @@ test("a preset fills the Card in both faces and both themes, and undo takes it b
   expect(await background(card(page))).toBe(BLUE.light);
   await page.emulateMedia({ colorScheme: "dark" });
   expect(await background(card(page))).toBe(BLUE.dark);
-  await page.getByRole("checkbox", { name: "Compact view" }).check();
-  expect(await background(card(page))).toBe(BLUE.dark);
+  for (const view of ["Compact view", "Simple view"]) {
+    await page.getByRole("checkbox", { name: view }).check();
+    expect(await background(card(page))).toBe(BLUE.dark);
+  }
 
   // The editor shows the Card's colour as chosen.
   await card(page).dblclick();

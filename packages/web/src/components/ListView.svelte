@@ -694,13 +694,15 @@
   }
 
   /* Simple view (§7.3): a line under the title, in its colour. A List that shows its header alone keeps the
-     line's room, so that its Column measures the same header either way (§7.12). */
+     line's room, so that its Column measures the same header either way (§7.12). As padding: forced colours
+     would show a transparent border. */
   :global(.simple) .list > header {
-    border-bottom: 1px solid transparent;
+    padding-bottom: 1px;
   }
 
   :global(.simple) .list.open > header {
-    border-bottom-color: currentColor;
+    padding-bottom: 0;
+    border-bottom: 1px solid currentColor;
   }
 
   /* The title and its count, together in the DOM; laid out as the header's own items. */

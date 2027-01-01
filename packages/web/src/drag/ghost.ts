@@ -29,8 +29,8 @@ function inertCopy(element: HTMLElement): HTMLElement {
  * `.drag-*` classes in `app.css`.
  *
  * The layer goes inside the nearest `[data-drag-host]` (the Board) or else the body, so a Card's ghost
- * keeps the Board's compact or simple face. It takes the stacked face from the Column or panel the element is in,
- * which it is outside of. The host must not get a `transform`, `filter` or `contain`, or the
+ * keeps the Board's compact or simple face. It takes the stacked face from the Column or panel the element
+ * is in, which it is outside of. The host must not get a `transform`, `filter` or `contain`, or the
  * layer's `position: fixed` would stop following the viewport.
  */
 export class DragLayer {
