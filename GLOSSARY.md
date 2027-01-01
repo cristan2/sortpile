@@ -9,12 +9,19 @@ A configured origin of Items, such as "Steam wishlist of profile X" or "uploaded
 _Avoid_: Provider (that word is for metadata providers), feed, import, connection
 
 **Pile**:
-The Items one Source has delivered: the starting group that every Board can take Items from. There is exactly one Pile per Source. The user never edits it; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
+A starting group of Items that every Board can take Items from: the Items one Source has delivered, or an Own pile. There is exactly one Pile per Source. The user never edits a Source's Pile; only a refresh of its Source changes it, or the user deleting one of its Items everywhere.
 _Avoid_: Shelf, backlog, base list, library, deck
 
+**Own pile** (planned, B19 to B22):
+A Pile that no Source fills, so the user does, by hand. My pile is one, and the user can make and name others. An Item is in at most one Own pile.
+_Avoid_: Custom pile, manual pile
+
 **My pile**:
-The built-in Pile that no external Source fills. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited.
+The built-in Own pile, which can't be renamed or deleted. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited.
 _Avoid_: Added by hand, manual list
+
+**Default Pile** (planned, B21):
+The Own pile that takes what the user adds on a Board. The **main default** is My pile until the user picks another; a Board can have its own, which overrides it. A Source's Pile is never one.
 
 **Orphan**:
 An Item that has lost its last Source but still has at least one Card. It moves to My pile and remembers its original Source.
