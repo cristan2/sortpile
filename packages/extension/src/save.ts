@@ -31,7 +31,7 @@ const delivery = new Delivery(
   sortpile,
 );
 
-/** Saves the page. Without a `destination`, it goes to My pile alone. */
+/** Saves the page. Without a `destination`, it goes to its Pile alone. */
 export async function save(
   tab: chrome.tabs.Tab,
   destination: PageDestination | undefined,
@@ -108,7 +108,7 @@ export async function updateWaiting(): Promise<void> {
   await Promise.all([showWaiting(waiting, refused), updateIconMenu(waiting)]);
 }
 
-/** Whether the page went to My pile because its destination couldn't take it (§18.7). */
+/** Whether the page got no Card because its destination couldn't take it (§18.7). */
 const wasRefused = (result: PageResult) =>
   result.stored &&
   result.outcome.kind === "my-pile" &&

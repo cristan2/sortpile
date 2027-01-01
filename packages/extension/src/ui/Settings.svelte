@@ -103,13 +103,10 @@
         </label>
       {/each}
     </fieldset>
-    <label>
-      Pile
-      <!-- The only one that takes pages so far, so there is nothing to keep. -->
-      <select>
-        <option>My pile</option>
-      </select>
-    </label>
+    <p class="muted">
+      A page goes to the default Pile of its Board. You choose the defaults in
+      sortpile, in a Pile's menu.
+    </p>
     <label>
       Board
       <select

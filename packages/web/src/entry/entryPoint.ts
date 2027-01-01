@@ -5,7 +5,9 @@ import {
   boardListIds,
   checkRequest,
   ENTRY_POINT_VERSION,
+  isOwnPile,
   mergeTags,
+  pileIdsInOrder,
   placingCardOfUrl,
   type AddPageOperation,
   type CheckedQuestion,
@@ -19,6 +21,7 @@ import {
   type PageResult,
   type State,
 } from "@sortpile/core";
+import { pileName } from "../state/piles.ts";
 import { waitedPagesText, type HandledPage } from "./waitedPages.ts";
 
 /**
@@ -118,6 +121,7 @@ export function openEntryPoint(
 }
 
 function boardsOf(state: State): EntryPointAnswers["boards"] {
+  const { defaultPileId: mainDefault } = state.settings;
   return {
     boards: state.settings.boardOrder.flatMap((id) => {
       const board = state.boards[id];
@@ -133,10 +137,17 @@ function boardsOf(state: State): EntryPointAnswers["boards"] {
               ? []
               : [{ id: listId, title: list.title }];
           }),
+          ...(board.defaultPileId !== undefined && {
+            defaultPileId: board.defaultPileId,
+          }),
         },
       ];
     }),
     userTags: mergeTags(...Object.values(state.items).map(allUserTags)),
+    piles: pileIdsInOrder(state)
+      .filter((id) => isOwnPile(state, id))
+      .map((id) => ({ id, name: pileName(state, id) })),
+    ...(mainDefault !== undefined && { defaultPileId: mainDefault }),
   };
 }
 

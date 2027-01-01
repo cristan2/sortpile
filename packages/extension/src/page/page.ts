@@ -1,8 +1,8 @@
 // Makes the page to hand over from what was read of it (SPEC §19.2).
 import {
+  DEFAULT_PILE_ID,
   MAX_PAGE_NOTE_LENGTH,
   MAX_PAGE_URL_LENGTH,
-  MY_PILE_ID,
   previewOfPage,
   withoutTracking,
   type FetchedPreview,
@@ -48,7 +48,7 @@ export function pageOf(
   return {
     id,
     targetUrl,
-    pile: MY_PILE_ID,
+    pile: DEFAULT_PILE_ID,
     ...(fetched !== undefined && previewAndType(fetched)),
     ...(note !== "" && { note }),
   };

@@ -6,6 +6,7 @@ import { duplicateKeys, targetKey } from "../model/duplicates.ts";
 import { equalData } from "../model/equal.ts";
 import { metadataUrl } from "../model/item.ts";
 import { typeOfPage } from "../model/page-type.ts";
+import { defaultPileId, isOwnPile } from "../model/pile-order.ts";
 import { boardItems, placingCardOfUrl } from "../model/placement.ts";
 import type { State } from "../model/state.ts";
 import { mergeTags } from "../model/tags.ts";
@@ -20,7 +21,7 @@ import type {
 } from "../model/types.ts";
 import { omit } from "./helpers.ts";
 import { withManualPrice, withType } from "./itemOptions.ts";
-import type { AddPageOperation } from "./operation.ts";
+import type { AddPageOperation, PageDestination } from "./operation.ts";
 import { NEVER_FETCHED } from "./sources.ts";
 
 /** What `addPage` does with the page's Item in the Own piles. */
@@ -42,7 +43,8 @@ export type PageOutcome =
       readonly item: PageItem;
     }
   /**
-   * No new Card: the Item is in My pile, or in the Own pile that had it already. `refused` says why the destination asked for can't take one (§18.7): its List or Board is
+   * No new Card, whichever Own pile the Item is in: the name is from when My pile was the only one, and the senders
+   * there are read it. `refused` says why the destination asked for can't take one (§18.7): its List or Board is
    * gone, or the Board is locked. Missing when none was asked for.
    */
   | {
@@ -72,14 +74,7 @@ export type PageOutcome =
 export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
   if (Object.hasOwn(state.items, op.id)) return { kind: "repeated" };
   const { destination } = op;
-  const boardId =
-    destination === undefined
-      ? undefined
-      : "listId" in destination
-        ? ownRecord(state.lists, destination.listId)?.boardId
-        : destination.boardId;
-  const board =
-    boardId === undefined ? undefined : ownRecord(state.boards, boardId);
+  const board = boardOf(state, destination);
   const known = itemOfPage(state, op.targetUrl, board);
   const item: PageItem =
     known === undefined
@@ -106,6 +101,32 @@ export function pageOutcome(state: State, op: AddPageOperation): PageOutcome {
         title: destination.newListTitle,
         item,
       };
+}
+
+/** The Board a destination is on. Undefined for none, or one that is gone. */
+function boardOf(
+  state: State,
+  destination: PageDestination | undefined,
+): Board | undefined {
+  if (destination === undefined) return undefined;
+  const boardId =
+    "listId" in destination
+      ? ownRecord(state.lists, destination.listId)?.boardId
+      : destination.boardId;
+  return boardId === undefined ? undefined : ownRecord(state.boards, boardId);
+}
+
+/**
+ * The Own pile a new page's Item goes to (§18.3): the one it names, or else the Default Pile of its destination's
+ * Board, also when that Board is locked.
+ */
+export function pileOfPage(
+  state: State,
+  { pileId, destination }: Pick<AddPageOperation, "pileId" | "destination">,
+): Id {
+  return pileId !== undefined && isOwnPile(state, pileId)
+    ? pileId
+    : defaultPileId(state, boardOf(state, destination));
 }
 
 function changeOf(

@@ -44,8 +44,11 @@ export const MAX_PAGE_TAG_LENGTH = 100;
 export const MAX_SENT_ID_LENGTH = 64;
 
 /** A page handed over: an `addPage` operation's fields, and the Pile it is for (§18.3). */
-export type HandedPage = Omit<AddPageOperation, "kind"> & {
-  /** A Pile's id. Every page goes to My pile for now, whatever this names. */
+export type HandedPage = Omit<AddPageOperation, "kind" | "pileId"> & {
+  /**
+   * The Own pile the user picked for this page, or else `DEFAULT_PILE_ID`. Never missing: an app from before the
+   * Default Pile refuses that, and puts every page in My pile whatever this names.
+   */
   readonly pile: Id;
 };
 
@@ -83,6 +86,8 @@ export interface EntryPointBoard {
   readonly locked: boolean;
   /** In reading order (§3.2). */
   readonly lists: readonly { readonly id: Id; readonly title: string }[];
+  /** Its own Default Pile (§4.9). Missing when it follows the main default. */
+  readonly defaultPileId?: Id;
 }
 
 export interface PlacedPage {
@@ -109,6 +114,10 @@ export interface EntryPointAnswers {
     /** In the order of the app's menu. */
     readonly boards: readonly EntryPointBoard[];
     readonly userTags: readonly string[];
+    /** The Own piles, in the panel's order. Missing from an app from before the Default Pile: My pile alone. */
+    readonly piles?: readonly { readonly id: Id; readonly name: string }[];
+    /** The main default (§4.9). Missing while it is My pile. */
+    readonly defaultPileId?: Id;
   };
   readonly placed: { readonly cards: readonly PlacedPage[] };
   /** One result per page, in the order they came. */
@@ -230,6 +239,7 @@ function checkPage(value: unknown): AddPageOperation | undefined {
     kind: "addPage",
     id,
     targetUrl,
+    pileId: pile,
     ...(preview !== undefined && { preview }),
     ...(pageType !== undefined && { pageType }),
     ...(destination !== undefined && { destination }),

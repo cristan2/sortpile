@@ -6,7 +6,7 @@ export type ExtensionRequest =
   | {
       readonly kind: "save";
       readonly tabId: number;
-      /** Missing: My pile alone. */
+      /** Missing: its Pile alone. */
       readonly destination?: PageDestination;
     }
   /** From the save panel, which has read the page itself. */

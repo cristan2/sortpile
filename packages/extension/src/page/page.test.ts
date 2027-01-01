@@ -1,4 +1,8 @@
-import { checkRequest, ENTRY_POINT_VERSION, MY_PILE_ID } from "@sortpile/core";
+import {
+  checkRequest,
+  ENTRY_POINT_VERSION,
+  DEFAULT_PILE_ID,
+} from "@sortpile/core";
 import { describe, expect, it } from "vitest";
 import { pageOf } from "./page.ts";
 import type { ReadPage } from "./readDom.ts";
@@ -27,7 +31,7 @@ describe("pageOf", () => {
     expect(page).toEqual({
       id: "id-1",
       targetUrl: "https://shop.example/lamp?size=2#red",
-      pile: MY_PILE_ID,
+      pile: DEFAULT_PILE_ID,
       preview: {
         title: "Desk lamp",
         site: "Shop",
@@ -61,7 +65,7 @@ describe("pageOf", () => {
     ).toEqual({
       id: "id-1",
       targetUrl: "https://www.shop.example/a.pdf",
-      pile: MY_PILE_ID,
+      pile: DEFAULT_PILE_ID,
       preview: { title: "Manual", site: "shop.example", fetchedAt: NOW },
     });
   });

@@ -1,6 +1,6 @@
 import { MY_PILE_ID, type EntryPointBoard } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { choiceOf, choiceOnBoard } from "./destination.ts";
+import { choiceOf, choiceOnBoard, pileFor, pilesOf } from "./destination.ts";
 import type { Defaults } from "./store/store.ts";
 
 const board = (id: string, fields: Partial<EntryPointBoard> = {}) => ({
@@ -80,5 +80,37 @@ describe("choiceOf", () => {
         { boards: [renamed], userTags: [] },
       ),
     ).toEqual({ kind: "chosen", destination: { listId: "home-1" } });
+  });
+});
+
+describe("pileFor (§19.3.4)", () => {
+  const MY_PILE = { id: MY_PILE_ID, name: "My pile" };
+  const ARTICLES = { id: "articles", name: "Articles" };
+  const GAMES = { id: "games", name: "Games" };
+  const copy = {
+    ...boardsCopy,
+    piles: [MY_PILE, ARTICLES, GAMES],
+    defaultPileId: "articles",
+  };
+  const own = board("own", { defaultPileId: "games" });
+
+  it("is the Board's own default, or else the main one", () => {
+    expect(pileFor(copy, own, undefined)).toBe(GAMES);
+    expect(pileFor(copy, HOME, undefined)).toBe(ARTICLES);
+    expect(pileFor(copy, undefined, undefined)).toBe(ARTICLES);
+    const gone = board("gone", { defaultPileId: "gone" });
+    expect(pileFor(copy, gone, undefined)).toBe(ARTICLES);
+  });
+
+  it("is the one picked, while it is there", () => {
+    expect(pileFor(copy, own, MY_PILE_ID)).toBe(MY_PILE);
+    expect(pileFor(copy, own, "gone")).toBe(GAMES);
+  });
+
+  it("is My pile with no names, or those of an older sortpile", () => {
+    for (const older of [undefined, boardsCopy]) {
+      expect(pilesOf(older)).toEqual([MY_PILE]);
+      expect(pileFor(older, HOME, undefined)).toEqual(MY_PILE);
+    }
   });
 });
