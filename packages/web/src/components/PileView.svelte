@@ -25,7 +25,6 @@
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import ColorDialog from "./ColorDialog.svelte";
-  import DefaultPileDialog from "./DefaultPileDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
   import Menu from "./Menu.svelte";
@@ -62,6 +61,7 @@
     onsettings,
     ondeletesource,
     ondeletepile,
+    onboarddefault,
     onexport,
     onchooserefresh,
   }: {
@@ -84,6 +84,8 @@
     ondeletesource: (source: Source) => void;
     /** Deletes this Own pile, which the user made. */
     ondeletepile: () => void;
+    /** Makes a Pile the open Board's own Default Pile, or with `null` clears that (§4.9). */
+    onboarddefault: (pileId: Id | null) => void;
     onexport: (upload: ExportUpload) => void;
     /** Asks which Piles an uploaded export that doesn't say whose it is refreshes (§4.8). */
     onchooserefresh: (
@@ -240,12 +242,6 @@
   const role = $derived(
     source === undefined ? defaultRole(store.state, board, pile.id) : undefined,
   );
-
-  let defaultPileDialog: DefaultPileDialog;
-
-  function setBoardDefault(pileId: Id | null): void {
-    if (board !== undefined) defaultPileDialog.choose(board, pileId);
-  }
 
   function rename(name: string, close: () => void): void {
     renaming = false;
@@ -447,11 +443,11 @@
             {/if}
             {#if role?.canBeBoards}
               {@render defaultCommand("Use for this board", close, () =>
-                setBoardDefault(pile.id),
+                onboarddefault(pile.id),
               )}
             {:else if role?.isBoards}
               {@render defaultCommand("Stop using for this board", close, () =>
-                setBoardDefault(null),
+                onboarddefault(null),
               )}
             {/if}
             {#if onhide !== undefined}
@@ -594,7 +590,6 @@
       {/each}
     </ul>
   {/if}
-  <DefaultPileDialog bind:this={defaultPileDialog} />
   {#if choosingColor}
     <ColorDialog
       heading="Pile colour"

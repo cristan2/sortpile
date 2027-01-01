@@ -63,7 +63,8 @@
   function save(event: SubmitEvent): void {
     event.preventDefault();
     const op = changeBoard(
-      board,
+      board.id,
+      saved,
       { name, color, pileId },
       moves ? move : undefined,
     );

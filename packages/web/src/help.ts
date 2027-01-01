@@ -140,7 +140,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "✎",
-          does: "Beside a Board in the main menu, open its settings: its name, a colour for the top bar, and its default Pile",
+          does: "Beside a Board in the main menu, open its settings: its name, a colour for the top bar, and its Default Pile",
         },
         {
           keys: "Make default, Use for this board",

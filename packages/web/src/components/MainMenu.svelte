@@ -60,9 +60,9 @@
   // The dialogs live outside the menu, so that they stay when it closes.
   let menu: Menu;
   /** The Board whose settings are open. They close with it, should another tab delete it. */
-  let settingsOf: Id | null = $state(null);
+  let settingsBoardId: Id | null = $state(null);
   const settingsBoard = $derived(
-    settingsOf === null ? undefined : store.state.boards[settingsOf],
+    settingsBoardId === null ? undefined : store.state.boards[settingsBoardId],
   );
   let restoreDialog: RestoreDialog;
   let shareDialog: ShareDialog;
@@ -89,11 +89,17 @@
     close();
     // The dialog gives it the focus back.
     menu.focus();
-    settingsOf = board.id;
+    settingsBoardId = board.id;
   }
 
+  // Gone by another tab, the Board takes its settings along: they don't open again should it come back.
+  $effect(() => {
+    if (settingsBoardId !== null && settingsBoard === undefined)
+      closeSettings();
+  });
+
   function closeSettings(): void {
-    settingsOf = null;
+    settingsBoardId = null;
     onpreviewcolor(null);
   }
 

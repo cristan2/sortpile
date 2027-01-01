@@ -401,6 +401,10 @@ describe("Backup", () => {
       (f: any) => (first(f.data.lists).color = "wheat"),
     ],
     [
+      "a Board colour that is neither a preset nor #rrggbb",
+      (f: any) => (first(f.data.boards).color = "wheat"),
+    ],
+    [
       "a Card checked that isn't true",
       (f: any) => (first(f.data.cards).checked = false),
     ],

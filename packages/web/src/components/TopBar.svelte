@@ -222,6 +222,10 @@
     color: inherit;
   }
 
+  .colored .first-line > :global(.menu > button .news-dot) {
+    background: currentColor;
+  }
+
   /*
    * A custom colour: what sits on the bar itself takes its black or white text. Each is named, as the tokens
    * that a List's header changes would reach the menus and dialogs in the bar. Its other buttons and its fields
@@ -239,10 +243,6 @@
   .custom .board-name :global(button.name:hover) {
     border-color: var(--hover-control-border);
     background: none;
-  }
-
-  .custom .first-line > :global(.menu > button .news-dot) {
-    background: var(--board-fg);
   }
 
   .custom .toggle input:focus-visible,

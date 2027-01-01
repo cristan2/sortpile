@@ -100,14 +100,16 @@ describe("defaultPileMove (§4.9)", () => {
 describe("changeBoard (§7.1)", () => {
   it("is one operation for all that changed, and none for nothing", () => {
     const s = setup();
-    const before = s.board();
-    expect(changeBoard(before, settingsOf(before), undefined)).toBeNull();
+    const board = s.board();
+    const before = settingsOf(board);
+    expect(changeBoard(board.id, before, before, undefined)).toBeNull();
     expect(
-      changeBoard(before, { ...settingsOf(before), name: "  " }, undefined),
+      changeBoard(board.id, before, { ...before, name: "  " }, undefined),
     ).toBeNull();
-    const move = defaultPileMove(s.get(), before, s.articles);
+    const move = defaultPileMove(s.get(), board, s.articles);
     s.run(
       changeBoard(
+        board.id,
         before,
         { name: " Books ", color: "teal", pileId: s.articles },
         move,
@@ -126,5 +128,19 @@ describe("changeBoard (§7.1)", () => {
       MY_PILE_ID,
       undefined,
     ]);
+  });
+
+  it("leaves what changed elsewhere meanwhile", () => {
+    const s = setup();
+    const before = settingsOf(s.board());
+    s.run({ kind: "renameBoard", boardId: s.boardId, name: "Renamed" });
+    const op = changeBoard(
+      s.boardId,
+      before,
+      { ...before, color: "red" },
+      undefined,
+    );
+    s.run(op!);
+    expect(s.board()).toMatchObject({ name: "Renamed", color: "red" });
   });
 });

@@ -140,7 +140,8 @@ test("a picked colour shows on the bar before it is saved, and Esc brings the ol
       .first()
       .evaluate((node) => getComputedStyle(node).color);
   expect(await color(".board-name .name")).toBe("rgb(255, 255, 255)");
-  expect(await color(".top-bar .toggle")).toBe("rgb(255, 255, 255)");
+  for (const part of [".toggle", ".brand", ".menu > button"])
+    expect(await color(`.top-bar ${part}`), part).toBe("rgb(255, 255, 255)");
   expect(await background(page, "dialog[open]")).toBe(plain);
   await page.keyboard.press("Escape");
   await expect.poll(() => background(page, ".top-bar")).toBe(plain);
@@ -192,4 +193,11 @@ test("Use for this board asks whether the Items on it move too", async ({
     .click();
   await expect(pileHeader(page, "My pile")).toContainText("default");
   await expect(pileHeader(page, "My pile")).toContainText("(2)");
+
+  // Moved, an Item stays in its new Pile when its Card goes ("Move to Pile").
+  await choose(page, "Articles", "Use for this board");
+  await question.getByRole("button", { name: "Move 2 Items" }).click();
+  await page.locator(".card", { hasText: "Alpha" }).focus();
+  await page.keyboard.press("Delete");
+  await expect(panel(page).locator(".item .title")).toHaveText(["Alpha"]);
 });

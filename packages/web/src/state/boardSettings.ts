@@ -54,14 +54,16 @@ export const settingsOf = (board: Board): BoardSettings => ({
   pileId: board.defaultPileId ?? null,
 });
 
-/** One operation for all that changed, with the move of the Items if the user wants it, or null for nothing. */
+/**
+ * One operation for what the user changed since `before`, so that a change made elsewhere meanwhile stays, with the
+ * move of the Items if the user wants it. Null for nothing.
+ */
 export function changeBoard(
-  board: Board,
+  boardId: Id,
+  before: BoardSettings,
   { name, color, pileId }: BoardSettings,
   move: DefaultPileMove | undefined,
 ): Operation | null {
-  const before = settingsOf(board);
-  const boardId = board.id;
   const typed = name.trim();
   const operations: Operation[] = [];
   if (typed !== "" && typed !== before.name)

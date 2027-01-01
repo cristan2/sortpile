@@ -21,6 +21,7 @@
   let asking = $state.raw<{
     readonly board: Board;
     readonly pileId: Id | null;
+    /** As it was asked. */
     readonly move: DefaultPileMove;
   }>();
 
@@ -35,15 +36,22 @@
   }
 
   function apply(board: Board, pileId: Id | null, move?: DefaultPileMove) {
-    const op = changeBoard(board, { ...settingsOf(board), pileId }, move);
+    const before = settingsOf(board);
+    const op = changeBoard(board.id, before, { ...before, pileId }, move);
     if (op !== null) store.do(op);
   }
 
   function answer(moves: boolean): void {
     dialog.close();
     if (asking === undefined) return;
-    const { board, pileId, move } = asking;
-    apply(board, pileId, moves ? move : undefined);
+    const { pileId } = asking;
+    // Another tab may have changed the Board or moved its Items since.
+    const board = store.state.boards[asking.board.id];
+    if (board === undefined) return;
+    const move = moves
+      ? defaultPileMove(store.state, board, pileId)
+      : undefined;
+    apply(board, pileId, move);
   }
 
   const nameOf = (pileId: Id) => displayName(pileName(store.state, pileId));
@@ -53,20 +61,20 @@
   {#if asking !== undefined}
     {@const { board, move } = asking}
     {@const items = countOf(move.itemIds.length, "Item")}
+    {@const one = move.itemIds.length === 1}
     <h2 id="{id}-title">
       Use {nameOf(move.to)} for “{displayName(board.name)}”
     </h2>
     <p>
       What you add to this board will go to {nameOf(move.to)}. {items} already on
-      it {move.itemIds.length === 1 ? "is" : "are"} in {nameOf(move.from)}. Move
-      {move.itemIds.length === 1 ? "it" : "them"} to {nameOf(move.to)} too? The Cards
-      stay where they are.
+      it {one ? "is" : "are"} in {nameOf(move.from)}. Move
+      {one ? "it" : "them"} to {nameOf(move.to)} too? The Cards stay where they are.
     </p>
     <div class="dialog-buttons">
       <!-- First, so that it has the focus when the dialog opens. -->
       <button onclick={() => dialog.close()}>Cancel</button>
       <button onclick={() => answer(false)}>
-        Leave {move.itemIds.length === 1 ? "it" : "them"} in {nameOf(move.from)}
+        Leave {one ? "it" : "them"} in {nameOf(move.from)}
       </button>
       <button onclick={() => answer(true)}>Move {items}</button>
     </div>
