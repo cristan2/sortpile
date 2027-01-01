@@ -46,7 +46,7 @@ describe("previewFacts of a film", () => {
   it("shows its runtime after its rating, and nothing for 0 or none", () => {
     const film = { site: "TMDB", rating: 82 };
     expect(facts({ ...film, runtime: 136 })).toBe(
-      "TMDB · ★\u00a082 · 2 h 16 min",
+      "TMDB · ★\u00a082 · 2h 16min",
     );
     expect(facts({ ...film, runtime: 0 })).toBe("TMDB · ★\u00a082");
     expect(facts(film)).toBe("TMDB · ★\u00a082");

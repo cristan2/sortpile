@@ -143,7 +143,7 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   await expect(arrival.locator(".title")).toHaveText("Arrival");
   await expect(arrival).toHaveAttribute(
     "title",
-    "Arrival · Letterboxd · ★\u00a076 · 1 h 56 min",
+    "Arrival · Letterboxd · ★\u00a076 · 1h 56min",
   );
   await expect(arrival.locator("img")).toHaveAttribute("src", POSTER);
   await expect(rows(page).nth(1).locator(".title")).toHaveText("boxd.it/shaun");
@@ -169,7 +169,7 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   await placeOnNext(page, "Arrival");
   const card = page.locator(".cards > .card");
   await expect(card.locator(".facts")).toHaveText(
-    "Letterboxd · ★ 76 · 1 h 56 min",
+    "Letterboxd · ★ 76 · 1h 56min",
   );
   await expect(card.locator(".image")).toHaveAttribute(
     "style",

@@ -133,7 +133,7 @@ test("adds a list with previews for its films and titles for the rest, and sends
   await expect(rowTitles(page)).toHaveText(titles);
   await expect(rows(page).first()).toHaveAttribute(
     "title",
-    /IMDb · ★\s79 · 2 h$/,
+    /IMDb · ★\s79 · 2h$/,
   );
   const series = rows(page).nth(1);
   await expect(series).toHaveAttribute("title", /IMDb/);

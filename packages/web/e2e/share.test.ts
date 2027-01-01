@@ -228,7 +228,7 @@ test("shows the Lists and Cards to someone with no session, and asks for nothing
   await expect(list(page, "Play next").locator(".count")).toHaveText("(3)");
   const hades = card(page, "Hades");
   await expect(card(page, "Night Ferry").locator(".facts")).toHaveText(
-    "Films · 2 h 16 min",
+    "Films · 2h 16min",
   );
   await expect(hades.locator(".facts")).toHaveText(
     "Example Store · ★\u00a093 · 20 h",

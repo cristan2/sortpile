@@ -124,7 +124,7 @@ for (const [site, url] of Object.entries(KNOWN))
   }) => {
     await addCard(page, url);
     const heat = card(page, "Heat");
-    await expect(heat.locator(".facts")).toContainText("★ 79 · 2 h 50 min");
+    await expect(heat.locator(".facts")).toContainText("★ 79 · 2h 50min");
     await expect(heat.getByRole("link")).toHaveAttribute("href", url);
     await expect(heat.getByRole("img", { name: /can't be read/ })).toHaveCount(
       0,

@@ -7,10 +7,10 @@ export function isRuntime(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
-/** A runtime as it shows (§7.3): `45 min` under an hour, `2 h` for whole hours, otherwise `2 h 16 min`. */
+/** A runtime as it shows (§7.3): `45min` under an hour, `2h` for whole hours, otherwise `2h 16min`. */
 export function formatRuntime(runtime: number): string {
   const hours = Math.floor(runtime / MINUTES_PER_HOUR);
   const minutes = runtime % MINUTES_PER_HOUR;
-  if (hours === 0) return `${minutes} min`;
-  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+  if (hours === 0) return `${minutes}min`;
+  return minutes === 0 ? `${hours}h` : `${hours}h ${minutes}min`;
 }
