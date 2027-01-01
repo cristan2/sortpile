@@ -138,6 +138,8 @@ test("a Board's own default comes first there, until it is cleared", async ({
   await openBoard(page, "Reading");
   await expect(marks(page)).toHaveText(/^\s*Games\s+default here\s/);
   await choose(page, "Games", "Stop using for this board");
+  // Chess, added there, can stay (B23).
+  await page.getByRole("button", { name: "Leave it in Games" }).click();
   await expect(marks(page)).toHaveText(/^\s*Articles\s+default\s/);
   await expectAddedTo(page, "Next", "On naming", "Articles");
 });
