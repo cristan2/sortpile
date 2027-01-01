@@ -6,6 +6,9 @@ import {
 } from "@sortpile/core";
 import type { Stored } from "./store/store.ts";
 
+/** The choice of no Board, wherever a Board is picked. */
+export const NO_BOARD = "No Board, just the Pile";
+
 export type Choice =
   /** Nothing is missing. Without a `destination`, the page goes to My pile alone. */
   | { readonly kind: "chosen"; readonly destination?: PageDestination }

@@ -740,7 +740,7 @@ The browser extension saves the page the user is on as an Item, with a Card on a
    | On | the save panel, destination filled in, with **Save** | the same, and the user picks the destination |
    | Off | saves at once; only the icon changes | a small menu with only what is missing |
 
-2. The destination is a Board and one of its Lists, "New List…" on that Board, or My pile. Locked Boards are shown but can't be picked. New Boards are made in the app only.
+2. Every page goes to a Pile, My pile for now (§19.3.4). The destination is where its Card goes too: a Board and one of its Lists, "New List…" on that Board, or "No Board, just the Pile". Locked Boards are shown but can't be picked. New Boards are made in the app only.
 3. "Save with options…", in the icon's right-click menu, opens the save panel whatever the setting says, so that a new List and edits are always within reach.
 4. A page that can't be read (the browser forbids some) is saved with its address and the tab's title. One whose address isn't `http(s)` can't be saved, and the icon and the panel say so.
 
@@ -756,10 +756,10 @@ The browser extension saves the page the user is on as an Item, with a Card on a
 
 All settings are the extension's own, kept in each browser: they are in neither Sync nor a Backup.
 
-1. One Board, or My pile, can be the default. Each Board can have a default List, whether or not it is the default Board.
+1. The settings have the Pile and the Board as separate choices, so that a Pile never looks like a Board's alternative. The Pile has only My pile for now (4). The Board is "Ask each time" *(default)*, "No Board, just the Pile", or one Board, the default. Each Board can have a default List, whether or not it is the default Board.
 2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing. When sortpile has lost it since the names were copied (§19.4.3), the page goes to My pile, and sortpile says so (§18.8).
 3. "Show the Card before saving" (§19.1.1), and which of the optional fields the save panel shows (§19.5.2), none *(default)*.
-4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel shows it filled in, to change for one save. The extension never stops to ask for it, and a deleted one becomes My pile.
+4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel names it, to change for one save (§19.5.2). The extension never stops to ask for it, and a deleted one becomes My pile.
 
 ### §19.4 Delivery and waiting pages
 
@@ -773,11 +773,12 @@ All settings are the extension's own, kept in each browser: they are in neither 
    - a red mark: it couldn't be saved.
 5. While pages wait, the panel says so first: "3 pages are waiting. Open sortpile to save them.", with a button that opens it, and lists them, each with a way to remove it. The settings page shows the same. Where the browser no longer lets the extension reach sortpile, which Firefox lets the user choose, both say so and offer to allow it. With "Show the Card" off, a click still saves, and the icon's right-click menu has "Open sortpile to save 3 pages".
 6. There is no undo in the extension: sortpile's own takes a saved page back.
+7. The save panel, at the bottom, and the settings, at the top, say whether the extension is connected, which is whether a page would be handed over now (1): a green dot and "Connected to sortpile", or a grey dot and "Not connected to sortpile. The extension will keep this page until it is." (in the settings, "your pages") The grey isn't red, as nothing is wrong. Both follow sortpile being opened and closed.
 
 ### §19.5 The save panel
 
-1. It is as small as it can be: the image, the title, the site and Price, the destination and **Save**. For a known service it says that sortpile will fill in the details, since its lookup decides them (§18.5).
-2. The user can always change the title, the image and the destination. The note, the User tags (suggested from those in use), the Type and the Price are optional fields: each shows only once the user has ticked it in the settings. All are filled in where the page gives them, and none is required. What a hidden field would hold is still saved, such as the selected text as the note (§19.2.4). The Type is filled in from the URL or the page's type (§5.5.1), and is empty when neither says. The note is hidden when the page goes to My pile, as only a new Card takes one. An image or a Price the user takes away is left out of what the page gave, so a later fetch of the page may bring one.
+1. It is as small as it can be: the image, the title, the site and Price, the destination, **Save** and the connection (§19.4.7). For a known service it says that sortpile will fill in the details, since its lookup decides them (§18.5).
+2. The user can always change the title, the image and the destination. The destination is one small line, "My pile · Wishlist › To buy" or "My pile · No Board", with **Change**, which puts selects for the Pile, the Board and the List in its place, for this save only. Without it, only what the defaults leave open is asked for (§19.3.2). The note, the User tags (suggested from those in use), the Type and the Price are optional fields: each shows only once the user has ticked it in the settings. All are filled in where the page gives them, and none is required. What a hidden field would hold is still saved, such as the selected text as the note (§19.2.4). The Type is filled in from the URL or the page's type (§5.5.1), and is empty when neither says. The note is hidden when the page goes to no Board, as only a new Card takes one. An image or a Price the user takes away is left out of what the page gave, so a later fetch of the page may bring one.
 3. Card colour and Checked are left to the app.
 4. When the page is already on the Board, it says "Already in Wishlist", and the button is **Update**. With another List picked, there are two: **Move it here**, and **Update only**, which leaves the Card where it is. The note is hidden, as that Card keeps its own. It knows this only while sortpile is open. When My pile doesn't have the page, nothing the user typed is kept (§18.6), and sortpile says so. A move that can't be made, as when that List is gone, leaves the Card where it is with the "already there" mark, and one asked for while sortpile stops answering is dropped: the page then waits (§19.4.2) without it.
 5. Enter in the title or on **Save** saves, and Esc closes without saving. After a save it closes, and the icon says what happened.

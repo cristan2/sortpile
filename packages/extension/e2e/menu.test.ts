@@ -4,6 +4,7 @@ import {
   type Page,
   type Worker,
 } from "@playwright/test";
+import { NO_BOARD } from "../src/destination.ts";
 import type { BoardsCopy, Defaults } from "../src/store/store.ts";
 import { badge, clickIcon, LAMP, SORTPILE, test } from "./browser.ts";
 import { Popup } from "./popup.ts";
@@ -108,7 +109,7 @@ test("the menu asks for the Board alone when it has a default List", async ({
   await clickIcon(shop, worker);
   const menu = await Popup.opened(context);
   await expect.poll(() => menu.focused()).toBe(board.name);
-  expect(await menu.buttons()).toEqual([board.name, "My pile", "Settings…"]);
+  expect(await menu.buttons()).toEqual([board.name, NO_BOARD, "Settings…"]);
   await menu.press("Enter");
   await expect.poll(() => badge(worker)).toBe("✓");
   await expect(list(sortpile, first.title)).toHaveText(["Desk lamp"]);
@@ -142,8 +143,14 @@ test("a locked Board can't be picked, and the settings are kept", async ({
   const { sortpile, shop, board, first } = await open(context, worker);
   const settings = await context.newPage();
   await settings.goto(new URL("/settings.html", worker.url()).href);
-  const defaultBoard = settings.locator("select").nth(0);
-  const defaultList = settings.locator("select").nth(1);
+  const defaultBoard = settings.getByRole("combobox", {
+    name: "Board",
+    exact: true,
+  });
+  const defaultList = settings.getByRole("combobox", {
+    name: board.name,
+    exact: true,
+  });
   await defaultBoard.selectOption(board.name);
   await defaultList.selectOption(first.title);
   await settings.reload();
@@ -166,8 +173,8 @@ test("a locked Board can't be picked, and the settings are kept", async ({
     .toMatch(/menu\.html$/);
   await clickIcon(shop, worker);
   const menu = await Popup.opened(context);
-  await expect.poll(() => menu.focused()).toBe("My pile");
-  expect(await menu.buttons()).toEqual(["My pile", "Settings…"]);
+  await expect.poll(() => menu.focused()).toBe(NO_BOARD);
+  expect(await menu.buttons()).toEqual([NO_BOARD, "Settings…"]);
   expect(
     await menu.evaluate(
       `document.querySelector("button:disabled").textContent.trim()`,
@@ -185,7 +192,7 @@ test("the menu drops a Board that was locked since the names were copied, and sa
   await clickIcon(shop, worker);
   const menu = await Popup.opened(context);
   await expect.poll(() => menu.heading()).toBe("Save to…");
-  await expect.poll(() => menu.focused()).toBe("My pile");
+  await expect.poll(() => menu.focused()).toBe(NO_BOARD);
   await menu.evaluate(
     `document.activeElement.click(); document.activeElement.click()`,
   );

@@ -219,7 +219,7 @@ The small panel the browser extension opens under its icon, showing the Card abo
 _Avoid_: Popup, dialog, preview
 
 **Default Board**, **default List**:
-Where the browser extension saves when the user picks nothing else: at most one Board, and at most one List per Board. My pile can take the default Board's place. They belong to the browser extension, and the app doesn't know them.
+Where the browser extension saves when the user picks nothing else: at most one Board, and at most one List per Board. The user can also choose no Board, and then a page goes only to its Pile. They belong to the browser extension, and the app doesn't know them.
 _Avoid_: Favourite, inbox
 
 ## Access

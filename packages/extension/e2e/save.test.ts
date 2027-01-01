@@ -8,6 +8,7 @@ import {
   test,
   withoutMenu,
 } from "./browser.ts";
+import { NO_BOARD } from "../src/destination.ts";
 import { Popup } from "./popup.ts";
 
 test("a click saves the page to My pile of the open sortpile", async ({
@@ -80,5 +81,5 @@ test("the menu says when a page can't be saved, and before sortpile was ever ope
   const menu = await Popup.opened(context);
   await expect
     .poll(() => menu.buttons())
-    .toEqual(["My pile", "Open sortpile", "Settings…"]);
+    .toEqual([NO_BOARD, "Open sortpile", "Settings…"]);
 });

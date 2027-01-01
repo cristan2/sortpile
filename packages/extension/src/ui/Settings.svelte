@@ -1,5 +1,6 @@
 <script lang="ts">
   import { MY_PILE_ID, type Id } from "@sortpile/core";
+  import { NO_BOARD } from "../destination.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import {
     OPTIONAL_FIELDS,
@@ -10,6 +11,7 @@
     type Stored,
   } from "../store/store.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
+  import Connection from "./Connection.svelte";
   import WaitingPages from "./WaitingPages.svelte";
 
   /** The extension's settings (SPEC §19.3): each change is kept at once. */
@@ -72,10 +74,11 @@
 {#if stored !== undefined}
   <main>
     <h1>sortpile extension settings</h1>
+    <Connection pages="your pages" />
     <WaitingPages bind:hasWaiting />
     <p class="muted">
-      They are kept in this browser only. sortpile doesn't sync them or put them
-      in a Backup.
+      The settings are kept in this browser only. sortpile doesn't sync them or
+      put them in a Backup.
     </p>
     <label class="check">
       <input
@@ -101,13 +104,20 @@
       {/each}
     </fieldset>
     <label>
-      Save pages to
+      Pile
+      <!-- The only one that takes pages so far, so there is nothing to keep. -->
+      <select>
+        <option>My pile</option>
+      </select>
+    </label>
+    <label>
+      Board
       <select
         value={boardId}
         onchange={({ currentTarget }) => setBoard(currentTarget.value)}
       >
         <option value={ASK}>Ask each time</option>
-        <option value={MY_PILE_ID}>My pile</option>
+        <option value={MY_PILE_ID}>{NO_BOARD}</option>
         {#each boards as board (board.id)}
           <option value={board.id}>
             {board.name}{board.locked ? " (locked)" : ""}

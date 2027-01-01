@@ -4,6 +4,7 @@ import {
   type Page,
   type Worker,
 } from "@playwright/test";
+import { NO_BOARD } from "../src/destination.ts";
 import type { BoardsCopy, Stored } from "../src/store/store.ts";
 import { badge, clickIcon, LAMP, SORTPILE, test } from "./browser.ts";
 import { Popup } from "./popup.ts";
@@ -58,16 +59,24 @@ const fields = (panel: Popup) =>
     `[...document.querySelectorAll("form :is(input, select, textarea)")].map((f) => f.ariaLabel ?? f.labels[0].firstChild.textContent.trim())`,
   );
 
+/** All that the panel says. */
+const text = (panel: Popup) =>
+  panel.evaluate<string>(`document.body.innerText`);
+
 test("an unedited page is saved with a click and Enter, and the panel shows no more than it needs", async ({
   context,
   worker,
 }) => {
-  const { sortpile, shop, first } = await open(context, worker);
+  const { sortpile, shop, board, first } = await open(context, worker);
   await clickIcon(shop, worker);
   const panel = await Popup.opened(context);
   await expect.poll(() => panel.focused()).toBe("Save");
-  expect(await fields(panel)).toEqual(["Title", "Board", "List"]);
-  expect(await panel.evaluate(`document.body.innerText`)).toContain("39.99");
+  expect(await fields(panel)).toEqual(["Title"]);
+  expect(await text(panel)).toContain("39.99");
+  expect(await text(panel)).toContain(
+    `My pile · ${board.name} › ${first.title}`,
+  );
+  await expect.poll(() => text(panel)).toContain("Connected to sortpile");
   await panel.press("Enter");
   await expect.poll(() => badge(worker)).toBe("✓");
   await expect(cards(sortpile, first.title)).toHaveText([/Desk lamp/]);
@@ -90,6 +99,8 @@ test("all that is changed in the panel shows in sortpile", async ({
   await panel.fill("Type", "other");
   await panel.fill("Price", "20,50");
   await panel.fill("Add a tag", "office");
+  await panel.click("Change");
+  await expect.poll(() => fields(panel)).toContain("List");
   await panel.fill("List", "new list");
   await expect.poll(() => panel.focused()).toBe("New List's title");
   await panel.type("Furniture");
@@ -131,11 +142,13 @@ test("a page that is on the Board already can be moved, or only updated", async 
   panel = await Popup.opened(context);
   await expect
     .poll(() => panel.buttons())
-    .toEqual(["‹", "›", "Update", "Settings…"]);
+    .toEqual(["‹", "›", "Change", "Update", "Settings…"]);
   expect(await panel.evaluate(`document.body.innerText`)).toContain(
     `Already in ${first.title}.`,
   );
   await panel.fill("Title", "My lamp");
+  await panel.click("Change");
+  await expect.poll(() => fields(panel)).toContain("List");
   await panel.fill("List", "new list");
   await panel.fill("New List's title", "Later");
   expect(await panel.buttons()).toEqual([
@@ -159,6 +172,8 @@ test("a page that is on the Board already can be moved, or only updated", async 
   await clickIcon(shop, worker);
   panel = await Popup.opened(context);
   await expect.poll(() => panel.buttons()).toContain("Update");
+  await panel.click("Change");
+  await expect.poll(() => fields(panel)).toContain("List");
   await panel.fill("List", "new list");
   await panel.fill("New List's title", "Later");
   await panel.click("Move it here");
@@ -202,10 +217,101 @@ test("a missing Board is asked for, and the settings choose the fields", async (
   await panel.evaluate(`window.close()`);
 
   await settings.getByLabel("Show the Card before saving").uncheck();
-  await settings.getByLabel("Save pages to").selectOption("My pile");
+  await settings
+    .getByRole("combobox", { name: "Board", exact: true })
+    .selectOption(NO_BOARD);
   await expect
     .poll(() => worker.evaluate(() => chrome.action.getPopup({})))
     .toBe("");
+});
+
+test("only what the defaults leave open is asked for, and Change shows all for one save", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop, board, first } = await open(context, worker);
+  const defaults = { boardId: board.id, listIds: {} };
+  await worker.evaluate(
+    (defaults) => chrome.storage.local.set({ defaults }),
+    defaults,
+  );
+  await clickIcon(shop, worker);
+  const panel = await Popup.opened(context);
+  await expect.poll(() => fields(panel)).toEqual(["Title", "List"]);
+  await panel.fill("List", first.id);
+  await expect
+    .poll(() => text(panel))
+    .toContain(`My pile · ${board.name} › ${first.title}`);
+  await panel.click("Change");
+  await expect
+    .poll(() => fields(panel))
+    .toEqual(["Title", "Pile", "Board", "List"]);
+  expect(await panel.evaluate(`document.activeElement.value`)).toBe(board.id);
+  await panel.fill("Board", "my-pile");
+  await expect.poll(() => fields(panel)).toEqual(["Title", "Pile", "Board"]);
+  await panel.click("Save");
+  await expect.poll(() => badge(worker)).toBe("✓");
+  await expect(
+    sortpile.locator("li.item", { hasText: "Desk lamp" }),
+  ).toBeVisible();
+  await expect(cards(sortpile, first.title)).toHaveCount(0);
+  expect(
+    await worker.evaluate(() => chrome.storage.local.get("defaults")),
+  ).toEqual({ defaults });
+});
+
+test("the List select stays, with its focus, when the page turns out to be on the Board", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop, board, first } = await open(context, worker);
+  await clickIcon(shop, worker);
+  let panel = await Popup.opened(context);
+  await expect.poll(() => panel.focused()).toBe("Save");
+  await panel.press("Enter");
+  await expect(cards(sortpile, first.title)).toHaveCount(1);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  await worker.evaluate((defaults) => chrome.storage.local.set({ defaults }), {
+    boardId: board.id,
+    listIds: {},
+  });
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.buttons()).toContain("Update");
+  expect(await fields(panel)).toEqual(["Title", "List"]);
+  expect(await panel.evaluate(`document.activeElement.value`)).toBe(first.id);
+});
+
+test("the panel and the settings say whether sortpile is connected", async ({
+  context,
+  worker,
+}) => {
+  const { sortpile, shop } = await open(context, worker);
+  const settings = await context.newPage();
+  await settings.goto(new URL("/settings.html", worker.url()).href);
+  await expect(
+    settings.getByText("Connected to sortpile", { exact: true }),
+  ).toBeVisible();
+  await sortpile.close();
+  await expect(
+    settings.getByText(
+      "Not connected to sortpile. The extension will keep your pages until it is.",
+    ),
+  ).toBeVisible();
+  await clickIcon(shop, worker);
+  const panel = await Popup.opened(context);
+  await expect
+    .poll(() => text(panel))
+    .toContain(
+      "Not connected to sortpile. The extension will keep this page until it is.",
+    );
+  await panel.evaluate(`window.close()`);
+  await (await context.newPage()).goto(SORTPILE);
+  await expect(
+    settings.getByText("Connected to sortpile", { exact: true }),
+  ).toBeVisible();
 });
 
 test("Save with options opens the panel with the setting off, and only then", async ({

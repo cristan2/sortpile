@@ -5,7 +5,12 @@
     type EntryPointBoard,
     type PageDestination,
   } from "@sortpile/core";
-  import { choiceOf, choiceOnBoard, type Choice } from "../destination.ts";
+  import {
+    choiceOf,
+    choiceOnBoard,
+    NO_BOARD,
+    type Choice,
+  } from "../destination.ts";
   import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import { readStored, type Stored } from "../store/store.ts";
@@ -118,7 +123,7 @@
           {option.name}{option.locked ? " (locked)" : ""}
         </button>
       {/each}
-      <button class="plain" onclick={() => save()}>My pile</button>
+      <button class="plain" onclick={() => save()}>{NO_BOARD}</button>
     </div>
     {#if boards === undefined}
       <p class="muted">Open sortpile once to see your Boards here.</p>
@@ -162,7 +167,7 @@
         choice = { kind: "ask-board" };
       }}
     >
-      ‹ Other Boards and My pile
+      ‹ Other Boards, or none
     </button>
   {/if}
   {#if cannotSave || choice !== undefined}
