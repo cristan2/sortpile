@@ -428,7 +428,7 @@
     top: 0;
     right: calc(-1 * var(--resize-handle-width) / 2);
     bottom: 0;
-    z-index: var(--z-menu);
+    z-index: var(--z-handle);
     width: var(--resize-handle-width);
     cursor: col-resize;
     touch-action: none;

@@ -494,6 +494,44 @@ test("any Board locks from its row, and the rows are as close as the commands", 
   await expect(lock).toHaveAttribute("aria-pressed", "true");
 });
 
+test("the Board picker opens over the Piles panel's resize handle", async ({
+  page,
+}) => {
+  const handle = page.getByRole("separator", { name: "Resize piles panel" });
+  await boardPicker(page).click();
+  const box = (await handle.boundingBox())!;
+  const row = (await page
+    .getByRole("button", { name: /^Board settings: / })
+    .boundingBox())!;
+  const panel = (await page.locator(".picker .panel").boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = row.y + row.height / 2;
+  // They do cross there.
+  expect(panel.x).toBeLessThan(box.x);
+  expect(panel.x + panel.width).toBeGreaterThan(box.x + box.width);
+  const at = () =>
+    page.evaluate(
+      ([x, y]) => {
+        const hit = document.elementFromPoint(x!, y!);
+        if (hit?.closest(".picker .panel")) return "picker";
+        return hit?.getAttribute("aria-label");
+      },
+      [x, y],
+    );
+  expect(await at()).toBe("picker");
+
+  await page.keyboard.press("Escape");
+  expect(await at()).toBe("Resize piles panel");
+  const before = Number(await handle.getAttribute("aria-valuenow"));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 50, y, { steps: 3 });
+  await page.mouse.up();
+  expect(Number(await handle.getAttribute("aria-valuenow"))).toBeGreaterThan(
+    before,
+  );
+});
+
 test("on a phone the Board picker stays on the screen, with rows for a finger", async ({
   page,
 }) => {
