@@ -385,8 +385,8 @@
     touch-action: none;
   }
 
-  /* Always there, so that the separator can be found without a hover. The solid bar below, in the same
-     colour, covers it. */
+  /* Always there, so that the separator can be found without a hover. In the colour of the solid bar
+     below, so that it disappears into it. */
   .resize::before {
     content: "";
     position: absolute;
