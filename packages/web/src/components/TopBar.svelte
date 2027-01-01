@@ -22,8 +22,8 @@
 
   /**
    * The top bar of §7.1: the logo, the main menu, the undo and redo buttons (§9), the Board name and its
-   * lock (§3.6), the text search with the Board's filter beside it, and the compact and Show prices toggles;
-   * under it, the active filters' chips (§10.2). The Board colour fills it (§7.7).
+   * lock (§3.6), the text search with the Board's filter beside it, and the Compact view, Simple view and
+   * Show prices toggles; under it, the active filters' chips (§10.2). The Board colour fills it (§7.7).
    */
   let { board, onhelp }: { board: Board | undefined; onhelp: () => void } =
     $props();
@@ -169,7 +169,20 @@
             compact: event.currentTarget.checked,
           })}
       />
-      Compact
+      <span>Compact <span class="toggle-word">view</span></span>
+    </label>
+    <label class="toggle">
+      <input
+        type="checkbox"
+        checked={board.simple === true}
+        onchange={(event) =>
+          store.do({
+            kind: "setBoardSimple",
+            boardId: board.id,
+            simple: event.currentTarget.checked,
+          })}
+      />
+      <span>Simple <span class="toggle-word">view</span></span>
     </label>
     <label class="toggle">
       <input
@@ -182,7 +195,9 @@
             showPrices: event.currentTarget.checked,
           })}
       />
-      Show prices
+      <span>
+        <span class="toggle-word">Show</span> <span class="prices">prices</span>
+      </span>
     </label>
   {/if}
   {#if inspector !== undefined}
@@ -333,7 +348,7 @@
   /* On a phone the bar takes a second line for what doesn't fit, so that the Board name can be read. */
   :global([data-phone]) .top-bar {
     flex-wrap: wrap;
-    row-gap: var(--space-1);
+    gap: var(--space-1) var(--space-2);
     padding-block: var(--space-1);
   }
 
@@ -356,5 +371,15 @@
 
   :global([data-phone]) .lock-word {
     display: none;
+  }
+
+  /* The toggles are one word each there, "Compact", "Simple" and "Prices", so that the bar keeps to two lines.
+     `app.css` hides the other word, which a screen reader still hears. */
+  :global([data-phone]) .prices {
+    display: inline-block;
+  }
+
+  :global([data-phone]) .prices::first-letter {
+    text-transform: uppercase;
   }
 </style>

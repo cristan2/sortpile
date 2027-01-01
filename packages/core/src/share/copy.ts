@@ -82,6 +82,8 @@ export interface SharedCopy {
   readonly version: typeof SHARED_COPY_VERSION;
   readonly name: string;
   readonly compact: boolean;
+  /** Simple view (§7.3), missing otherwise. */
+  readonly simple?: true;
   /** The Columns, left to right, each with its Lists top to bottom, never empty. */
   readonly columns: readonly { readonly lists: readonly SharedList[] }[];
 }
@@ -129,6 +131,7 @@ export function makeSharedCopy(
     version: SHARED_COPY_VERSION,
     name: board.name,
     compact: board.compact,
+    ...(board.simple && { simple: true }),
     columns: board.columns.map(({ listIds }) => ({ lists: listIds.map(list) })),
   };
 }

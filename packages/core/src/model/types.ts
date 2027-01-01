@@ -71,6 +71,8 @@ export interface Board extends Entity {
   /** The Columns in their Initial order, left to right. `boardListIds` gives the Lists in reading order. */
   readonly columns: readonly Column[];
   readonly compact: boolean;
+  /** Simple view (§7.3): its Cards are lines of text. Never together with `compact`, missing otherwise. */
+  readonly simple?: true;
   /** Show/Hide prices (§5.7.7): false hides every Price on the Board and in the Piles panel while it is active. */
   readonly showPrices: boolean;
   /** Locked against changes to its name, Lists and Cards (§3.6), missing otherwise. */

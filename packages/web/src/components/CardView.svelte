@@ -38,10 +38,10 @@
   /**
    * The Card face of §7.3: the badge (which is the checkbox of §7.8), the image, the title over the site
    * and rating line, and the Price on the right. The compact face is the same markup, restyled under the
-   * Board's `.compact` class: the badge, the title on one line, and the final Price. Double-click or
-   * Enter opens the editor, Delete and the `<` control move the Card back to its Pile (with Ctrl, they
-   * delete the Item), Space checks or unchecks, and Esc clears the search. It drags within and between
-   * the Board's Lists (§8).
+   * Board's `.compact` class: the badge, the title on one line, and the final Price. Simple view
+   * (`.simple`) takes the box away from that. Double-click or Enter opens the editor, Delete and the `<`
+   * control move the Card back to its Pile (with Ctrl, they delete the Item), Space checks or unchecks, and
+   * Esc clears the search. It drags within and between the Board's Lists (§8).
    */
   let {
     card,
@@ -772,5 +772,46 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /*
+   * Simple view (§7.3): the compact face, whose rules above apply too, without the box. The background stays,
+   * for a List colour, the drag ghost and the control over the Price.
+   */
+  :global(.simple) .card {
+    min-height: calc(
+      var(--compact-card-scale) * (1lh + 2 * var(--simple-card-padding) + 1px)
+    );
+    margin-top: 0;
+    padding-block: var(--simple-card-padding);
+    border-width: 0 0 1px;
+    border-color: color-mix(
+      in srgb,
+      currentColor var(--simple-card-line-mix),
+      transparent
+    );
+    border-radius: 0;
+  }
+
+  /* Plain text until the Card is hovered or the link has the keyboard's focus. */
+  :global(.simple) .card a {
+    color: inherit;
+    text-decoration-line: none;
+  }
+
+  :global(.simple) .card.checked a {
+    text-decoration-line: line-through;
+  }
+
+  :global(.simple) .card:hover a,
+  :global(.simple) .card a:focus-visible {
+    color: var(--color-accent);
+    text-decoration-line: underline;
+  }
+
+  :global(.simple) .card.checked:hover a,
+  :global(.simple) .card.checked a:focus-visible {
+    color: inherit;
+    text-decoration-line: underline line-through;
   }
 </style>

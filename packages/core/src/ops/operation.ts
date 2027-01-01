@@ -33,10 +33,16 @@ export type Operation =
     }
   | { readonly kind: "deleteBoard"; readonly boardId: Id }
   | {
-      /** Compact Cards show their title only (§7.3). */
+      /** Compact Cards show their title only (§7.3). Turning it on turns Simple view off. */
       readonly kind: "setBoardCompact";
       readonly boardId: Id;
       readonly compact: boolean;
+    }
+  | {
+      /** Simple view shows Cards as lines of text (§7.3). Turning it on turns Compact view off. */
+      readonly kind: "setBoardSimple";
+      readonly boardId: Id;
+      readonly simple: boolean;
     }
   | {
       /** Show/Hide prices (§5.7.7): hides every Price on the Board and in the Piles panel while it is active. */

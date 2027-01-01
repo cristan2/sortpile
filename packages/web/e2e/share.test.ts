@@ -182,7 +182,7 @@ const stored = (page: Page) =>
 
 /** Uses everything on the page that chooses how the Board shows. */
 async function useControls(page: Page): Promise<void> {
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   await page.getByRole("button", { name: "Collapse list" }).first().click();
   await expect(titles(page)).toHaveText(["Celeste", "Night Ferry"]);
   await page
@@ -340,7 +340,9 @@ test("nothing on the page changes the Board", async ({ page }) => {
   expect(await page.locator(".board").innerHTML()).toBe(before);
 });
 
-test("search, filter, compact and collapse work", async ({ page }) => {
+test("search, filter, Compact view, Simple view and collapse work", async ({
+  page,
+}) => {
   await page.goto(link.url);
   await expect(titles(page)).toHaveText(ALL);
 
@@ -363,10 +365,13 @@ test("search, filter, compact and collapse work", async ({ page }) => {
   await page.getByRole("button", { name: "Has demo", exact: true }).click();
   await expect(titles(page)).toHaveText(ALL);
 
-  const compact = page.getByRole("checkbox", { name: "Compact" });
+  const compact = page.getByRole("checkbox", { name: "Compact view" });
   await compact.check();
   await expect(card(page, "Hades").locator(".image")).toBeHidden();
-  await compact.uncheck();
+  await page.getByRole("checkbox", { name: "Simple view" }).check();
+  await expect(compact).not.toBeChecked();
+  await expect(page.locator(".board")).toHaveClass(/simple/);
+  await page.getByRole("checkbox", { name: "Simple view" }).uncheck();
   await expect(card(page, "Hades").locator(".image")).toBeVisible();
 
   const later = list(page, "Later");
@@ -458,6 +463,15 @@ for (const colorScheme of ["light", "dark"] as const)
         document.documentElement.scrollHeight,
       ]),
     ).toEqual([PHONE.width, PHONE.height]);
+    // On the narrowest phones too, the toggles stay on the line of the search box.
+    await page.setViewportSize({ width: 360, height: PHONE.height });
+    const search = (await page
+      .getByRole("searchbox", { name: "Search cards" })
+      .boundingBox())!;
+    const last = (await page
+      .getByRole("checkbox", { name: "Simple view", exact: true })
+      .boundingBox())!;
+    expect(last.y).toBeLessThan(search.y + search.height);
     const background = await page.evaluate(
       () => getComputedStyle(document.documentElement).backgroundColor,
     );

@@ -60,6 +60,8 @@ describe("sharedState", () => {
   it("holds all that the copy does: a copy of it is the same", () => {
     const copy: SharedCopy = {
       ...copyOf(full, { ...full, title: "Tunic" }),
+      compact: false,
+      simple: true,
       columns: [
         ...copyOf(full, { ...full, title: "Tunic" }).columns,
         {

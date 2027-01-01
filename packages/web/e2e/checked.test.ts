@@ -99,13 +99,13 @@ test("the badge turns into a box on hover, and checking strikes the Card through
   await expect(total).toHaveAttribute("title", "1 Checked Card not counted");
   await expect(header(page).locator(".count")).toHaveText("(2)");
 
-  await page.getByRole("checkbox", { name: "Compact" }).check();
+  await page.getByRole("checkbox", { name: "Compact view" }).check();
   expect(
     await style(card(page, "Hades").locator(".title"), "textDecorationLine"),
   ).toContain("line-through");
-  await page.getByRole("checkbox", { name: "Compact" }).uncheck();
+  await page.getByRole("checkbox", { name: "Compact view" }).uncheck();
 
-  // The two Compact toggles, then the check.
+  // Compact view on and off, then the check.
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
   await page.keyboard.press("Control+z");
