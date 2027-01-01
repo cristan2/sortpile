@@ -72,7 +72,8 @@ async function open(context: BrowserContext, worker: Worker) {
   await choose(sortpile, "Games", "Use for this board");
   const shop = await context.newPage();
   await shop.goto(LAMP);
-  await shop.bringToFront();
+  // This browser doesn't say by itself that the user turned from sortpile.
+  await sortpile.evaluate(() => window.dispatchEvent(new Event("blur")));
   await expect
     .poll(async () => (await copyOf(worker))?.boards[0]?.defaultPileId)
     .toBeDefined();
