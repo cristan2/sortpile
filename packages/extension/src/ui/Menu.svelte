@@ -2,7 +2,9 @@
   import {
     isHttpProtocol,
     MAX_NAME_LENGTH,
+    MY_PILE_ID,
     type EntryPointBoard,
+    type Id,
     type PageDestination,
   } from "@sortpile/core";
   import {
@@ -13,7 +15,7 @@
   } from "../destination.ts";
   import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
-  import { readStored, type Stored } from "../store/store.ts";
+  import { readStored, rememberPick, type Stored } from "../store/store.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
   import WaitingPages from "./WaitingPages.svelte";
 
@@ -33,6 +35,8 @@
   let newListTitle = $state("");
 
   const boards = $derived(stored?.boardsCopy?.boards);
+  /** What was picked for the last page (§19.3.5). */
+  const last = $derived(stored?.lastPicked);
   const board = $derived(
     choice?.kind === "ask-list" ? choice.board : undefined,
   );
@@ -57,24 +61,31 @@
         : { kind: "ask-list", board: now };
   }
 
-  function pick(next: Choice): void {
-    if (next.kind === "chosen") void save(next.destination);
+  function pick(next: Choice, boardId?: Id): void {
+    if (next.kind === "chosen") void save(next.destination, boardId);
     else choice = next;
   }
 
   function pickBoard(picked: EntryPointBoard): void {
-    if (stored !== undefined) pick(choiceOnBoard(stored, picked));
+    if (stored !== undefined) pick(choiceOnBoard(stored, picked), picked.id);
   }
 
-  async function save(destination?: PageDestination): Promise<void> {
+  /** Saves the page, and remembers the Board when it, or its List, was picked here. */
+  async function save(
+    destination?: PageDestination,
+    boardId?: Id,
+  ): Promise<void> {
     // The menu stays until the background script has started.
     if (isSaving) return;
     isSaving = true;
-    await tellBackground({
-      kind: "save",
-      tabId: tab!.id!,
-      ...(destination !== undefined && { destination }),
-    });
+    await Promise.all([
+      tellBackground({
+        kind: "save",
+        tabId: tab!.id!,
+        ...(destination !== undefined && { destination }),
+      }),
+      boardId !== undefined && rememberPick(boardId, destination),
+    ]);
     window.close();
   }
 
@@ -82,7 +93,7 @@
     event.preventDefault();
     const title = newListTitle.trim();
     if (title !== "" && board !== undefined)
-      void save({ boardId: board.id, newListTitle: title });
+      void save({ boardId: board.id, newListTitle: title }, board.id);
   }
 
   /** The arrows go through what can be picked, as Tab does. */
@@ -98,9 +109,12 @@
   }
 
   const focus = (element: HTMLElement) => element.focus();
-  /** Focuses the first thing that can be picked, each time the menu shows other ones. */
-  const focusFirst = (options: HTMLElement) =>
-    options.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+  /** Focuses the last pick, or else the first thing that can be picked, each time the menu shows other ones. */
+  const focusLast = (options: HTMLElement) =>
+    (
+      options.querySelector<HTMLElement>("button[data-last]:not(:disabled)") ??
+      options.querySelector<HTMLElement>("button:not(:disabled)")
+    )?.focus();
 
   void start();
 </script>
@@ -113,17 +127,24 @@
     <p>This page can't be saved: its address isn't a web page's.</p>
   {:else if choice?.kind === "ask-board"}
     <h1>Save to…</h1>
-    <div class="options" {@attach focusFirst}>
+    <div class="options" {@attach focusLast}>
       {#each boards ?? [] as option (option.id)}
         <button
           class="plain"
           disabled={option.locked}
+          data-last={option.id === last?.boardId || undefined}
           onclick={() => pickBoard(option)}
         >
           {option.name}{option.locked ? " (locked)" : ""}
         </button>
       {/each}
-      <button class="plain" onclick={() => save()}>{NO_BOARD}</button>
+      <button
+        class="plain"
+        data-last={last?.boardId === MY_PILE_ID || undefined}
+        onclick={() => save(undefined, boards && MY_PILE_ID)}
+      >
+        {NO_BOARD}
+      </button>
     </div>
     {#if boards === undefined}
       <p class="muted">Open sortpile once to see your Boards here.</p>
@@ -136,9 +157,13 @@
   {:else if board !== undefined}
     <h1>Save to {board.name}</h1>
     {#key board.id}
-      <div class="options" {@attach focusFirst}>
+      <div class="options" {@attach focusLast}>
         {#each board.lists as list (list.id)}
-          <button class="plain" onclick={() => save({ listId: list.id })}>
+          <button
+            class="plain"
+            data-last={list.id === last?.listIds[board.id] || undefined}
+            onclick={() => save({ listId: list.id }, board.id)}
+          >
             {list.title}
           </button>
         {/each}

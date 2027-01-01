@@ -83,7 +83,7 @@ async function open(context: BrowserContext, worker: Worker) {
 
 const line = (panel: Popup) =>
   panel.evaluate<string>(
-    `document.querySelector(".destination").innerText.split("\\n")[0]`,
+    `document.querySelector(".destination")?.innerText.split("\\n")[0]`,
   );
 const pickedPile = (panel: Popup) =>
   panel.evaluate<string>(
