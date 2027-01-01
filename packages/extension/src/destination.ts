@@ -6,7 +6,7 @@ import {
   type Id,
   type PageDestination,
 } from "@sortpile/core";
-import type { BoardsCopy, Stored } from "./store/store.ts";
+import type { BoardsCopy, Defaults, Stored } from "./store/store.ts";
 
 /** The choice of no Board, wherever a Board is picked. */
 export const NO_BOARD = "No Board, just the Pile";
@@ -75,4 +75,24 @@ export function choiceOnBoard(
   return listId !== undefined && board.lists.some(({ id }) => id === listId)
     ? { kind: "chosen", destination: { listId } }
     : { kind: "ask-list", board };
+}
+
+/**
+ * The last picks that may be selected beforehand: only those for what the defaults leave open now (§19.3.5). So a
+ * default that is lost while the panel is open is asked for, and not replaced by a place the user never saw.
+ */
+export function offeredPicks(stored: Stored): Defaults {
+  const { lastPicked, boardsCopy } = stored;
+  const answered = new Set(
+    boardsCopy?.boards
+      .filter((board) => choiceOnBoard(stored, board).kind === "chosen")
+      .map(({ id }) => id),
+  );
+  return {
+    ...(choiceOf(stored).kind === "ask-board" &&
+      lastPicked.boardId !== undefined && { boardId: lastPicked.boardId }),
+    listIds: Object.fromEntries(
+      Object.entries(lastPicked.listIds).filter(([id]) => !answered.has(id)),
+    ),
+  };
 }

@@ -17,7 +17,7 @@
   import { tick, untrack } from "svelte";
   import { editedPage, fieldsOf, type PageFields } from "../page/edited.ts";
   import { readTab, type TabPage } from "../page/readTab.ts";
-  import { NO_BOARD, pileFor, pilesOf } from "../destination.ts";
+  import { NO_BOARD, offeredPicks, pileFor, pilesOf } from "../destination.ts";
   import { tellBackground } from "../requests.ts";
   import { keepBoardsCopy } from "../sortpile/boardsCopy.ts";
   import { openSortpile } from "../sortpile/openSortpile.ts";
@@ -55,7 +55,7 @@
   let hasWaiting = $state(false);
   let stored = $state.raw(untrack(() => initial));
   /** As it was when this opened, so that a save in another window changes nothing here. */
-  const { lastPicked } = untrack(() => initial);
+  const lastPicked = untrack(() => offeredPicks(initial));
   /** Undefined until it is read. */
   let read = $state.raw<TabPage>();
   let cannotSave = $state(false);
@@ -97,9 +97,9 @@
   const listId = $derived(
     pickedList === NEW_LIST
       ? NEW_LIST
-      : usableList(pickedList) ||
-          unpickedList ||
-          usableList(board && lastPicked.listIds[board.id]),
+      : pickedList !== undefined
+        ? usableList(pickedList)
+        : unpickedList || usableList(board && lastPicked.listIds[board.id]),
   );
   const asksList = $derived(isChanging || keepsList || unpickedList === NONE);
   /** The Pile picked for this save, or the default, which follows the Board (§19.3.4). */

@@ -1,6 +1,12 @@
 import { MY_PILE_ID, type EntryPointBoard } from "@sortpile/core";
 import { describe, expect, it } from "vitest";
-import { choiceOf, choiceOnBoard, pileFor, pilesOf } from "./destination.ts";
+import {
+  choiceOf,
+  choiceOnBoard,
+  offeredPicks,
+  pileFor,
+  pilesOf,
+} from "./destination.ts";
 import type { Defaults } from "./store/store.ts";
 
 const board = (id: string, fields: Partial<EntryPointBoard> = {}) => ({
@@ -80,6 +86,34 @@ describe("choiceOf", () => {
         { boards: [renamed], userTags: [] },
       ),
     ).toEqual({ kind: "chosen", destination: { listId: "home-1" } });
+  });
+});
+
+describe("offeredPicks (§19.3.5)", () => {
+  const lastPicked = { boardId: "home", listIds: { home: "home-2" } };
+  const offered = (defaults: Defaults) =>
+    offeredPicks({
+      defaults,
+      lastPicked,
+      boardsCopy,
+      showCard: true,
+      shownFields: [],
+    });
+
+  it("is all of them when the defaults say nothing, or one that is lost", () => {
+    expect(offered({ listIds: {} })).toEqual(lastPicked);
+    expect(offered({ boardId: "locked", listIds: {} })).toEqual(lastPicked);
+    expect(offered({ listIds: { home: "gone" } })).toEqual(lastPicked);
+  });
+
+  it("leaves out the Board or the List that a default gives", () => {
+    expect(offered({ boardId: "home", listIds: {} })).toEqual({
+      listIds: { home: "home-2" },
+    });
+    expect(offered({ listIds: { home: "home-1" } })).toEqual({
+      boardId: "home",
+      listIds: {},
+    });
   });
 });
 

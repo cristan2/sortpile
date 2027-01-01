@@ -61,7 +61,7 @@ const fields = (panel: Popup) =>
 
 /** All that the panel says. */
 const text = (panel: Popup) =>
-  panel.evaluate<string>(`document.body?.innerText ?? ""`);
+  panel.evaluate<string>(`document.body.innerText`);
 
 test("an unedited page is saved with a click and Enter, and the panel shows no more than it needs", async ({
   context,
@@ -127,7 +127,7 @@ test("a page that is on the Board already can be moved, or only updated", async 
   context,
   worker,
 }) => {
-  const { sortpile, shop, first } = await open(context, worker, {
+  const { sortpile, shop, board, first } = await open(context, worker, {
     shownFields: ["price"],
   });
   await clickIcon(shop, worker);
@@ -143,7 +143,7 @@ test("a page that is on the Board already can be moved, or only updated", async 
   await expect
     .poll(() => panel.buttons())
     .toEqual(["‹", "›", "Change", "Update", "Settings…"]);
-  expect(await panel.evaluate(`document.body?.innerText ?? ""`)).toContain(
+  expect(await panel.evaluate(`document.body.innerText`)).toContain(
     `Already in ${first.title}.`,
   );
   await panel.fill("Title", "My lamp");
@@ -192,6 +192,18 @@ test("a page that is on the Board already can be moved, or only updated", async 
   await expect.poll(() => badge(worker)).toBe("=");
   await expect(cards(sortpile, "Later")).toHaveCount(1);
   await expect(cards(sortpile, first.title)).toHaveCount(0);
+  await expect.poll(() => badge(worker)).toBe("");
+  await expect.poll(() => panel.isOpen()).toBe(false);
+
+  // So does a last pick of another List.
+  await worker.evaluate((stored) => chrome.storage.local.set(stored), {
+    defaults: { listIds: {} },
+    lastPicked: { boardId: board.id, listIds: { [board.id]: first.id } },
+  });
+  await clickIcon(shop, worker);
+  panel = await Popup.opened(context);
+  await expect.poll(() => panel.buttons()).toContain("Update");
+  expect(await text(panel)).toContain(`${board.name} › Later`);
 });
 
 test("a missing Board is asked for, and the settings choose the fields", async ({

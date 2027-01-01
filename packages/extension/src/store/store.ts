@@ -59,8 +59,15 @@ export async function rememberPick(
   boardId: Id,
   destination: PageDestination | undefined,
 ): Promise<void> {
-  const { lastPicked } = await readStored();
-  await writeStored({ lastPicked: withPick(lastPicked, boardId, destination) });
+  try {
+    const { lastPicked } = await readStored();
+    await writeStored({
+      lastPicked: withPick(lastPicked, boardId, destination),
+    });
+  } catch (error) {
+    // Only a convenience: it never holds back a save.
+    console.error("The last pick could not be kept.", error);
+  }
 }
 
 /** The last picks with this one. A new List has no id yet, so none is selected on its Board next time. */

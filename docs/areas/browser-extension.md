@@ -15,7 +15,6 @@ Decisions that bind the steps:
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | In progress (step/E8-daily-use) |
-| E12 | [The extension selects the last Board and List beforehand](../build-log/E12.md) | Shared | Agent | — | In progress (step/E12-remember-last-board) |
 
 ## Ideas
 
