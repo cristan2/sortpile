@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COMPACT_CARD_PHONE_SCALE } from "../src/columnLayout.ts";
-import { dragTo } from "./pointer.ts";
+import { dragTo, startDrag } from "./pointer.ts";
 import { startOnBoard } from "./start.ts";
 
 /** User flows of B25: Simple view (SPEC §7.3). Each test starts with a List of two links and a text. */
@@ -208,4 +208,51 @@ test("on a phone a Card is taller", async ({ page }) => {
   await expect
     .poll(async () => (await height(card(page, "Hades"))) / short)
     .toBeCloseTo(COMPACT_CARD_PHONE_SCALE, 1);
+});
+
+test("a Card shows its List's colour in Simple view alone, unless it has its own", async ({
+  page,
+}) => {
+  const background = (locator: Locator) => css(locator, "background-color");
+  const title = (text: string) => card(page, text).locator(".title");
+  const setListColor = async (pick: (dialog: Locator) => Promise<void>) => {
+    await page.getByRole("button", { name: "List menu: Next" }).click();
+    await page.getByRole("button", { name: "Colour…" }).click();
+    const dialog = page.getByRole("dialog", { name: "List colour" });
+    await pick(dialog);
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden();
+    await leave(page);
+  };
+  const plain = await background(card(page, TEXT));
+  await card(page, "Tunic").dblclick();
+  await cardEditor(page).getByRole("radio", { name: "Blue" }).check();
+  await cardEditor(page).getByRole("button", { name: "Save" }).click();
+  await leave(page);
+  const own = await background(card(page, "Tunic"));
+
+  await setListColor((dialog) =>
+    dialog.getByRole("radio", { name: "Red" }).check(),
+  );
+  expect(await background(card(page, TEXT))).toBe(plain);
+  await simple(page).check();
+  await leave(page);
+  const red = await background(list(page));
+  expect(red).not.toBe(plain);
+  expect(await background(card(page, TEXT))).toBe(red);
+  expect(await background(card(page, "Tunic"))).toBe(own);
+
+  // Its ghost, which is outside the List, has the colour too.
+  await startDrag(page, card(page, TEXT));
+  expect(await background(page.locator(".drag-ghost .card"))).toBe(red);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  await setListColor((dialog) =>
+    dialog.locator("input[type=color]").fill("#102030"),
+  );
+  expect(await background(card(page, TEXT))).toBe("rgb(16, 32, 48)");
+  expect(await css(title(TEXT), "color")).toBe("rgb(255, 255, 255)");
+  await compact(page).check();
+  expect(await background(card(page, TEXT))).toBe(plain);
 });

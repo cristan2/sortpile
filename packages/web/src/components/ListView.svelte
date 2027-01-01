@@ -121,6 +121,10 @@
   );
   const custom = $derived(isCustomCardColor(color));
   const style = $derived(colorStyle("list", color));
+  /** What its Cards with no colour of their own take: in Simple view alone, they show the List's (§7.7). */
+  const cardsColor = $derived(
+    store.state.boards[list.boardId]?.simple ? (color ?? undefined) : undefined,
+  );
   let choosingColor = $state(false);
   let choosingBoard = $state(false);
   let askingDelete = $state(false);
@@ -555,6 +559,7 @@
               {alsoOnBoard}
               {prices}
               {locked}
+              listColor={cardsColor}
               onedit={() => {
                 if (!locked) editingId = card.id;
               }}
