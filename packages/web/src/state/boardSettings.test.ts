@@ -169,7 +169,8 @@ describe("changeBoard (§7.1)", () => {
       );
     hide(s.articles);
     const before = settingsOf(s.board());
-    // Elsewhere, Games is hidden too. Here, Articles comes back and My pile goes.
+    // Elsewhere, Games is hidden too, and a Pile is added, which shows. Here, Articles comes back and My pile goes.
+    s.run({ kind: "createPile", name: "Films" });
     hide(s.articles, s.games);
     s.run(change(before, [MY_PILE_ID])!);
     expect(new Set(s.board().hiddenPileIds)).toEqual(
@@ -184,5 +185,12 @@ describe("changeBoard (§7.1)", () => {
     expect(change(later, [...later.hiddenPileIds, s.articles])).toBeNull();
     s.run(change(later, [s.articles])!);
     expect(s.board().hiddenPileIds).toBeUndefined();
+  });
+
+  it("changes nothing for a Board that still names a deleted Pile, when no Pile was ticked", () => {
+    const s = setup();
+    const board = { ...s.board(), hiddenPileIds: [s.articles, "gone"] };
+    const before = settingsOf(board);
+    expect(changeBoard(s.get(), board, before, before, undefined)).toBeNull();
   });
 });

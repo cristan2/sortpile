@@ -22,7 +22,8 @@
   /**
    * The Board settings of §7.1, from the Board picker: the Board's name, which a locked Board keeps (§3.6), its Board
    * colour (§7.7), which shows through `onpreview` before it is saved, its Default Pile (§4.9), with the offer to move
-   * there the Items on the Board, and the Piles it shows (§7.2). Save applies what changed as one operation; Esc and Cancel discard.
+   * there the Items on the Board, and the Piles it shows (§7.2). Save applies what changed as one operation;
+   * Esc and Cancel discard.
    */
   let {
     board,
@@ -150,7 +151,7 @@
       {/if}
     {/if}
     <!-- As in the Piles panel, My pile alone is no choice, unless it is hidden. -->
-    {#if all.length > 1 || saved.hiddenPileIds.length > 0}
+    {#if all.length > 1 || all.some( ({ id }) => saved.hiddenPileIds.includes(id) )}
       <div class="field" role="group" aria-labelledby="{id}-piles">
         <span id="{id}-piles">Piles shown</span>
         <div class="piles">
@@ -216,10 +217,12 @@
   /* Kept in sight where the whole dialog scrolls, as on a phone on its side. */
   .buttons {
     position: sticky;
-    bottom: 0;
+    /* Over the dialog's padding, or what scrolls would show under the buttons. */
+    bottom: calc(-1 * var(--space-4));
     display: flex;
     gap: var(--space-3);
-    padding-block: var(--space-2);
+    margin-bottom: calc(-1 * var(--space-4));
+    padding-block: var(--space-2) var(--space-4);
     background: var(--color-surface);
   }
 </style>

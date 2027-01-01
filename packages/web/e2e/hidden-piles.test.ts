@@ -271,16 +271,29 @@ test("the Board settings choose the Piles of any Board, on Save", async ({
   await page.keyboard.press("Escape");
   await expect(pileNames(page)).toHaveCount(2);
 
-  // One Save is one step, with the name too.
+  // One Save is one step, with the name and the colour too.
+  const bar = page.locator(".top-bar");
   shown = await openSettings(page, "To play");
   await page.getByRole("dialog").getByLabel("Name").fill("Evenings");
+  await page.getByRole("dialog").getByRole("radio", { name: "Teal" }).check();
   await shown.getByRole("button", { name: "Select all", exact: true }).click();
   await save(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Evenings");
   await expect(pileNames(page)).toHaveCount(3);
+  await expect(bar).toHaveClass(/colored/);
   await page.keyboard.press("Control+z");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("To play");
+  await expect(bar).not.toHaveClass(/colored/);
   await expect(pileNames(page)).toHaveCount(2);
+
+  // A tick in the panel shows in the settings.
+  await toggle(page, "Watchlist");
+  shown = await openSettings(page, "To play");
+  await expect(
+    shown.getByRole("checkbox", { name: "Watchlist" }),
+  ).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await toggle(page, "Watchlist");
 
   await toggleLock(page);
   shown = await openSettings(page, "To play");
@@ -397,6 +410,14 @@ test.describe("on a phone", () => {
       await expect(dialog.getByRole("button", { name })).toBeInViewport({
         ratio: 1,
       });
+    // Nothing that scrolls shows between the buttons and the dialog's edge.
+    const box = (await dialog.boundingBox())!;
+    const under = await page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x, y)?.closest(".piles, .buttons")?.className,
+      [box.x + box.width / 2, box.y + box.height - 4] as const,
+    );
+    expect(under).toContain("buttons");
     await shown
       .getByRole("checkbox", { name: `Pile ${MANY_PILES - 1}` })
       .click();

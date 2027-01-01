@@ -68,15 +68,15 @@ function hiddenAfter(
   before: readonly Id[],
   after: readonly Id[],
 ): readonly Id[] | null {
+  const pileIds = pileIdsInOrder(state);
+  const hidesNow = (pileId: Id) => (board.hiddenPileIds ?? []).includes(pileId);
   const hides = (pileId: Id) =>
     before.includes(pileId) === after.includes(pileId)
-      ? (board.hiddenPileIds ?? []).includes(pileId)
+      ? hidesNow(pileId)
       : after.includes(pileId);
-  const hidden = pileIdsInOrder(state).filter(hides);
-  const now = new Set(board.hiddenPileIds);
-  return hidden.length === now.size && hidden.every((id) => now.has(id))
-    ? null
-    : hidden;
+  return pileIds.some((id) => hides(id) !== hidesNow(id))
+    ? pileIds.filter(hides)
+    : null;
 }
 
 /**
