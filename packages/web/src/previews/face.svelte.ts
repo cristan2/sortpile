@@ -29,7 +29,7 @@ const YEAR = /^\d+/;
 
 /**
  * The site label, a book's authors and year, the rating, and the completion time or a film's runtime, as
- * one run of text, such as "Steam · ★ 93 · 73 h", "Letterboxd · ★ 82 · 2h 16min" or
+ * one run of text, such as "Steam · ★ 93 · 73h", "Letterboxd · ★ 82 · 2h 16min" or
  * "Goodreads · Frank Herbert · 1965 · ★ 87". Empty when there is none. The site is the one the item's title
  * opens (`itemSite`); the rating is its preview's, whatever its source; the completion time is the Item's
  * own (§5.8). An Item with both times shows only the completion time, because two side by side can't be

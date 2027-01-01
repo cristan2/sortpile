@@ -231,7 +231,7 @@ test("shows the Lists and Cards to someone with no session, and asks for nothing
     "Films · 2h 16min",
   );
   await expect(hades.locator(".facts")).toHaveText(
-    "Example Store · ★\u00a093 · 20 h",
+    "Example Store · ★\u00a093 · 20h",
   );
   await expect(hades.locator(".image")).toBeVisible();
   await expect(hades.getByText("Note: with the lights off")).toBeAttached();

@@ -55,7 +55,7 @@ describe("previewFacts of a film", () => {
   it("shows only the completion time when the Item has both", () => {
     expect(
       facts({ site: "TMDB", runtime: 136 }, { manualCompletionTime: 36000 }),
-    ).toBe("TMDB · 10 h");
+    ).toBe("TMDB · 10h");
   });
 });
 

@@ -13,6 +13,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U44 | [Improvement - The Piles panel casts a shadow on the Board](../build-log/U44.md) | Shared | Agent | — | Ready |
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
 | U51 | [Improvement - A Card's note opens from its icon](../build-log/U51.md) | Web | Agent | — | Ready |
+| U58 | [Improvement - A game's completion time is written as 8.5h](../build-log/U58.md) | Shared | Agent | — | In progress (step/U58-completion-time-format) |
 
 ## Ideas
 
