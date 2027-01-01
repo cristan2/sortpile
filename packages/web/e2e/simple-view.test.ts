@@ -242,6 +242,24 @@ test("a Card shows its List's colour in Simple view alone, unless it has its own
   expect(await background(card(page, TEXT))).toBe(red);
   expect(await background(card(page, "Tunic"))).toBe(own);
 
+  // Focused, it keeps the colour under its outline. Hovered, its link is the shade for a List's preset.
+  await card(page, TEXT).focus();
+  expect(await background(card(page, TEXT))).toBe(red);
+  await card(page, "Hades").hover();
+  expect(await css(card(page, "Hades").getByRole("link"), "color")).toBe(
+    "rgb(8, 66, 160)",
+  );
+
+  // A colour shows as it is picked, and Cancel brings the old one back.
+  await page.getByRole("button", { name: "List menu: Next" }).click();
+  await page.getByRole("button", { name: "Colour…" }).click();
+  const picker = page.getByRole("dialog", { name: "List colour" });
+  await picker.getByRole("radio", { name: "Green" }).check();
+  expect(await background(card(page, TEXT))).toBe(await background(list(page)));
+  expect(await background(card(page, TEXT))).not.toBe(red);
+  await picker.getByRole("button", { name: "Cancel" }).click();
+  expect(await background(card(page, TEXT))).toBe(red);
+
   // Its ghost, which is outside the List, has the colour too.
   await startDrag(page, card(page, TEXT));
   expect(await background(page.locator(".drag-ghost .card"))).toBe(red);

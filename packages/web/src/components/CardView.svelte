@@ -13,6 +13,7 @@
     itemPreview,
     textColorOn,
     type Card,
+    type CardColor,
     type Item,
   } from "@sortpile/core";
   import { countRender } from "../devCounters.ts";
@@ -360,13 +361,6 @@
     box-shadow: var(--draggable-hover-shadow);
   }
 
-  /* In Simple view, a Card with no colour of its own on a List with a preset (§7.7): it shows the List's
-     colour. Painted, not transparent, for the drag ghost and the control over the Price. */
-  .card.on-list {
-    --color-accent: var(--color-accent-on-list);
-    background: var(--card-bg);
-  }
-
   /*
    * The Card that has the focus, which the next key acts on (§7.2): also after a click, where
    * `:focus-visible` doesn't show, and while the Card's popup of Lists has the focus (`data-choosing`, set by
@@ -374,6 +368,14 @@
    */
   .card:is(:focus-within, :global([data-choosing])) {
     background: var(--color-found-bg);
+  }
+
+  /* In Simple view, a Card with no colour of its own on a List with a preset (§7.7): it shows the List's
+     colour. Painted, not transparent, for the drag ghost and the control over the Price. */
+  .card.on-list {
+    --color-accent: var(--color-accent-on-list);
+    --color-danger: var(--color-danger-on-list);
+    background: var(--card-bg);
   }
 
   /* The Card colour (§7.7). Before a found Card's highlight below, which replaces it while it lasts. */

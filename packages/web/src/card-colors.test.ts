@@ -95,13 +95,18 @@ describe("List colour presets (§7.7)", () => {
 
 describe("A Card that shows its List's preset, in Simple view (§7.7)", () => {
   // The muted text is checked on every List preset above.
-  it.each(CARD_COLOR_PRESETS)("a hovered title meets AA on %s", (preset) => {
+  describe.each(CARD_COLOR_PRESETS)("%s", (preset) => {
     const list = token(`color-list-${preset}`);
-    const accent = token("color-accent-on-list");
-    for (const theme of ["light", "dark"] as const)
-      expect(contrastRatio(accent[theme], list[theme])).toBeGreaterThanOrEqual(
-        AA,
-      );
+    it.each(["color-accent-on-list", "color-danger-on-list"])(
+      "--%s meets AA on it in both themes",
+      (name) => {
+        const text = token(name);
+        expect(contrastRatio(text.light, list.light)).toBeGreaterThanOrEqual(
+          AA,
+        );
+        expect(contrastRatio(text.dark, list.dark)).toBeGreaterThanOrEqual(AA);
+      },
+    );
   });
 });
 

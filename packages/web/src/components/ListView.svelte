@@ -647,8 +647,8 @@
     box-shadow: var(--draggable-hover-shadow);
   }
 
-  /* The List colour (§7.7): it fills the List behind its Cards, which keep their own. The ghost of a
-     dragged List is a copy of its header alone, so the header brings the colour there. */
+  /* The List colour (§7.7): it fills the List behind its Cards, which keep their own, or in Simple view
+     take this one (`cardsColor`). The ghost of a dragged List is a copy of its header alone, so the header brings the colour there. */
   .list.colored,
   :global(.drag-ghost > header.colored) {
     background: var(--list-bg);
