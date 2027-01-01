@@ -73,7 +73,7 @@ describe("History", () => {
     run({ kind: "moveColumn", columnId: c2, toIndex: 0 });
     run({ kind: "moveList", listId: l1, toColumnId: c2, toIndex: 1 });
     run({ kind: "moveList", listId: l1, newColumnAt: 0 });
-    run({ kind: "deleteList", listId: l2 });
+    run({ kind: "deleteList", listId: l2, keepItems: true });
     run({ kind: "deleteItem", itemId: item });
     run({ kind: "deleteBoard", boardId: board });
 
@@ -127,9 +127,9 @@ describe("History", () => {
     const { history } = withList();
     history.undo();
     const before = history.state;
-    expect(() => history.do({ kind: "deleteList", listId: "no" })).toThrow(
-      OperationError,
-    );
+    expect(() =>
+      history.do({ kind: "deleteList", listId: "no", keepItems: true }),
+    ).toThrow(OperationError);
     expect(history.state).toBe(before);
     expect(history.canRedo).toBe(true);
   });

@@ -297,7 +297,7 @@ describe("a page the destination doesn't take (§18.6, §18.7)", () => {
 
   it("goes to My pile without a Card when the List or the Board is gone", () => {
     const { add, step, buy, other } = setup();
-    step({ kind: "deleteList", listId: buy });
+    step({ kind: "deleteList", listId: buy, keepItems: true });
     step({ kind: "deleteBoard", boardId: other });
     const refused = (item: unknown) => ({
       kind: "my-pile",

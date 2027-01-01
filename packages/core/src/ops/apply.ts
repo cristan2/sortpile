@@ -281,7 +281,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         ...board,
         columns: withoutList(board.columns, list.id),
       });
+      const itemIds = new Set(
+        list.cardIds.map((id) => tx.require("cards", id).itemId),
+      );
       deleteList(tx, list);
+      if (!op.keepItems) removeItems(tx, itemIds);
       return;
     }
     case "moveColumn": {
@@ -810,7 +814,7 @@ function moveListToBoard(
   tx.update("lists", { ...list, boardId: to.id });
 }
 
-/** Deletes a List's Cards and the List. The caller updates the Board. The Items stay in their Piles (§3.2). */
+/** Deletes a List's Cards and the List. The caller updates the Board. The Items stay, for the caller to delete if asked to (§3.2). */
 function deleteList(tx: Transaction, list: List): void {
   for (const cardId of list.cardIds) tx.remove("cards", cardId);
   tx.remove("lists", list.id);
