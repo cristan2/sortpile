@@ -37,7 +37,13 @@
 
   function apply(board: Board, pileId: Id | null, move?: DefaultPileMove) {
     const before = settingsOf(board);
-    const op = changeBoard(board.id, before, { ...before, pileId }, move);
+    const op = changeBoard(
+      store.state,
+      board,
+      before,
+      { ...before, pileId },
+      move,
+    );
     if (op !== null) store.do(op);
   }
 

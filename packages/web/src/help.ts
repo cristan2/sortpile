@@ -144,15 +144,15 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "Board settings",
-          does: "The cog beside a Board in the list that the Board's name opens. Open its settings: its name, a colour for the top bar, and its Default Pile",
+          does: "The cog beside a Board in the list that the Board's name opens. Open its settings: its name, a colour for the top bar, its Default Pile, and the Piles it shows",
         },
         {
           keys: "Make default, Use for this board",
           does: "In a Pile's menu, choose which Pile takes what you add to a List: on every Board, or only on the one that is open. It is My pile until you choose, and a Board with no choice of its own follows the one for every Board",
         },
         {
-          keys: "Choose piles…",
-          does: "In the Piles panel, choose the Piles that show while this Board is open",
+          keys: "Piles on this board…",
+          does: "In the Piles panel, choose the Piles that show while this Board is open. Each Board has its own choice, which is in its settings too",
         },
         {
           keys: "Click a Pile's name",

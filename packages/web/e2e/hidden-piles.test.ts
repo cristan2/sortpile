@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
 import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
 
@@ -7,6 +7,8 @@ import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
  * play" with a List "Next", Doom 2 in My pile, and the Piles "Wishlist" (Doom 3, Go) and "Watchlist"
  * (Doom, Alien), the last of them open.
  */
+
+const MANY_PILES = 30;
 
 const panel = (page: Page) =>
   page.getByRole("complementary", { name: "Piles" });
@@ -17,7 +19,7 @@ const pileHeader = (page: Page, name: string) =>
     .locator("button.header");
 const rowTitles = (page: Page) => panel(page).locator(".items > .item .title");
 const choose = (page: Page) =>
-  panel(page).getByRole("button", { name: /^Choose piles…/ });
+  panel(page).getByRole("button", { name: /^Piles on this board…/ });
 const checklist = (page: Page, board = "To play") =>
   page.getByRole("group", { name: `Piles shown on ${board}` });
 const searchAll = (page: Page) =>
@@ -100,7 +102,7 @@ test("the checklist hides Piles on this Board only, through a reload, and undo b
   await boxes.first().press("Space");
   await checklist(page).getByRole("checkbox", { name: "Watchlist" }).click();
   await expect(pileNames(page)).toHaveText(["Wishlist"]);
-  await expect(choose(page)).toHaveText("Choose piles… (2 hidden)");
+  await expect(choose(page)).toHaveText("Piles on this board… (2 hidden)");
   // A tick is one operation, and undo works from the checklist.
   await page.keyboard.press("Control+z");
   await expect(pileNames(page)).toHaveText(["Wishlist", "Watchlist"]);
@@ -166,7 +168,7 @@ test("a Pile's menu hides it, on a locked Board too, and its Cards stay", async 
     .click();
   await panel(page).getByRole("button", { name: "Hide on this board" }).click();
   await expect(pileNames(page)).toHaveText(["My pile", "Wishlist"]);
-  await expect(choose(page)).toHaveText("Choose piles… (1 hidden)");
+  await expect(choose(page)).toHaveText("Piles on this board… (1 hidden)");
   await expect(choose(page)).toBeFocused();
   await expect(list(page, "Next").locator(".card .title")).toHaveText([
     "Alien",
@@ -237,6 +239,70 @@ test("hiding the open Pile, or a Board that hides it, keeps the search of all Pi
   await expect(results).toHaveText(["Doom 2", "Doom 3", "Doom"]);
 });
 
+/** Opens the settings of a Board, and returns their checklist. */
+async function openSettings(page: Page, board: string): Promise<Locator> {
+  await boardPicker(page).click();
+  await page.getByRole("button", { name: `Board settings: ${board}` }).click();
+  return page.getByRole("group", { name: "Piles shown", exact: true });
+}
+const save = (page: Page) =>
+  page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+
+test("the Board settings choose the Piles of any Board, on Save", async ({
+  page,
+}) => {
+  await addBoard(page, "Films");
+  // Not the open one, whose panel stays as it is.
+  let shown = await openSettings(page, "To play");
+  await expect(shown.getByRole("checkbox")).toHaveCount(3);
+  await shown.getByRole("checkbox", { name: "Wishlist" }).click();
+  await save(page);
+  await expect(pileNames(page)).toHaveCount(3);
+  await openBoard(page, "To play");
+  await expect(pileNames(page)).toHaveText(["My pile", "Watchlist"]);
+
+  // Esc discards.
+  shown = await openSettings(page, "To play");
+  await expect(
+    shown.getByRole("checkbox", { name: "Wishlist" }),
+  ).not.toBeChecked();
+  await shown.getByRole("button", { name: "Unselect all" }).click();
+  await expect(shown.locator(":checked")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(pileNames(page)).toHaveCount(2);
+
+  // One Save is one step, with the name and the colour too.
+  const bar = page.locator(".top-bar");
+  shown = await openSettings(page, "To play");
+  await page.getByRole("dialog").getByLabel("Name").fill("Evenings");
+  await page.getByRole("dialog").getByRole("radio", { name: "Teal" }).check();
+  await shown.getByRole("button", { name: "Select all", exact: true }).click();
+  await save(page);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Evenings");
+  await expect(pileNames(page)).toHaveCount(3);
+  await expect(bar).toHaveClass(/colored/);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("To play");
+  await expect(bar).not.toHaveClass(/colored/);
+  await expect(pileNames(page)).toHaveCount(2);
+
+  // A tick in the panel shows in the settings.
+  await toggle(page, "Watchlist");
+  shown = await openSettings(page, "To play");
+  await expect(
+    shown.getByRole("checkbox", { name: "Watchlist" }),
+  ).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  await toggle(page, "Watchlist");
+
+  await toggleLock(page);
+  shown = await openSettings(page, "To play");
+  await shown.getByRole("checkbox", { name: "My pile" }).click();
+  await save(page);
+  await expect(pileNames(page)).toHaveText(["Watchlist"]);
+  await expect(choose(page)).toHaveText("Piles on this board… (2 hidden)");
+});
+
 test("text added on a List goes to My pile while it is hidden", async ({
   page,
 }) => {
@@ -292,7 +358,7 @@ test("with every Pile hidden the panel says so, and with no Board every Pile sho
   await toggle(page, "My pile", "Wishlist", "Watchlist");
   await expect(pileNames(page)).toHaveCount(0);
   await expect(note).toBeVisible();
-  await expect(choose(page)).toHaveText("Choose piles… (3 hidden)");
+  await expect(choose(page)).toHaveText("Piles on this board… (3 hidden)");
   await expect(
     panel(page).getByRole("button", { name: "Refresh all" }),
   ).toBeVisible();
@@ -320,5 +386,42 @@ test.describe("on a phone", () => {
     await expect(pileNames(page)).toHaveText(["My pile", "Watchlist"]);
     await checklist(page).getByRole("button", { name: "Unselect all" }).tap();
     await expect(pileNames(page)).toHaveCount(0);
+  });
+
+  test("with many Piles the Board settings keep Save on the screen", async ({
+    page,
+  }) => {
+    for (let index = 0; index < MANY_PILES; index++) {
+      await panel(page).getByRole("button", { name: "+ New pile" }).click();
+      const field = page.getByRole("textbox", { name: "New pile name" });
+      await field.fill(`Pile ${index}`);
+      await field.press("Enter");
+    }
+    const shown = await openSettings(page, "To play");
+    await expect(shown.getByRole("checkbox")).toHaveCount(3 + MANY_PILES);
+    const dialog = page.getByRole("dialog");
+    for (const name of ["Save", "Cancel"])
+      await expect(dialog.getByRole("button", { name })).toBeInViewport({
+        ratio: 1,
+      });
+    // On its side too, where the whole dialog scrolls.
+    await page.setViewportSize({ width: 700, height: 375 });
+    for (const name of ["Save", "Cancel"])
+      await expect(dialog.getByRole("button", { name })).toBeInViewport({
+        ratio: 1,
+      });
+    // Nothing that scrolls shows between the buttons and the dialog's edge.
+    const box = (await dialog.boundingBox())!;
+    const under = await page.evaluate(
+      ([x, y]) =>
+        document.elementFromPoint(x, y)?.closest(".piles, .buttons")?.className,
+      [box.x + box.width / 2, box.y + box.height - 4] as const,
+    );
+    expect(under).toContain("buttons");
+    await shown
+      .getByRole("checkbox", { name: `Pile ${MANY_PILES - 1}` })
+      .click();
+    await save(page);
+    await expect(choose(page)).toHaveText("Piles on this board… (1 hidden)");
   });
 });

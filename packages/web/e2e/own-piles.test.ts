@@ -223,7 +223,7 @@ test("a Pile of one's own can be hidden on a Board", async ({ page }) => {
   await fromMenu(page, "Articles", "Hide on this board");
   await expect(pileNames(page)).toHaveText(["My pile"]);
   await expect(
-    panel(page).getByRole("button", { name: /^Choose piles…/ }),
+    panel(page).getByRole("button", { name: /^Piles on this board…/ }),
   ).toContainText("1 hidden");
   // No Source: nothing to refresh.
   await expect(
@@ -245,7 +245,7 @@ test("after a delete the focus goes to the Pile that took its place, or to what 
   await pileHeader(page, "Essays").click();
   await fromMenu(page, "Essays", "Delete pile…");
   await expect(
-    panel(page).getByRole("button", { name: /^Choose piles…/ }),
+    panel(page).getByRole("button", { name: /^Piles on this board…/ }),
   ).toBeFocused();
 });
 
