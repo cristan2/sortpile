@@ -87,6 +87,28 @@ describe("MetadataCache", () => {
     expect(cache.get("plain")).toBeDefined();
   });
 
+  it("asks again at once for a TMDB film from before its runtime was kept, and for no other page", () => {
+    let time = 1_000_000;
+    const cache = new MetadataCache<FetchedPreview>({
+      path: ":memory:",
+      now: () => time,
+      freshMsOf: previewFreshMs,
+    });
+    const preview = { title: "A", site: "TMDB", fetchedAt: time };
+    cache.put("tmdb:movie:1", { ok: true, preview });
+    cache.put("tmdb:movie:2", {
+      ok: true,
+      preview: { ...preview, runtime: 0 },
+    });
+    cache.put("url:themoviedb.org/tv/1399", { ok: true, preview });
+    expect(cache.get("tmdb:movie:1")).toBeUndefined();
+    time += FRESH_MS - 1;
+    expect(cache.get("tmdb:movie:2")).toBeDefined();
+    expect(cache.get("url:themoviedb.org/tv/1399")).toBeDefined();
+    time += 1;
+    expect(cache.get("tmdb:movie:2")).toBeUndefined();
+  });
+
   it("keeps a book's preview for 90 days, under its Open Library key only", () => {
     let time = 1_000_000;
     const cache = new MetadataCache<FetchedPreview>({

@@ -28,6 +28,7 @@ const everything: Required<Omit<Item, "text">> = {
     rating: 93,
     ratingLabel: "Very Positive",
     releaseDate: "2020-05-06",
+    runtime: 136,
     description: "secret description",
     price: {
       amount: 987654,
@@ -201,6 +202,7 @@ const fullCard: SharedCard = {
   rating: 93,
   ratingLabel: "Very Positive",
   releaseDate: "2020-05-06",
+  runtime: 136,
   storeFacts: everything.preview.storeFacts!,
   completionTimes: {
     hastily: 3600,
@@ -239,6 +241,18 @@ describe("makeSharedCopy", () => {
         },
       ],
     });
+  });
+
+  it("leaves out a runtime of 0, which says TMDB has none", () => {
+    const state = setup();
+    const item = state.items["item-id"]!;
+    const unknown = { ...item, preview: { ...item.preview!, runtime: 0 } };
+    const copy = makeSharedCopy(
+      { ...state, items: { ...state.items, "item-id": unknown } },
+      "board-id",
+      all,
+    );
+    expect(JSON.stringify(copy)).not.toContain("runtime");
   });
 
   it("never holds what §13.1.4 names", () => {
@@ -330,6 +344,7 @@ describe("readSharedCopy", () => {
       "a count below zero",
       withCard({ text: "x", completionTimes: { normally: 1, count: -5 } }),
     ],
+    ["a runtime below zero", withCard({ text: "x", runtime: -1 })],
     ["a wrong store fact", withCard({ text: "x", storeFacts: { vrOnly: 1 } })],
     [
       "a completion time below zero",

@@ -4,6 +4,7 @@
 import {
   BOOK_PREVIEW_MAX_AGE_MS,
   isOpenLibraryKey,
+  lacksRuntime,
   lacksStoreFacts,
   PREVIEW_MAX_AGE_MS,
   PRICE_MAX_AGE_MS,
@@ -27,14 +28,14 @@ export const PRICE_FAILED_FRESH_MS = 0;
  * How long a preview stays fresh: one with a Price only as long as its Price, 1 day *(default, §12.3)*,
  * since one fetch brings both. So does one answered for a Store country without a Price (a game not on
  * sale there yet, or an IsThereAnyDeal failure): the store may have a Price for it tomorrow. One from
- * before a store fact was kept isn't fresh at all, so the next request brings the fact. A book's, under an
- * Open Library key, stays fresh far longer, 90 days *(default, §12.3)*. For the previews cache's
- * `freshMsOf`.
+ * before a store fact or a film's runtime was kept isn't fresh at all, so the next request brings it. A
+ * book's, under an Open Library key, stays fresh far longer, 90 days *(default, §12.3)*. For the previews
+ * cache's `freshMsOf`.
  */
 export function previewFreshMs(preview: FetchedPreview, key: string): number {
   if (isOpenLibraryKey(key)) return BOOK_PREVIEW_MAX_AGE_MS;
   if (preview.priceFailed === true) return PRICE_FAILED_FRESH_MS;
-  if (lacksStoreFacts(preview)) return 0;
+  if (lacksStoreFacts(preview) || lacksRuntime(preview, key)) return 0;
   return preview.price === undefined && preview.country === undefined
     ? FRESH_MS
     : Math.min(FRESH_MS, PRICE_MAX_AGE_MS);

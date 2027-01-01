@@ -105,8 +105,8 @@
       href: targetUrl !== undefined && isUrl(targetUrl) ? targetUrl : undefined,
       imageUrl: preview.imageUrl,
       /**
-       * The site label, the rating and the completion time, as one run of text: a span apiece cost the performance budget
-       * (§14.1) about 8 ms on the 1,000-Card Board.
+       * The site label, the rating, and the completion time or runtime, as one run of text: a span apiece cost the
+       * performance budget (§14.1) about 8 ms on the 1,000-Card Board.
        */
       facts,
       factsTooltip: notes.tooltip,

@@ -128,12 +128,12 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "lists",
             support: "yes",
-            note: "Watchlist, lists and diary from your export ZIP, with your ratings, likes and diary tags. The diary also tops up from your public RSS feed.",
+            note: "Watchlist, lists and diary from your export ZIP, with your ratings, likes and diary tags. Films TMDB knows show their runtime. The diary also tops up from your public RSS feed.",
           },
           {
             action: "link",
             support: "partly",
-            note: "A film or review link shows its film only when Wikidata knows the film. Letterboxd pages are never read.",
+            note: "A film or review link shows its film, with its runtime, only when Wikidata knows the film. Letterboxd pages are never read.",
           },
           {
             action: "file",
@@ -148,12 +148,12 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "lists",
             support: "partly",
-            note: "Your watchlist, lists and ratings from their CSV exports, with your ratings. Films get TMDB's preview. A TV series or episode shows only its title, with no image. Only a newer export refreshes them. Your notes on a list aren't imported.",
+            note: "Your watchlist, lists and ratings from their CSV exports, with your ratings. Films get TMDB's preview, with their runtime. A TV series or episode shows only its title, with no image. Only a newer export refreshes them. Your notes on a list aren't imported.",
           },
           {
             action: "link",
             support: "partly",
-            note: "A film shows TMDB's preview. A TV series or episode shows no preview. IMDb title pages are never read.",
+            note: "A film shows TMDB's preview, with its runtime. A TV series or episode shows no preview. IMDb title pages are never read.",
           },
           {
             action: "file",
@@ -168,7 +168,7 @@ export const SOURCE_SUPPORT: readonly SourceCategory[] = [
           {
             action: "link",
             support: "partly",
-            note: "A film page shows TMDB's preview. A TV series page is read like any other page.",
+            note: "A film page shows TMDB's preview, with the runtime. A TV series page is read like any other page.",
           },
         ],
       },

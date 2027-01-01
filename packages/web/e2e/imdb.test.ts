@@ -85,7 +85,13 @@ test.beforeEach(async ({ page }) => {
         previews: Object.fromEntries(
           Object.values(TMDB).map(({ id, title }) => [
             tmdbUrl(id),
-            { title, site: "TMDB", rating: 79, fetchedAt: Date.now() },
+            {
+              title,
+              site: "TMDB",
+              rating: 79,
+              runtime: 120,
+              fetchedAt: Date.now(),
+            },
           ]),
         ),
       },
@@ -125,7 +131,10 @@ test("adds a list with previews for its films and titles for the rest, and sends
   // The films have TMDB's title and rating; the TV series and the TV movie have their row's title, unwarned.
   const titles = ["Heat", "The Twilight Zone (1959)", "Duel (1971)", "Ronin"];
   await expect(rowTitles(page)).toHaveText(titles);
-  await expect(rows(page).first()).toHaveAttribute("title", /IMDb · ★\s79/);
+  await expect(rows(page).first()).toHaveAttribute(
+    "title",
+    /IMDb · ★\s79 · 2h$/,
+  );
   const series = rows(page).nth(1);
   await expect(series).toHaveAttribute("title", /IMDb/);
   await expect(series.getByRole("img")).toHaveCount(0);
