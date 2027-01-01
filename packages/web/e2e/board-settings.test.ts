@@ -16,7 +16,8 @@ const pileHeader = (page: Page, name: string) =>
 const bar = (page: Page) => page.locator(".top-bar");
 const settings = (page: Page) =>
   page.getByRole("dialog", { name: "Board settings" });
-const offer = (page: Page) => settings(page).getByRole("checkbox");
+const offer = (page: Page) =>
+  settings(page).getByRole("checkbox", { name: /^Also move/ });
 const background = (page: Page, selector: string) =>
   page
     .locator(selector)

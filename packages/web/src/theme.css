@@ -166,6 +166,8 @@
   /* The same for a stacked Card, whose parts are under each other. */
   --stacked-card-estimated-height: 110px;
   --add-box-max-height: 8rem;
+  /* The list of Piles in the Board settings scrolls past this (SPEC §7.1) (default). */
+  --checklist-max-height: min(12rem, 25vh);
   /* A raw block of the debug Inspector (SPEC §16.3.4) scrolls past this. */
   --raw-block-max-height: 20rem;
   --menu-min-width: 160px;

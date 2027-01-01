@@ -102,16 +102,22 @@ describe("changeBoard (§7.1)", () => {
     const s = setup();
     const board = s.board();
     const before = settingsOf(board);
-    expect(changeBoard(board.id, before, before, undefined)).toBeNull();
+    expect(changeBoard(s.get(), board, before, before, undefined)).toBeNull();
     expect(
-      changeBoard(board.id, before, { ...before, name: "  " }, undefined),
+      changeBoard(s.get(), board, before, { ...before, name: "  " }, undefined),
     ).toBeNull();
     const move = defaultPileMove(s.get(), board, s.articles);
     s.run(
       changeBoard(
-        board.id,
+        s.get(),
+        board,
         before,
-        { name: " Books ", color: "teal", pileId: s.articles },
+        {
+          name: " Books ",
+          color: "teal",
+          pileId: s.articles,
+          hiddenPileIds: [s.games],
+        },
         move,
       )!,
     );
@@ -119,6 +125,7 @@ describe("changeBoard (§7.1)", () => {
       name: "Books",
       color: "teal",
       defaultPileId: s.articles,
+      hiddenPileIds: [s.games],
     });
     const pileOf = (id: Id) => s.get().items[id]!.ownPileId;
     expect([s.a, s.b, s.c, s.d, s.x].map(pileOf)).toEqual([
@@ -135,12 +142,47 @@ describe("changeBoard (§7.1)", () => {
     const before = settingsOf(s.board());
     s.run({ kind: "renameBoard", boardId: s.boardId, name: "Renamed" });
     const op = changeBoard(
-      s.boardId,
+      s.get(),
+      s.board(),
       before,
       { ...before, color: "red" },
       undefined,
     );
     s.run(op!);
     expect(s.board()).toMatchObject({ name: "Renamed", color: "red" });
+  });
+
+  it("hides and shows only the Piles that were changed, over what the Board hides by then", () => {
+    const s = setup();
+    const hide = (...pileIds: Id[]) =>
+      s.run({ kind: "setBoardHiddenPiles", boardId: s.boardId, pileIds });
+    const change = (
+      before: ReturnType<typeof settingsOf>,
+      hiddenPileIds: readonly Id[],
+    ) =>
+      changeBoard(
+        s.get(),
+        s.board(),
+        before,
+        { ...before, hiddenPileIds },
+        undefined,
+      );
+    hide(s.articles);
+    const before = settingsOf(s.board());
+    // Elsewhere, Games is hidden too. Here, Articles comes back and My pile goes.
+    hide(s.articles, s.games);
+    s.run(change(before, [MY_PILE_ID])!);
+    expect(new Set(s.board().hiddenPileIds)).toEqual(
+      new Set([MY_PILE_ID, s.games]),
+    );
+    // Done elsewhere already, it is no step to undo.
+    expect(change(before, [MY_PILE_ID])).toBeNull();
+
+    // One deleted meanwhile is left out: the operation would be refused.
+    const later = settingsOf(s.board());
+    s.run({ kind: "deletePile", pileId: s.articles, keepItems: true });
+    expect(change(later, [...later.hiddenPileIds, s.articles])).toBeNull();
+    s.run(change(later, [s.articles])!);
+    expect(s.board().hiddenPileIds).toBeUndefined();
   });
 });

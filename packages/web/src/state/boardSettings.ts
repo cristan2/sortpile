@@ -2,6 +2,7 @@
 import {
   boardItems,
   defaultPileId,
+  pileIdsInOrder,
   type Board,
   type CardColor,
   type Id,
@@ -46,24 +47,50 @@ export interface BoardSettings {
   readonly color: CardColor | null;
   /** The Board's own Default Pile, `null` to follow the main default. */
   readonly pileId: Id | null;
+  /** The Piles it doesn't show (§7.2). */
+  readonly hiddenPileIds: readonly Id[];
 }
 
 export const settingsOf = (board: Board): BoardSettings => ({
   name: board.name,
   color: board.color ?? null,
   pileId: board.defaultPileId ?? null,
+  hiddenPileIds: board.hiddenPileIds ?? [],
 });
+
+/**
+ * The Piles `board` hides once what the user ticked and unticked is done over what it hides by now, or null when that
+ * changes nothing. A Pile deleted meanwhile is left out, as the operation refuses it.
+ */
+function hiddenAfter(
+  state: State,
+  board: Board,
+  before: readonly Id[],
+  after: readonly Id[],
+): readonly Id[] | null {
+  const hides = (pileId: Id) =>
+    before.includes(pileId) === after.includes(pileId)
+      ? (board.hiddenPileIds ?? []).includes(pileId)
+      : after.includes(pileId);
+  const hidden = pileIdsInOrder(state).filter(hides);
+  const now = new Set(board.hiddenPileIds);
+  return hidden.length === now.size && hidden.every((id) => now.has(id))
+    ? null
+    : hidden;
+}
 
 /**
  * One operation for what the user changed since `before`, so that a change made elsewhere meanwhile stays, with the
  * move of the Items if the user wants it. Null for nothing.
  */
 export function changeBoard(
-  boardId: Id,
+  state: State,
+  board: Board,
   before: BoardSettings,
-  { name, color, pileId }: BoardSettings,
+  { name, color, pileId, hiddenPileIds }: BoardSettings,
   move: DefaultPileMove | undefined,
 ): Operation | null {
+  const boardId = board.id;
   const typed = name.trim();
   const operations: Operation[] = [];
   if (typed !== "" && typed !== before.name)
@@ -72,6 +99,14 @@ export function changeBoard(
     operations.push({ kind: "setBoardColor", boardId, color });
   if (pileId !== before.pileId)
     operations.push({ kind: "setBoardDefaultPile", boardId, pileId });
+  const pileIds = hiddenAfter(
+    state,
+    board,
+    before.hiddenPileIds,
+    hiddenPileIds,
+  );
+  if (pileIds !== null)
+    operations.push({ kind: "setBoardHiddenPiles", boardId, pileIds });
   if (move !== undefined)
     operations.push({
       kind: "moveItemsToPile",

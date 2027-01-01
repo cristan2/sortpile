@@ -17,11 +17,12 @@
   import { pileName } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import ColorPicker from "./ColorPicker.svelte";
+  import PileChecklist from "./PileChecklist.svelte";
 
   /**
    * The Board settings of §7.1, from the Board picker: the Board's name, which a locked Board keeps (§3.6), its Board
-   * colour (§7.7), which shows through `onpreview` before it is saved, and its Default Pile (§4.9), with the offer to
-   * move there the Items on the Board. Save applies what changed as one operation; Esc and Cancel discard.
+   * colour (§7.7), which shows through `onpreview` before it is saved, its Default Pile (§4.9), with the offer to move
+   * there the Items on the Board, and the Piles it shows (§7.2). Save applies what changed as one operation; Esc and Cancel discard.
    */
   let {
     board,
@@ -42,6 +43,7 @@
   let name = $state(saved.name);
   let color: CardColor | null = $state(saved.color);
   let pile = $state(saved.pileId ?? MAIN_DEFAULT);
+  let hiddenPileIds = $state.raw(saved.hiddenPileIds);
   let moves = $state(false);
   /** Whether a colour was picked: the page is no longer dimmed then, so that the top bar shows it. */
   let previewing = $state(false);
@@ -51,6 +53,12 @@
   const pileId = $derived(pile === MAIN_DEFAULT ? null : pile);
   const ownPiles = $derived(
     pileIdsInOrder(store.state).filter((id) => isOwnPile(store.state, id)),
+  );
+  const all = $derived(
+    pileIdsInOrder(store.state).map((id) => ({
+      id,
+      name: pileName(store.state, id),
+    })),
   );
   const move = $derived(defaultPileMove(store.state, board, pileId));
   const nameOf = (id: string) => displayName(pileName(store.state, id));
@@ -63,9 +71,10 @@
   function save(event: SubmitEvent): void {
     event.preventDefault();
     const op = changeBoard(
-      board.id,
+      store.state,
+      board,
       saved,
-      { name, color, pileId },
+      { name, color, pileId, hiddenPileIds },
       moves ? move : undefined,
     );
     if (op !== null && store.do(op) === undefined) {
@@ -140,6 +149,19 @@
         </label>
       {/if}
     {/if}
+    <!-- As in the Piles panel, My pile alone is no choice, unless it is hidden. -->
+    {#if all.length > 1 || saved.hiddenPileIds.length > 0}
+      <div class="field" role="group" aria-labelledby="{id}-piles">
+        <span id="{id}-piles">Piles shown</span>
+        <div class="piles">
+          <PileChecklist
+            {all}
+            hiddenIds={hiddenPileIds}
+            onchange={(ids) => (hiddenPileIds = ids)}
+          />
+        </div>
+      </div>
+    {/if}
     {#if problem !== ""}
       <p class="danger" role="alert">{problem}</p>
     {/if}
@@ -181,8 +203,23 @@
     flex: none;
   }
 
+  /* Many Piles scroll here, rather than push the rest of the dialog off the screen. */
+  .piles {
+    max-height: var(--checklist-max-height);
+    padding: var(--space-2);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+  }
+
+  /* Kept in sight where the whole dialog scrolls, as on a phone on its side. */
   .buttons {
+    position: sticky;
+    bottom: 0;
     display: flex;
     gap: var(--space-3);
+    padding-block: var(--space-2);
+    background: var(--color-surface);
   }
 </style>
