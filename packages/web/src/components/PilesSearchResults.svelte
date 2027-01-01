@@ -2,11 +2,17 @@
   import {
     filterMatcher,
     MY_PILE_ID,
+    type Board,
     type Filter,
     type Id,
   } from "@sortpile/core";
   import { tick } from "svelte";
-  import { searchPiles, searchRowLimit, type Pile } from "../state/piles.ts";
+  import {
+    defaultRole,
+    searchPiles,
+    searchRowLimit,
+    type Pile,
+  } from "../state/piles.ts";
   import { getStore } from "../state/store.svelte.ts";
   import PileHeader from "./PileHeader.svelte";
   import PileItem from "./PileItem.svelte";
@@ -18,6 +24,7 @@
    */
   let {
     all,
+    board,
     query,
     filter,
     placed,
@@ -26,6 +33,7 @@
     inFull = $bindable(),
   }: {
     all: readonly Pile[];
+    board: Board | undefined;
     query: string;
     filter: Filter;
     placed: ReadonlySet<Id>;
@@ -149,6 +157,9 @@
       <PileHeader
         name={pile.name}
         logo={pile.id === MY_PILE_ID}
+        mark={pile.source === undefined
+          ? defaultRole(store.state, board, pile.id).mark
+          : undefined}
         color={store.state.settings.pileColors[pile.id] ?? null}
         expanded={open}
         count={found}

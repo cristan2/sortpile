@@ -65,8 +65,8 @@ export function defaultRole(
   board: Board | undefined,
   pileId: Id,
 ): DefaultRole {
-  const isBoards = board?.defaultPileId === pileId;
   const choice = Object.keys(state.piles).length > 0;
+  const isBoards = choice && board?.defaultPileId === pileId;
   const mark = isBoards ? "default here" : "default";
   return {
     ...(choice && defaultPileId(state, board) === pileId && { mark }),

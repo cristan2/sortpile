@@ -188,6 +188,19 @@ describe("Own piles (§4.9)", () => {
       boards: 1,
       successor: "My pile",
     });
+    // My pile pinned on a Board, and then left alone: nothing to say or to choose.
+    const pinned = run(state, {
+      kind: "setBoardDefaultPile",
+      boardId: a,
+      pileId: MY_PILE_ID,
+    }).state;
+    expect(role(pinned, a, MY_PILE_ID).isBoards).toBe(true);
+    const alone = run(pinned, { kind: "deletePile", pileId, keepItems: true });
+    expect(role(alone.state, a, MY_PILE_ID)).toEqual({
+      canBeMain: false,
+      canBeBoards: false,
+      isBoards: false,
+    });
     const both = run(own, { kind: "setDefaultPile", pileId }).state;
     expect(pileDeletion(both, pileId).defaults).toEqual({
       main: true,

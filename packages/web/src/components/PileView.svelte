@@ -5,6 +5,7 @@
     MY_PILE_ID,
     sortItems,
     textMatcher,
+    type Board,
     type CardColor,
     type Filter,
     type Id,
@@ -47,6 +48,7 @@
    */
   let {
     pile,
+    board,
     placed,
     showPlaced,
     open,
@@ -63,6 +65,8 @@
     onchooserefresh,
   }: {
     pile: Pile;
+    /** The open Board. */
+    board: Board | undefined;
     placed: ReadonlySet<Id>;
     showPlaced: boolean;
     open: boolean;
@@ -231,9 +235,6 @@
   /** An Own pile the user made, which they can rename and delete; My pile is neither (§4.9). */
   const made = $derived(source === undefined && pile.id !== MY_PILE_ID);
 
-  const board = $derived(
-    store.state.boards[store.state.settings.activeBoardId ?? ""],
-  );
   /** What this Pile is for what is added on a Board; none for a Source's, which takes nothing by hand (§4.9). */
   const role = $derived(
     source === undefined ? defaultRole(store.state, board, pile.id) : undefined,

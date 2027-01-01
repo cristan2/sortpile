@@ -296,7 +296,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
       const {
         pileId = defaultPileId(
-          tx.snapshot(),
+          { piles: tx.records("piles"), settings: tx.settings },
           list && tx.require("boards", list.boardId),
         ),
       } = op;

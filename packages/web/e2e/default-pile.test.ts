@@ -116,6 +116,19 @@ test("a Board's own default comes first there, until it is cleared", async ({
   await expect(marks(page)).toHaveText(/^\s*Games\s+default here\s/);
   await expectAddedTo(page, "Next", "Chess", "Games");
 
+  await page.reload();
+  await expect(marks(page)).toHaveText(/^\s*Games\s+default here\s/);
+  // The results of a search of all Piles say it too.
+  const search = panel(page).getByRole("searchbox", {
+    name: "Search all piles",
+  });
+  await search.fill("chess");
+  await page.getByRole("checkbox", { name: "Show placed" }).check();
+  await expect(
+    panel(page).locator("[data-found-pile] .header .mark"),
+  ).toHaveText("default here");
+  await search.fill("");
+
   // The other Board still follows the main default, which changes meanwhile.
   await openBoard(page, "Play");
   await expect(marks(page)).toHaveText(/^\s*My pile\s+default\s/);
@@ -157,7 +170,7 @@ test("deleting a default says what takes its place, and undo brings it back", as
   await expectAddedTo(page, "Next", "Chess", "Games");
   await choose(page, "Games", "Delete pile…");
   await expect(dialog).toContainText(
-    "It is the default pile chosen for 1 Board. Articles takes its place.",
+    "It is the default of 1 Board. Articles takes its place.",
   );
   await dialog.getByRole("button", { name: "Move 1 Item to My pile" }).click();
   await expect(marks(page)).toHaveText(/^\s*Articles\s+default\s/);
@@ -174,6 +187,7 @@ test("deleting a default says what takes its place, and undo brings it back", as
   await expect(command(page, "Colour…")).toBeVisible();
   await expect(command(page, "Use for this board")).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(command(page, "Colour…")).toHaveCount(0);
 
   await page.keyboard.press("Control+z");
   await expect(marks(page)).toHaveText(/^\s*Articles\s+default\s/);

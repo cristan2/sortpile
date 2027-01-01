@@ -51,10 +51,14 @@
   {#if deletion.defaults !== undefined}
     {@const { main, boards, successor } = deletion.defaults}
     <p>
-      It is the default pile{#if boards > 0}{main ? ", also" : ""} chosen for {countOf(
-          boards,
-          "Board",
-        )}{/if}. {successor} takes its place.
+      {#if !main}
+        It is the default of {countOf(boards, "Board")}.
+      {:else if boards === 0}
+        It is the default pile.
+      {:else}
+        It is the default pile, also chosen for {countOf(boards, "Board")}.
+      {/if}
+      {successor} takes its place.
     </p>
   {/if}
   <div class="dialog-buttons">
