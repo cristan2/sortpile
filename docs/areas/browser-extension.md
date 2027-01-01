@@ -15,10 +15,10 @@ Decisions that bind the steps:
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
 | E8 | [Install the extension for daily use](../build-log/E8.md) | Shared | Agent, Human | E6, E7, U47 | In progress (step/E8-daily-use) |
+| E11 | [Saved pages follow the default Pile](../build-log/E11.md) | Shared | Agent | B21 | Blocked |
 
 ## Ideas
 
-- A default Pile for saved pages (the owner's request, 2026-12-29), once there are [Piles of the user's own](boards-and-piles.md). How it works is settled in SPEC §19.3.4.
 - Store listings: Mozilla's, Chrome's, and perhaps Opera's, once the owner has used it for a while. They need a privacy statement and a review.
 - Right-clicking a link to save it without opening it. There is no page to read then, so it does no more than pasting the link into sortpile.
 - Firefox on Android, which runs extensions.

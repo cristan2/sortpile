@@ -759,7 +759,7 @@ All settings are the extension's own, kept in each browser: they are in neither 
 1. The settings have the Pile and the Board as separate choices, so that a Pile never looks like a Board's alternative. The Pile has only My pile for now (4). The Board is "Ask each time" *(default)*, "No Board, just the Pile", or one Board, the default. Each Board can have a default List, whether or not it is the default Board.
 2. Only what is missing is asked for: with a default Board that has no default List, the List; with none, the Board, and then its List if that Board has no default. A default that was deleted, or whose Board is locked, counts as missing. When sortpile has lost it since the names were copied (§19.4.3), the page goes to My pile, and sortpile says so (§18.8).
 3. "Show the Card before saving" (§19.1.1), and which of the optional fields the save panel shows (§19.5.2), none *(default)*.
-4. Once the user can make Piles of their own ([backlog](areas/boards-and-piles.md)), there is also one default Pile for the whole extension, My pile until the user picks another. The save panel names it, to change for one save (§19.5.2). The extension never stops to ask for it, and a deleted one becomes My pile.
+4. Once the user can make Own piles ([backlog](areas/boards-and-piles.md)), a page goes to the default Pile of its Board, or with no Board or no default there to the main default, as a link added in the app does. The extension has no default Pile of its own. The save panel names the Pile, to change for one save (§19.5.2). The extension never stops to ask for it, and a deleted one becomes the default.
 
 ### §19.4 Delivery and waiting pages
 
