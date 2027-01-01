@@ -20,7 +20,7 @@ _Avoid_: Custom pile, manual pile
 The built-in Own pile, which can't be renamed or deleted. It holds Items the user added by hand and Orphans the user kept. It is never refreshed, and its Items can be edited.
 _Avoid_: Added by hand, manual list
 
-**Default Pile** (planned, B21):
+**Default Pile**:
 The Own pile that takes what the user adds on a Board. The **main default** is My pile until the user picks another; a Board can have its own, which overrides it. A Source's Pile is never one.
 
 **Orphan**:

@@ -80,6 +80,8 @@ export interface Board extends Entity {
    * once. Missing when it shows them all. The hidden ones, so that a new Pile shows.
    */
   readonly hiddenPileIds?: readonly Id[];
+  /** The Own pile that takes what is added on this Board (§4.9). Missing: the main default. `defaultPileId` reads it. */
+  readonly defaultPileId?: Id;
   /** Hides Cards in every List (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;
@@ -435,6 +437,11 @@ export interface Settings {
   readonly pileFilters: Readonly<Record<Id, NonNullable<Filter>>>;
   /** The Pile colours (§7.7), by Pile id. A Pile with none has no entry. */
   readonly pileColors: Readonly<Record<Id, CardColor>>;
+  /**
+   * The main default (§4.9): the Own pile that takes what is added on a Board without its own. Missing: My
+   * pile. `defaultPileId` reads it.
+   */
+  readonly defaultPileId?: Id;
   /**
    * The Store country (§5.7.3): an ISO 3166 two-letter code. Missing until the web app fills it from the
    * browser's locale, which core can't read.

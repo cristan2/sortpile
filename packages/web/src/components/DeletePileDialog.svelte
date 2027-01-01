@@ -48,6 +48,15 @@
       Those a Source delivers too stay in its Pile either way.
     {/if}
   </p>
+  {#if deletion.defaults !== undefined}
+    {@const { main, boards, successor } = deletion.defaults}
+    <p>
+      It is the default pile{#if boards > 0}{main ? ", also" : ""} chosen for {countOf(
+          boards,
+          "Board",
+        )}{/if}. {successor} takes its place.
+    </p>
+  {/if}
   <div class="dialog-buttons">
     <!-- First, so that it has the focus when the dialog opens. -->
     <button onclick={() => dialog.close()}>Cancel</button>

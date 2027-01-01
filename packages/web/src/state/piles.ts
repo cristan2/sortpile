@@ -1,4 +1,6 @@
 import {
+  defaultPileId,
+  MY_PILE_ID,
   pileIdsInOrder,
   sortItems,
   textMatcher,
@@ -45,6 +47,33 @@ export function piles(state: State): Pile[] {
           source,
         };
   });
+}
+
+/** What an Own pile is for what is added on a Board (§4.9), and what its menu can change. */
+export interface DefaultRole {
+  /** Said on the Pile's row: it takes what is added on the open Board, by its own choice or the main one. */
+  readonly mark?: "default" | "default here";
+  readonly canBeMain: boolean;
+  readonly canBeBoards: boolean;
+  /** It is the open Board's own, which can be cleared. */
+  readonly isBoards: boolean;
+}
+
+/** An Own pile's `DefaultRole`, with the open Board if any. With My pile alone there is nothing to choose or say. */
+export function defaultRole(
+  state: State,
+  board: Board | undefined,
+  pileId: Id,
+): DefaultRole {
+  const isBoards = board?.defaultPileId === pileId;
+  const choice = Object.keys(state.piles).length > 0;
+  const mark = isBoards ? "default here" : "default";
+  return {
+    ...(choice && defaultPileId(state, board) === pileId && { mark }),
+    canBeMain: choice && defaultPileId(state) !== pileId,
+    canBeBoards: choice && board !== undefined && !isBoards,
+    isBoards,
+  };
 }
 
 /** The Piles that the panel shows while `board` is open (§7.2): all of them when none is. */
@@ -147,6 +176,14 @@ export interface PileDeletion {
   readonly deleted: number;
   /** The Cards, on all Boards, that go with the deleted ones. */
   readonly cards: number;
+  /** When it is the main default or some Boards' own (§4.9), what changes with it. */
+  readonly defaults?: {
+    readonly main: boolean;
+    /** How many Boards it is the own default of. */
+    readonly boards: number;
+    /** The name of the Pile that takes its place. */
+    readonly successor: string;
+  };
 }
 
 export function pileDeletion(state: State, pileId: Id): PileDeletion {
@@ -159,7 +196,22 @@ export function pileDeletion(state: State, pileId: Id): PileDeletion {
   const cards = Object.values(state.cards).filter((card) =>
     deleted.has(card.itemId),
   );
-  return { items: held.length, deleted: deleted.size, cards: cards.length };
+  const main = defaultPileId(state) === pileId;
+  const boards = Object.values(state.boards).filter(
+    (board) => board.defaultPileId === pileId,
+  ).length;
+  return {
+    items: held.length,
+    deleted: deleted.size,
+    cards: cards.length,
+    ...((main || boards > 0) && {
+      defaults: {
+        main,
+        boards,
+        successor: pileName(state, main ? MY_PILE_ID : defaultPileId(state)),
+      },
+    }),
+  };
 }
 
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */

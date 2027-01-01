@@ -18,7 +18,7 @@
   import { newParts, type RefreshChoice } from "../sources/adapter.ts";
   import { adapterFor, needsUpload } from "../sources/adapters.ts";
   import { isLetterboxdSource } from "../sources/letterboxd/refresh.ts";
-  import { NO_CARD, type Pile } from "../state/piles.ts";
+  import { defaultRole, NO_CARD, type Pile } from "../state/piles.ts";
   import type { PileLoading } from "../state/loading.ts";
   import { oldRefresh } from "../state/sources.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
@@ -231,6 +231,19 @@
   /** An Own pile the user made, which they can rename and delete; My pile is neither (§4.9). */
   const made = $derived(source === undefined && pile.id !== MY_PILE_ID);
 
+  const board = $derived(
+    store.state.boards[store.state.settings.activeBoardId ?? ""],
+  );
+  /** What this Pile is for what is added on a Board; none for a Source's, which takes nothing by hand (§4.9). */
+  const role = $derived(
+    source === undefined ? defaultRole(store.state, board, pile.id) : undefined,
+  );
+
+  function setBoardDefault(pileId: Id | null): void {
+    if (board !== undefined)
+      store.do({ kind: "setBoardDefaultPile", boardId: board.id, pileId });
+  }
+
   function rename(name: string, close: () => void): void {
     renaming = false;
     close();
@@ -280,6 +293,21 @@
   }
 </script>
 
+<!-- A command of the menu that chooses a Default Pile (§4.9). -->
+{#snippet defaultCommand(label: string, close: () => void, choose: () => void)}
+  <button
+    class="plain command"
+    onclick={() => {
+      close();
+      // The command itself is gone from the menu by then.
+      menu?.focus();
+      choose();
+    }}
+  >
+    {label}
+  </button>
+{/snippet}
+
 <!-- `after`: the note follows the time of last refresh on its line, after a separator. -->
 {#snippet noteText(shown: ExportUpload, after: boolean)}
   <span role="status">
@@ -306,6 +334,7 @@
   <PileHeader
     name={pile.name}
     logo={pile.id === MY_PILE_ID}
+    mark={role?.mark}
     {color}
     expanded={open}
     count={pile.items.length}
@@ -407,6 +436,20 @@
             >
               Colour…
             </button>
+            {#if role?.canBeMain}
+              {@render defaultCommand("Make default", close, () =>
+                store.do({ kind: "setDefaultPile", pileId: pile.id }),
+              )}
+            {/if}
+            {#if role?.canBeBoards}
+              {@render defaultCommand("Use for this board", close, () =>
+                setBoardDefault(pile.id),
+              )}
+            {:else if role?.isBoards}
+              {@render defaultCommand("Stop using for this board", close, () =>
+                setBoardDefault(null),
+              )}
+            {/if}
             {#if onhide !== undefined}
               <button
                 class="plain command"

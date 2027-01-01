@@ -58,6 +58,12 @@ export type Operation =
       readonly pileIds: readonly Id[];
     }
   | {
+      /** Chooses the Own pile that takes what is added on the Board (§4.9); `null`: the main default. */
+      readonly kind: "setBoardDefaultPile";
+      readonly boardId: Id;
+      readonly pileId: Id | null;
+    }
+  | {
       /** The Board's filter (§10.3), which hides Cards in every List; `null` shows them all. */
       readonly kind: "setBoardFilter";
       readonly boardId: Id;
@@ -93,6 +99,8 @@ export type Operation =
       readonly pileId: Id;
       readonly color: CardColor | null;
     }
+  /** Chooses the main default (§4.9): the Own pile for what is added on a Board without its own. */
+  | { readonly kind: "setDefaultPile"; readonly pileId: Id }
   /** Makes an Own pile, empty (§4.9). */
   | { readonly kind: "createPile"; readonly name: string }
   | {
@@ -143,7 +151,7 @@ export type Operation =
        */
       readonly listId?: Id;
       readonly index?: number;
-      /** The Own pile the Items go to. Missing: My pile. */
+      /** The Own pile the Items go to. Missing: the Default Pile of the List's Board, or the main default (§4.9). */
       readonly pileId?: Id;
     }
   | AddPageOperation
