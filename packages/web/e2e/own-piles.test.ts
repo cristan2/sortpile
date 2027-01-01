@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { startOnBoard } from "./start.ts";
 
 /**
@@ -66,14 +66,26 @@ test.beforeEach(async ({ page }) => {
 test("a new Pile takes links and text, and is there after a reload", async ({
   page,
 }) => {
-  await addTo(page, "Articles", "On naming\nOn testing");
-  await expect(rowTitles(page)).toHaveText(["On naming", "On testing"]);
+  await addTo(
+    page,
+    "Articles",
+    "On naming\nOn testing\nhttps://example.com/essay",
+  );
+  await expect(rowTitles(page)).toHaveText([
+    "On naming",
+    "On testing",
+    /example\.com/,
+  ]);
   await expect(pileNames(page)).toHaveText(["My pile", "Articles"]);
   await expect(cardTitles(page)).toHaveCount(0);
   await expect(pileHeader(page, "My pile")).toContainText("(0)");
 
   await page.reload();
-  await expect(rowTitles(page)).toHaveText(["On naming", "On testing"]);
+  await expect(rowTitles(page)).toHaveText([
+    "On naming",
+    "On testing",
+    /example\.com/,
+  ]);
 
   // It shows wherever a Source's Pile does.
   await panel(page)
@@ -177,6 +189,9 @@ test("deleting a Pile can delete its Items and Cards, but not a locked Board's",
   await fromMenu(page, "Articles", "Delete pile…");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(cardTitles(page)).toHaveCount(1);
+  await expect(
+    panel(page).getByRole("button", { name: "Pile menu: Articles" }),
+  ).toBeFocused();
   await fromMenu(page, "Articles", "Delete pile…");
   await deleteAll.click();
   await expect(pileNames(page)).toHaveText(["My pile"]);
@@ -198,18 +213,90 @@ test("a Pile of one's own can be hidden on a Board", async ({ page }) => {
   ).toHaveCount(0);
 });
 
+test("after a delete the focus goes to the Pile that took its place, or to what shows the others", async ({
+  page,
+}) => {
+  await makePile(page, "Essays");
+  await pileHeader(page, "Articles").click();
+  await fromMenu(page, "Articles", "Delete pile…");
+  await expect(pileNames(page)).toHaveText(["My pile", "Essays"]);
+  await expect(pileHeader(page, "Essays")).toBeFocused();
+
+  await pileHeader(page, "My pile").click();
+  await fromMenu(page, "My pile", "Hide on this board");
+  await pileHeader(page, "Essays").click();
+  await fromMenu(page, "Essays", "Delete pile…");
+  await expect(
+    panel(page).getByRole("button", { name: /^Choose piles…/ }),
+  ).toBeFocused();
+});
+
+test("works by keyboard alone", async ({ page }) => {
+  /** Opens the menu that has the focus and presses one of its commands. */
+  const press = async (command: string) => {
+    await page.keyboard.press("Enter");
+    const button = panel(page).getByRole("button", { name: command });
+    await expect(button).toBeVisible();
+    while (!(await button.evaluate((b) => b === document.activeElement)))
+      await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+  };
+  await newPile(page).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Essays");
+  await page.keyboard.press("Enter");
+  await expect(addBox(page, "Essays")).toBeFocused();
+  await page.keyboard.type("On brevity");
+  await page.keyboard.press("Enter");
+  await expect(rowTitles(page)).toHaveText(["On brevity"]);
+
+  await panel(page).getByRole("button", { name: "Pile menu: Essays" }).focus();
+  await press("Rename");
+  await page.keyboard.type("Notes");
+  await page.keyboard.press("Enter");
+  await expect(pileNames(page)).toHaveText(["My pile", "Articles", "Notes"]);
+  await expect(
+    panel(page).getByRole("button", { name: "Pile menu: Notes" }),
+  ).toBeFocused();
+  await press("Delete pile…");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(pileNames(page)).toHaveText(["My pile", "Articles"]);
+  await expect(pileHeader(page, "Articles")).toBeFocused();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-  test("a Pile is made, filled and deleted", async ({ page }) => {
-    await makePile(page, "Essays");
+  test("a Pile is made, filled, renamed and deleted", async ({ page }) => {
+    /** Taps, as a finger does, what must lie within the window's width. */
+    const tap = async (target: Locator) => {
+      const box = (await target.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+      await target.tap();
+    };
+    const command = async (pile: string, name: string) => {
+      await tap(
+        panel(page).getByRole("button", { name: `Pile menu: ${pile}` }),
+      );
+      await tap(panel(page).getByRole("button", { name }));
+    };
+    await tap(newPile(page));
+    await nameField(page).fill("Essays");
+    await nameField(page).press("Enter");
     await addTo(page, "Essays", "On brevity");
     await expect(rowTitles(page)).toHaveText(["On brevity"]);
-    await fromMenu(page, "Essays", "Delete pile…");
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Move 1 Item to My pile" })
-      .click();
+    await command("Essays", "Rename");
+    const field = page.getByRole("textbox", { name: "Pile name", exact: true });
+    await field.fill("Notes");
+    await field.press("Enter");
+    await command("Notes", "Delete pile…");
+    await tap(
+      page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Move 1 Item to My pile" }),
+    );
     await expect(pileNames(page)).toHaveText(["My pile", "Articles"]);
   });
 });

@@ -44,6 +44,9 @@
   <p>
     Move its {countOf(deletion.items, "Item")} to My pile, where their Cards stay,
     or delete them too?
+    {#if deletion.deleted < deletion.items}
+      Those a Source delivers too stay in its Pile either way.
+    {/if}
   </p>
   <div class="dialog-buttons">
     <!-- First, so that it has the focus when the dialog opens. -->

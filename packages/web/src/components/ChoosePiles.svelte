@@ -39,6 +39,11 @@
     button?.focus();
   }
 
+  /** Focuses the button, for when the Pile that had the focus is gone. */
+  export function focus(): void {
+    button?.focus();
+  }
+
   function setShown(pileId: Id, show: boolean): void {
     const others = hiddenIds.filter((other) => other !== pileId);
     setHidden(show ? others : [...others, pileId]);

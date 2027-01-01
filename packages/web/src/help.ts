@@ -132,7 +132,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "+ New pile",
-          does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand",
+          does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand. Its menu renames and deletes it, and deleting asks whether its Items move to My pile",
         },
         {
           keys: "Choose piles…",

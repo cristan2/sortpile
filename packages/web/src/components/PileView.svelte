@@ -58,7 +58,7 @@
     onhide,
     onsettings,
     ondeletesource,
-    ondelete,
+    ondeletepile,
     onexport,
     onchooserefresh,
   }: {
@@ -78,7 +78,7 @@
     onsettings: (source: Source) => void;
     ondeletesource: (source: Source) => void;
     /** Deletes this Own pile, which the user made. */
-    ondelete: () => void;
+    ondeletepile: () => void;
     onexport: (upload: ExportUpload) => void;
     /** Asks which Piles an uploaded export that doesn't say whose it is refreshes (§4.8). */
     onchooserefresh: (
@@ -435,7 +435,7 @@
                   close();
                   // For the question to give the focus back to, when it is cancelled.
                   menu?.focus();
-                  ondelete();
+                  ondeletepile();
                 }}
               >
                 Delete pile…

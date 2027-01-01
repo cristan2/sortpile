@@ -198,9 +198,12 @@
 
   async function focusAfterDelete(): Promise<void> {
     await tick();
-    pileElement(shownIds[Math.min(deletedIndex, shownIds.length - 1)])
-      ?.querySelector<HTMLElement>("button.header")
-      ?.focus();
+    const index = Math.min(deletedIndex, shownIds.length - 1);
+    const next = pileElement(shownIds[index]);
+    if (next !== undefined)
+      next.querySelector<HTMLElement>("button.header")?.focus();
+    // The Board hides all the others.
+    else choosePiles?.focus();
   }
   const searching = $derived(
     severalShown && (query.trim() !== "" || filter !== null),
@@ -331,7 +334,7 @@
             : undefined}
           onsettings={(source) => sourceDialog.edit(source)}
           ondeletesource={(source) => deleteDialog.show(source)}
-          ondelete={() => askDelete(pile.id)}
+          ondeletepile={() => askDelete(pile.id)}
           onexport={(upload) => sourceDialog.addFromExport(upload)}
           onchooserefresh={(choices) => refreshDialog.ask(choices)}
         />
