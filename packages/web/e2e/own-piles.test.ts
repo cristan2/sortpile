@@ -196,6 +196,15 @@ test("deleting a Pile can delete its Items and Cards, but not a locked Board's",
   await page.getByRole("button", { name: "Lock board" }).click();
 
   await fromMenu(page, "Articles", "Delete pile…");
+  // The three buttons don't fit one row: they take another rather than break their texts.
+  const lines = await dialog.getByRole("button").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const text = document.createRange();
+      text.selectNodeContents(node);
+      return new Set([...text.getClientRects()].map((r) => r.top)).size;
+    }),
+  );
+  expect(lines).toEqual([1, 1, 1]);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(cardTitles(page)).toHaveCount(1);
   await expect(

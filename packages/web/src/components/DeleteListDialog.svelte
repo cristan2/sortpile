@@ -25,6 +25,8 @@
   const id = $props.id();
   const deletion = $derived(listDeletion(store.state, list));
   const one = $derived(deletion.cards === 1);
+  /** Several Cards can share one Item (§3.4). */
+  const items = $derived(deletion.items === 1 ? "Item" : "Items");
   let dialog: HTMLDialogElement;
 
   // Closing it, rather than removing it, hands the focus back to the menu.
@@ -51,14 +53,12 @@
       Its Card can go back to its Pile, or its Item can be deleted, from every
       Board and Pile.
     {:else}
-      Its {deletion.cards} Cards can go back to their Piles, or their Items can be
-      deleted, from every Board and Pile.
+      Its {deletion.cards} Cards can go back to their Piles, or their {items} can
+      be deleted, from every Board and Pile.
     {/if}
     {#if deletion.otherCards > 0}
-      Deleting {one ? "it" : "them"} also deletes {countOf(
-        deletion.otherCards,
-        "Card",
-      )} in other Lists.
+      Deleting the {items} also deletes {countOf(deletion.otherCards, "Card")} in
+      other Lists.
     {/if}
   </p>
   {#if hidden > 0}
@@ -73,7 +73,7 @@
       {one ? "Move to Pile" : "Move to Piles"}
     </button>
     <button class="danger" onclick={() => pick(false)}>
-      {one ? "Delete Item" : "Delete Items"}
+      Delete {items}
     </button>
   </div>
 </dialog>

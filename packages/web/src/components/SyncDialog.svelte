@@ -101,9 +101,3 @@
     {/if}
   </div>
 </dialog>
-
-<style>
-  .dialog-buttons {
-    flex-wrap: wrap;
-  }
-</style>

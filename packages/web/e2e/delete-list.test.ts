@@ -110,6 +110,20 @@ test("the buttons are on one row, each on one line, also on a phone", async ({
   expect(places.map((place) => place.lines)).toEqual([1, 1, 1]);
 });
 
+test("names a single Card and its Item as one", async ({ page }) => {
+  const box = page.getByRole("textbox", { name: "Add card to Later" });
+  await box.fill("Charlie");
+  await box.press("Enter");
+  await deleteList(page, "Later");
+  const asked = page.getByRole("dialog", { name: "Delete “Later”" });
+  await expect(asked).toContainText("Its Card can go back to its Pile");
+  await expect(asked.getByRole("button")).toHaveText([
+    "Cancel",
+    "Move to Pile",
+    "Delete Item",
+  ]);
+});
+
 test("says how many of the Cards the search hides, and takes them too", async ({
   page,
 }) => {
