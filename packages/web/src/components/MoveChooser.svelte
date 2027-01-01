@@ -1,5 +1,17 @@
-<script lang="ts">
+<script lang="ts" module>
   import type { Id } from "@sortpile/core";
+
+  /** What the popup asks, and what it offers. */
+  export interface Question {
+    /** What shows over the choices. */
+    readonly heading: string;
+    /** The popup's accessible name. */
+    readonly label: string;
+    readonly choices: readonly { readonly id: Id; readonly name: string }[];
+  }
+</script>
+
+<script lang="ts">
   import { tick } from "svelte";
   import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
   import { keyDirection } from "../keyboard.ts";
@@ -8,59 +20,60 @@
   import { getStore } from "../state/store.svelte.ts";
 
   /**
-   * The popup that asks which List of a Column a Card or an Item goes to (§7.5), beside its Card or row, which
-   * stays highlighted. ↑/↓ or W/S and Enter pick a List, 1 to 9 pick one by its place, and so does a click.
-   * Esc, Tab, a click outside or a change to the Boards, such as an undo, cancels. It is in a popover as large as
+   * The popup that asks where a Card or an Item goes (§7.5), to which List of a Column or which Own pile, beside
+   * its Card or row, which stays highlighted. ↑/↓ or W/S and Enter pick one, 1 to 9 pick one by its place, and
+   * so does a click. Esc, Tab, a click outside or a change to the Boards or Piles, such as an undo, cancels. It is in a popover as large as
    * the window, over everything, which dims the page and takes the click outside, so that it only cancels.
    */
 
   /** The popup's width in px (default). */
   const WIDTH_PX = 240;
-  /** How many Lists have a digit that picks them. */
+  /** How many choices have a digit that picks them. */
   const DIGITS = 9;
 
   const store = getStore();
   let asking: {
     readonly anchor: HTMLElement;
-    readonly listIds: readonly Id[];
-    readonly answer: (listId: Id | undefined) => void;
+    readonly question: Question;
+    readonly answer: (id: Id | undefined) => void;
     /** Whether the anchor, given the focus back, is scrolled into view. */
     readonly scrolls: boolean;
-    /** What the Lists were worked out from. */
-    readonly boards: readonly unknown[];
+    /** What the choices were worked out from. */
+    readonly from: readonly unknown[];
   } | null = $state.raw(null);
   let popup: HTMLElement | undefined = $state();
   let style = $state("");
   /** Whether Enter went down in the popup and is still held. */
   let enterHeld = false;
 
-  /** All that says which Lists are beside the anchor. Not the Items, whose previews arrive at any time. */
-  const boards = $derived([
+  /** All that says what the choices are. Not the Items, whose previews arrive at any time. */
+  const from = $derived([
     store.state.settings.activeBoardId,
     store.state.boards,
     store.state.lists,
     store.state.cards,
+    store.state.piles,
   ]);
 
   /**
-   * Asks beside `anchor` which of the Lists; undefined when the user cancels. The anchor has the focus after,
+   * Asks beside `anchor` which of the choices; undefined when the user cancels. The anchor has the focus after,
    * and is scrolled into view unless `scrolls` is false: a flick leaves the Board where it is (§8.11).
    */
   export function ask(
     anchor: HTMLElement,
-    listIds: readonly Id[],
+    question: Question,
     scrolls: boolean,
   ): Promise<Id | undefined> {
     cancel();
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, listIds, answer, scrolls, boards };
+      asking = { anchor, question, answer, scrolls, from };
       place();
     });
   }
 
   /** Closes the popup and gives its anchor the focus back, for `ask`'s caller to move on. */
-  async function close(listId: Id | undefined): Promise<void> {
+  async function close(id: Id | undefined): Promise<void> {
     if (asking === null) return;
     const { anchor, answer } = asking;
     // First, as removing the popup takes the focus from it, which would cancel.
@@ -68,10 +81,10 @@
     anchor.removeAttribute("data-choosing");
     await tick();
     anchor.focus({ preventScroll: true });
-    answer(listId);
+    answer(id);
   }
 
-  /** Cancels when the Boards changed or the focus left: the anchor takes it, unless something else has. */
+  /** Cancels when the choices may have changed or the focus left: the anchor takes it, unless something else has. */
   function cancel(): void {
     if (asking === null) return;
     const { anchor, answer, scrolls } = asking;
@@ -90,9 +103,9 @@
 
   $effect(() => (asking === null ? undefined : onBoxMoved(place)));
 
-  // An undo, or another tab, may have moved the Card or the Lists, so the question no longer holds.
+  // An undo, or another tab, may have moved the Card, the Lists or the Piles, so the question no longer holds.
   $effect(() => {
-    if (asking?.boards.some((part, index) => part !== boards[index])) cancel();
+    if (asking?.from.some((part, index) => part !== from[index])) cancel();
   });
 
   function show(node: HTMLElement): void {
@@ -101,7 +114,7 @@
   }
 
   /**
-   * Enter still held down after it picked a List does nothing more: the focus is by then on a Card, which it
+   * Enter still held down after it picked one does nothing more: the focus is by then on a Card, which it
    * would edit, or on a title, which it would press.
    */
   function ignoreHeldEnter(event: KeyboardEvent): void {
@@ -157,27 +170,25 @@
       class="chooser"
       role="menu"
       tabindex="-1"
-      aria-label="Move to which list?"
+      aria-label={asking.question.label}
       {style}
       bind:this={popup}
       {onkeydown}
       {onfocusout}
     >
       <!-- For the eye only: the popup's name says it already. -->
-      <div class="heading" aria-hidden="true">Move to</div>
-      {#each asking.listIds as listId, index (listId)}
+      <div class="heading" aria-hidden="true">{asking.question.heading}</div>
+      {#each asking.question.choices as { id, name }, index (id)}
         <button
           class="plain"
           role="menuitem"
           tabindex="-1"
-          onclick={() => close(listId)}
+          onclick={() => close(id)}
         >
           <span class="digit" aria-hidden="true">
             {index < DIGITS ? index + 1 : ""}
           </span>
-          <span class="title">
-            {displayName(store.state.lists[listId]?.title ?? "")}
-          </span>
+          <span class="title">{displayName(name)}</span>
         </button>
       {/each}
     </div>

@@ -4,6 +4,7 @@ import {
   moveToPileTooltip,
   historyShortcut,
   isHelpShortcut,
+  isMoveToPileShortcut,
   isSearchShortcut,
   moveShortcut,
   reorderShortcut,
@@ -172,6 +173,29 @@ describe("isHelpShortcut", () => {
     expect(press(null, { ctrlKey: true })).toBe(false);
     expect(press(null, { metaKey: true })).toBe(false);
     expect(press(null, { altKey: true })).toBe(false);
+  });
+});
+
+describe("isMoveToPileShortcut", () => {
+  const none = {
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    altKey: false,
+    target: null,
+  };
+
+  it("is P, in either case, with no modifier and not while typing", () => {
+    expect(isMoveToPileShortcut({ ...none, key: "p" })).toBe(true);
+    // Caps Lock.
+    expect(isMoveToPileShortcut({ ...none, key: "P" })).toBe(true);
+    expect(isMoveToPileShortcut({ ...none, key: "o" })).toBe(false);
+    for (const modifier of ["ctrlKey", "metaKey", "altKey", "shiftKey"])
+      expect(
+        isMoveToPileShortcut({ ...none, key: "p", [modifier]: true }),
+      ).toBe(false);
+    for (const target of [input("text"), element("TEXTAREA")])
+      expect(isMoveToPileShortcut({ ...none, key: "p", target })).toBe(false);
   });
 });
 

@@ -93,6 +93,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "Move the Card up or down within its List",
         },
         {
+          keys: "P",
+          does: "On an Item in My pile or in a Pile you made, move it to another such Pile; its Cards stay. Dragging it onto that Pile's name does the same",
+        },
+        {
           keys: "Shift+← / Shift+→ or Shift+A / Shift+D",
           does: "Go to the Column on that side, or from the first one to the open Pile and back, without moving the Card",
         },

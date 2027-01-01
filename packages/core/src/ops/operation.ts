@@ -154,6 +154,15 @@ export type Operation =
       /** The Own pile the Items go to. Missing: the Default Pile of the List's Board, or the main default (§4.9). */
       readonly pileId?: Id;
     }
+  | {
+      /**
+       * Moves Items from their Own piles to another (§4.9). Their Cards stay. Refused, whole, for an Item that
+       * only Sources deliver.
+       */
+      readonly kind: "moveItemsToPile";
+      readonly itemIds: readonly Id[];
+      readonly pileId: Id;
+    }
   | AddPageOperation
   | {
       readonly kind: "placeItem";

@@ -8,6 +8,7 @@ import {
   type State,
 } from "@sortpile/core";
 import type { Drop } from "../drag/types.ts";
+import { moveToPile } from "./pileMoves.ts";
 
 /**
  * The position in the resulting order for a drop into gap `gap` among `shown`, the ids the user saw,
@@ -76,13 +77,16 @@ function cardOfItemOnBoard(
 
 /**
  * The operation a drop makes (§8.3–§8.5), or null when it makes none: a drop where the dragged thing
- * already was, or a drop that doesn't fit (a Card on another Board's List, a target that's gone).
+ * already was, or a drop that doesn't fit (a Card on another Board's List, a target that's gone, a Source's
+ * Item on an Own pile).
  */
 export function dropOperation(state: State, drop: Drop): Operation | null {
   const { source, target, gap, shownIds } = drop;
   switch (source.kind) {
     case "card":
     case "item": {
+      if (target.kind === "pile" && source.kind === "item")
+        return moveToPile(state, source.itemId, target.pileId);
       if (target.kind !== "list") return null;
       const list = state.lists[target.listId];
       if (list === undefined) return null;

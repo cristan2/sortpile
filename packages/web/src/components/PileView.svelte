@@ -333,6 +333,7 @@
   }}
 >
   <PileHeader
+    id={pile.id}
     name={pile.name}
     logo={pile.id === MY_PILE_ID}
     mark={role?.mark}

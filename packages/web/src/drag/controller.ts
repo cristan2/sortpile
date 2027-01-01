@@ -54,6 +54,10 @@ export interface DropzoneOptions {
    * `withoutSides`): a Column's sides drop a List between Columns (§8.5).
    */
   sides?: number;
+  /** The zone takes a drop as a whole, with no gaps: it is outlined, not its insertion point shown (§8.3). */
+  whole?: boolean;
+  /** Whether it takes this source, of a kind it accepts. Asked once, as the drag begins. */
+  takes?: (source: DragSource) => boolean;
 }
 
 export interface AutoscrollOptions {
@@ -425,7 +429,10 @@ export class DragController {
     const kind = options.source.kind;
     const zones: ActiveZone[] = [...this.#zones]
       .filter(
-        (zone) => zone.options.accepts.includes(kind) && zone.node.isConnected,
+        ({ node, options: { accepts, takes } }) =>
+          accepts.includes(kind) &&
+          node.isConnected &&
+          takes?.(options.source) !== false,
       )
       .map((zone) => ({
         zone,
@@ -438,7 +445,10 @@ export class DragController {
         entries: null,
       }));
     const scrollers = scrollersFor(
-      [...this.#scrollers].filter((scroller) => scroller.node.isConnected),
+      // One with no box scrolls nothing, as the Piles' with `display: contents` off a phone.
+      [...this.#scrollers].filter(
+        ({ node }) => node.isConnected && node.getClientRects().length > 0,
+      ),
       zones.map((zone) => zone.container),
       (scroller, container) => scroller.node.contains(container),
     ).map(({ node, options }) => ({
@@ -522,6 +532,10 @@ export class DragController {
       active.layer.showLine(null);
       return;
     }
+    if (over.zone.zone.options.whole === true) {
+      active.layer.showOutline(over.zone.box);
+      return;
+    }
     const { container, boxes } = this.#entries(over.zone);
     active.layer.showLine(
       indicatorBox(
@@ -561,6 +575,8 @@ export class DragController {
 
   #entries(zone: ActiveZone): NonNullable<ActiveZone["entries"]> {
     if (zone.entries !== null) return zone.entries;
+    if (zone.zone.options.whole === true)
+      return (zone.entries = { container: zone.box, ids: [], boxes: [] });
     const children = [...zone.container.children].filter(
       (child): child is HTMLElement =>
         child instanceof HTMLElement && child.hasAttribute(ID_ATTRIBUTE),
