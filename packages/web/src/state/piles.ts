@@ -1,5 +1,4 @@
 import {
-  MY_PILE_ID,
   pileIdsInOrder,
   sortItems,
   textMatcher,
@@ -14,28 +13,31 @@ import {
 
 /** A Pile as the Piles panel shows it (§7.2). */
 export interface Pile {
-  /** `MY_PILE_ID`, or the Source's id. */
+  /** `MY_PILE_ID`, or the id of the Own pile or the Source. */
   readonly id: Id;
   readonly name: string;
   /** In Pile order. */
   readonly items: readonly Item[];
-  /** The Source that fills it; none for My pile. */
+  /** The Source that fills it; none for an Own pile. */
   readonly source?: Source;
 }
 
 export const MY_PILE_NAME = "My pile";
 
-/** The Piles of the panel, My pile and one per Source, in the panel's order (§4.6). */
+/** The Piles of the panel, the Own piles and one per Source, in the panel's order (§4.6). */
 export function piles(state: State): Pile[] {
-  const mine = Object.values(state.items)
-    .filter((item) => item.inMyPile)
-    // The order they were added in. Items added together share `createdAt`; ids are compared in plain
-    // string order, as core's `addItemsFromLines` sorts them.
-    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+  const own = Map.groupBy(
+    Object.values(state.items)
+      .filter((item) => item.ownPileId !== undefined)
+      // The order they were added in. Items added together share `createdAt`; ids are compared in plain
+      // string order, as core's `addItemsFromLines` sorts them.
+      .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1)),
+    (item) => item.ownPileId,
+  );
   return pileIdsInOrder(state).map((id) => {
     const source = state.sources[id];
     return source === undefined
-      ? { id: MY_PILE_ID, name: MY_PILE_NAME, items: mine }
+      ? { id, name: pileName(state, id), items: own.get(id) ?? [] }
       : {
           id,
           name: source.name,
@@ -130,12 +132,12 @@ export function searchRowLimit(found: number, inFull: boolean): number {
 /** The Piles that hold this Item, in no particular order. */
 export function pileIdsOf(item: Item): Id[] {
   const ids = item.origins.map((origin) => origin.sourceId);
-  return item.inMyPile ? [MY_PILE_ID, ...ids] : ids;
+  return item.ownPileId === undefined ? ids : [item.ownPileId, ...ids];
 }
 
 /** A Pile's name, by its id. */
 export const pileName = (state: State, id: Id): string =>
-  state.sources[id]?.name ?? MY_PILE_NAME;
+  (state.sources[id] ?? state.piles[id])?.name ?? MY_PILE_NAME;
 
 /** How many Cards an Item has, on all Boards: what deleting it removes too (§4.6). */
 export function cardCount(state: State, itemId: Id): number {

@@ -26,7 +26,7 @@ export const DATABASE_NAME = "sortpile";
  * The version of the database's layout (its object stores), which IndexedDB manages. It is not the
  * `schemaVersion` of the data in them: raise this only to add or remove a store or an index.
  */
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 
 /**
  * Single values under their own keys: `schemaVersion`, `settings`, `persisted`, and for Sync `changeCount`,
@@ -89,9 +89,11 @@ export class IndexedDbStorage implements Storage {
   ): Promise<IndexedDbStorage> {
     const db = await openDB(name, DATABASE_VERSION, {
       upgrade(db, oldVersion, _newVersion, transaction) {
-        if (oldVersion > 0) return;
+        // Version 2 (B19) added `piles` to those of version 1.
         for (const store of collections)
-          db.createObjectStore(store, { keyPath: "id" });
+          if (!db.objectStoreNames.contains(store))
+            db.createObjectStore(store, { keyPath: "id" });
+        if (oldVersion > 0) return;
         db.createObjectStore(META);
         // A new database holds data of the current shape.
         queue(
@@ -149,7 +151,7 @@ export class IndexedDbStorage implements Storage {
       const records: RecordOf<C>[] = await tx.objectStore(collection).getAll();
       return Object.fromEntries(records.map((r) => [r.id, r]));
     };
-    const [version, settings, boards, lists, cards, items, sources] =
+    const [version, settings, boards, lists, cards, items, sources, piles] =
       await Promise.all([
         meta.get("schemaVersion") as Promise<number | undefined>,
         meta.get("settings") as Promise<Settings | undefined>,
@@ -158,6 +160,7 @@ export class IndexedDbStorage implements Storage {
         readAll("cards"),
         readAll("items"),
         readAll("sources"),
+        readAll("piles"),
       ]);
     if (version === undefined)
       throw new Error("The stored data has no schemaVersion.");
@@ -167,6 +170,7 @@ export class IndexedDbStorage implements Storage {
       cards,
       items,
       sources,
+      piles,
       settings: settings ?? defaultSettings,
     };
     // The casts are needed: only the version and the migrations say that the data has today's shape.

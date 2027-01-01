@@ -268,6 +268,11 @@ describe("the first sync (§17.1.3)", () => {
     expect(texts(fresh.session.state)).toEqual(["a"]);
     expect(fresh.saved).toEqual([]);
 
+    const piled = await browser(remote).tab();
+    piled.session.do({ kind: "createPile", name: "Articles" });
+    await piled.runner.check();
+    expect(piled.runner.status.kind).toBe("conflict");
+
     const used = await browser(remote).tab();
     used.add("z");
     await used.runner.check();

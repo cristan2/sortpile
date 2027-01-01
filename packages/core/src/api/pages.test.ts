@@ -161,12 +161,12 @@ describe("a page handed over", () => {
     const op = pageOf({
       ...lamp,
       note: undefined,
-      inMyPile: false,
+      ownPileId: "articles",
       preview: { ...full.preview, imageUrl: undefined, country: "RO" },
       manualPreview: { title: "", imageUrl: undefined },
     })!;
     expect(op).not.toHaveProperty("note");
-    expect(op).not.toHaveProperty("inMyPile");
+    expect(op).not.toHaveProperty("ownPileId");
     expect(op).not.toHaveProperty("pile");
     expect(op.preview).not.toHaveProperty("imageUrl");
     expect(op.preview).not.toHaveProperty("country");

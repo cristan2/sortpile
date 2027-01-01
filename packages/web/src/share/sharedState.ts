@@ -68,7 +68,6 @@ function sharedItem(
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: false,
   };
 }
 

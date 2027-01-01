@@ -204,7 +204,7 @@ describe("refreshChanges", () => {
     });
     expect(
       Object.values(state.items)
-        .filter((item) => item.inMyPile)
+        .filter((item) => item.ownPileId === "my-pile")
         .map((item) => item.id)
         .sort(),
     ).toEqual([a, b].sort());

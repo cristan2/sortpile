@@ -76,8 +76,8 @@ export interface Board extends Entity {
   /** Locked against changes to its name, Lists and Cards (§3.6), missing otherwise. */
   readonly locked?: true;
   /**
-   * The Piles the Piles panel leaves out while this Board is open (§7.2), by Pile id (a Source id or
-   * `MY_PILE_ID`), each once. Missing when it shows them all. The hidden ones, so that a new Pile shows.
+   * The Piles the Piles panel leaves out while this Board is open (§7.2), by Pile id, each
+   * once. Missing when it shows them all. The hidden ones, so that a new Pile shows.
    */
   readonly hiddenPileIds?: readonly Id[];
   /** Hides Cards in every List (§10.3). */
@@ -342,7 +342,11 @@ interface ItemFields extends Entity {
   readonly origins: readonly Origin[];
   /** The first Source that delivered the Item, kept when it becomes an Orphan. */
   readonly originalSourceId?: Id;
-  readonly inMyPile: boolean;
+  /**
+   * The Own pile that holds the Item: `MY_PILE_ID`, or the id of an `OwnPile`. Missing when only Sources
+   * deliver it. One field, so an Item is in at most one Own pile.
+   */
+  readonly ownPileId?: Id;
 }
 
 /** What an Item is: a Plain-text Item's text, or a Target URL. Exactly one of the two. */
@@ -388,10 +392,18 @@ export interface Source extends Entity {
   readonly itemIds: readonly Id[];
 }
 
+/** A Pile the user made, to fill by hand (§4.9). My pile has no record: it is always there. */
+export interface OwnPile extends Entity {
+  readonly name: string;
+}
+
 export const themes = ["light", "dark", "system"] as const;
 export type Theme = (typeof themes)[number];
 
-/** Identifies My pile wherever a Pile is named by id (`Settings.openPileId`). Other Piles use their Source's id. */
+/**
+ * Identifies My pile wherever a Pile is named by id (`Settings.openPileId`). A Pile the user made has its
+ * `OwnPile`'s id, and a Source's Pile its Source's.
+ */
 export const MY_PILE_ID = "my-pile";
 
 /** Stored as `Settings.openPileId` when the owner closed the open Pile: no Pile is open. (`null` means none chosen: My pile shows.) */
@@ -408,20 +420,20 @@ export interface Settings {
   readonly pilesPanelOpen: boolean;
   /** The Piles panel's width in px when open (§7.1). Missing: `PILES_WIDTH_DEFAULT`. */
   readonly pilesPanelWidth?: number;
-  /** A Source id, `MY_PILE_ID`, `NO_OPEN_PILE_ID`, or `null`: none chosen, so My pile is open. */
+  /** A Pile's id, `NO_OPEN_PILE_ID`, or `null`: none chosen, so My pile is open. */
   readonly openPileId: Id | null;
   readonly activeBoardId: Id | null;
   readonly boardOrder: readonly Id[];
   /**
-   * The Piles as the user ordered them in the Piles panel (§4.6), by Pile id (a Source id or `MY_PILE_ID`).
-   * Empty until one is moved, and without the Sources added since: `pileIdsInOrder` says where those go.
+   * The Piles as the user ordered them in the Piles panel (§4.6), by Pile id.
+   * Empty until one is moved, and without the Piles added since: `pileIdsInOrder` says where those go.
    */
   readonly pilesPanelOrder: readonly Id[];
-  /** The sort of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile in its Initial order has no entry (§10.4). */
+  /** The sort of each Pile, by Pile id. A Pile in its Initial order has no entry (§10.4). */
   readonly pileSorts: Readonly<Record<Id, NonNullable<Sort>>>;
-  /** The filter of each Pile, by Pile id (a Source id or `MY_PILE_ID`). A Pile with no active field has no entry (§10.3). */
+  /** The filter of each Pile, by Pile id. A Pile with no active field has no entry (§10.3). */
   readonly pileFilters: Readonly<Record<Id, NonNullable<Filter>>>;
-  /** The Pile colours (§7.7), by Pile id (a Source id or `MY_PILE_ID`). A Pile with none has no entry. */
+  /** The Pile colours (§7.7), by Pile id. A Pile with none has no entry. */
   readonly pileColors: Readonly<Record<Id, CardColor>>;
   /**
    * The Store country (§5.7.3): an ISO 3166 two-letter code. Missing until the web app fills it from the

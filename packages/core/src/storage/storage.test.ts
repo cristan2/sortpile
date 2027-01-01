@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MY_PILE_ID } from "../model/types.ts";
 import { sequentialIds, type Context } from "../model/ids.ts";
 import { emptyState } from "../model/state.ts";
 import { apply } from "../ops/apply.ts";
@@ -137,6 +138,24 @@ describe("migrate", () => {
       b: { id: "b", compact: true, showPrices: true },
     });
     expect(migrated.settings).not.toHaveProperty("storeCountry");
+  });
+
+  it("gives schema 14 Items the Own pile that holds them, and adds no other Own pile", () => {
+    const { piles, ...old } = emptyState();
+    expect(piles).toEqual({});
+    const data = {
+      ...old,
+      items: {
+        mine: { id: "mine", inMyPile: true },
+        sourced: { id: "sourced", inMyPile: false },
+      },
+    } as unknown as StoredData;
+    const migrated = migrate(data, 14, currentSchema);
+    expect(migrated.piles).toEqual({});
+    expect(migrated.items).toEqual({
+      mine: { id: "mine", ownPileId: MY_PILE_ID },
+      sourced: { id: "sourced" },
+    });
   });
 
   it("refuses newer data and a gap in the migrations", () => {

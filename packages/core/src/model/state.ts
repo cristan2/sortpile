@@ -1,4 +1,13 @@
-import type { Board, Card, Id, Item, List, Settings, Source } from "./types.ts";
+import type {
+  Board,
+  Card,
+  Id,
+  Item,
+  List,
+  OwnPile,
+  Settings,
+  Source,
+} from "./types.ts";
 
 /** All user data, normalized: each entity kind keyed by id, plus the Settings record. */
 export interface State {
@@ -7,11 +16,14 @@ export interface State {
   readonly cards: Readonly<Record<Id, Card>>;
   readonly items: Readonly<Record<Id, Item>>;
   readonly sources: Readonly<Record<Id, Source>>;
+  /** The Own piles the user made. My pile isn't among them. */
+  readonly piles: Readonly<Record<Id, OwnPile>>;
   readonly settings: Settings;
 }
 
 /** The entity kinds of `State` that are keyed by id. */
-export type Collection = "boards" | "lists" | "cards" | "items" | "sources";
+export type Collection =
+  "boards" | "lists" | "cards" | "items" | "sources" | "piles";
 
 export const collections: readonly Collection[] = [
   "boards",
@@ -19,6 +31,7 @@ export const collections: readonly Collection[] = [
   "cards",
   "items",
   "sources",
+  "piles",
 ];
 
 /** The record type stored in a collection. */
@@ -53,6 +66,7 @@ export function emptyState(): State {
     cards: {},
     items: {},
     sources: {},
+    piles: {},
     settings: defaultSettings,
   };
 }

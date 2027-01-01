@@ -104,7 +104,7 @@ export function refreshChanges(
     const item = state.items[id]!;
     return (
       withCards.has(id) &&
-      !item.inMyPile &&
+      item.ownPileId === undefined &&
       item.origins.every(
         ({ sourceId }) => changes.get(sourceId)?.removed.has(id) === true,
       )

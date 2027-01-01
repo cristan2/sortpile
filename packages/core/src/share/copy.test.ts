@@ -81,7 +81,7 @@ const everything: Required<Omit<Item, "text">> = {
     },
   ],
   originalSourceId: "source-id",
-  inMyPile: true,
+  ownPileId: "my-pile",
 };
 
 const plain = (id: string, text: string): Item => ({
@@ -91,7 +91,7 @@ const plain = (id: string, text: string): Item => ({
   providerTags: [],
   userTags: [],
   origins: [],
-  inMyPile: true,
+  ownPileId: "my-pile",
 });
 
 const source: Source = {

@@ -84,9 +84,9 @@ interface WriteMode extends WriteOptions {
   readonly quiet?: boolean;
 }
 
-/** Whether there are no Boards, Sources or Items, as on a first run (§3.1). */
+/** Whether there are no Boards, Sources, Own piles or Items, as on a first run (§3.1). */
 export function hasNoData(state: State): boolean {
-  return [state.boards, state.sources, state.items].every(
+  return [state.boards, state.sources, state.piles, state.items].every(
     (records) => Object.keys(records).length === 0,
   );
 }

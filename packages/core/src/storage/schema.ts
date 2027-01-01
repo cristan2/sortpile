@@ -1,6 +1,11 @@
 import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import type { Collection } from "../model/state.ts";
-import type { Id, Item, ItemType } from "../model/types.ts";
+import {
+  MY_PILE_ID,
+  type Id,
+  type Item,
+  type ItemType,
+} from "../model/types.ts";
 
 /** Stored data of any schema version. Only the current version's has the shape of `State`. */
 export type StoredData = {
@@ -235,9 +240,26 @@ const allowRepeatedCards: Migration = {
   migrate: (data) => data,
 };
 
+/**
+ * Version 15 (B19, §4.9): the Own piles the user makes, none yet. An Item says which Own pile holds it, where
+ * it said only whether My pile does.
+ */
+const addOwnPiles: Migration = {
+  from: 14,
+  to: 15,
+  migrate: (data) => ({
+    ...data,
+    piles: {},
+    items: mapRecords(data.items, (item) => {
+      const { inMyPile, ...rest } = item as { inMyPile?: unknown };
+      return inMyPile === true ? { ...rest, ownPileId: MY_PILE_ID } : rest;
+    }),
+  }),
+};
+
 /** The shape of `State` today. A change to it raises `version` and adds a migration. */
 export const currentSchema: Schema = {
-  version: 14,
+  version: 15,
   migrations: [
     dropMetadataProvider,
     addPileSorts,
@@ -252,6 +274,7 @@ export const currentSchema: Schema = {
     addPileFilters,
     showCatalogOfBareGoodreadsLinks,
     allowRepeatedCards,
+    addOwnPiles,
   ],
 };
 

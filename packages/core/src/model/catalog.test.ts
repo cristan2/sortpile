@@ -140,7 +140,6 @@ describe("neededCatalogQuery", () => {
       providerTags: [],
       userTags: [],
       origins: [],
-      inMyPile: false,
       targetUrl: "https://letterboxd.com/film/arrival-2016/",
       ...fields,
     }) as Item;

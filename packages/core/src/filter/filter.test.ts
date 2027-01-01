@@ -23,7 +23,7 @@ const price = (amount: number, originalAmount?: number): Price => ({
 
 const item = (
   storeFacts?: StoreFacts,
-  prices: { fetched?: Price; manual?: Price; inMyPile?: boolean } = {},
+  prices: { fetched?: Price; manual?: Price; inOwnPile?: boolean } = {},
 ): Item => ({
   id: "i",
   createdAt: 0,
@@ -41,7 +41,7 @@ const item = (
   providerTags: [],
   userTags: [],
   origins: [],
-  inMyPile: prices.inMyPile ?? true,
+  ...(prices.inOwnPile !== false && { ownPileId: "my-pile" }),
 });
 
 /** An Item that has the field, and one that doesn't; `item()` has no data for any. */
@@ -96,7 +96,7 @@ describe("On sale", () => {
   it("is unknown when no Pile of the Item includes prices", () => {
     const hidden = item(undefined, {
       fetched: price(500, 1000),
-      inMyPile: false,
+      inOwnPile: false,
     });
     expect(filterFact(hidden, "onSale", {})).toBeUndefined();
   });

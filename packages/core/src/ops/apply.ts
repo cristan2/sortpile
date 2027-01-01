@@ -29,12 +29,17 @@ import {
   cardOnBoard,
   checkName,
   clampIndex,
+  forgetPile,
   insertAt,
   moveTo,
   omit,
   removeCard,
   removeItems,
+  removeItemsInNoPile,
+  requireOwnPile,
+  requirePile,
   withHiddenPiles,
+  withoutOwnPile,
   without,
 } from "./helpers.ts";
 import { checkLockedBoards } from "./locked.ts";
@@ -166,8 +171,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     }
     case "setBoardHiddenPiles": {
       const board = tx.require("boards", op.boardId);
-      for (const id of op.pileIds)
-        if (id !== MY_PILE_ID) tx.require("sources", id);
+      for (const id of op.pileIds) requirePile(tx, id);
       tx.update("boards", withHiddenPiles(board, op.pileIds));
       return;
     }
@@ -185,9 +189,10 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       return;
     }
     case "reorderPiles": {
-      if (op.pileId !== MY_PILE_ID) tx.require("sources", op.pileId);
+      requirePile(tx, op.pileId);
       const order = pileIdsInOrder({
         sources: tx.records("sources"),
+        piles: tx.records("piles"),
         settings: tx.settings,
       });
       const pilesPanelOrder = moveTo(order, op.pileId, op.toIndex);
@@ -199,7 +204,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     }
     case "setPileColor": {
       checkColor(op.color, "A Pile colour");
-      if (op.pileId !== MY_PILE_ID) tx.require("sources", op.pileId);
+      requirePile(tx, op.pileId);
       const { pileColors } = tx.settings;
       if (op.color === (pileColors[op.pileId] ?? null)) return;
       const rest = omit(pileColors, op.pileId);
@@ -207,6 +212,22 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         pileColors:
           op.color === null ? rest : { ...rest, [op.pileId]: op.color },
       });
+      return;
+    }
+    case "createPile": {
+      checkName(op.name, "A Pile name");
+      const id = tx.newId("piles");
+      tx.put("piles", { id, createdAt: now, updatedAt: now, name: op.name });
+      created.push(id);
+      return;
+    }
+    case "renamePile": {
+      checkName(op.name, "A Pile name");
+      tx.update("piles", { ...tx.require("piles", op.pileId), name: op.name });
+      return;
+    }
+    case "deletePile": {
+      deletePile(tx, tx.require("piles", op.pileId).id, op.keepItems);
       return;
     }
     case "addList": {
@@ -259,9 +280,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "addItemsFromLines": {
       const list =
         op.listId === undefined ? undefined : tx.require("lists", op.listId);
+      const { pileId = MY_PILE_ID } = op;
+      requireOwnPile(tx, pileId);
       const contents = parseLines(op.text);
       // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:
-      // My pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
+      // an Own pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
       const itemIds = contents.map(() => tx.newId("items")).sort();
       // Before the new Items go in, so that the Duplicates index of the State's own Items is reused.
       const placed =
@@ -272,7 +295,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
             ? undefined
             : typeOfUrl(content.targetUrl);
         tx.put("items", {
-          ...newItem(itemIds[index] as Id, now, content),
+          ...newItem(itemIds[index] as Id, now, content, pileId),
           metadataMode: handAddedMetadataMode(content.targetUrl),
           ...(type === undefined ? {} : { type }),
         });
@@ -474,6 +497,22 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
   }
 }
 
+/** The `deletePile` operation (§4.9). */
+function deletePile(tx: Transaction, pileId: Id, keepItems: boolean): void {
+  const items = tx.all("items").filter((item) => item.ownPileId === pileId);
+  for (const item of items)
+    tx.update(
+      "items",
+      keepItems ? { ...item, ownPileId: MY_PILE_ID } : withoutOwnPile(item),
+    );
+  removeItemsInNoPile(
+    tx,
+    items.map((item) => item.id),
+  );
+  tx.remove("piles", pileId);
+  forgetPile(tx, pileId);
+}
+
 /** The `addList` operation: returns the new List. */
 function addList(
   tx: Transaction,
@@ -518,7 +557,7 @@ function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
     const { itemId, change } = outcome.item;
     const { typeMappings } = tx.settings;
     if (change === "added") {
-      const item = newItem(itemId, tx.now, { targetUrl });
+      const item = newItem(itemId, tx.now, { targetUrl }, MY_PILE_ID);
       const metadataMode = handAddedMetadataMode(targetUrl);
       tx.put(
         "items",
@@ -548,7 +587,12 @@ function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
   created.push(cardId);
 }
 
-function newItem(id: Id, now: number, content: ItemContent): Item {
+function newItem(
+  id: Id,
+  now: number,
+  content: ItemContent,
+  ownPileId: Id,
+): Item {
   return {
     id,
     createdAt: now,
@@ -557,7 +601,7 @@ function newItem(id: Id, now: number, content: ItemContent): Item {
     providerTags: [],
     userTags: [],
     origins: [],
-    inMyPile: true,
+    ownPileId,
     ...content,
   };
 }
@@ -926,20 +970,21 @@ function withOptions(source: Source, options: SourceOptions): Source {
 }
 
 /**
- * The Settings to put back. Of the Piles' sorts and filters, only those of the Sources that the patch
- * brings back or removes: the user may have changed another Pile's since, which undo leaves alone.
+ * The Settings to put back. Of the Piles' sorts and filters, only those of the Sources and Own
+ * piles that the patch brings back or removes: the user may have changed another Pile's since, which undo leaves alone.
  */
 function restoredSettings(
   tx: Transaction,
-  { settings = {}, sources = {} }: RestorePatch,
+  { settings = {}, sources = {}, piles = {} }: RestorePatch,
 ): Partial<Settings> {
+  const ids = [...Object.keys(sources), ...Object.keys(piles)];
   const merge = <T>(
     current: Readonly<Record<Id, T>>,
     before: Readonly<Record<Id, T>>,
   ): Record<Id, T> => ({
-    ...omit(current, ...Object.keys(sources)),
+    ...omit(current, ...ids),
     ...Object.fromEntries(
-      Object.entries(before).filter(([id]) => Object.hasOwn(sources, id)),
+      Object.entries(before).filter(([id]) => ids.includes(id)),
     ),
   });
   const { pileSorts, pileFilters } = settings;

@@ -15,6 +15,7 @@ import {
   type SyncState,
   type Storage,
 } from "@sortpile/core";
+import { openDB } from "idb";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IndexedDbStorage } from "./indexedDb.ts";
 import { requestPersistence } from "./persistence.ts";
@@ -363,5 +364,43 @@ describe("requestPersistence", () => {
       ).toBe(false);
       expect(await storage.persisted()).toBe(false);
     }
+  });
+});
+
+describe("a database from before Own piles (B19)", () => {
+  it("gets the new store, and keeps every Item in My pile", async () => {
+    const name = newDatabase();
+    const before = await openDB(name, 1, {
+      upgrade(db) {
+        for (const store of ["boards", "lists", "cards", "items", "sources"])
+          db.createObjectStore(store, { keyPath: "id" });
+        db.createObjectStore("meta");
+      },
+    });
+    await before.put("meta", 14, "schemaVersion");
+    await before.put("items", {
+      id: "i",
+      createdAt: 1,
+      updatedAt: 1,
+      text: "Hades",
+      metadataMode: "target",
+      providerTags: [],
+      userTags: [],
+      origins: [],
+      inMyPile: true,
+    });
+    before.close();
+
+    const storage = await IndexedDbStorage.open(name);
+    const state = await storage.load();
+    expect(state.items["i"]).toMatchObject({ ownPileId: "my-pile" });
+    expect(state.items["i"]).not.toHaveProperty("inMyPile");
+    const s = session(storage, state);
+    const [pileId] = s.run({ kind: "createPile", name: "Articles" }).createdIds;
+    await s.flush();
+    storage.close();
+    const again = await (await IndexedDbStorage.open(name)).load();
+    expect(again.piles[pileId!]!.name).toBe("Articles");
+    expect(again.items).toEqual(state.items);
   });
 });

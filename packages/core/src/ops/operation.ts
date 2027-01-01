@@ -54,7 +54,7 @@ export type Operation =
       /** Chooses the Piles that the Piles panel leaves out while the Board is open (§7.2); none shows them all. */
       readonly kind: "setBoardHiddenPiles";
       readonly boardId: Id;
-      /** All of them, not only the newly hidden: Source ids, and `MY_PILE_ID` for My pile. */
+      /** The ids of all of them, not only of the newly hidden. */
       readonly pileIds: readonly Id[];
     }
   | {
@@ -71,7 +71,6 @@ export type Operation =
   | {
       /** Moves a Pile, My pile included, among the Piles of the Piles panel (§4.6). */
       readonly kind: "reorderPiles";
-      /** A Source id or `MY_PILE_ID`. */
       readonly pileId: Id;
       readonly toIndex: number;
     }
@@ -89,10 +88,27 @@ export type Operation =
       readonly color: CardColor | null;
     }
   | {
-      /** The Pile colour (§7.7), of a Source's Pile or `MY_PILE_ID`, as `setListColor` sets a List's. */
+      /** The Pile colour (§7.7), as `setListColor` sets a List's. */
       readonly kind: "setPileColor";
       readonly pileId: Id;
       readonly color: CardColor | null;
+    }
+  /** Makes an Own pile, empty (§4.9). */
+  | { readonly kind: "createPile"; readonly name: string }
+  | {
+      /** Renames an Own pile the user made. My pile keeps its name. */
+      readonly kind: "renamePile";
+      readonly pileId: Id;
+      readonly name: string;
+    }
+  | {
+      /**
+       * Deletes an Own pile the user made; My pile can't be. With `keepItems` its Items go to My pile, with
+       * their Cards. Otherwise they are deleted with them, except those a Source delivers too.
+       */
+      readonly kind: "deletePile";
+      readonly pileId: Id;
+      readonly keepItems: boolean;
     }
   | {
       /** Deletes the List and its Cards, and its Column when that leaves it empty (§3.2). */
@@ -127,6 +143,8 @@ export type Operation =
        */
       readonly listId?: Id;
       readonly index?: number;
+      /** The Own pile the Items go to. Missing: My pile. */
+      readonly pileId?: Id;
     }
   | AddPageOperation
   | {
@@ -269,10 +287,10 @@ export type PageDestination =
 
 /**
  * Adds a page to My pile, with what was read from it and what the user typed (§18.3, §18.4), and a Card where
- * it should go. When My pile already has the page, its Item is updated instead (§18.6). `pageOutcome` says
+ * it should go. When an Own pile already has the page, its Item is updated instead (§18.6). `pageOutcome` says
  * beforehand what it will do: a page whose `id` is an Item's already changes nothing, one Placed on the
- * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in My
- * pile without one, and so without its note.
+ * destination's Board gets no second Card, and a destination that can't take a Card leaves the Item in its
+ * Pile without one, and so without its note.
  */
 export interface AddPageOperation {
   readonly kind: "addPage";

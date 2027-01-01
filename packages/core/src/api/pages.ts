@@ -45,7 +45,7 @@ export const MAX_SENT_ID_LENGTH = 64;
 
 /** A page handed over: an `addPage` operation's fields, and the Pile it is for (§18.3). */
 export type HandedPage = Omit<AddPageOperation, "kind"> & {
-  /** A Pile's id. My pile is the only one that takes pages, so any other means My pile. */
+  /** A Pile's id. Every page goes to My pile for now, whatever this names. */
   readonly pile: Id;
 };
 
