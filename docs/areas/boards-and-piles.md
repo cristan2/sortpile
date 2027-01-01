@@ -16,7 +16,7 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 | B16 | [Merge a Board into another](../build-log/B16.md) | Shared | Agent | — | Ready |
 | B17 | [Two open tabs keep each other's changes](../build-log/B17.md) | Shared | Agent | — | Ready |
 | B18 | [Damaged data is repaired](../build-log/B18.md) | Shared | Agent | B17 | Blocked |
-| B19 | [Own piles in the data](../build-log/B19.md) | Core | Agent | — | Ready |
+| B19 | [Own piles in the data](../build-log/B19.md) | Core | Agent | — | In progress (step/B19-own-piles-in-the) |
 | B20 | [Make and name Own piles](../build-log/B20.md) | Web | Agent | B19 | Blocked |
 | B21 | [The default Pile, and a Board's own](../build-log/B21.md) | Shared | Agent | B20 | Blocked |
 | B22 | [Move Items between Own piles](../build-log/B22.md) | Shared | Agent | B20 | Blocked |
