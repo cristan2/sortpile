@@ -25,6 +25,7 @@
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
   import ColorDialog from "./ColorDialog.svelte";
+  import DefaultPileDialog from "./DefaultPileDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
   import Menu from "./Menu.svelte";
@@ -240,9 +241,10 @@
     source === undefined ? defaultRole(store.state, board, pile.id) : undefined,
   );
 
+  let defaultPileDialog: DefaultPileDialog;
+
   function setBoardDefault(pileId: Id | null): void {
-    if (board !== undefined)
-      store.do({ kind: "setBoardDefaultPile", boardId: board.id, pileId });
+    if (board !== undefined) defaultPileDialog.choose(board, pileId);
   }
 
   function rename(name: string, close: () => void): void {
@@ -592,6 +594,7 @@
       {/each}
     </ul>
   {/if}
+  <DefaultPileDialog bind:this={defaultPileDialog} />
   {#if choosingColor}
     <ColorDialog
       heading="Pile colour"

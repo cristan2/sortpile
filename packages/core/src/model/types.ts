@@ -82,6 +82,8 @@ export interface Board extends Entity {
   readonly hiddenPileIds?: readonly Id[];
   /** The Own pile that takes what is added on this Board (§4.9). Missing: the main default. `defaultPileId` reads it. */
   readonly defaultPileId?: Id;
+  /** The Board colour (§7.7), with a List colour's values, missing for none. */
+  readonly color?: CardColor;
   /** Hides Cards in every List (§10.3). */
   readonly filter: Filter;
   readonly sort: Sort;

@@ -266,6 +266,7 @@ const board = object<Board>({
   locked: optional(is((value): value is true => value === true)),
   hiddenPileIds: optional(ids),
   defaultPileId: optional(string),
+  color: optional(is(isCardColor)),
   filter: nullable(activeFilter),
   sort: nothing,
 });

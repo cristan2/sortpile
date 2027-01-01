@@ -32,6 +32,7 @@ function fullState(): State {
   const list = run({ kind: "addList", boardId: board, title: "Next" })[0]!;
   run({ kind: "setListColor", listId: list, color: "teal" });
   run({ kind: "setPileColor", pileId: MY_PILE_ID, color: "blue" });
+  run({ kind: "setBoardColor", boardId: board, color: "#1a2b3c" });
   const [urlItem, , card] = run({
     kind: "addItemsFromLines",
     text: "https://example.com/a\nbuy milk",
