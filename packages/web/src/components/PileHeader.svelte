@@ -71,7 +71,7 @@
     whole: true,
     takes: (source) =>
       source.kind === "item" &&
-      moveToPile(store.state, source.itemId, id) !== null,
+      moveToPile(store.state, source.itemId, source.pileId, id) !== null,
   }}
 >
   <button

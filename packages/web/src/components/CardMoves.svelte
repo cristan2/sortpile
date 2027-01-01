@@ -30,7 +30,8 @@
   /**
    * Moves Cards and Pile Items without dropping them: by the keyboard (§7.5) or by a flick (§8.11). It
    * handles the keys once, for every Card and Pile row: a handler on each would cost the Board render time
-   * (§14.1). It also moves a Pile row's Item to another Own pile. It renders only the popup that asks where. During a drag the keys never get here: the drag takes them (§8.7).
+   * (§14.1). It also moves a Pile row's Item to another Own pile. It renders only the popup that asks
+   * where. During a drag the keys never get here: the drag takes them (§8.7).
    */
   let { board }: { board: Board | undefined } = $props();
 
@@ -42,10 +43,14 @@
     if (event.defaultPrevented) return;
     const row = rowOf(event.target);
     if (row === null) return;
-    const { itemId } = row.dataset;
-    if (itemId !== undefined && isMoveToPileShortcut(event)) {
+    const { itemId, pileId } = row.dataset;
+    if (
+      itemId !== undefined &&
+      pileId !== undefined &&
+      isMoveToPileShortcut(event)
+    ) {
       event.preventDefault();
-      if (!event.repeat) void askPile(row, itemId);
+      if (!event.repeat) void askPile(row, itemId, pileId);
       return;
     }
     const shortcut = moveShortcut(event);
@@ -106,22 +111,27 @@
   /**
    * Asks which Own pile a row's Item moves to, and moves it there; its Cards stay, so a Placed row's can move
    * and so can any while a locked Board is open. The next row takes the focus. Does nothing with no other Own
-   * pile, or for a Source's Item.
+   * pile, or on a row of a Source's Pile.
    */
-  async function askPile(row: HTMLElement, itemId: Id): Promise<void> {
-    const pileIds = pilesToMoveTo(store.state, itemId);
+  async function askPile(
+    row: HTMLElement,
+    itemId: Id,
+    from: Id,
+  ): Promise<void> {
+    const pileIds = pilesToMoveTo(store.state, itemId, from);
     if (pileIds.length === 0) return;
     const pileId = await chooser.ask(
       row,
       {
         heading: "Move to pile",
         label: "Move to which pile?",
+        itemId,
         choices: pileIds.map((id) => ({ id, name: pileName(store.state, id) })),
       },
       true,
     );
     if (pileId === undefined) return;
-    const op = moveToPile(store.state, itemId, pileId);
+    const op = moveToPile(store.state, itemId, from, pileId);
     if (op !== null) await moveAway(op, row);
   }
 
@@ -140,17 +150,21 @@
     itemColumnId: Id | undefined,
     flicked = false,
   ): Promise<void> {
-    const { cardId, itemId } = row.dataset;
+    const { cardId, itemId, pileId } = row.dataset;
     if (board === undefined) return;
     if (cardId !== undefined) {
       const listId = store.state.cards[cardId]?.listId;
       if (listId === undefined) return;
       const lists = targetLists(board, { kind: "card", listId }, side);
       await send({ kind: "card", cardId }, lists, row, flicked);
-    } else if (itemId !== undefined && itemColumnId !== undefined) {
+    } else if (
+      itemId !== undefined &&
+      pileId !== undefined &&
+      itemColumnId !== undefined
+    ) {
       const start = { kind: "item", columnId: itemColumnId } as const;
       const lists = targetLists(board, start, side);
-      await send({ kind: "item", itemId }, lists, row, flicked);
+      await send({ kind: "item", itemId, pileId }, lists, row, flicked);
     }
   }
 

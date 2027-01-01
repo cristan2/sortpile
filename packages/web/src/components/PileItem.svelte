@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { itemPreview, itemTitle, type Item } from "@sortpile/core";
+  import { itemPreview, itemTitle, type Id, type Item } from "@sortpile/core";
   import { getDrag } from "../drag/context.ts";
   import { completionTimeNote } from "../previews/completionTime.ts";
   import {
@@ -19,7 +19,8 @@
   import TypeChip from "./TypeChip.svelte";
 
   /**
-   * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's Lists (§8.4). Its
+   * A compact Item row of a Pile (§7.2): image, title, and the Price on the right with its discount. It drags onto the Board's
+   * Lists (§8.4), and from an Own pile onto another (§8.3). Its
    * ✕, shown on hover or focus, deletes it everywhere, asking first when it has Cards (§4.6). A Placed
    * row doesn't drag: a click on it, or Enter on its title, finds the Card that places it on the Board.
    * It takes the focus, for the keys that `CardMoves` handles for every row and Card (§7.5).
@@ -27,10 +28,13 @@
    */
   let {
     item,
+    pileId,
     placed,
     ondelete,
   }: {
     item: Item;
+    /** The Pile the row is in: an Item can show in several. */
+    pileId: Id;
     /** Whether it is Placed on the current Board (§3.4), which dims it and stops its drag. */
     placed: boolean;
     ondelete: () => void;
@@ -150,11 +154,12 @@
   tabindex="0"
   aria-label={title}
   data-item-id={item.id}
+  data-pile-id={pileId}
   class:placed
   class:chip-at-edge={chipAtEdge}
   title={tooltip}
   use:drag.draggable={{
-    source: { kind: "item", itemId: item.id },
+    source: { kind: "item", itemId: item.id, pileId },
     disabled: placed,
   }}
   {onclick}

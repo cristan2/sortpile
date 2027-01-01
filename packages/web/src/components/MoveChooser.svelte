@@ -8,6 +8,8 @@
     /** The popup's accessible name. */
     readonly label: string;
     readonly choices: readonly { readonly id: Id; readonly name: string }[];
+    /** The Item that changes Piles: the choices hold while it stays in its Own pile. */
+    readonly itemId?: Id;
   }
 </script>
 
@@ -22,8 +24,8 @@
   /**
    * The popup that asks where a Card or an Item goes (§7.5), to which List of a Column or which Own pile, beside
    * its Card or row, which stays highlighted. ↑/↓ or W/S and Enter pick one, 1 to 9 pick one by its place, and
-   * so does a click. Esc, Tab, a click outside or a change to the Boards or Piles, such as an undo, cancels. It is in a popover as large as
-   * the window, over everything, which dims the page and takes the click outside, so that it only cancels.
+   * so does a click. Esc, Tab, a click outside or a change to the Boards, the Piles or the Item's own Pile, such
+   * as an undo, cancels. It is in a popover as large as the window, over everything, which dims the page and takes the click outside, so that it only cancels.
    */
 
   /** The popup's width in px (default). */
@@ -46,14 +48,15 @@
   /** Whether Enter went down in the popup and is still held. */
   let enterHeld = false;
 
-  /** All that says what the choices are. Not the Items, whose previews arrive at any time. */
-  const from = $derived([
+  /** All that says what the choices are. Of the Items, whose previews arrive at any time, only the asked one's Pile. */
+  const fromOf = ({ itemId }: Question): readonly unknown[] => [
     store.state.settings.activeBoardId,
     store.state.boards,
     store.state.lists,
     store.state.cards,
     store.state.piles,
-  ]);
+    itemId && store.state.items[itemId]?.ownPileId,
+  ];
 
   /**
    * Asks beside `anchor` which of the choices; undefined when the user cancels. The anchor has the focus after,
@@ -67,7 +70,7 @@
     cancel();
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, question, answer, scrolls, from };
+      asking = { anchor, question, answer, scrolls, from: fromOf(question) };
       place();
     });
   }
@@ -105,7 +108,9 @@
 
   // An undo, or another tab, may have moved the Card, the Lists or the Piles, so the question no longer holds.
   $effect(() => {
-    if (asking?.from.some((part, index) => part !== from[index])) cancel();
+    if (asking === null) return;
+    const now = fromOf(asking.question);
+    if (asking.from.some((part, index) => part !== now[index])) cancel();
   });
 
   function show(node: HTMLElement): void {

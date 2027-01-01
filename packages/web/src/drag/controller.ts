@@ -431,7 +431,8 @@ export class DragController {
       .filter(
         ({ node, options: { accepts, takes } }) =>
           accepts.includes(kind) &&
-          node.isConnected &&
+          // A hidden one would count as a point at the window's corner.
+          node.getClientRects().length > 0 &&
           takes?.(options.source) !== false,
       )
       .map((zone) => ({

@@ -57,7 +57,7 @@
    * Metadata URL, and its manual preview, a title and an image typed by hand (§5.4). A game has its
    * completion times, IGDB's to read and a Manual completion time in hours (§5.8). Any Item has a
    * Manual price, an amount in major units and a currency (§5.7.4), where a blank amount clears it, and
-   * its User tags (§4.3, `UserTagsField`). The Card's colour is None, a preset or a custom colour
+   * its User tags (§4.3, `UserTagsField`), and an Item of an Own pile can move to another (§4.9). The Card's colour is None, a preset or a custom colour
    * (§7.7), which shows on the Card through `onpreview` before it is saved. Save applies everything
    * changed as one operation; Esc and Cancel discard.
    */
@@ -76,8 +76,10 @@
   const store = getStore();
   /** The Own piles to choose from: the Item's, then those it can move to. None when there is no choice (§4.9). */
   const pileChoices = untrack(() => {
-    const others = pilesToMoveTo(store.state, item.id);
-    return others.length === 0 ? [] : [item.ownPileId!, ...others];
+    const own = item.ownPileId;
+    if (own === undefined) return [];
+    const others = pilesToMoveTo(store.state, item.id, own);
+    return others.length === 0 ? [] : [own, ...others];
   });
   let ownPileId = $state(untrack(() => item.ownPileId));
   const inspector = getInspector();

@@ -86,7 +86,7 @@ export function dropOperation(state: State, drop: Drop): Operation | null {
     case "card":
     case "item": {
       if (target.kind === "pile" && source.kind === "item")
-        return moveToPile(state, source.itemId, target.pileId);
+        return moveToPile(state, source.itemId, source.pileId, target.pileId);
       if (target.kind !== "list") return null;
       const list = state.lists[target.listId];
       if (list === undefined) return null;

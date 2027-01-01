@@ -35,30 +35,47 @@ function setup() {
 
 describe("moving an Item to another Own pile (§4.9)", () => {
   it("offers the other Own piles, in the panel's order", () => {
-    const { state, articles, games, a, x } = setup();
-    expect(pilesToMoveTo(state, a)).toEqual([games, articles]);
-    expect(pilesToMoveTo(state, x)).toEqual([]);
-    expect(pilesToMoveTo(state, "gone")).toEqual([]);
+    const { state, articles, games, wishlist, a, x } = setup();
+    expect(pilesToMoveTo(state, a, MY_PILE_ID)).toEqual([games, articles]);
+    expect(pilesToMoveTo(state, x, wishlist)).toEqual([]);
+    expect(pilesToMoveTo(state, "gone", MY_PILE_ID)).toEqual([]);
   });
 
   it("makes one operation, and none where the Item can't go or already is", () => {
     const { state, articles, wishlist, a, x } = setup();
     const op = { kind: "moveItemsToPile", itemIds: [a], pileId: articles };
-    expect(moveToPile(state, a, articles)).toEqual(op);
+    expect(moveToPile(state, a, MY_PILE_ID, articles)).toEqual(op);
     for (const pileId of [MY_PILE_ID, wishlist, "gone"])
-      expect(moveToPile(state, a, pileId)).toBeNull();
-    expect(moveToPile(state, x, articles)).toBeNull();
+      expect(moveToPile(state, a, MY_PILE_ID, pileId)).toBeNull();
+    expect(moveToPile(state, x, wishlist, articles)).toBeNull();
+  });
+
+  it("moves an Item that a Source delivers too only from its Own pile", () => {
+    const { state, articles, games, wishlist, x } = setup();
+    const both = {
+      ...state,
+      items: { ...state.items, [x]: { ...state.items[x]!, ownPileId: games } },
+    };
+    expect(pilesToMoveTo(both, x, wishlist)).toEqual([]);
+    expect(moveToPile(both, x, wishlist, articles)).toBeNull();
+    expect(pilesToMoveTo(both, x, games)).toEqual([MY_PILE_ID, articles]);
   });
 
   it("is what a drop of a row on a Pile does, and not of a Card", () => {
-    const { state, articles, a, x } = setup();
+    const { state, articles, wishlist, a, x } = setup();
     const target = { kind: "pile", pileId: articles } as const;
     const drop = { target, gap: 0, shownIds: [] };
     expect(
-      dropOperation(state, { ...drop, source: { kind: "item", itemId: a } }),
-    ).toEqual(moveToPile(state, a, articles));
+      dropOperation(state, {
+        ...drop,
+        source: { kind: "item", itemId: a, pileId: MY_PILE_ID },
+      }),
+    ).toEqual(moveToPile(state, a, MY_PILE_ID, articles));
     expect(
-      dropOperation(state, { ...drop, source: { kind: "item", itemId: x } }),
+      dropOperation(state, {
+        ...drop,
+        source: { kind: "item", itemId: x, pileId: wishlist },
+      }),
     ).toBeNull();
     expect(
       dropOperation(state, { ...drop, source: { kind: "card", cardId: "c" } }),

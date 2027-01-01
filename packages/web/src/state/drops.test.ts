@@ -179,7 +179,7 @@ describe("dropOperation", () => {
     // The Item of d already has a Card in "two": dropping it right after d changes nothing.
     expect(
       dropOperation(state, {
-        source: { kind: "item", itemId: itemOf(d) },
+        source: { kind: "item", itemId: itemOf(d), pileId: MY_PILE_ID },
         target: { kind: "list", listId: two },
         gap: 1,
         shownIds: [d],
@@ -187,7 +187,7 @@ describe("dropOperation", () => {
     ).toBeNull();
     expect(
       dropOperation(state, {
-        source: { kind: "item", itemId: itemOf(d) },
+        source: { kind: "item", itemId: itemOf(d), pileId: MY_PILE_ID },
         target: { kind: "list", listId: one },
         gap: 1,
         shownIds: [a, b, c],
@@ -210,7 +210,7 @@ describe("dropOperation", () => {
     expect(state.boards[board]).toBeDefined();
     expect(
       dropOperation(state, {
-        source: { kind: "item", itemId: duplicate },
+        source: { kind: "item", itemId: duplicate, pileId: MY_PILE_ID },
         target: { kind: "list", listId: one },
         gap: 0,
         shownIds: state.lists[one]!.cardIds,

@@ -174,6 +174,44 @@ test("moves from the results of the search of all Piles, by a drag and by P", as
   ]);
 });
 
+test("an undo while the popup asks cancels it", async ({ page }) => {
+  await row(page, "Alpha").focus();
+  await page.keyboard.press("p");
+  await page.keyboard.press("1");
+  await pileHeader(page, "Articles").click();
+  await row(page, "Alpha").focus();
+  await page.keyboard.press("p");
+  await expect(popup(page)).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(popup(page)).toHaveCount(0);
+  await expect(rows(page)).toHaveCount(0);
+  await expect(pileHeader(page, "My pile")).toContainText("(3)");
+});
+
+test("a Source's Pile takes no row and gives none away", async ({ page }) => {
+  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("textbox", { name: "Rows" }).fill("Doom");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
+  await dialog.getByRole("button", { name: "Add source" }).click();
+  await expect(rowTitles(page)).toHaveText(["Doom"]);
+  await row(page, "Doom").focus();
+  await page.keyboard.press("p");
+  await expect(popup(page)).toHaveCount(0);
+  await startDrag(page, row(page, "Doom"));
+  await moveTo(page, pileHeader(page, "Articles"));
+  await expect(outline(page)).toHaveCount(0);
+  await page.mouse.up();
+
+  await pileHeader(page, "My pile").click();
+  await startDrag(page, row(page, "Bravo"));
+  await moveTo(page, pileHeader(page, "Wishlist"));
+  await expect(outline(page)).toHaveCount(0);
+  await page.mouse.up();
+  await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo", "Charlie"]);
+});
+
 test("with My pile alone there is nowhere to move", async ({ page }) => {
   for (const name of ["Articles", "Games"]) {
     await pileHeader(page, name).click();

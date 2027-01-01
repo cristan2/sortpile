@@ -175,6 +175,7 @@
           {#each rows.slice(0, limit) as item (item.id)}
             <PileItem
               {item}
+              pileId={pile.id}
               placed={placed.has(item.id)}
               ondelete={() => remove(pile.id, item.id)}
             />

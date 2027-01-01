@@ -585,6 +585,7 @@
       {#each shown as item (item.id)}
         <PileItem
           {item}
+          pileId={pile.id}
           placed={placed.has(item.id)}
           ondelete={() => remove(item.id)}
         />

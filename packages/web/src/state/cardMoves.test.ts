@@ -1,4 +1,5 @@
 import {
+  MY_PILE_ID,
   apply,
   emptyState,
   sequentialIds,
@@ -96,7 +97,8 @@ describe("moveToEnd", () => {
 
   it("places an Item, but not one that is Placed, itself or by a Duplicate", () => {
     const s = setup();
-    const item = (itemId: Id) => ({ kind: "item", itemId }) as const;
+    const item = (itemId: Id) =>
+      ({ kind: "item", itemId, pileId: MY_PILE_ID }) as const;
     const op = moveToEnd(s.state, item(s.loose), s.lists.one);
     expect(op).toEqual({
       kind: "placeItem",
@@ -118,7 +120,11 @@ describe("moveToEnd", () => {
       moveToEnd(state, { kind: "card", cardId: "gone" }, lists.two),
     ).toBeNull();
     expect(
-      moveToEnd(state, { kind: "item", itemId: "gone" }, lists.two),
+      moveToEnd(
+        state,
+        { kind: "item", itemId: "gone", pileId: MY_PILE_ID },
+        lists.two,
+      ),
     ).toBeNull();
   });
 });
