@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard } from "./start.ts";
 
 /**
  * User flows of B6: the Piles panel and My pile (SPEC §4.6, §7.2, §8.4), and of B10: deleting an Item
@@ -43,7 +43,7 @@ async function deleteItem(page: Page, title: string): Promise<void> {
 
 /** Switches Boards from the main menu. */
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
@@ -63,7 +63,7 @@ async function placeOnTwoBoards(page: Page): Promise<void> {
   await dropOnto(page, "Alpha", "One");
   await addCard("One", "Delta");
 
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill("Later");
   await page.keyboard.press("Enter");

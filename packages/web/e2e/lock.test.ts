@@ -10,6 +10,7 @@ import {
 import { expect, test, type Page } from "@playwright/test";
 import { STACKED_FACE_CLASS } from "../src/stackedFace.ts";
 import { dragTo } from "./pointer.ts";
+import { boardPicker, lockSign, toggleLock } from "./start.ts";
 
 /**
  * User flows of U36: a locked Board (SPEC §3.6). Each test restores a Backup whose open Board "Sale" has
@@ -58,7 +59,6 @@ const card = (page: Page, title: string) =>
 const row = (page: Page, title: string) =>
   page.locator("li.item", { hasText: title });
 const titles = (page: Page) => page.locator(".board .card .title");
-const lock = (page: Page) => page.getByRole("button", { name: "Lock board" });
 const lists = (page: Page) =>
   page
     .locator("section.list")
@@ -69,17 +69,14 @@ test("a locked Board takes no change by mouse, keyboard or drag until it is unlo
 }) => {
   await open(page);
   await expect(row(page, "Celeste")).toBeVisible();
-  await lock(page).click();
-  await expect(lock(page)).toHaveAttribute("aria-pressed", "true");
-  await expect(lock(page)).toHaveText("🔒 Locked");
+  await expect(lockSign(page)).toHaveCount(0);
+  await toggleLock(page);
+  await expect(lockSign(page)).toBeVisible();
 
   // The controls that would change it are gone.
   await expect(page.getByRole("button", { name: /^List menu/ })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: /^Add card/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "+ Add list" })).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { level: 1 }).getByRole("button"),
-  ).toHaveCount(0);
 
   const hades = card(page, "Hades");
   await hades.hover();
@@ -109,15 +106,14 @@ test("a locked Board takes no change by mouse, keyboard or drag until it is unlo
 
   // It stays locked after a reload, and what only chooses how it shows still works.
   await page.reload();
-  await expect(lock(page)).toHaveAttribute("aria-pressed", "true");
+  await expect(lockSign(page)).toBeVisible();
   await page.getByRole("checkbox", { name: "Compact view" }).check();
   await expect(page.locator(".board")).toHaveClass(/compact/);
   await page.getByRole("searchbox", { name: "Search cards" }).fill("tun");
   await expect(titles(page)).toHaveText(["Tunic"]);
   await page.getByRole("searchbox", { name: "Search cards" }).fill("");
 
-  await lock(page).click();
-  await expect(lock(page)).toHaveText("🔓 Lock");
+  await toggleLock(page);
   await dragTo(page, card(page, "Hades"), list(page, "Later"));
   await expect(list(page, "Later").locator(".card")).toHaveCount(1);
   await dragTo(page, row(page, "Celeste"), list(page, "Later"));
@@ -128,9 +124,9 @@ test("a locked Board can't be deleted, renamed or changed from elsewhere", async
   page,
 }) => {
   await open(page);
-  await lock(page).click();
+  await toggleLock(page);
 
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await expect(page.getByRole("button", { name: "Delete Sale" })).toHaveCount(
     0,
   );
@@ -141,8 +137,10 @@ test("a locked Board can't be deleted, renamed or changed from elsewhere", async
   await settings.getByRole("radio", { name: "Teal" }).check();
   await settings.getByRole("button", { name: "Save" }).click();
   await expect(page.locator(".top-bar")).toHaveClass(/colored/);
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
-  await expect(page.getByRole("img", { name: "Locked" })).toHaveCount(1);
+  await boardPicker(page).click();
+  await expect(
+    page.getByRole("button", { name: "Lock board: Sale" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Other", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Other");
 
@@ -171,8 +169,8 @@ test("a Card keeps the focus when deleting its Item is refused", async ({
   page,
 }) => {
   await open(page);
-  await lock(page).click();
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await toggleLock(page);
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Add card to There" });
   await box.fill("Ori");
@@ -193,8 +191,8 @@ test("a List stays, and its menu keeps the focus, when deleting its Items is ref
   page,
 }) => {
   await open(page);
-  await lock(page).click();
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await toggleLock(page);
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Other", exact: true }).click();
   const box = page.getByRole("textbox", { name: "Add card to There" });
   await box.fill("Ori");
@@ -219,7 +217,7 @@ test("on a locked Board a Placed row still says that a click finds its Card, and
   page,
 }) => {
   await open(page);
-  await lock(page).click();
+  await toggleLock(page);
   await page.getByRole("checkbox", { name: /show placed/i }).check();
   await expect(row(page, "Hades")).toHaveCSS("cursor", "pointer");
   await expect(row(page, "Celeste")).toHaveCSS("cursor", "default");
@@ -249,9 +247,9 @@ test("undo unlocks the Board before it takes back what came before", async ({
   await page.keyboard.press("Space");
   const rank = card(page, "Hades").locator(".rank");
   await expect(rank).toHaveAttribute("aria-checked", "true");
-  await lock(page).click();
+  await toggleLock(page);
   await page.keyboard.press("Control+z");
-  await expect(lock(page)).toHaveAttribute("aria-pressed", "false");
+  await expect(lockSign(page)).toHaveCount(0);
   await expect(rank).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Control+z");
   await expect(rank).toHaveAttribute("aria-checked", "false");
@@ -281,7 +279,7 @@ test("a locked Board's Cards offer neither the Type? chip nor the editor behind 
   await expect(chip).toHaveCount(1);
   await expect(noPreview).toHaveRole("button");
 
-  await lock(page).click();
+  await toggleLock(page);
   await expect(chip).toHaveCount(0);
   await expect(noPreview).toHaveRole("img");
   await expect(noPreview).toHaveText("no preview");
@@ -311,9 +309,9 @@ test("a locked Board's Cards keep no room for the control they don't have", asyn
       ...(stacked ? [["Hades", ".details"] as [string, string]] : []),
     ];
     for (const part of parts) expect(await room(...part)).toBeGreaterThan(0);
-    await lock(page).click();
+    await toggleLock(page);
     for (const part of parts) expect(await room(...part)).toBe(0);
-    await lock(page).click();
+    await toggleLock(page);
     for (const part of parts) expect(await room(...part)).toBeGreaterThan(0);
   };
 

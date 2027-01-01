@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
 
 /**
  * User flows of U38: each Board chooses which Piles show (SPEC §7.2). Each test starts on the Board "To
@@ -48,7 +48,7 @@ async function addSource(
 }
 
 async function addBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "+ New board" }).click();
   await page.getByRole("textbox", { name: "New board name" }).fill(name);
   await page.keyboard.press("Enter");
@@ -57,7 +57,7 @@ async function addBoard(page: Page, name: string): Promise<void> {
 }
 
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
@@ -160,7 +160,7 @@ test("a Pile's menu hides it, on a locked Board too, and its Cards stay", async 
     panel(page).locator(".items > .item", { hasText: "Alien" }),
     list(page, "Next").getByRole("textbox"),
   );
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await panel(page)
     .getByRole("button", { name: "Pile menu: Watchlist" })
     .click();
@@ -297,7 +297,7 @@ test("with every Pile hidden the panel says so, and with no Board every Pile sho
     panel(page).getByRole("button", { name: "Refresh all" }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Delete To play" }).click();
   await page.getByRole("button", { name: "Delete board" }).click();
   await expect(pileNames(page)).toHaveCount(3);

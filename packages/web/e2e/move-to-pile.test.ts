@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo, moveTo, startDrag, touch } from "./pointer.ts";
-import { startOnBoard } from "./start.ts";
+import { startOnBoard, toggleLock } from "./start.ts";
 
 /**
  * User flows of B22: moving an Item from one Own pile to another (SPEC §4.9, §7.5, §8.3). Each test starts on
@@ -106,7 +106,7 @@ test("a Placed Item moves with its Card where it is, also on a locked Board", as
 }) => {
   await place(page, "Alpha");
   await showPlaced(page);
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await row(page, "Alpha").focus();
   await page.keyboard.press("p");
   await page.keyboard.press("1");

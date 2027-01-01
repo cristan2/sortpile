@@ -11,6 +11,7 @@ import {
 } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
 import { dragTo } from "./pointer.ts";
+import { boardPicker } from "./start.ts";
 
 /**
  * User flows of V9: filtering every List of a Board (SPEC §7.6, §10.2, §10.3). Each test restores a Backup
@@ -137,7 +138,7 @@ async function expectAll(page: Page): Promise<void> {
 }
 
 async function openBoard(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
@@ -302,6 +303,21 @@ test("finding a Placed Item's Card clears a filter that hides it, and no other",
   await expectAll(page);
   await expect(cards(page, "Next").nth(1)).toHaveClass(/found/);
   await expect(cards(page, "Next").nth(1)).toBeFocused();
+});
+
+test("once the Filter button is gone, the Board's name takes the focus", async ({
+  page,
+}) => {
+  await filterDemos(page);
+  for (const title of ["Next", "Later"]) {
+    await page.getByRole("button", { name: `List menu: ${title}` }).click();
+    await page.getByRole("button", { name: "Delete list…" }).click();
+    await page.getByRole("button", { name: "Move to Piles" }).click();
+    await expect(list(page, title)).toHaveCount(0);
+  }
+  await chips(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(filterButton(page)).toHaveCount(0);
+  await expect(boardPicker(page)).toBeFocused();
 });
 
 test("a filter is undone, and one the arrow keys chose in one step", async ({

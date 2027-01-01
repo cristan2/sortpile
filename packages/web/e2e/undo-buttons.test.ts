@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { SEED_DEMO_QUERY } from "../src/dev/seed.ts";
 import { PHONE_MAX_WIDTH_PX } from "../src/phone.ts";
+import { STARTER_LIST_TITLE } from "../src/names.ts";
+import { boardPicker, lockSign, toggleLock } from "./start.ts";
 
 /** User flows of U35: the Undo and Redo buttons of the top bar (SPEC §7.1, §9). */
 
@@ -69,7 +71,7 @@ test("deleting the last Board can be undone by the button", async ({
   page,
 }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: /^Delete My first board/ }).click();
   await page.getByRole("button", { name: "Delete board" }).click();
   await page.keyboard.press("Escape");
@@ -86,12 +88,12 @@ test("on a locked Board the button unlocks it before it takes back what came bef
 }) => {
   await page.goto("/");
   await addCard(page, "Hades");
-  const lock = page.getByRole("button", { name: "Lock board" });
-  await lock.click();
-  await expect(lock).toHaveAttribute("aria-pressed", "true");
+  await toggleLock(page);
+  const sign = lockSign(page);
+  await expect(sign).toBeVisible();
 
   await undo(page).click();
-  await expect(lock).toHaveAttribute("aria-pressed", "false");
+  await expect(sign).toHaveCount(0);
   await expect(titles(page)).toHaveText(["Hades"]);
   await undo(page).click();
   await expect(titles(page)).toHaveCount(0);
@@ -99,24 +101,24 @@ test("on a locked Board the button unlocks it before it takes back what came bef
   await redo(page).click();
   await redo(page).click();
   await expect(titles(page)).toHaveText(["Hades"]);
-  await expect(lock).toHaveAttribute("aria-pressed", "true");
+  await expect(sign).toBeVisible();
 });
 
 test("a press during a rename saves it first, then takes it back", async ({
   page,
 }) => {
   await page.goto("/");
-  const name = page.getByRole("heading", { level: 1 });
-  await name.getByRole("button").click();
-  await page.getByRole("textbox", { name: "Board name" }).fill("Winter");
+  const title = page.getByRole("heading", { level: 2 });
+  await title.getByRole("button", { name: STARTER_LIST_TITLE }).click();
+  await page.getByRole("textbox", { name: "List title" }).fill("Winter");
   // Dimmed until the press takes the focus from the field. Forced, as Playwright waits for it to be enabled.
   await expectDimmed(undo(page));
   await undo(page).click({ force: true });
-  await expect(name).toContainText("My first board");
+  await expect(title).toContainText(STARTER_LIST_TITLE);
   await expectDimmed(undo(page));
 
   await redo(page).click();
-  await expect(name).toHaveText("Winter");
+  await expect(title).toHaveText("Winter");
 });
 
 test.describe("on a phone", () => {
@@ -135,8 +137,12 @@ test.describe("on a phone", () => {
     page,
   }) => {
     const name = page.getByRole("heading", { level: 1 });
-    await name.getByRole("button").tap();
-    const field = page.getByRole("textbox", { name: "Board name" });
+    await boardPicker(page).tap();
+    await page
+      .getByRole("button", { name: /^Board settings: / })
+      .first()
+      .tap();
+    const field = page.getByRole("dialog").getByLabel("Name", { exact: true });
     await field.fill("Everything to play on long winter evenings");
     await field.press("Enter");
 
@@ -146,8 +152,8 @@ test.describe("on a phone", () => {
       expect(height).toBeGreaterThanOrEqual(44);
     }
 
-    const lock = page.getByRole("button", { name: "Lock board" });
-    // Locked too: its button is the padlock alone there, so the name keeps its room. And on wider phones,
+    const sign = lockSign(page);
+    // Locked too: its sign leaves the name room. And on wider phones,
     // where the search box must not take the name's room on the first line.
     for (const [width, locked] of [
       [360, false],
@@ -156,18 +162,20 @@ test.describe("on a phone", () => {
       [430, true],
     ] as const) {
       await page.setViewportSize({ width, height: 740 });
-      if ((await lock.getAttribute("aria-pressed")) !== String(locked))
-        await lock.tap();
-      await expect(lock).toHaveAttribute("aria-pressed", String(locked));
+      if ((await sign.isVisible()) !== locked) await toggleLock(page);
       const first = await box(undo(page));
       const second = await box(
         page.getByRole("searchbox", { name: "Search cards" }),
       );
       expect(second.y).toBeGreaterThanOrEqual(first.y + first.height);
-      for (const part of [name, lock]) {
-        const found = await box(part);
-        expect(found.y + found.height).toBeLessThanOrEqual(second.y);
-      }
+      const found = await box(name);
+      expect(found.y + found.height).toBeLessThanOrEqual(second.y);
+      // Only the name is cut: what follows it, the ▾ included, fits in the button.
+      const [content, room] = await boardPicker(page)
+        .locator(".trigger")
+        .evaluate((node) => [node.scrollWidth, node.clientWidth]);
+      expect(content).toBeLessThanOrEqual(room!);
+      expect(found.x + found.width).toBeLessThanOrEqual(width);
       expect((await box(name)).width).toBeGreaterThan(100);
       const last = await box(
         page.getByRole("checkbox", { name: "Show prices" }),

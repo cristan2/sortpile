@@ -19,7 +19,7 @@
   import ColorPicker from "./ColorPicker.svelte";
 
   /**
-   * The Board settings of §7.1, from the main menu: the Board's name, which a locked Board keeps (§3.6), its Board
+   * The Board settings of §7.1, from the Board picker: the Board's name, which a locked Board keeps (§3.6), its Board
    * colour (§7.7), which shows through `onpreview` before it is saved, and its Default Pile (§4.9), with the offer to
    * move there the Items on the Board. Save applies what changed as one operation; Esc and Cancel discard.
    */
@@ -78,7 +78,7 @@
   }
 </script>
 
-<!-- Closing it, rather than removing it, hands the focus back to the menu. -->
+<!-- Closing it, rather than removing it, hands the focus back to the Board picker. -->
 <dialog
   class:previewing
   bind:this={dialog}

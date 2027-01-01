@@ -1,7 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { COMPACT_CARD_PHONE_SCALE } from "../src/columnLayout.ts";
 import { dragTo, startDrag } from "./pointer.ts";
-import { startOnBoard } from "./start.ts";
+import { startOnBoard, toggleLock } from "./start.ts";
 
 /** User flows of B25: Simple view (SPEC §7.3). Each test starts with a List of two links and a text. */
 
@@ -195,7 +195,7 @@ test("a Card drags by its line, and a double-click edits it", async ({
 });
 
 test("a locked Board can change its view", async ({ page }) => {
-  await page.getByRole("button", { name: "Lock board" }).click();
+  await toggleLock(page);
   await simple(page).check();
   await expect(simple(page)).toBeChecked();
   await expect(page.locator(".board")).toHaveClass(/simple/);

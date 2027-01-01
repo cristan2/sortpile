@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { version } from "@sortpile/core";
 import { expect, test, type Page } from "@playwright/test";
-import { startOnBoard } from "./start.ts";
+import { boardPicker, startOnBoard, toggleLock } from "./start.ts";
 import { STARTER_BOARD_NAME } from "../src/names.ts";
 
 /** User flows of B7: Backup, Restore, Export and About (SPEC §11.2, §11.4, §11.5). */
@@ -20,12 +20,13 @@ async function createBoardWithList(page: Page): Promise<void> {
   await title.press("Escape");
 }
 
-/** Picks a command of the main menu and returns the file it downloads. */
+/** Picks a command of the main menu or the Board picker and returns the file it downloads. */
 async function downloadFrom(
   page: Page,
   command: string,
+  menu = mainMenu(page),
 ): Promise<{ name: string; text: string }> {
-  await mainMenu(page).click();
+  await menu.click();
   const pending = page.waitForEvent("download");
   await page.getByRole("button", { name: command }).click();
   const download = await pending;
@@ -47,11 +48,9 @@ async function pickBackup(page: Page, name: string, text: string) {
 }
 
 async function deleteBoard(page: Page): Promise<void> {
-  await mainMenu(page).click();
+  await boardPicker(page).click();
   await page.getByRole("button", { name: "Delete Games" }).click();
   await page.getByRole("button", { name: "Delete board" }).click();
-  // Not Esc: the empty state's name field has the focus and keeps it to itself.
-  await mainMenu(page).click();
 }
 
 const empty = (page: Page) =>
@@ -102,13 +101,20 @@ test("refuses a file that is not a Backup", async ({ page }) => {
   await expect(boardName(page)).toHaveText("Games");
 });
 
-test("exports the open Board as markdown and as text", async ({ page }) => {
+test("exports the open Board as markdown and as text, a locked one too", async ({
+  page,
+}) => {
   await createBoardWithList(page);
-  expect(await downloadFrom(page, "Export board: Markdown")).toEqual({
+  await toggleLock(page);
+  expect(
+    await downloadFrom(page, "Export board: Markdown", boardPicker(page)),
+  ).toEqual({
     name: "Games.md",
     text: "# Games\n\n## Next\n",
   });
-  expect(await downloadFrom(page, "Export board: Text")).toEqual({
+  expect(
+    await downloadFrom(page, "Export board: Text", boardPicker(page)),
+  ).toEqual({
     name: "Games.txt",
     text: "Games\n\nNext\n",
   });
