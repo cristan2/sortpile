@@ -168,7 +168,9 @@ test("films in catalog mode show TMDB's title, poster and rating once matched, l
   // Its Card names Letterboxd too, the site its title opens (§7.3).
   await placeOnNext(page, "Arrival");
   const card = page.locator(".cards > .card");
-  await expect(card.locator(".facts")).toHaveText("Letterboxd · ★ 76");
+  await expect(card.locator(".facts")).toHaveText(
+    "Letterboxd · ★ 76 · 1 h 56 min",
+  );
   await expect(card.locator(".image")).toHaveAttribute(
     "style",
     new RegExp(POSTER.replaceAll(/[./]/g, "\\$&")),

@@ -344,6 +344,7 @@ describe("readSharedCopy", () => {
       "a count below zero",
       withCard({ text: "x", completionTimes: { normally: 1, count: -5 } }),
     ],
+    ["a runtime below zero", withCard({ text: "x", runtime: -1 })],
     ["a wrong store fact", withCard({ text: "x", storeFacts: { vrOnly: 1 } })],
     [
       "a completion time below zero",
