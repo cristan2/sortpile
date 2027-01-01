@@ -13,6 +13,7 @@ How the app looks and feels. A new or changed operation goes in [Boards and Pile
 | U44 | [Improvement - The Piles panel casts a shadow on the Board](../build-log/U44.md) | Shared | Agent | — | Ready |
 | U45 | [Improvement - The texts say what stays safe: the original Sources, and a deleted Board's Items](../build-log/U45.md) | Shared | Agent | — | Ready |
 | U51 | [Improvement - A Card's note opens from its icon](../build-log/U51.md) | Web | Agent | — | Ready |
+| U54 | [Improvement - The Board's name opens a picker of the Boards](../build-log/U54.md) | Web | Agent | — | Ready |
 
 ## Ideas
 
@@ -26,6 +27,4 @@ Not planned, in no particular order.
     3. Settle what accents and colours are for, beside the Card, List and Pile colours the user picks (§7.7), and whether §1's "no visual flourishes" needs new words.
     4. Split the work into steps: the shared tokens in `theme.css` first, then the Cards, the Lists, the Piles panel, and the menus and dialogs.
   - It overlaps with [U6](../build-log/U6.md), [U44](../build-log/U44.md) and [U46](../build-log/U46.md). The session takes in those still open, and keeps the look of those already built unless the owner says otherwise.
-- Move the commands for the open Board out of the main menu (the owner's request, 2026-12-30): "Export board: Markdown", "Export board: Text" and "Share board…" ([D11](../build-log/D11.md)). Everything else in that part of the menu is for the whole app.
-  - To settle: where they go, such as a small menu beside the Board's name, and how it fits the top bar on a phone, which already takes two lines (§7.1).
 - Full drag mode (a B9 finding): an app-wide setting, stored and never undone like the Piles panel's state. Off, a drag shows the ghost and the drop indicator, as now. On, the Cards or Lists under the ghost move aside to make room for the dragged one, as in Nullboard, and a List's ghost is the whole List, not just its header. Needs a new SPEC §8.8, which today forbids re-rendering the Lists during a drag, and must keep the B8 drag budget.
