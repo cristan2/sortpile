@@ -805,7 +805,7 @@ function moveListToBoard(
   tx.update("lists", { ...list, boardId: to.id });
 }
 
-/** Deletes a List's Cards and the List. The caller updates the Board. The Items stay in their Piles (§3.2). */
+/** Deletes a List's Cards and the List. The caller updates the Board. The Items stay, for the caller to delete if asked to (§3.2). */
 function deleteList(tx: Transaction, list: List): void {
   for (const cardId of list.cardIds) tx.remove("cards", cardId);
   tx.remove("lists", list.id);

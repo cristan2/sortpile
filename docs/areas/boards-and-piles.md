@@ -16,7 +16,6 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 | B16 | [Merge a Board into another](../build-log/B16.md) | Shared | Agent | — | Ready |
 | B17 | [Two open tabs keep each other's changes](../build-log/B17.md) | Shared | Agent | — | Ready |
 | B18 | [Damaged data is repaired](../build-log/B18.md) | Shared | Agent | B17 | Blocked |
-| B24 | [Deleting a List asks what becomes of its Cards](../build-log/B24.md) | Shared | Agent | — | In progress (step/B24-delete-list-asks) |
 
 ## Ideas
 

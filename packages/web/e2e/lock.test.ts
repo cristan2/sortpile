@@ -184,6 +184,32 @@ test("a Card keeps the focus when deleting its Item is refused", async ({
   await expect(hades).toBeFocused();
 });
 
+test("a List stays, and its menu keeps the focus, when deleting its Items is refused", async ({
+  page,
+}) => {
+  await open(page);
+  await lock(page).click();
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  const box = page.getByRole("textbox", { name: "Add card to There" });
+  await box.fill("Ori");
+  await box.press("Enter");
+  await dragTo(page, row(page, "Hades"), list(page, "There"), "before");
+  await expect(list(page, "There").locator(".card")).toHaveCount(2);
+
+  const menu = page.getByRole("button", { name: "List menu: There" });
+  await menu.click();
+  await page.getByRole("button", { name: "Delete list…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete “There”" });
+  await expect(dialog).toContainText("also deletes 1 Card in other Lists");
+  await dialog.getByRole("button", { name: "Delete 2 Items" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "The Board “Sale” is locked",
+  );
+  await expect(list(page, "There").locator(".card")).toHaveCount(2);
+  await expect(menu).toBeFocused();
+});
+
 test("on a locked Board a Placed row still says that a click finds its Card, and Alt+arrows stay in the app", async ({
   page,
 }) => {

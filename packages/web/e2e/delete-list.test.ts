@@ -60,8 +60,12 @@ test("the Items are deleted with the List, and one undo brings all back", async 
   page,
 }) => {
   await deleteList(page, "Next");
+  await expect(dialog(page)).not.toContainText("in other Lists");
   await dialog(page).getByRole("button", { name: "Delete 2 Items" }).click();
   await expect(list(page, "Next")).toHaveCount(0);
+  await expect(
+    list(page, "Later").getByRole("button", { name: "Later", exact: true }),
+  ).toBeFocused();
   await page.getByRole("checkbox", { name: "Show placed" }).check();
   await expect(rowTitles(page)).toHaveCount(0);
   await page.keyboard.press("Control+z");
@@ -104,4 +108,7 @@ test("an empty List goes with no question", async ({ page }) => {
   await deleteList(page, "Later");
   await expect(list(page, "Later")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(
+    list(page, "Next").getByRole("button", { name: "Next", exact: true }),
+  ).toBeFocused();
 });
