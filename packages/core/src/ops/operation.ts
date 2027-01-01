@@ -326,7 +326,7 @@ export interface AddPageOperation {
   readonly preview?: Preview;
   /** The page's JSON-LD type, which gives a Type (§5.5.1) when neither `type` nor the URL does. */
   readonly pageType?: string;
-  /** Missing: My pile only, with no Card. */
+  /** Missing: its Pile alone, with no Card. */
   readonly destination?: PageDestination;
   /** What the user typed or changed: only that, never what the page gave. */
   readonly type?: ItemType;

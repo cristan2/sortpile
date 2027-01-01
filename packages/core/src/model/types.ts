@@ -410,7 +410,7 @@ export const MY_PILE_ID = "my-pile";
 
 /**
  * In place of a Pile's id, the Default Pile (§4.9) of the Board a page goes to (§18.3). It names no Pile, and is never
- * stored.
+ * stored in sortpile's data.
  */
 export const DEFAULT_PILE_ID = "default-pile";
 

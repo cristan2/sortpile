@@ -106,6 +106,21 @@ test("a page goes to its Board's own default Pile", async ({
   await save.click("Save");
   await expect.poll(() => badge(worker)).toBe("✓");
   await expectLampIn(sortpile, "Games");
+
+  // Once it is on the Board it stays in its Pile, so none is named or offered.
+  await clickIcon(shop, worker);
+  const again = await Popup.opened(context);
+  await expect
+    .poll(() => line(again))
+    .toMatch(new RegExp(`^${board.name} › ${first.title}`));
+  await again.click("Change");
+  await expect
+    .poll(() =>
+      again.evaluate<string[]>(
+        `[...document.querySelectorAll("label")].map((l) => l.firstChild.textContent.trim())`,
+      ),
+    )
+    .toEqual(["Board", "List"]);
 });
 
 test("a page for no Board goes to the main default, with no question", async ({
@@ -173,7 +188,12 @@ test("a page that waited goes to the default as it is when sortpile opens", asyn
   worker,
 }) => {
   const { sortpile, shop } = await open(context, worker);
-  await withoutMenu(worker);
+  // Through the panel, which names the default of now but must not send it.
+  await worker.evaluate(
+    (boardId) =>
+      chrome.storage.local.set({ defaults: { boardId, listIds: {} } }),
+    MY_PILE_ID,
+  );
   // A page at sortpile's address that isn't the app: it takes no pages, but can change what sortpile stored.
   const other = new URL("/other", SORTPILE).href;
   await context.route(other, (route) =>
@@ -181,6 +201,9 @@ test("a page that waited goes to the default as it is when sortpile opens", asyn
   );
   await sortpile.goto(other);
   await clickIcon(shop, worker);
+  const save = await Popup.opened(context);
+  await expect.poll(() => line(save)).toContain("Articles · No Board");
+  await save.click("Save");
   await expect.poll(() => badge(worker), { timeout: 8_000 }).toBe("1");
   await sortpile.evaluate(makeGamesTheDefault);
   await sortpile.goto(SORTPILE);

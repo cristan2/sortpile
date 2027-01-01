@@ -116,7 +116,7 @@ export interface EntryPointAnswers {
     readonly userTags: readonly string[];
     /** The Own piles, in the panel's order. Missing from an app from before the Default Pile: My pile alone. */
     readonly piles?: readonly { readonly id: Id; readonly name: string }[];
-    /** The main default (§4.9). Missing while it is My pile. */
+    /** The main default (§4.9). Missing, or My pile's id, while it is My pile. */
     readonly defaultPileId?: Id;
   };
   readonly placed: { readonly cards: readonly PlacedPage[] };

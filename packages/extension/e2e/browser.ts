@@ -136,7 +136,7 @@ export async function install(context: BrowserContext): Promise<Worker> {
 export const badge = (worker: Worker) =>
   worker.evaluate(() => chrome.action.getBadgeText({}));
 
-/** Turns the save panel off and makes My pile the default, so that a click asks nothing. */
+/** Turns the save panel off and makes no Board the default, so that a click asks nothing. */
 export async function withoutMenu(worker: Worker): Promise<void> {
   await worker.evaluate(
     (boardId) =>

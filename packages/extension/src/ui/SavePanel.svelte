@@ -100,7 +100,10 @@
       listId === NEW_LIST
         ? { title: newListTitle.trim() || "New List…" }
         : board?.lists.find(({ id }) => id === listId);
-    return `${pile.name}${board ? ` · ${board.name}` : ""}${list ? ` › ${list.title}` : ""}`;
+    const place = `${board?.name ?? ""}${list ? ` › ${list.title}` : ""}`;
+    // A page on the Board already stays in the Pile it is in, which isn't known here (§18.6).
+    if (card !== undefined) return place;
+    return place === "" ? pile.name : `${pile.name} · ${place}`;
   });
   const canMove = $derived(card !== undefined && card.listId !== listId);
 
@@ -379,7 +382,7 @@
             <button type="button" class="link" onclick={change}>Change</button>
           {/if}
         </div>
-      {:else}
+      {:else if card === undefined}
         <label>
           Pile
           <select bind:value={() => pile.id, (id) => (pickedPile = id)}>
