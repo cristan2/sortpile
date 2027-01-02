@@ -58,6 +58,7 @@ import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
 import { hasNoData, Session } from "./session.ts";
 import { emptiesPile, sourcesDueForAutoRefresh } from "./sources.ts";
+import type { TabMessage } from "./tabMessage.ts";
 
 /** What uploading an export of several Sources to a Pile did (§4.4): to how many Piles, from which file. */
 export interface ExportUpload {
@@ -123,6 +124,8 @@ export class AppStore {
   replacements = $state(0);
   /** Told after every change that Sync uploads. */
   #onCounted: () => void = () => {};
+  /** Tells the other tabs what this one has stored. */
+  #announce: (message: TabMessage) => void = () => {};
   readonly #loadingTracker = new LoadingTracker();
   readonly #previews: PreviewLoader;
   readonly #catalog: CatalogMatcher;
@@ -176,6 +179,7 @@ export class AppStore {
       (itemIds) => void catalog.load(itemIds),
       () => this.#onCounted(),
       (itemIds) => void completionTimes.load(itemIds),
+      (message) => this.#announce(message),
     );
     this.#session = session;
     this.state = $state.raw(session.state);
@@ -620,9 +624,14 @@ export class AppStore {
     return true;
   }
 
-  /** Loads the stored data again, after another tab has replaced it with the synced copy (§17.2.5). */
-  reload(): Promise<void> {
-    return this.#session.reload();
+  /** Takes in what another tab says it has stored, or looks for it when given `null` (§11.1). */
+  takeIn(message: TabMessage): Promise<void> {
+    return this.#session.takeIn(message);
+  }
+
+  /** Gives `announce`, the only one, what this tab stores from now on, for the other tabs to take in. */
+  onStored(announce: (message: TabMessage) => void): void {
+    this.#announce = announce;
   }
 
   /** Runs `listener`, the only one, after every change that Sync uploads (§17.3). */

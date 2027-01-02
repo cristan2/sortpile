@@ -1,11 +1,14 @@
 import {
   collections,
+  createIdGenerator,
   currentSchema,
   defaultSettings,
+  FIRST_VERSION,
   migrate,
   ReplacedDataError,
   type Changes,
   type Collection,
+  type DataVersion,
   type Id,
   type RecordOf,
   type Schema,
@@ -16,6 +19,7 @@ import {
   type SyncPosition,
   type SyncSnapshot,
   type SyncState,
+  type VersionStep,
   type WriteOptions,
 } from "@sortpile/core";
 import { openDB, type IDBPDatabase, type IDBPTransaction } from "idb";
@@ -29,11 +33,21 @@ export const DATABASE_NAME = "sortpile";
 const DATABASE_VERSION = 2;
 
 /**
- * Single values under their own keys: `schemaVersion`, `settings`, `persisted`, and for Sync `changeCount`,
- * `syncState` and `replacements` (how many times the synced copy has replaced the data). A database from
- * before Sync has none of those three: they start at 0, none and 0.
+ * Single values under their own keys: `schemaVersion`, `settings`, `persisted`, the data's version
+ * (`VERSION_KEY`), and for Sync `changeCount` and `syncState`. A database from before Sync has none of the
+ * last three: they start at `FIRST_VERSION`, 0 and none.
  */
 const META = "meta";
+
+/**
+ * Where the data's version is. It is named after the count of downloads it once was, so that a tab still
+ * running the app from then has its writes of old data refused too.
+ */
+const VERSION_KEY = "replacements";
+
+const newVersion: () => DataVersion = createIdGenerator((count) =>
+  crypto.getRandomValues(new Uint8Array(count)),
+);
 
 /** One object store per record type, keyed by id, and `meta`. */
 const allStores: string[] = [...collections, META];
@@ -48,9 +62,13 @@ function queue(request: Promise<unknown>): void {
   request.catch(() => {});
 }
 
-async function replacementsOf(tx: WriteTransaction): Promise<number> {
-  const stored: unknown = await tx.objectStore(META).get("replacements");
-  return (stored as number | undefined) ?? 0;
+async function versionOf(tx: WriteTransaction): Promise<DataVersion> {
+  const stored: unknown = await tx.objectStore(META).get(VERSION_KEY);
+  return (stored as DataVersion | undefined) ?? FIRST_VERSION;
+}
+
+function putVersion(tx: WriteTransaction, version: DataVersion): void {
+  queue(tx.objectStore(META).put(version, VERSION_KEY));
 }
 
 async function positionOf(tx: WriteTransaction): Promise<SyncPosition> {
@@ -63,20 +81,20 @@ async function positionOf(tx: WriteTransaction): Promise<SyncPosition> {
 }
 
 /** In the transaction of the change it counts, so that a crash can't separate the two (§17.3). */
-async function raiseChangeCount(tx: WriteTransaction): Promise<number> {
+async function raiseChangeCount(tx: WriteTransaction): Promise<void> {
   const { changeCount } = await positionOf(tx);
   queue(tx.objectStore(META).put(changeCount + 1, "changeCount"));
-  return changeCount + 1;
 }
 
 /** `Storage` on IndexedDB (§11.1). Each write is one transaction. */
 export class IndexedDbStorage implements Storage {
   readonly #db: IDBPDatabase;
   readonly #schema: Schema;
-  /** `replacements` when this storage loaded the data; `undefined` before it has. */
-  #loaded: number | undefined;
-  /** The change count as this storage knows it: at the load, with its own changes since. */
-  #seen = 0;
+  /**
+   * The version that the next write builds on: the one loaded, or the last write's, stored yet or not.
+   * `undefined` before the data is loaded, when a write builds on whatever is stored.
+   */
+  #version: DataVersion | undefined;
 
   private constructor(db: IDBPDatabase, schema: Schema) {
     this.#db = db;
@@ -127,19 +145,10 @@ export class IndexedDbStorage implements Storage {
    * `load` rejects and leaves the data as it is.
    */
   async load(): Promise<State> {
-    const { state, replacements, changeCount } = await this.#transact(
-      allStores,
-      async (tx) => {
-        const [state, replacements, { changeCount }] = await Promise.all([
-          this.#read(tx),
-          replacementsOf(tx),
-          positionOf(tx),
-        ]);
-        return { state, replacements, changeCount };
-      },
+    const [state, version] = await this.#transact(allStores, (tx) =>
+      Promise.all([this.#read(tx), versionOf(tx)]),
     );
-    this.#loaded = replacements;
-    this.#seen = changeCount;
+    this.#version = version;
     return state;
   }
 
@@ -182,24 +191,31 @@ export class IndexedDbStorage implements Storage {
 
   async write(
     changes: Changes,
-    { counts = true }: WriteOptions = {},
-  ): Promise<void> {
+    { counts = true, keepsVersion = false }: WriteOptions = {},
+  ): Promise<VersionStep> {
+    const expected = this.#version;
     const { settings } = changes;
     const touched: string[] = collections.filter(
       (store) => changes[store] !== undefined,
     );
-    if (touched.length === 0 && settings === undefined) return;
-    // As it is at the call: the changes were made to the data loaded by then.
-    const loaded = this.#loaded;
-    await this.#transact([...touched, META], async (tx) => {
+    if (touched.length === 0 && settings === undefined) {
+      const before = expected ?? FIRST_VERSION;
+      return { before, after: before };
+    }
+    const renewed = keepsVersion ? undefined : newVersion();
+    // At the call, and also when this write isn't stored, so that those after it aren't either.
+    if (renewed !== undefined) this.#version = renewed;
+    return this.#transact([...touched, META], async (tx) => {
       for (const store of collections) {
         for (const [id, record] of Object.entries(changes[store] ?? {})) {
           if (record === null) queue(tx.objectStore(store).delete(id));
           else queue(tx.objectStore(store).put(record));
         }
       }
-      if (loaded !== undefined && loaded !== (await replacementsOf(tx)))
+      const before = await versionOf(tx);
+      if (expected !== undefined && expected !== before)
         throw new ReplacedDataError();
+      if (renewed !== undefined) putVersion(tx, renewed);
       if (counts) await raiseChangeCount(tx);
       if (settings !== undefined) {
         const meta = tx.objectStore(META);
@@ -208,27 +224,38 @@ export class IndexedDbStorage implements Storage {
           meta.put({ ...(stored ?? defaultSettings), ...settings }, "settings"),
         );
       }
+      return { before, after: renewed ?? before };
     });
-    if (counts) this.#seen++;
   }
 
   async isCurrent(): Promise<boolean> {
-    const { changeCount } = await this.syncPosition();
-    return this.#seen === changeCount;
+    // As it is at the call: the writes before it are in by the time it reads, those after it aren't.
+    const version = this.#version;
+    return version === (await this.#transact([META], versionOf));
+  }
+
+  follow({ before, after }: VersionStep): boolean {
+    if (this.#version !== before) return false;
+    this.#version = after;
+    return true;
   }
 
   async replaceAll(state: State): Promise<void> {
-    // This tab now has the latest data, even if it had not yet loaded a synced copy taken in another.
-    const [replacements, changeCount] = await this.#transact(
-      allStores,
-      async (tx) => {
+    const previous = this.#version;
+    const version = newVersion();
+    // At the call, for a write made before this is stored.
+    this.#version = version;
+    try {
+      await this.#transact(allStores, async (tx) => {
         this.#putAll(tx, state);
-        const raised = await raiseChangeCount(tx);
-        return [await replacementsOf(tx), raised] as const;
-      },
-    );
-    this.#loaded = replacements;
-    this.#seen = changeCount;
+        putVersion(tx, version);
+        await raiseChangeCount(tx);
+      });
+    } catch (error) {
+      // What the caller has is still what is stored.
+      if (this.#version === version) this.#version = previous;
+      throw error;
+    }
   }
 
   async syncPosition(): Promise<SyncPosition> {
@@ -249,20 +276,17 @@ export class IndexedDbStorage implements Storage {
   }
 
   async replaceWithSyncedCopy(state: State, sync: SyncState): Promise<boolean> {
-    const replacements = await this.#transact(allStores, async (tx) => {
+    const version = newVersion();
+    const replaced = await this.#transact(allStores, async (tx) => {
       const { changeCount } = await positionOf(tx);
-      if (changeCount !== sync.changeCount) return undefined;
-      const next = (await replacementsOf(tx)) + 1;
+      if (changeCount !== sync.changeCount) return false;
       this.#putAll(tx, state);
-      const meta = tx.objectStore(META);
-      queue(meta.put(sync, "syncState"));
-      queue(meta.put(next, "replacements"));
-      return next;
+      queue(tx.objectStore(META).put(sync, "syncState"));
+      putVersion(tx, version);
+      return true;
     });
-    if (replacements === undefined) return false;
-    this.#loaded = replacements;
-    this.#seen = sync.changeCount;
-    return true;
+    if (replaced) this.#version = version;
+    return replaced;
   }
 
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */

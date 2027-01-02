@@ -631,9 +631,9 @@ describe("two tabs of one browser", () => {
     const { remote, here, one } = await linked();
     const other = await here.tab();
     other.add("b");
-    one.add("c");
     await one.runner.check();
-    expect(remoteTexts(remote)).toEqual(["a", "b", "c"]);
+    expect(remoteTexts(remote)).toEqual(["a", "b"]);
+    expect(texts(one.session.state)).toEqual(["a"]);
     remote.calls.length = 0;
     await other.runner.check();
     expect(remote.calls).toEqual(["revision"]);

@@ -20,6 +20,14 @@ import {
 
 const MS_PER_HOUR = 3_600_000;
 
+/** Names the lock under which one tab of the browser at a time deletes links. */
+const DELETION_LOCK = "sortpile-share-links";
+
+/** Runs `work` while no other tab runs its own. */
+const inOneTab = async (work: () => Promise<void>): Promise<void> => {
+  await navigator.locks.request(DELETION_LOCK, work);
+};
+
 /**
  * The Share links this browser made (SPEC §13.5): it makes, lists and deletes them. Reactive: a view that
  * reads them re-renders when they change, in another tab too. It reads the device's storage each time rather
@@ -34,9 +42,7 @@ export class ShareLinks {
   #unsaved: readonly RememberedLink[] = [];
   /** The links dropped that the device's storage couldn't be told of, so that they don't come back from it. */
   #dropped: ReadonlySet<string> = new Set();
-  /** The links being deleted now. */
-  readonly #underWay = new Set<string>();
-  /** The Boards stored in this browser that this tab doesn't have, as another tab made them. */
+  /** The Boards stored in this browser that this tab doesn't have yet, as another tab has just made them. */
   readonly #inOtherTabs = new Set<Id>();
   /** Counts the replacements of all data that `follow` has been told of. */
   #replacements = 0;
@@ -186,7 +192,7 @@ export class ShareLinks {
    * this tab replaced all of its data. Never rejects.
    */
   async follow(boards: State["boards"], replacements = 0): Promise<void> {
-    // Another tab's Boards may be gone from the new data, and that tab isn't told of a Restore.
+    // Another tab's Boards may be gone from the new data.
     if (replacements !== this.#replacements) this.#inOtherTabs.clear();
     this.#replacements = replacements;
     for (const id of this.#inOtherTabs)
@@ -200,7 +206,7 @@ export class ShareLinks {
         ),
     );
     if (missing.size === 0) return;
-    // A tab never hears of the Boards made in another, so what is stored decides. The storage works in order:
+    // A tab hears of a Board made in another only after it is stored, so what is stored decides. The storage works in order:
     // it has written the change that took the Board away, and not yet an undo that comes after.
     let stored: State["boards"];
     try {
@@ -218,24 +224,33 @@ export class ShareLinks {
         missing.delete(id);
       }
     if (missing.size === 0) return;
-    // Marked first, so that a link the server isn't told about now is deleted when the app next opens.
-    this.#edit((links) =>
-      links.map((link) =>
-        missing.has(link.boardId) ? { ...link, deleting: true } : link,
-      ),
-    );
-    await this.deleteMarked();
+    // Every tab hears that the Board went, and one of them deletes its links.
+    await inOneTab(async () => {
+      const isLeft = ({ boardId, deleting }: RememberedLink) =>
+        deleting === undefined && missing.has(boardId);
+      if (!this.#all().some(isLeft)) return;
+      // Marked first, so that a link the server isn't told about now is deleted when the app next opens.
+      this.#edit((links) =>
+        links.map((link) =>
+          isLeft(link) ? { ...link, deleting: true } : link,
+        ),
+      );
+      await this.#deleteMarked();
+    });
   }
 
   /** Tells the server of the links whose Board went. Never rejects: `undeleted` says what is left. */
   async deleteMarked(): Promise<void> {
-    const marked = this.#marked().filter(({ id }) => !this.#underWay.has(id));
+    if (this.#marked().length > 0) await inOneTab(() => this.#deleteMarked());
+  }
+
+  async #deleteMarked(): Promise<void> {
+    const marked = this.#marked();
     if (marked.length === 0) return;
     this.#deletionFailed = false;
     this.#changed();
     await Promise.all(
       marked.map(async (link) => {
-        this.#underWay.add(link.id);
         try {
           await this.delete(link);
         } catch (error) {
@@ -243,8 +258,6 @@ export class ShareLinks {
           this.#deletionFailed = true;
           // Once it ends by itself, `undeleted` no longer counts it.
           setTimeout(() => this.#changed(), link.expiresAt - this.#now());
-        } finally {
-          this.#underWay.delete(link.id);
         }
       }),
     );

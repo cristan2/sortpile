@@ -266,6 +266,11 @@ export class DragController {
     };
   };
 
+  /** Measures again, if a drag is in progress: something other than the drag has changed the page. */
+  remeasure(): void {
+    this.#onlayout();
+  }
+
   /** Ends a drag with no change (§8.7). */
   cancel(): void {
     this.#clearPending();

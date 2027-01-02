@@ -428,7 +428,7 @@ The Columns are measured only on load, on a resize of the window or of a Column,
 ## §9 Undo and redo
 
 1. Every operation that changes Boards, Lists, Cards, Items, Sources or Own piles goes through one `apply(operation)` function in `core`. Each operation records what it needs to undo itself.
-2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, a Pile's sort and filter, the Piles panel's state) are not operations either: they are stored at once but never undone.
+2. Undo/redo history covers the current session, up to 200 operations *(default)*. Fetches are not operations, but the changes a refresh makes are one operation, so a refresh can be undone. Settings that only choose what to show (the active Board, the theme, the open Pile, a Pile's sort and filter, the Piles panel's state) are not operations either: they are stored at once but never undone. Another tab's change clears this tab's history (§11.6): undo puts whole records back, and would take that change away again.
 3. A multi-line paste, a List delete with the Items it deletes (§3.2), a Source delete, an Own pile's delete with what becomes of its Items and with the Default Piles it clears (§4.9), and a page added from outside with its Card and its new List (§18.3) are each one operation. Choosing the main default or a Board's own (§4.9) is an operation, as choosing a Board's hidden Piles is: undo takes them back.
 
 ## §10 Filtering and sorting
@@ -500,6 +500,14 @@ Every Pile, List and Board has an **Initial order** (Pile order, Rank on list, t
    - **CSV**: not built.
 
    Exports cannot be restored.
+6. **Several tabs** of one browser can be open on the same data, and each can change it:
+   - The stored data has a version, a random id. Each operation, undo, redo, Restore, download (§17.2.5) and starter Board (§3.1) gives it a new one, and so does an automatic refresh. Fetched data and Settings outside an operation don't, since they break no link between records.
+   - Each write names the version its data was built on, and is refused when another is stored. A tab's next write builds on its last one without waiting for it, so when one is refused or fails, so are those made after it.
+   - After a refusal the tab loads the data again, and a message says that the change wasn't saved and to make it again. Nothing is said of fetched data, Settings and automatic refreshes. Fetched data and Settings are then stored on the data loaded. After a write that failed, the tab loads the data again too.
+   - Once a change is stored, its records go to the other tabs, which show them at once, also during a drag or with an editor open. A tab that they don't fit loads the data again instead. So does every other tab after a Restore or a download. A tab also looks for changes each time it is shown.
+   - Settings changed outside an operation go to the other tabs too, without clearing their undo history. Fetched data doesn't: each tab asks for what its Items lack.
+   - The device-only settings (§17.4) of each tab stay its own while it is open, and the last ones stored are those the next tab opens with. A tab whose open Board another one deleted opens the first Board.
+   - When two tabs edit the same Card, the last Save wins.
 
 ## §12 Server
 
@@ -590,7 +598,7 @@ A Share link opens a read-only copy of one Board, as it was when the link was ma
    - **what our server sees**: an encrypted copy it can't read, its size, and when it was made and ends; that it doesn't keep who made it; the key is only in the link and in this browser, so only this browser can list or delete the link; the copy is removed when the link is deleted, or at the server's next clean-up after it ends (§13.3.5), but the host's daily snapshots of the server's disk can keep it, still encrypted, for about 5 days more.
 4. After it is made, the link shows with a Copy button. Below are the open Board's other links that still work, each with when it was made, the time it has left, Copy and Delete. They show before a link is made too. When a link can't be made or deleted, the dialog says why, and a link that wasn't deleted stays.
 5. The links are **device-only**: their keys and delete tokens are kept in `localStorage`, under `sortpile.shareLinks`, never in Settings, a Backup or the synced copy. So only the browser that made a link lists it. Those that have ended are dropped when the app opens.
-6. **A link goes with its Board.** When this browser no longer has the Board, whether it was deleted here or went with a Restore or a Sync download, the app deletes its links. What is stored decides, since a tab doesn't hear of a Board made in another. If the server can't be reached, the app says that the links still work and offers to try again. It also tries when it next opens, and a link ends at its own time in any case. The confirmation of a Board's deletion says how many of its links will stop working. Undo brings the Board back, but not its links.
+6. **A link goes with its Board.** When this browser no longer has the Board, whether it was deleted here or went with a Restore or a Sync download, the app deletes its links. What is stored decides, since a tab hears of a Board made in another only a moment later. Every open tab sees the Board go, and one of them deletes the links. If the server can't be reached, the app says that the links still work and offers to try again. It also tries when it next opens, and a link ends at its own time in any case. The confirmation of a Board's deletion says how many of its links will stop working. Undo brings the Board back, but not its links.
 7. An edit to the Board doesn't reach its links. The user makes a new one.
 
 ## §14 Quality
@@ -666,7 +674,7 @@ Sync keeps the same Boards and Piles in every browser where the user turns it on
 2. A change is uploaded 5 s *(default)* after the last one, and at most 60 s *(default)* after the first one not yet uploaded. Leaving the tab uploads at once if the browser allows it. A change that didn't get out is uploaded when the app next opens.
 3. An upload names the revision it replaces, and Dropbox refuses it if the synced copy has changed meanwhile. A download likewise replaces nothing if a change was made here meanwhile. The check then runs again.
 4. When the app opens, the stored data shows at once. Automatic refreshes (§4.4) wait until the check has ended, for at most 5 s *(default)*.
-5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again, and a change made in one before it has is refused with a message, since it belongs to the data replaced.
+5. A download replaces all data, as a Restore does, so it clears the undo history. It waits while a drag, a dialog or a text field is active. Other tabs of the same browser then load the data again, and a change made in one before it has is refused with a message (§11.6), since it belongs to the data replaced.
 6. A synced copy with a newer `schemaVersion` is neither read nor overwritten: Sync pauses and asks the user to reload the app.
 7. A request to Dropbox is given up after 15 s *(default)*, and an upload or a download of the synced copy after 60 s *(default)*, because the other tabs can't sync meanwhile.
 
@@ -717,7 +725,7 @@ Another program in the same browser can hand sortpile a page to add, through mes
    - One undo takes back the Card and what the user typed. A fetched preview is kept through an undo (§9), and one read from a page counts as fetched.
 7. **A destination that can't take it.** When the List or Board is gone, or the Board is locked, the Item goes to its Pile (3) without a Card, and so without its note, and the answer says so.
 8. A page that arrives with nobody there to read the answer (a waiting page, §19.4) is marked so, and the app then says itself what 6 or 7 did, in one message for all that arrived together. For a page that got no Card by 7 it names the Pile that holds it, or says "your Piles" when several such pages are in different ones. It says nothing of those that went where they were meant to. For a page that was already on the Board, the note typed is dropped, and everything typed when no Own pile has the page.
-9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. When another tab has changed the data, it is loaded again first, which clears this tab's undo history. While a download waits for the user to finish something (§17.2.5), pages wait too. A change refused because a synced copy came in between (§17.2.5) is answered as not added, and the sender keeps the page. So is any page while an earlier change isn't stored, until sortpile is loaded again.
+9. The answer comes only once the change is stored. Pages are taken after Sync's first check, or 5 s *(default)* without its end (§17.2.4), so that a download can't replace them and they don't cause a conflict. When another tab's change hasn't been taken in yet (§11.6), the data is loaded again first. While a download waits for the user to finish something (§17.2.5), pages wait too. A change refused because another tab's change or a synced copy came in between (§11.6) is answered as not added, and the sender keeps the page. So is any page while what this tab shows isn't stored, until the data is loaded again.
 
 ### §18.10 The messages
 

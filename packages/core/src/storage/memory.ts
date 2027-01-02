@@ -9,12 +9,15 @@ import {
 import type { Id } from "../model/types.ts";
 import { currentSchema, migrate, type Schema } from "./schema.ts";
 import {
+  FIRST_VERSION,
   ReplacedDataError,
   type Changes,
+  type DataVersion,
   type Storage,
   type SyncPosition,
   type SyncSnapshot,
   type SyncState,
+  type VersionStep,
   type WriteOptions,
 } from "./storage.ts";
 
@@ -27,18 +30,19 @@ export interface MemoryDisk {
   state: State;
   changeCount?: number;
   sync?: SyncState | null;
-  /** How many times the synced copy has replaced the data. */
-  replacements?: number;
+  version?: DataVersion;
 }
+
+let versions = 0;
+/** Not random: every storage that can see the same disk is in this program. */
+const newVersion = (): DataVersion => `version${++versions}`;
 
 /** `Storage` in memory, for tests and for a Share link's view (SPEC §13.4). It copies what goes in and out, as IndexedDB does. */
 export class MemoryStorage implements Storage {
   readonly #schema: Schema;
   readonly #disk: MemoryDisk;
-  /** The disk's `replacements` when this storage loaded the data. */
-  #loaded: number;
-  /** The disk's change count as this storage knows it: at the load, with its own changes since. */
-  #seen: number;
+  /** The version that the next write builds on. */
+  #version: DataVersion;
 
   constructor(schema: Schema = currentSchema, disk?: MemoryDisk) {
     this.#schema = schema;
@@ -46,8 +50,11 @@ export class MemoryStorage implements Storage {
       schemaVersion: schema.version,
       state: emptyState(),
     };
-    this.#loaded = this.#disk.replacements ?? 0;
-    this.#seen = this.#disk.changeCount ?? 0;
+    this.#version = this.#stored;
+  }
+
+  get #stored(): DataVersion {
+    return this.#disk.version ?? FIRST_VERSION;
   }
 
   get schemaVersion(): number {
@@ -55,8 +62,7 @@ export class MemoryStorage implements Storage {
   }
 
   async load(): Promise<State> {
-    this.#loaded = this.#disk.replacements ?? 0;
-    this.#seen = this.#disk.changeCount ?? 0;
+    this.#version = this.#stored;
     return this.#read();
   }
 
@@ -72,12 +78,15 @@ export class MemoryStorage implements Storage {
 
   async write(
     changes: Changes,
-    { counts = true }: WriteOptions = {},
-  ): Promise<void> {
-    if (this.#loaded !== (this.#disk.replacements ?? 0))
-      throw new ReplacedDataError();
+    { counts = true, keepsVersion = false }: WriteOptions = {},
+  ): Promise<VersionStep> {
+    const before = this.#version;
     if (Object.values(changes).every((records) => records === undefined))
-      return;
+      return { before, after: before };
+    const after = keepsVersion ? before : newVersion();
+    // Also when this write isn't stored, so that those after it aren't either.
+    this.#version = after;
+    if (before !== this.#stored) throw new ReplacedDataError();
     // Copied first, so that a value that can't be stored leaves everything as it was.
     const copy = structuredClone(changes);
     const next: CollectionMaps & Pick<State, "settings"> = {
@@ -86,24 +95,30 @@ export class MemoryStorage implements Storage {
     };
     for (const collection of collections) applyTo(next, collection, copy);
     this.#disk.state = next;
+    this.#disk.version = after;
     if (counts) this.#count();
+    return { before, after };
   }
 
   async isCurrent(): Promise<boolean> {
-    return this.#seen === (this.#disk.changeCount ?? 0);
+    return this.#version === this.#stored;
+  }
+
+  follow({ before, after }: VersionStep): boolean {
+    if (this.#version !== before) return false;
+    this.#version = after;
+    return true;
   }
 
   async replaceAll(state: State): Promise<void> {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;
-    this.#loaded = this.#disk.replacements ?? 0;
+    this.#version = this.#disk.version = newVersion();
     this.#count();
-    this.#seen = this.#disk.changeCount ?? 0;
   }
 
   #count(): void {
     this.#disk.changeCount = (this.#disk.changeCount ?? 0) + 1;
-    this.#seen++;
   }
 
   async syncPosition(): Promise<SyncPosition> {
@@ -125,9 +140,7 @@ export class MemoryStorage implements Storage {
     this.#disk.state = structuredClone(state);
     this.#disk.schemaVersion = this.#schema.version;
     this.#disk.sync = sync;
-    this.#disk.replacements = (this.#disk.replacements ?? 0) + 1;
-    this.#loaded = this.#disk.replacements;
-    this.#seen = sync.changeCount;
+    this.#version = this.#disk.version = newVersion();
     return true;
   }
 }

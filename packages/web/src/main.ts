@@ -49,8 +49,7 @@ async function start(target: HTMLElement): Promise<void> {
     const sync = new Sync(store, storage);
     const shareLinks = new ShareLinks(storage, store.device);
     mount(App, { target, props: { store, sync, shareLinks, inspector } });
-    // After the Board, whose render has a budget (§14.1). A download that another tab took in between is
-    // still noticed: this tab's next write is refused, and the data loaded again.
+    // After the Board, whose render has a budget (§14.1). It looks for what another tab stored in between.
     const channel = openSyncChannel(store);
     // Not waited for: the first paint shows nothing about signing in. Asked before the rest, which may use
     // up the request limit (§12.8).
