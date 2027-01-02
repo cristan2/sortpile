@@ -42,6 +42,8 @@ export class Sync {
   link: "none" | "linked" | "refused" = $state("none");
   status: SyncStatus = $state.raw(IDLE);
   syncedAt: number | undefined = $state();
+  /** Whether a sync that the user asked for runs. */
+  syncing = $state(false);
   notice: SyncNotice | null = $state.raw(null);
 
   readonly #store: SyncedStore;
@@ -131,6 +133,21 @@ export class Sync {
       };
   }
 
+  /**
+   * "Sync now" (§17.2.1). One runs at a time. Resolves when it is over, its outcome being the
+   * status, or to `false` when this call ran none or Sync ended meanwhile.
+   */
+  async syncNow(): Promise<boolean> {
+    const runner = this.#runner;
+    if (runner === undefined || this.syncing) return false;
+    this.syncing = true;
+    await runner.checkNow();
+    // Sync has ended meanwhile, and perhaps begun again with a sync of its own.
+    if (this.#runner !== runner) return false;
+    this.syncing = false;
+    return true;
+  }
+
   /** Ends a conflict with the user's choice (§17.5). Resolves when it is carried out, or has failed. */
   async keep(choice: Keep): Promise<void> {
     await this.#runner?.keep(choice);
@@ -209,6 +226,7 @@ export class Sync {
     this.#refreshToken = undefined;
     this.status = IDLE;
     this.syncedAt = undefined;
+    this.syncing = false;
   }
 }
 

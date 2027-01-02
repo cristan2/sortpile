@@ -667,7 +667,7 @@ Sync keeps the same Boards and Piles in every browser where the user turns it on
 
 ### §17.2 When it syncs
 
-1. A **check** asks Dropbox for the synced copy's revision: when the app opens, when the user returns to its tab (at most once every 30 s *(default)*), and before an upload. What it does depends on what has changed since this browser last synced:
+1. A **check** asks Dropbox for the synced copy's revision: when the app opens, when the user returns to its tab (at most once every 30 s *(default)*), when the user presses "Sync now" (§17.6), and before an upload. What it does depends on what has changed since this browser last synced:
 
    | This browser | Synced copy | Result |
    |---|---|---|
@@ -703,7 +703,9 @@ The theme, the Piles panel's state and width, the open Pile and the active Board
 
 ### §17.6 Status
 
-The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. The time is stored, so it shows after a reload without a connection too. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, Sync stops and the app says so once, with a way to link again, which the main menu keeps offering. Everything else keeps working.
+The main menu shows when this browser last synced, that changes are waiting, that a choice is needed, or why the last sync failed. The time is given without the day for a sync made today, as "Last synced at 01:16 PM.", and after its date for one made on another day. It is stored, so it shows after a reload without a connection too. A failed network is tried again at the next check, with no message elsewhere. If Dropbox refuses the token, Sync stops and the app says so once, with a way to link again, which the main menu keeps offering. Everything else keeps working.
+
+"Sync now", under the status, runs a check (§17.2.1) straight away, whenever the last one was. It changes only this browser and the synced copy: another browser's changes come only once that browser has uploaded them. The menu stays open to show the answer: "Syncing…", then "Up to date." with the time, or what the status says otherwise, such as that Dropbox could not be reached. Pressed again while it runs, it does nothing. It isn't offered when it could do nothing: while Sync is off or the token is refused, and while Sync is paused for a choice (§17.5) or for a newer version (§17.2.6). When it finds a conflict, the menu closes and the dialog asks, also when the user had put that choice off and a failed sync has hidden it since. If the user has gone on to a text field meanwhile, the menu and the focus stay, and the dialog waits (§17.5.2).
 
 ## §18 The entry point for pages
 
