@@ -8,8 +8,7 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
-| B11 | [Add all the Items a Pile shows to a List](../build-log/B11.md) | Shared | Agent | — | In progress (step/B11-add-all-the-items) |
-| B12 | [Select several Cards and act on them together](../build-log/B12.md) | Shared | Agent, Human review | B11 | Blocked |
+| B12 | [Select several Cards and act on them together](../build-log/B12.md) | Shared | Agent, Human review | B11 | Ready |
 | B13 | [Move the selected Cards to another Board](../build-log/B13.md) | Shared | Agent | B11, B12 | Blocked |
 | B14 | [Select several Items in the Piles](../build-log/B14.md) | Shared | Agent | B11, B12 | Blocked |
 | B15 | [Merge a List into another](../build-log/B15.md) | Shared | Agent | — | Ready |
