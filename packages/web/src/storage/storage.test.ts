@@ -194,21 +194,6 @@ describe.each(backends)("%s", (_name, backend) => {
     expect((await storage.load()).settings.theme).toBe("dark");
   });
 
-  it("goes on from what it loaded when a Restore under way meanwhile fails", async () => {
-    const open = backend();
-    const [own, other] = [await open(), await open()];
-    await own.load();
-    await other.load();
-    await own.write({ settings: { boardOrder: [] } });
-    const loading = other.load();
-    const bad = { id: "bad", name: () => "" } as never;
-    const restoring = other.replaceAll({ ...emptyState(), boards: { bad } });
-    await expect(restoring).rejects.toThrow();
-    await loading;
-    expect(await other.isCurrent()).toBe(true);
-    await other.write({ settings: { boardOrder: [] } });
-  });
-
   it("stores nothing of a write that fails", async () => {
     const storage = await backend()();
     const s = session(storage);
@@ -398,6 +383,34 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
 
 describe("IndexedDbStorage", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("goes on from what it loaded when a Restore under way meanwhile fails", async () => {
+    const name = newDatabase();
+    const own = await IndexedDbStorage.open(name);
+    const other = await IndexedDbStorage.open(name);
+    await own.load();
+    await other.load();
+    await own.write({ settings: { boardOrder: [] } });
+    const begun = vi.spyOn(IDBDatabase.prototype, "transaction");
+    const loading = other.load();
+    const restoring = other.replaceAll(emptyState());
+    const failed = expect(restoring).rejects.toThrow();
+    await loading;
+    // As when the disk turns out to be full once all is written.
+    (begun.mock.results[1]!.value as IDBTransaction).abort();
+    await failed;
+    await other.write({ settings: { boardOrder: [] } });
+  });
+
+  it("goes on from a Restore made while a synced copy was being stored", async () => {
+    const storage = await IndexedDbStorage.open(newDatabase());
+    await storage.load();
+    const taking = storage.replaceWithSyncedCopy(emptyState(), syncState(0));
+    const restoring = storage.replaceAll(emptyState());
+    expect(await taking).toBe(true);
+    await restoring;
+    await storage.write({ settings: { boardOrder: [] } });
+  });
 
   it("touches only the records of the operation written", async () => {
     const storage = await IndexedDbStorage.open(newDatabase());

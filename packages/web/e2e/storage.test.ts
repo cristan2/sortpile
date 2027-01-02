@@ -119,4 +119,25 @@ test.describe("two tabs of one browser (§11.6)", () => {
     await expect(editor(one)).toHaveCount(0);
     await expect(one.getByRole("alert")).toHaveCount(0);
   });
+
+  test("a message of what was done goes when it couldn't be stored", async ({
+    page: one,
+  }) => {
+    // Neither tab hears of the other.
+    await one.context().addInitScript(() => {
+      BroadcastChannel.prototype.postMessage = () => {};
+    });
+    await one.goto("/");
+    const pile = one.getByRole("textbox", { name: "Add to My pile" });
+    await pile.fill("Later");
+    await pile.press("Enter");
+    const { two } = await open(one);
+    await add(one, "Two");
+
+    await two.getByRole("button", { name: "Add 1 to list…" }).click();
+    await two.getByRole("menu").getByRole("menuitem").first().click();
+    await expect(two.getByText(/was not saved, because/)).toBeVisible();
+    await expect(titles(two)).toHaveText(["One", "Two"]);
+    await expect(two.getByText(/^Added 1 Item/)).toHaveCount(0);
+  });
 });

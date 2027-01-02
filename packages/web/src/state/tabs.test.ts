@@ -357,6 +357,22 @@ describe.each(backends)("two tabs that hear nothing, on %s", (_, backend) => {
     expect(two.session.error).toMatch(NOT_SAVED);
   });
 
+  it("say that a change refused as a reload begins wasn't saved, though a setting's write failed before", async () => {
+    const env = await open();
+    const { one, two, list } = env;
+    vi.spyOn(two.storage, "write").mockRejectedValueOnce(new Error("Full"));
+    two.session.setTheme("dark");
+    await env.settle();
+    two.session.dismissError();
+    add(one, list, "b");
+    await env.settle();
+    // Its write is under way when the data is loaded again for another reason.
+    expect(add(two, list, "c")).toBeDefined();
+    await two.session.reload();
+    await env.settle();
+    expect(two.session.error).toMatch(NOT_SAVED);
+  });
+
   it("don't count a setting twice when the message of it comes after it was loaded", async () => {
     const env = await open();
     const { one, two } = env;

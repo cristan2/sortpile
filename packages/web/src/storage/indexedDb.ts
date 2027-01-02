@@ -155,9 +155,7 @@ export class IndexedDbStorage implements Storage {
       allStores,
       (tx) => Promise.all([this.#read(tx), versionOf(tx), positionOf(tx)]),
     );
-    // The writes called since a Restore build on that, not on what was there before it.
-    if (this.#beforeRestore === undefined) this.#version = version;
-    else this.#beforeRestore.version = version;
+    this.#setVersion(version);
     this.#seen = this.#loadedCount = changeCount;
     return state;
   }
@@ -262,6 +260,12 @@ export class IndexedDbStorage implements Storage {
     );
   }
 
+  /** What the caller has now. The writes called since a Restore build on that, not on what was there before it. */
+  #setVersion(version: DataVersion): void {
+    if (this.#beforeRestore === undefined) this.#version = version;
+    else this.#beforeRestore.version = version;
+  }
+
   follow({ before, after, changeCount }: VersionStep): boolean {
     if (this.#version !== before) return false;
     if (changeCount !== undefined) {
@@ -322,7 +326,7 @@ export class IndexedDbStorage implements Storage {
       return true;
     });
     if (!replaced) return false;
-    this.#version = version;
+    this.#setVersion(version);
     this.#seen = this.#loadedCount = sync.changeCount;
     return true;
   }

@@ -695,10 +695,13 @@ export class AppStore {
       this.clearFoundCard();
       this.#notice = null;
     }
+    // It may say that something was done which then couldn't be stored (§11.6).
+    const { error } = this.#session;
+    if (error !== null && error !== this.error) this.#notice = null;
     this.state = this.#session.state;
     this.canUndo = this.#session.canUndo;
     this.canRedo = this.#session.canRedo;
-    this.error = this.#session.error;
+    this.error = error;
     this.refreshing = this.#session.refreshing;
     this.replacements = this.#session.replacements;
   }

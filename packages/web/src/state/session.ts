@@ -143,6 +143,8 @@ export class Session {
   #error: string | null = null;
   /** Whether a write failed, so that the data here is ahead of what is stored, until it is loaded or replaced. */
   #unstored = false;
+  /** Whether the reload under way follows a change that failed, whose message says already that it's lost. */
+  #isTold = false;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
   /** Those of them that the user asked for, also when an automatic refresh had begun already (§17.3). */
@@ -238,9 +240,7 @@ export class Session {
    */
   #isIgnored(isUsers = true): boolean {
     if (this.#replacing === 0) return false;
-    // The message of a failed write, which may be why the data is loaded, stays while it shows.
-    const isTold = this.#unstored && this.#error !== null;
-    if (isUsers && this.#reloading !== undefined && !isTold) {
+    if (isUsers && this.#reloading !== undefined && !this.#isTold) {
       this.#error = NOT_SAVED;
       this.#onChange();
     }
@@ -840,6 +840,7 @@ export class Session {
       throw error;
     } finally {
       this.#reloading = undefined;
+      this.#isTold = false;
       this.#endReplacing();
     }
     this.#wantFetched(Object.keys(this.state.items));
@@ -1038,9 +1039,7 @@ export class Session {
   ): void {
     if (error instanceof ReplacedDataError) {
       if (again !== undefined) this.#again.push(again);
-      // Refused because the one before it failed, whose message says so already.
-      const isTold = this.#unstored && this.#reloading !== undefined;
-      if (counts && !quiet && again === undefined && !isTold)
+      if (counts && !quiet && again === undefined && !this.#isTold)
         this.#error = NOT_SAVED;
     } else {
       this.#unstored = true;
@@ -1052,6 +1051,7 @@ export class Session {
         this.#onChange();
         return;
       }
+      this.#isTold = true;
     }
     this.reload().catch((reason: unknown) => {
       console.error("sortpile could not load its data again.", reason);
