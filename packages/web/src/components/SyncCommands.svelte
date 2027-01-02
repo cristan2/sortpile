@@ -27,8 +27,8 @@
   }
 
   // The dialog that asks which copy to keep opens over the menu. Closing the menu first, and so before the
-  // dialog's own effect, gives the dialog something to hand the focus back to. Not when the user has gone on to a text field,
-  // which keeps the focus while the dialog waits (§17.5.2).
+  // dialog's own effect, gives the dialog something to hand the focus back to. Not when the user has gone
+  // on to a text field, which keeps the focus while the dialog waits (§17.5.2).
   $effect.pre(() => {
     const { syncing, status } = sync;
     if (
