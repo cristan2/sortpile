@@ -187,6 +187,26 @@ export type Operation =
       readonly index: number;
     }
   | {
+      /**
+       * Puts a Card for each Item at the end of a List, in the order given; the new Cards' ids are the created
+       * ids. It skips what `itemsToPlace` leaves out: an Item Placed on the List's Board already, whose Card
+       * never moves (unlike `placeItem`), and a Duplicate of an earlier one (§3.4).
+       */
+      readonly kind: "placeItems";
+      readonly itemIds: readonly Id[];
+      readonly listId: Id;
+    }
+  | {
+      /**
+       * As `placeItems`, on a new List of the Board, in a Column of its own at the end (§3.2). Created ids are
+       * the List's, then the Column's, then the Cards'.
+       */
+      readonly kind: "placeItemsInNewList";
+      readonly itemIds: readonly Id[];
+      readonly boardId: Id;
+      readonly title: string;
+    }
+  | {
       readonly kind: "moveCard";
       readonly cardId: Id;
       readonly toListId: Id;

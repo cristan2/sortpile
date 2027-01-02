@@ -97,6 +97,19 @@ describe("a locked Board (§3.6)", () => {
       }),
     ],
     [
+      "placeItems",
+      (s) => ({ kind: "placeItems", itemIds: [s.celeste], listId: s.buy }),
+    ],
+    [
+      "placeItemsInNewList",
+      (s) => ({
+        kind: "placeItemsInNewList",
+        itemIds: [s.celeste],
+        boardId: s.sale,
+        title: "New",
+      }),
+    ],
+    [
       "moveCard",
       (s) => ({
         kind: "moveCard",

@@ -9,6 +9,7 @@ import {
 import { duplicateKeys, duplicatesIndex } from "../model/duplicates.ts";
 import { isUrl, parseLines } from "../model/item.ts";
 import { mergeTags } from "../model/tags.ts";
+import { itemsToPlace, placedItemIds } from "../model/placement.ts";
 import { collections, type State } from "../model/state.ts";
 import { boardListIds, columnOfList } from "../model/columns.ts";
 import { defaultPileId, pileIdsInOrder } from "../model/pile-order.ts";
@@ -392,6 +393,15 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       created.push(id);
       return;
     }
+    case "placeItems": {
+      placeItems(tx, tx.require("lists", op.listId), op.itemIds, created);
+      return;
+    }
+    case "placeItemsInNewList": {
+      const list = addList(tx, op.boardId, op.title, created);
+      placeItems(tx, list, op.itemIds, created);
+      return;
+    }
     case "moveCard": {
       const card = tx.require("cards", op.cardId);
       const toList = tx.require("lists", op.toListId);
@@ -596,6 +606,29 @@ function addList(
   });
   created.push(list.id, columnId);
   return list;
+}
+
+/** Adds the Cards of a `placeItems` operation, or of one on a new List. */
+function placeItems(
+  tx: Transaction,
+  list: List,
+  ids: readonly Id[],
+  created: Id[],
+): void {
+  for (const itemId of ids) tx.require("items", itemId);
+  // Once for the whole operation: a Pile can bring thousands of Items.
+  const state = tx.snapshot();
+  const board = tx.require("boards", list.boardId);
+  const { itemIds } = itemsToPlace(
+    state.items,
+    placedItemIds(state, board),
+    ids,
+  );
+  if (itemIds.length === 0) return;
+  const cardIds = itemIds.map((itemId) => newCard(tx, list.id, itemId));
+  // `concat` and a loop, as a spread of thousands of arguments can overflow the stack.
+  tx.update("lists", { ...list, cardIds: list.cardIds.concat(cardIds) });
+  for (const cardId of cardIds) created.push(cardId);
 }
 
 /** The `addPage` operation (§18.3, §18.4, §18.6), which does what `pageOutcome` says. */
