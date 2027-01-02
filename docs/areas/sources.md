@@ -16,7 +16,7 @@ Every change to what a Source, a link or a file can do also updates the Source s
 
 ## Open steps
 
-M2 and M4 both touch the Add Source dialog, so the second to finish merges the first. M3 needs the owner's list from [Legendary](https://github.com/legendary-gl/legendary), an open-source Epic client.
+M2, M4 and M6 all touch the Add Source dialog, so each one to finish after another merges it first. M3 needs the owner's list from [Legendary](https://github.com/legendary-gl/legendary), an open-source Epic client. The owner doesn't need M6 soon: take another step first.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|
@@ -24,6 +24,7 @@ M2 and M4 both touch the Add Source dialog, so the second to finish merges the f
 | M3 | [Spike: the Epic library, from Legendary's list or Epic's own pages](../build-log/M3.md) | Shared | Agent, Human review | — | Ready |
 | M4 | [Epic library Source](../build-log/M4.md) | Shared | Agent | M1, M3 | Blocked |
 | K4 | [StoryGraph Source, from its CSV export](../build-log/K4.md) | Shared | Agent | K3, K6 | Ready |
+| M6 | [IsThereAnyDeal Source, from a filtered link](../build-log/M6.md) | Shared | Agent, Human review | — | Ready |
 
 ## Ideas
 
