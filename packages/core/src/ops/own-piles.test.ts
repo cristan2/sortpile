@@ -414,6 +414,13 @@ describe("the options of an Own pile (§5.5.3)", () => {
     const elsewhere = add(SHOP);
     const before = history.state;
     step({
+      kind: "setPileOptions",
+      pileId: articles,
+      options: { type: "book", useSharedMetadata: true },
+    });
+    expect(history.state.items).toBe(before.items);
+    history.undo();
+    step({
       kind: "batch",
       operations: [
         {

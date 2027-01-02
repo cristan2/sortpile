@@ -92,7 +92,7 @@
   let editing = $state.raw<Source | null>(null);
   /** The Own pile whose settings are open instead. */
   let editingPile = $state.raw<OwnPile | null>(null);
-  /** The Source kind chosen; undefined for an empty Pile. */
+  /** The Source kind chosen; undefined for an Own pile. */
   let kind: SourceKind | undefined = $state();
   let name = $state("");
   /** Whether the name was typed rather than suggested, so changing the fields keeps it. */
@@ -541,7 +541,11 @@
       { kind: "setPileOptions", pileId, options },
       ...(all ? [{ kind: "applyPileOptions" as const, pileId }] : []),
     ];
-    return store.do({ kind: "batch", operations }) !== undefined;
+    if (store.do({ kind: "batch", operations }) !== undefined) return true;
+    // Another tab or Sync may have deleted the Pile. Shown here, as the app's error banner is out of reach.
+    problem = store.error ?? "";
+    store.dismissError();
+    return false;
   }
 
   /** Esc. A fetch under way can't be left, or its result would land unseen. */
@@ -844,6 +848,8 @@
           onclick={(e) => {
             applyToAll = true;
             e.currentTarget.form?.requestSubmit();
+            // Still set when a field refused the submit, such as an empty Name: the next Save isn't this one.
+            applyToAll = false;
           }}
         >
           Save and apply to all Items

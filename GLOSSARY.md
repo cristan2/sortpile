@@ -13,7 +13,7 @@ A starting group of Items that every Board can take Items from: the Items one So
 _Avoid_: Shelf, backlog, base list, library, deck
 
 **Own pile**:
-A Pile that no Source fills, so the user does, by hand. My pile is one, and the user can make and name others. An Item is in at most one Own pile.
+A Pile that no Source fills, so the user does, by hand. My pile is one, and the user can make and name others. An Item is in at most one Own pile. One the user made can have a Type and use shared metadata, for what is added to it by hand.
 _Avoid_: Custom pile, manual pile
 
 **My pile**:
@@ -66,7 +66,7 @@ An Item with no URL, just text. A valid Item in its own right, with no catalog e
 _Avoid_: Note, to-do
 
 **Type**:
-The kind of thing an Item is: game, film, book, product or other. A Source may also have the type **mixed**, which means each Item gets its own Type.
+The kind of thing an Item is: game, film, book, product or other. A Source or an Own pile may also have the type **mixed**, which means each Item gets its own Type.
 _Avoid_: Category, media type
 
 **Target URL**:

@@ -159,7 +159,8 @@ function isGoodreadsBook(targetUrl: string): boolean {
 }
 
 /**
- * The metadata mode of an Item the user adds by hand, or by a text file (§5.5.3): `catalog` for an IMDb or
+ * The metadata mode of an Item the user adds by hand, or by a text file, where its Own pile or
+ * Source doesn't use shared metadata (§5.5.3): `catalog` for an IMDb or
  * Letterboxd film link or a Goodreads book link, whose own page refuses to be read while the link names the
  * thing exactly; `target` for any other.
  */

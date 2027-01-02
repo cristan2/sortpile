@@ -14,6 +14,7 @@ import type {
   Board,
   Id,
   Item,
+  ItemType,
   Preview,
   Price,
   Settings,
@@ -163,13 +164,15 @@ function itemOfPage(
 /**
  * An Item of an Own pile, new or not, with what its page gave and what the user typed (§18.4, §18.5). What the
  * user typed wins, and a title, an image, a Type or tags the Item has stay unless they typed another. The same
- * object when nothing changes, so that a page handed over twice changes it once.
+ * object when nothing changes, so that a page handed over twice changes it once. A new Item gives the Type of its
+ * Own pile as `pileType`, for want of any other (§5.5.3).
  */
 export function withPage(
   item: Item,
   op: AddPageOperation,
   now: Timestamp,
   typeMappings: Settings["typeMappings"],
+  pileType?: ItemType,
 ): Item {
   const preview = pagePreview(item, op.preview);
   const manualPreview = pageManualPreview(item, op);
@@ -179,7 +182,7 @@ export function withPage(
     ...(manualPreview !== undefined && { manualPreview }),
     userTags: mergeTags(item.userTags, op.userTags),
   };
-  next = withPageType(next, op, typeMappings);
+  next = withPageType(next, op, typeMappings, pileType);
   if (op.manualPrice !== undefined) {
     const typed = withManualPrice(next, op.manualPrice, now);
     const old = item.manualPrice;
@@ -196,17 +199,19 @@ export function withPage(
   return equalData(item, next) ? item : next;
 }
 
-/** The Item with the Type the user gave, or else its own, or else its URL's or its page's (§5.5.1). */
+/** The Item with the Type the user gave, or else its own, or else its URL's or its page's (§5.5.1), or `pileType`. */
 function withPageType(
   item: Item,
   { type: typed, pageType }: AddPageOperation,
   typeMappings: Settings["typeMappings"],
+  pileType: ItemType | undefined,
 ): Item {
   const type =
     typed ??
     item.type ??
     typeOfUrl(item.targetUrl!) ??
-    (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings));
+    (pageType === undefined ? undefined : typeOfPage(pageType, typeMappings)) ??
+    pileType;
   if (type === undefined)
     return pageType === undefined ? item : { ...item, pageType };
   return withType(omit(item, "pageType") as Item, type);

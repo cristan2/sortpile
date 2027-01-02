@@ -675,23 +675,13 @@ function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
     if (change === "added") {
       const content = { targetUrl };
       const pileId = pileOfPage(state, op);
-      const { type, metadataMode } = ownPileOptions(
-        tx.get("piles", pileId),
-        content,
-      );
-      const item = withPage(
-        { ...newItem(itemId, tx.now, content, pileId), metadataMode },
-        op,
-        tx.now,
-        typeMappings,
-      );
-      // The Pile's Type comes after what the page says it is, and leaves no "Type?" to ask (§5.5.3).
-      tx.put(
-        "items",
-        item.type === undefined && type !== undefined
-          ? withType(omit(item, "pageType") as Item, type)
-          : item,
-      );
+      const pile = tx.get("piles", pileId);
+      const { metadataMode } = ownPileOptions(pile, content);
+      const item = {
+        ...newItem(itemId, tx.now, content, pileId),
+        metadataMode,
+      };
+      tx.put("items", withPage(item, op, tx.now, typeMappings, pile?.type));
       created.push(itemId);
     } else if (change === "updated") {
       const item = tx.require("items", itemId);

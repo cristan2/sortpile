@@ -1,4 +1,4 @@
-// An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the import options a Source gives it, and the
+// An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the options its Source or Own pile gives it, and the
 // overrides of the Item editor.
 import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import { isUrl, metadataUrl } from "../model/item.ts";

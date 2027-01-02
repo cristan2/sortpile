@@ -108,6 +108,16 @@ test("a Pile's Type is for the lines that don't say what they are, and is there 
   await expectGame("Hades", true);
   await expectGame("letterboxd", false);
 
+  // Refused for want of a name, "to all Items" isn't kept for the next Save.
+  const name = dialog.getByRole("textbox", { name: "Name" });
+  await fromMenu(page, "Articles", "Settings…");
+  await name.fill("");
+  await apply("Save and apply to all Items");
+  await name.fill("Articles");
+  await apply("Save");
+  await expect(dialog).toHaveCount(0);
+  await expectGame("Celeste", false);
+
   await fromMenu(page, "Articles", "Settings…");
   await expect(type).toHaveValue("game");
   await apply("Save and apply to all Items");
