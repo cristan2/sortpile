@@ -31,6 +31,12 @@
   /* The Piles panel's title bar (SPEC §7.2), and its hover: both apart from --color-surface-hover. */
   --color-title-bar: light-dark(#e2e2e2, #363636);
   --color-title-bar-hover: light-dark(#d4d4d4, #424242);
+  /* The shadow the Piles panel casts on the Board (SPEC §7.2): a tight one that holds its edge over a List
+     of the panel's own colour, and a wide soft one. Stronger in the dark theme, where a shadow hardly
+     shows (default). */
+  --shadow-piles-panel:
+    1px 0 3px light-dark(#00000033, #000000b3),
+    6px 0 18px light-dark(#0000002e, #00000099);
   /* The Piles panel's "Create pile from source" button (SPEC §7.2): a dim green, and its hover. */
   --color-create-pile: light-dark(#e1efdd, #263a29);
   --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
@@ -174,9 +180,10 @@
   /* The longest comfortable line of running text. */
   --text-max-width: 40rem;
 
-  /* Stacking: what floats above the Board. A side panel's resize handle is over what uses 1 in
-     the Board and the panels, and under every menu. */
+  /* Stacking: what floats above the Board. A side panel's resize handle, and the Piles panel with its
+     shadow, are over what uses 1 in the Board and the panels, and under every menu of the Board. */
   --z-handle: 2;
+  --z-piles-panel: 2;
   --z-menu: 10;
   --z-drag: 20;
 
