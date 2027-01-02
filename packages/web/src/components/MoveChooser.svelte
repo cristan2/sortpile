@@ -10,10 +10,19 @@
     readonly choices: readonly { readonly id: Id; readonly name: string }[];
     /** The Item that changes Piles: the choices hold while it stays in its Own pile. */
     readonly itemId?: Id;
+    /**
+     * What the choices were worked out from, when not the Boards, Lists, Cards and Piles: the popup is
+     * cancelled when one of these changes.
+     */
+    readonly from?: () => readonly unknown[];
   }
+
+  /** What was picked: a choice's id, or the title typed for a new List. */
+  export type Answer = Id | { readonly newListTitle: string };
 </script>
 
 <script lang="ts">
+  import { MAX_NAME_LENGTH } from "@sortpile/core";
   import { tick } from "svelte";
   import { dropdownStyle, onBoxMoved } from "../dropdownPlace.ts";
   import { keyDirection } from "../keyboard.ts";
@@ -26,6 +35,9 @@
    * its Card or row, which stays highlighted. ↑/↓ or W/S and Enter pick one, 1 to 9 pick one by its place, and
    * so does a click. Esc, Tab, a click outside or a change to the Boards, the Piles or the Item's own Pile, such
    * as an undo, cancels. It is in a popover as large as the window, over everything, which dims the page and takes the click outside, so that it only cancels.
+   *
+   * It also asks which List the Items a Pile shows go to (§7.2), then ending with "New list…", which turns into
+   * a field for the List's title: Enter submits it, unless it is empty.
    */
 
   /** The popup's width in px (default). */
@@ -37,7 +49,9 @@
   let asking: {
     readonly anchor: HTMLElement;
     readonly question: Question;
-    readonly answer: (id: Id | undefined) => void;
+    readonly answer: (picked: Answer | undefined) => void;
+    /** Whether the popup ends with "New list…". */
+    readonly newList: boolean;
     /** Whether the anchor, given the focus back, is scrolled into view. */
     readonly scrolls: boolean;
     /** What the choices were worked out from. */
@@ -45,38 +59,63 @@
   } | null = $state.raw(null);
   let popup: HTMLElement | undefined = $state();
   let style = $state("");
+  /** Whether the title of a new List is being typed, and its text. */
+  let naming = $state(false);
+  let title = $state("");
   /** Whether Enter went down in the popup and is still held. */
   let enterHeld = false;
 
   /** All that says what the choices are. Of the Items, whose previews arrive at any time, only the asked one's Pile. */
-  const fromOf = ({ itemId }: Question): readonly unknown[] => [
-    store.state.settings.activeBoardId,
-    store.state.boards,
-    store.state.lists,
-    store.state.cards,
-    store.state.piles,
-    itemId && store.state.items[itemId]?.ownPileId,
-  ];
+  const fromOf = ({ itemId, from }: Question): readonly unknown[] =>
+    from?.() ?? [
+      store.state.settings.activeBoardId,
+      store.state.boards,
+      store.state.lists,
+      store.state.cards,
+      store.state.piles,
+      itemId && store.state.items[itemId]?.ownPileId,
+    ];
 
   /**
    * Asks beside `anchor` which of the choices; undefined when the user cancels. The anchor has the focus after,
    * and is scrolled into view unless `scrolls` is false: a flick leaves the Board where it is (§8.11).
    */
-  export function ask(
+  export async function ask(
     anchor: HTMLElement,
     question: Question,
     scrolls: boolean,
   ): Promise<Id | undefined> {
+    // With no "New list…", only a choice's id is picked.
+    return (await open(anchor, question, scrolls, false)) as Id | undefined;
+  }
+
+  /** As `ask`, with "New list…" after the choices. */
+  export function askOrName(
+    anchor: HTMLElement,
+    question: Question,
+  ): Promise<Answer | undefined> {
+    return open(anchor, question, true, true);
+  }
+
+  function open(
+    anchor: HTMLElement,
+    question: Question,
+    scrolls: boolean,
+    newList: boolean,
+  ): Promise<Answer | undefined> {
     cancel();
+    naming = false;
+    title = "";
     anchor.toggleAttribute("data-choosing", true);
     return new Promise((answer) => {
-      asking = { anchor, question, answer, scrolls, from: fromOf(question) };
+      const from = fromOf(question);
+      asking = { anchor, question, answer, newList, scrolls, from };
       place();
     });
   }
 
   /** Closes the popup and gives its anchor the focus back, for `ask`'s caller to move on. */
-  async function close(id: Id | undefined): Promise<void> {
+  async function close(picked: Answer | undefined): Promise<void> {
     if (asking === null) return;
     const { anchor, answer } = asking;
     // First, as removing the popup takes the focus from it, which would cancel.
@@ -84,7 +123,7 @@
     anchor.removeAttribute("data-choosing");
     await tick();
     anchor.focus({ preventScroll: true });
-    answer(id);
+    answer(picked);
   }
 
   /** Cancels when the choices may have changed or the focus left: the anchor takes it, unless something else has. */
@@ -118,6 +157,8 @@
     node.querySelector("button")?.focus();
   }
 
+  const focus = (input: HTMLInputElement) => input.focus();
+
   /**
    * Enter still held down after it picked one does nothing more: the focus is by then on a Card, which it
    * would edit, or on a title, which it would press.
@@ -128,6 +169,24 @@
       event.preventDefault();
       event.stopPropagation();
     }
+  }
+
+  /** Keys in the title's field are typed: only Enter, Esc and Tab act. */
+  function onfieldkeydown(event: KeyboardEvent): void {
+    if (
+      event.key !== "Enter" &&
+      event.key !== "Escape" &&
+      event.key !== "Tab"
+    ) {
+      event.stopPropagation();
+      return;
+    }
+    if (event.key === "Enter") enterHeld = true;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key !== "Enter") void close(undefined);
+    else if (!event.isComposing && title.trim() !== "")
+      void close({ newListTitle: title.trim() });
   }
 
   function onkeydown(event: KeyboardEvent): void {
@@ -165,7 +224,10 @@
     class="shade"
     popover="manual"
     role="presentation"
-    onmousedown={(event) => event.preventDefault()}
+    onmousedown={(event) => {
+      // Except in the title's field, where a press places the caret.
+      if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+    }}
     onclick={(event) => {
       if (event.target === event.currentTarget) void close(undefined);
     }}
@@ -196,6 +258,33 @@
           <span class="title">{displayName(name)}</span>
         </button>
       {/each}
+      {#if asking.newList}
+        {#if naming}
+          <input
+            {@attach focus}
+            bind:value={title}
+            aria-label="New list title"
+            placeholder="List title"
+            maxlength={MAX_NAME_LENGTH}
+            onkeydown={onfieldkeydown}
+          />
+        {/if}
+        <!-- Hidden, not removed, once the field is there: removing the focused button would cancel. -->
+        <button
+          class="plain"
+          class:hidden={naming}
+          role="menuitem"
+          tabindex="-1"
+          onclick={() => (naming = true)}
+        >
+          <span class="digit" aria-hidden="true">
+            {asking.question.choices.length < DIGITS
+              ? asking.question.choices.length + 1
+              : ""}
+          </span>
+          <span class="title">New list…</span>
+        </button>
+      {/if}
     </div>
   </div>
 {/if}
@@ -249,6 +338,16 @@
     background: var(--color-surface-hover);
   }
 
+  button.hidden {
+    display: none;
+  }
+
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+  }
+
   .digit {
     flex: none;
     min-width: 1ch;
@@ -262,7 +361,7 @@
   }
 
   /* Tall enough for a finger. */
-  :global([data-phone]) button {
+  :global([data-phone]) :is(button, input) {
     min-height: var(--phone-row-min-height);
   }
 </style>

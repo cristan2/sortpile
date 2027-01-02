@@ -260,3 +260,42 @@ test(`leaves an idle Board with no frame over ${WORST_FRAME_MS} ms`, async ({
   );
   expect(longest).toBeLessThan(WORST_FRAME_MS);
 });
+
+test(`adds a Pile of ${SEED_CARD_COUNT} Items to a List within ${RENDER_BUDGET_MS} ms`, async ({
+  page,
+}) => {
+  await page.goto("/");
+  const add = page.getByRole("textbox", { name: "Add to My pile" });
+  await add.fill(
+    Array.from(
+      { length: SEED_CARD_COUNT },
+      (_, index) => `Item ${index + 1}`,
+    ).join("\n"),
+  );
+  await add.press("Enter");
+  await page
+    .getByRole("button", { name: `Add ${SEED_CARD_COUNT} to list…` })
+    .click();
+
+  // Timed in the page, from the choice to the frame that shows the Cards.
+  const time = await page
+    .getByRole("menu")
+    .getByRole("menuitem")
+    .first()
+    .evaluate(async (choice: HTMLElement) => {
+      const from = performance.now();
+      choice.click();
+      await new Promise<void>((done) =>
+        requestAnimationFrame(() => setTimeout(done)),
+      );
+      return performance.now() - from;
+    });
+
+  await expect(board(page).locator(".cards > .card")).toHaveCount(
+    SEED_CARD_COUNT,
+  );
+  console.log(
+    `add from a Pile: ${time.toFixed(1)} ms (budget ${RENDER_BUDGET_MS} ms)`,
+  );
+  expect(time).toBeLessThan(RENDER_BUDGET_MS);
+});

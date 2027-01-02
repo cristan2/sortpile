@@ -5,6 +5,7 @@ import type {
   Filter,
   Id,
   Item,
+  ItemsToPlace,
   ItemType,
   Operation,
   PageDestination,
@@ -18,6 +19,8 @@ import type {
 } from "@sortpile/core";
 import {
   filterMatcher,
+  itemsToPlace,
+  placedItemIds,
   placingCard,
   storeCountryCode,
   textMatcher,
@@ -53,6 +56,7 @@ import {
   needsUpload,
 } from "../sources/adapters.ts";
 import { loadNews, saveSeenVersion } from "../seenVersion.ts";
+import { addedText } from "./addItems.ts";
 import { movedToBoardText } from "./listToBoard.ts";
 import { LoadingTracker, NOT_LOADING, type PileLoading } from "./loading.ts";
 import { piles } from "./piles.ts";
@@ -302,6 +306,44 @@ export class AppStore {
 
   dismissNotice(): void {
     this.#notice = null;
+  }
+
+  /**
+   * Adds the Items picked earlier to a List of the open Board, or to a new one, as one undo step, and says how
+   * many (§7.2). Those deleted, Placed or made Duplicates since they were picked are left out.
+   */
+  addItems(
+    picked: ItemsToPlace,
+    to: { readonly listId: Id } | { readonly newListTitle: string },
+  ): void {
+    const { activeBoardId } = this.state.settings;
+    if (activeBoardId === null) return;
+    const now = itemsToPlace(
+      this.state.items,
+      placedItemIds(this.state, this.state.boards[activeBoardId]),
+      picked.itemIds,
+    );
+    const { itemIds } = now;
+    const before = "listId" in to ? this.state.lists[to.listId] : undefined;
+    const added = this.do(
+      "listId" in to
+        ? { kind: "placeItems", itemIds, listId: to.listId }
+        : {
+            kind: "placeItemsInNewList",
+            itemIds,
+            boardId: activeBoardId,
+            title: to.newListTitle,
+          },
+    );
+    if (added === undefined) return;
+    const listId = "listId" in to ? to.listId : added.createdIds[0]!;
+    const list = added.state.lists[listId];
+    if (list === undefined) return;
+    this.#notice = addedText(
+      list.cardIds.length - (before?.cardIds.length ?? 0),
+      list.title,
+      picked.duplicates + now.duplicates,
+    );
   }
 
   /** Moves a List to another Board (§3.2) and says so, as the open Board stays. Returns whether it moved. */
