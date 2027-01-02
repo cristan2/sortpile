@@ -276,7 +276,7 @@ const LETTERBOXD_EXPORT_PAGES: ReadonlySet<string> = new Set([
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
 /**
- * A link as a URL, `https` when it names no scheme: the Add Source dialogs take `gog.com/u/<name>` too.
+ * A link as a URL, `https` when it names no scheme: the Add pile dialogs take `gog.com/u/<name>` too.
  * Undefined when it isn't an http or https URL.
  */
 export function profileUrlOf(link: string): URL | undefined {

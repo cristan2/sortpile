@@ -66,7 +66,7 @@ export function readExport(files: ExportFiles): LetterboxdExport {
   return { username: username.trim(), files };
 }
 
-/** A file of an export that can become a Source, as the Add Source dialog offers it. */
+/** A file of an export that can become a Source, as the Add pile dialog offers it. */
 export interface LetterboxdChoice {
   /** What the dialog's tick box says: "Watchlist", "Diary", or the list's name. */
   readonly label: string;

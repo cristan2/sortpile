@@ -105,8 +105,7 @@ function resolveGogProfile(
 
 function gogAdapter(
   kind: SourceKind & ("gog-library" | "gog-wishlist"),
-  label: string,
-  about: string,
+  { label, about }: Pick<SourceAdapter, "label" | "about">,
   read: (user: string) => Promise<SourceRow[]>,
 ): SourceAdapter {
   return {
@@ -129,8 +128,10 @@ export function createGogLibraryAdapter(
 ): SourceAdapter {
   return gogAdapter(
     "gog-library",
-    "GOG library",
-    "Copies the games a public GOG profile owns.",
+    {
+      label: "GOG library",
+      about: "Copies the games a public GOG profile owns.",
+    },
     async (user) =>
       gogRows(
         (await getJson<GogLibraryResponse>(fetchFn, GOG_LIBRARY_PATH, { user }))
@@ -148,8 +149,10 @@ export function createGogWishlistAdapter(
 ): SourceAdapter {
   return gogAdapter(
     "gog-wishlist",
-    "GOG wishlist",
-    "Copies the games on a public GOG wishlist.",
+    {
+      label: "GOG wishlist",
+      about: "Copies the games on a public GOG wishlist.",
+    },
     async (user) => {
       const response = await getJson<GogWishlistResponse>(
         fetchFn,

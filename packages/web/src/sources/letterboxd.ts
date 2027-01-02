@@ -22,15 +22,11 @@ export const NEEDS_UPLOAD =
 
 function letterboxdAdapter(
   kind: SourceKind,
-  label: string,
-  about: string,
-  refreshes: string,
+  texts: Pick<SourceAdapter, "label" | "about" | "refreshes">,
 ): SourceAdapter {
   return {
     kind,
-    label,
-    about,
-    refreshes,
+    ...texts,
     fields: [],
     itemType: "film",
     sharedMetadata: true,
@@ -46,13 +42,14 @@ function letterboxdAdapter(
   };
 }
 
-/** Offered in the Add Source dialog, where one ZIP adds the watchlist, the diary and lists at once. */
-export const letterboxdZipAdapter = letterboxdAdapter(
-  "letterboxd-zip",
-  "Letterboxd export (ZIP)",
-  "Imports your watchlist, diary and lists, with your ratings, likes and diary tags.",
-  "Refreshes only when you upload a newer ZIP file from a Pile's menu, but the diary can also fetch its latest entries.",
-);
+/** Offered in the Add pile dialog, where one ZIP adds the watchlist, the diary and lists at once. */
+export const letterboxdZipAdapter = letterboxdAdapter("letterboxd-zip", {
+  label: "Letterboxd export (ZIP)",
+  about:
+    "Imports your watchlist, diary and lists, with your ratings, likes and diary tags.",
+  refreshes:
+    "Refreshes only when you upload a newer ZIP file from a Pile's menu. The diary's Pile can also fetch its latest entries.",
+});
 
 /**
  * The diary (§6). Added by the same dialog as `letterboxdZipAdapter`, never chosen on its own. Its fetch
@@ -63,12 +60,13 @@ export function createLetterboxdDiaryAdapter(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): SourceAdapter {
   return {
-    ...letterboxdAdapter(
-      "letterboxd-diary",
-      "Letterboxd diary",
-      "Holds the films you watched, with your ratings, likes and diary tags.",
-      "Fetches its latest entries from its Pile's menu, or by itself if you turn that on below. A newer ZIP file refreshes all of it.",
-    ),
+    ...letterboxdAdapter("letterboxd-diary", {
+      label: "Letterboxd diary",
+      about:
+        "Holds the films you watched, with your ratings, likes and diary tags.",
+      refreshes:
+        "Fetches its latest entries from its Pile's menu, or by itself if you turn that on below. A newer ZIP file refreshes all of it.",
+    }),
     upload: false,
     topUp: true,
     async fetch(config) {

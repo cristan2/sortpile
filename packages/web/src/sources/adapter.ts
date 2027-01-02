@@ -8,7 +8,7 @@ import type {
 } from "@sortpile/core";
 import type { FileRefresh, SourceRefresh } from "../state/session.ts";
 
-/** A kind-specific field of the Add Source dialog (§4.1), stored under `key` in the Source's `config`. */
+/** A kind-specific field of the Add pile dialog (§4.1), stored under `key` in the Source's `config`. */
 export interface SourceField {
   readonly key: string;
   readonly label: string;
@@ -43,7 +43,7 @@ export type FetchOperation = "refreshSource" | "topUpSource";
 
 export interface SourceAdapter {
   readonly kind: SourceKind;
-  /** The kind as the Add Source dialog names it. */
+  /** The kind as the Add pile dialog names it. */
   readonly label: string;
   /** What its Pile gets, as a sentence under the kind in the dialog. Keep it true to `sourceSupport.ts` (§7.11). */
   readonly about: string;
@@ -130,7 +130,7 @@ export interface SingleSourceFile {
 /** An export whose parts each become a Source of their own, and which refreshes them together. */
 export interface MultiSourceFile {
   readonly holds: "several";
-  /** The kind the Add Source dialog offers these files under; a part may be of another kind. */
+  /** The kind the Add pile dialog offers these files under; a part may be of another kind. */
   readonly offeredAs: SourceKind;
   /** The heading of the dialog's tick boxes: "Add from ana's export". */
   readonly title: string;
@@ -156,7 +156,7 @@ export function newParts(
   return file.parts(state).filter((part) => part.added !== true);
 }
 
-/** A part of a file that can become a Source, as the Add Source dialog offers it. */
+/** A part of a file that can become a Source, as the Add pile dialog offers it. */
 export interface SourceFilePart {
   /** Identifies the part among its file's. */
   readonly id: string;

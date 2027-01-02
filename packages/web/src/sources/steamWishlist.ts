@@ -38,7 +38,8 @@ export function createSteamWishlistAdapter(
   return {
     kind: "steam-wishlist",
     label: "Steam wishlist",
-    about: "Copies the games on a Steam wishlist, in the wishlist's order.",
+    about:
+      "Copies the games on a public Steam wishlist, in the wishlist's order.",
     refreshes: REFRESHES_BY_FETCH,
     itemType: "game",
     fields: [STEAM_PROFILE_FIELD],

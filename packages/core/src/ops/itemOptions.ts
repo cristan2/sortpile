@@ -34,8 +34,8 @@ const KINDS_OF_HAND_WRITTEN_LINKS: ReadonlySet<SourceKind> = new Set([
 
 /**
  * The import options a Source gives an Item (§5.5.3): the Source's Type, or for a `mixed` Source the Type
- * its URL implies, which also comes first for links the user wrote down; and `metadataMode = catalog` when the Source uses shared metadata. That mode holds
- * before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
+ * its URL implies, which also comes first for links the user wrote down; and `metadataMode = catalog` when
+ * the Source uses shared metadata. That mode holds before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
  * match changes the preview without rewriting the mode. A Plain-text Item has no Metadata URL, so it
  * stays `target`. Without shared metadata, the film and Goodreads links of a text file still take
  * `catalog`, as the same links added by hand do.

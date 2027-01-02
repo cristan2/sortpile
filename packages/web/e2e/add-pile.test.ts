@@ -34,6 +34,12 @@ test("starts on an empty Pile, which asks only for a name", async ({
   await expect(source(page)).toHaveAccessibleDescription(/^Starts empty\./);
   await expect(nameField(page)).toBeFocused();
   for (const name of OPTIONS) await expect(option(page, name)).toHaveCount(0);
+
+  await nameField(page).fill("  ");
+  await nameField(page).press("Enter");
+  await expect(dialog(page).getByRole("alert")).toHaveText(
+    "Give the Pile a name.",
+  );
 });
 
 test("each Source says what it brings and how it refreshes, and shows the options it has", async ({

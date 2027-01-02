@@ -20,13 +20,13 @@ const list = (page: Page, title: string) =>
   page.getByRole("region", { name: title, exact: true });
 const cardTitles = (page: Page) =>
   list(page, "Next").locator(".cards > .card .title");
-const newPile = (page: Page) =>
+const addPile = (page: Page) =>
   panel(page).getByRole("button", { name: "+ Add pile…" });
 const nameField = (page: Page) =>
   page.getByRole("dialog").getByRole("textbox", { name: "Name" });
 
 async function makePile(page: Page, name: string): Promise<void> {
-  await newPile(page).click();
+  await addPile(page).click();
   await nameField(page).fill(name);
   await nameField(page).press("Enter");
   await expect(addBox(page, name)).toBeFocused();
@@ -99,10 +99,10 @@ test("a new Pile takes links and text, and is there after a reload", async ({
 });
 
 test("its name can be given up, and nothing is made", async ({ page }) => {
-  await newPile(page).click();
+  await addPile(page).click();
   await nameField(page).fill("Essays");
   await nameField(page).press("Escape");
-  await expect(newPile(page)).toBeFocused();
+  await expect(addPile(page)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(nameField(page)).toHaveValue("");
   await nameField(page).press("Enter");
@@ -264,7 +264,7 @@ test("works by keyboard alone", async ({ page }) => {
       await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
   };
-  await newPile(page).focus();
+  await addPile(page).focus();
   await page.keyboard.press("Enter");
   await page.keyboard.type("Essays");
   await page.keyboard.press("Enter");
@@ -305,7 +305,7 @@ test.describe("on a phone", () => {
       );
       await tap(panel(page).getByRole("button", { name }));
     };
-    await tap(newPile(page));
+    await tap(addPile(page));
     await nameField(page).fill("Essays");
     await nameField(page).press("Enter");
     await addTo(page, "Essays", "On brevity");
