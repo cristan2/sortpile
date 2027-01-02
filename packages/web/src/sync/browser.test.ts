@@ -74,6 +74,7 @@ describe("Sync in a page", () => {
     const message: TabMessage = {
       before: "a",
       after: "b",
+      counts: true,
       schemaVersion: 1,
       changes: {},
     };

@@ -256,3 +256,27 @@ test.describe("on a touch screen", () => {
     await expect(titles(page, "One")).toHaveText(["Bravo", "Charlie"]);
   });
 });
+
+test("a drop lands where it shows when another tab adds and deletes Cards meanwhile", async ({
+  page,
+}) => {
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(titles(other, "One")).toHaveText(["Alpha", "Bravo", "Charlie"]);
+  await page.bringToFront();
+  await startDrag(page, card(page, "Delta"));
+  await moveTo(page, card(page, "Bravo"), "before");
+  // Synthetic, so that the focus, and the drag with it, stays where it is.
+  await card(other, "Alpha").evaluate((node) =>
+    node.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Delete", bubbles: true }),
+    ),
+  );
+  await expect(titles(page, "One")).toHaveText(["Bravo", "Charlie"]);
+  await expect(ghost(page)).toBeVisible();
+  // The pointer hasn't moved since, but the Cards under it have.
+  await moveTo(page, card(page, "Charlie"), "before");
+  await page.mouse.up();
+  await expect(titles(page, "One")).toHaveText(["Bravo", "Delta", "Charlie"]);
+  await expect(titles(other, "One")).toHaveText(["Bravo", "Delta", "Charlie"]);
+});

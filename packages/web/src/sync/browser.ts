@@ -36,9 +36,9 @@ export function isUserBusy(
 }
 
 /**
- * Tells the other tabs what this one stores, and takes in what they do (§11.1), their downloads of the
+ * Tells the other tabs what this one stores, and takes in what they do (§11.6), their downloads of the
  * synced copy included (§17.2.5). Every tab listens, with Sync on or not, since Sync may have been turned
- * on in another. One channel per tab: a second one would hear this tab's own messages.
+ * on in another. That is why it shares Sync's channel. One channel per tab: a second one would hear this tab's own messages.
  *
  * It also looks whether the data has changed at once, for what was stored since it was loaded, and each
  * time the tab is shown, as the browser may have dropped messages while it slept.

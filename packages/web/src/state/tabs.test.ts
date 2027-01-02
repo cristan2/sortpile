@@ -16,7 +16,10 @@ import { IndexedDbStorage } from "../storage/indexedDb.ts";
 import { Session } from "./session.ts";
 import type { TabMessage } from "./tabMessage.ts";
 
-/** Two tabs of one browser: two Sessions on one stored data (§11.1). */
+/** Two tabs of one browser: two Sessions on one stored data (§11.6). */
+
+/** More than the longest chain here needs: a write, its message, a refusal, a reload and a retry. */
+const SETTLE_ROUNDS = 8;
 
 type Opener = () => Promise<Storage>;
 let databases = 0;
@@ -82,7 +85,7 @@ async function setup(
   };
   /** Lets the writes, messages and reloads under way finish. */
   const settle = async () => {
-    for (let round = 0; round < 6; round++) {
+    for (let round = 0; round < SETTLE_ROUNDS; round++) {
       for (const { storage } of tabs) await storage.syncPosition();
       await new Promise((resolve) => setTimeout(resolve));
     }
@@ -309,6 +312,44 @@ describe.each(backends)("two tabs that hear nothing, on %s", (_, backend) => {
     expect(two.session.state.settings.activeBoardId).toBe(board);
   });
 
+  it("notice a setting whose message was lost, so that neither's is written over", async () => {
+    const env = await open();
+    const { one, two } = env;
+    one.session.addPreferredCurrency("SEK");
+    await env.settle();
+    await two.session.takeIn(null);
+    two.session.addPreferredCurrency("NOK");
+    const { preferredCurrencies } = (await env.stored()).settings;
+    expect(preferredCurrencies).toEqual(expect.arrayContaining(["SEK", "NOK"]));
+    // Its own writes are no news to a tab.
+    expect(await two.storage.isCurrent()).toBe(true);
+  });
+
+  it("keep the reason of a failed write when the user changes something during the reload", async () => {
+    const env = await open();
+    const { two, list } = env;
+    vi.spyOn(two.storage, "write").mockRejectedValueOnce(new Error("Full"));
+    const load = vi.spyOn(two.storage, "load");
+    add(two, list, "x");
+    await vi.waitFor(() => expect(load).toHaveBeenCalled(), { interval: 0 });
+    add(two, list, "y");
+    await env.settle();
+    expect(two.session.error).toMatch(/Full/);
+  });
+
+  it("take a change after a Restore, and a setting made before it, when it overlaps a reload", async () => {
+    const env = await open();
+    const { two, list } = env;
+    const loading = two.session.reload();
+    two.session.setTheme("dark");
+    await Promise.all([loading, two.session.restore(two.session.state)]);
+    add(two, list, "b");
+    const state = await env.stored();
+    expect(cards(state, list)).toEqual(["a", "b"]);
+    expect(state.settings.theme).toBe("dark");
+    expect(two.session.error).toBeNull();
+  });
+
   it("store a Board that is there as the open one when one deletes the other's", async () => {
     const env = await open();
     const films = env.one.session.createBoard("Films")!;
@@ -356,7 +397,7 @@ describe.each(backends)(
     it("show and keep each other's changes, without loading the data again", async () => {
       const { one, two, list, settle, stored } = await open();
       const loads = [one, two].map(({ storage }) => vi.spyOn(storage, "load"));
-      const untouched = two.session.state.boards;
+      const untouched = Object.values(two.session.state.boards);
       add(one, list, "b");
       await settle();
       expect(two.session.canUndo).toBe(false);
@@ -368,9 +409,8 @@ describe.each(backends)(
       expect(one.session.state).toEqual(state);
       expect(two.session.state).toEqual(state);
       for (const load of loads) expect(load).not.toHaveBeenCalled();
-      expect(Object.values(two.session.state.boards)).toEqual(
-        Object.values(untouched),
-      );
+      for (const board of untouched)
+        expect(two.session.state.boards[board.id]).toBe(board);
       for (const { session } of [one, two]) expect(session.error).toBeNull();
       // Each tab fetches for itself.
       expect(two.wantPreviews).toHaveBeenCalled();
@@ -418,6 +458,7 @@ describe.each(backends)(
       await two.session.takeIn({
         before: "lost",
         after: "later",
+        counts: true,
         schemaVersion: two.storage.schemaVersion,
         changes: {},
       });

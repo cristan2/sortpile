@@ -28,9 +28,11 @@ export const DATABASE_NAME = "sortpile";
 
 /**
  * The version of the database's layout (its object stores), which IndexedDB manages. It is not the
- * `schemaVersion` of the data in them: raise this only to add or remove a store or an index.
+ * `schemaVersion` of the data in them: raise this only to add or remove a store or an index, or to shut out
+ * tabs still running an older version of the app, which then close their connection. Version 3 (B17) did
+ * that: an older tab gives the data no new version, so its changes could be overwritten unnoticed.
  */
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 3;
 
 /**
  * Single values under their own keys: `schemaVersion`, `settings`, `persisted`, the data's version
@@ -39,10 +41,7 @@ const DATABASE_VERSION = 2;
  */
 const META = "meta";
 
-/**
- * Where the data's version is. It is named after the count of downloads it once was, so that a tab still
- * running the app from then has its writes of old data refused too.
- */
+/** Where the data's version is. It is named after the count of downloads it once was. */
 const VERSION_KEY = "replacements";
 
 const newVersion: () => DataVersion = createIdGenerator((count) =>
@@ -81,9 +80,10 @@ async function positionOf(tx: WriteTransaction): Promise<SyncPosition> {
 }
 
 /** In the transaction of the change it counts, so that a crash can't separate the two (§17.3). */
-async function raiseChangeCount(tx: WriteTransaction): Promise<void> {
+async function raiseChangeCount(tx: WriteTransaction): Promise<number> {
   const { changeCount } = await positionOf(tx);
   queue(tx.objectStore(META).put(changeCount + 1, "changeCount"));
+  return changeCount + 1;
 }
 
 /** `Storage` on IndexedDB (§11.1). Each write is one transaction. */
@@ -95,6 +95,8 @@ export class IndexedDbStorage implements Storage {
    * `undefined` before the data is loaded, when a write builds on whatever is stored.
    */
   #version: DataVersion | undefined;
+  /** The change count, as far as this storage knows of the changes: its own writes count from the call on. */
+  #seen = 0;
 
   private constructor(db: IDBPDatabase, schema: Schema) {
     this.#db = db;
@@ -145,10 +147,16 @@ export class IndexedDbStorage implements Storage {
    * `load` rejects and leaves the data as it is.
    */
   async load(): Promise<State> {
-    const [state, version] = await this.#transact(allStores, (tx) =>
-      Promise.all([this.#read(tx), versionOf(tx)]),
+    const before = this.#version;
+    const [state, version, { changeCount }] = await this.#transact(
+      allStores,
+      (tx) => Promise.all([this.#read(tx), versionOf(tx), positionOf(tx)]),
     );
-    this.#version = version;
+    // A write or a Restore called since builds on what was there before it, not on what is loaded.
+    if (this.#version === before) {
+      this.#version = version;
+      this.#seen = changeCount;
+    }
     return state;
   }
 
@@ -200,12 +208,13 @@ export class IndexedDbStorage implements Storage {
     );
     if (touched.length === 0 && settings === undefined) {
       const before = expected ?? FIRST_VERSION;
-      return { before, after: before };
+      return { before, after: before, counts: false };
     }
     const renewed = keepsVersion ? undefined : newVersion();
     // At the call, and also when this write isn't stored, so that those after it aren't either.
     if (renewed !== undefined) this.#version = renewed;
-    return this.#transact([...touched, META], async (tx) => {
+    if (counts) this.#seen++;
+    const written = this.#transact([...touched, META], async (tx) => {
       for (const store of collections) {
         for (const [id, record] of Object.entries(changes[store] ?? {})) {
           if (record === null) queue(tx.objectStore(store).delete(id));
@@ -224,19 +233,33 @@ export class IndexedDbStorage implements Storage {
           meta.put({ ...(stored ?? defaultSettings), ...settings }, "settings"),
         );
       }
-      return { before, after: renewed ?? before };
+      return { before, after: renewed ?? before, counts };
     });
+    try {
+      return await written;
+    } catch (error) {
+      if (counts) this.#seen--;
+      throw error;
+    }
   }
 
   async isCurrent(): Promise<boolean> {
     // As it is at the call: the writes before it are in by the time it reads, those after it aren't.
-    const version = this.#version;
-    return version === (await this.#transact([META], versionOf));
+    const [version, seen] = [this.#version, this.#seen];
+    const [stored, { changeCount }] = await this.#transact([META], (tx) =>
+      Promise.all([versionOf(tx), positionOf(tx)]),
+    );
+    return (
+      (version === stored && seen === changeCount) ||
+      // It followed another tab's write meanwhile.
+      (this.#version === stored && this.#seen === changeCount)
+    );
   }
 
-  follow({ before, after }: VersionStep): boolean {
+  follow({ before, after, counts }: VersionStep): boolean {
     if (this.#version !== before) return false;
     this.#version = after;
+    if (counts) this.#seen++;
     return true;
   }
 
@@ -246,11 +269,12 @@ export class IndexedDbStorage implements Storage {
     // At the call, for a write made before this is stored.
     this.#version = version;
     try {
-      await this.#transact(allStores, async (tx) => {
+      const changeCount = await this.#transact(allStores, (tx) => {
         this.#putAll(tx, state);
         putVersion(tx, version);
-        await raiseChangeCount(tx);
+        return raiseChangeCount(tx);
       });
+      this.#seen = changeCount;
     } catch (error) {
       // What the caller has is still what is stored.
       if (this.#version === version) this.#version = previous;
@@ -285,8 +309,10 @@ export class IndexedDbStorage implements Storage {
       putVersion(tx, version);
       return true;
     });
-    if (replaced) this.#version = version;
-    return replaced;
+    if (!replaced) return false;
+    this.#version = version;
+    this.#seen = sync.changeCount;
+    return true;
   }
 
   /** Whether the browser agreed to keep the data (§11.2); `undefined` before it was asked. */

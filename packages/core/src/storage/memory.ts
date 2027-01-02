@@ -43,6 +43,8 @@ export class MemoryStorage implements Storage {
   readonly #disk: MemoryDisk;
   /** The version that the next write builds on. */
   #version: DataVersion;
+  /** The change count, as far as this storage knows of the changes. */
+  #seen: number;
 
   constructor(schema: Schema = currentSchema, disk?: MemoryDisk) {
     this.#schema = schema;
@@ -51,6 +53,7 @@ export class MemoryStorage implements Storage {
       state: emptyState(),
     };
     this.#version = this.#stored;
+    this.#seen = this.#disk.changeCount ?? 0;
   }
 
   get #stored(): DataVersion {
@@ -63,6 +66,7 @@ export class MemoryStorage implements Storage {
 
   async load(): Promise<State> {
     this.#version = this.#stored;
+    this.#seen = this.#disk.changeCount ?? 0;
     return this.#read();
   }
 
@@ -82,7 +86,7 @@ export class MemoryStorage implements Storage {
   ): Promise<VersionStep> {
     const before = this.#version;
     if (Object.values(changes).every((records) => records === undefined))
-      return { before, after: before };
+      return { before, after: before, counts: false };
     const after = keepsVersion ? before : newVersion();
     // Also when this write isn't stored, so that those after it aren't either.
     this.#version = after;
@@ -97,16 +101,20 @@ export class MemoryStorage implements Storage {
     this.#disk.state = next;
     this.#disk.version = after;
     if (counts) this.#count();
-    return { before, after };
+    return { before, after, counts };
   }
 
   async isCurrent(): Promise<boolean> {
-    return this.#version === this.#stored;
+    return (
+      this.#version === this.#stored &&
+      this.#seen === (this.#disk.changeCount ?? 0)
+    );
   }
 
-  follow({ before, after }: VersionStep): boolean {
+  follow({ before, after, counts }: VersionStep): boolean {
     if (this.#version !== before) return false;
     this.#version = after;
+    if (counts) this.#seen++;
     return true;
   }
 
@@ -115,10 +123,12 @@ export class MemoryStorage implements Storage {
     this.#disk.schemaVersion = this.#schema.version;
     this.#version = this.#disk.version = newVersion();
     this.#count();
+    this.#seen = this.#disk.changeCount ?? 0;
   }
 
   #count(): void {
     this.#disk.changeCount = (this.#disk.changeCount ?? 0) + 1;
+    this.#seen++;
   }
 
   async syncPosition(): Promise<SyncPosition> {
@@ -141,6 +151,7 @@ export class MemoryStorage implements Storage {
     this.#disk.schemaVersion = this.#schema.version;
     this.#disk.sync = sync;
     this.#version = this.#disk.version = newVersion();
+    this.#seen = sync.changeCount;
     return true;
   }
 }

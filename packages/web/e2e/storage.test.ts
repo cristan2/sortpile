@@ -32,7 +32,7 @@ test("the first run stores the browser's answer on persistence", async ({
     .toBe("boolean");
 });
 
-test.describe("two tabs of one browser (§11.1)", () => {
+test.describe("two tabs of one browser (§11.6)", () => {
   const titles = (page: Page) => page.locator(".card .title");
   const heading = (page: Page) => page.getByRole("heading", { level: 1 });
   const editor = (page: Page) =>

@@ -120,7 +120,18 @@ describe.each(backends)("%s", (_name, backend) => {
     expect(await other.isCurrent()).toBe(false);
     await other.load();
     expect(await other.isCurrent()).toBe(true);
-    await other.write({ settings: { theme: "dark" } }, { keepsVersion: true });
+    await other.write(
+      { settings: { theme: "dark" } },
+      { counts: false, keepsVersion: true },
+    );
+    expect(await own.isCurrent()).toBe(true);
+    // Settings that count: nothing refuses this tab's writes, but it has to hear of them.
+    const step = await other.write(
+      { settings: { pileSorts: {} } },
+      { keepsVersion: true },
+    );
+    expect(await own.isCurrent()).toBe(false);
+    expect(own.follow(step)).toBe(true);
     expect(await own.isCurrent()).toBe(true);
     // An automatic refresh: it isn't the user's change, but Lists and Piles hold on to its records.
     await other.write({ settings: { boardOrder: [] } }, { counts: false });
@@ -153,7 +164,7 @@ describe.each(backends)("%s", (_name, backend) => {
         { settings: { theme: "dark" } },
         { keepsVersion: true },
       ),
-    ).toEqual({ before: after, after });
+    ).toEqual({ before: after, after, counts: true });
     await own.write({ settings: { pileSorts: {} } });
   });
 

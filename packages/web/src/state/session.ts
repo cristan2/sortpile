@@ -185,7 +185,7 @@ export class Session {
     return this.#history.state;
   }
 
-  /** How many times all data was replaced: by a Restore, a download, or a reload after another tab's. */
+  /** How many times all data was replaced: by a Restore, a download, or a reload (see `reload`). */
   get replacements(): number {
     return this.#replacements;
   }
@@ -238,7 +238,8 @@ export class Session {
    */
   #isIgnored(isUsers = true): boolean {
     if (this.#replacing === 0) return false;
-    if (isUsers && this.#reloading !== undefined) {
+    // A failed write that caused the reload has its own message, which stays.
+    if (isUsers && this.#reloading !== undefined && !this.#unstored) {
       this.#error = NOT_SAVED;
       this.#onChange();
     }
@@ -272,6 +273,7 @@ export class Session {
     operation: (source: Source) => FetchOperation = () => "refreshSource",
     { automatic = false }: { readonly automatic?: boolean } = {},
   ): Promise<void> {
+    // Only then, so that the Source otherwise shows as refreshing at once.
     if (this.#reloading !== undefined) await this.#reloaded();
     const source = this.state.sources[sourceId];
     if (!automatic && this.#replacing === 0 && source !== undefined)
@@ -289,10 +291,10 @@ export class Session {
     let counts: boolean;
     try {
       rows = await fetch(source);
-      if (this.#reloading !== undefined) await this.#reloaded();
+      await this.#reloaded();
       counts = this.#askedFor.has(sourceId);
     } catch (error) {
-      if (this.#reloading !== undefined) await this.#reloaded();
+      await this.#reloaded();
       counts = this.#askedFor.has(sourceId);
       this.#setRefreshing(sourceId, false);
       if (error instanceof SessionEndedError) return;
@@ -343,7 +345,7 @@ export class Session {
     let result: FileRefresh;
     try {
       result = await read();
-      if (this.#reloading !== undefined) await this.#reloaded();
+      await this.#reloaded();
     } finally {
       this.#setRefreshing(sourceId, false);
     }
@@ -488,7 +490,7 @@ export class Session {
   }
 
   /**
-   * Takes in what another tab says it has stored (§11.1). When its records fit the data here, they are put
+   * Takes in what another tab says it has stored (§11.6). When its records fit the data here, they are put
    * into it. Otherwise, or given `null`, the data is loaded again, unless it is what is stored already.
    *
    * It doesn't wait for a drag or an open editor: the user's own change would only be refused then.
@@ -801,6 +803,9 @@ export class Session {
   #endReplacing(): void {
     this.#replacing--;
     if (this.#replacing > 0) return;
+    const again = this.#again;
+    this.#again = [];
+    for (const change of again) change();
     const waiting = this.#afterReplacing;
     this.#afterReplacing = [];
     for (const resolve of waiting) resolve();
@@ -819,7 +824,6 @@ export class Session {
 
   async #reload(): Promise<void> {
     this.#replacing++;
-    let again: (() => void)[];
     try {
       const state = await this.#storage.load();
       this.#history = new History(
@@ -829,14 +833,14 @@ export class Session {
       this.#unstored = false;
       this.#replacements++;
       this.#onChange();
-      again = this.#again;
-    } finally {
-      // Dropped when the data could not be loaded: there is nothing to store them on.
+    } catch (error) {
+      // There is nothing to store them on.
       this.#again = [];
+      throw error;
+    } finally {
       this.#reloading = undefined;
       this.#endReplacing();
     }
-    for (const change of again) change();
     this.#wantFetched(Object.keys(this.state.items));
   }
 

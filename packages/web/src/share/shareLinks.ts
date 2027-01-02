@@ -206,8 +206,8 @@ export class ShareLinks {
         ),
     );
     if (missing.size === 0) return;
-    // A tab hears of a Board made in another only after it is stored, so what is stored decides. The storage works in order:
-    // it has written the change that took the Board away, and not yet an undo that comes after.
+    // A tab hears of a Board made in another only after it is stored, so what is stored decides. The storage
+    // works in order: it has written the change that took the Board away, and not yet an undo that comes after.
     let stored: State["boards"];
     try {
       stored = (await this.#storage.snapshot()).state.boards;

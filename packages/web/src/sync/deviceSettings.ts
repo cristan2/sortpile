@@ -32,7 +32,8 @@ export function sharedSettings(settings: Settings): Omit<Settings, DeviceOnly> {
 }
 
 /**
- * A downloaded State with this browser's device-only settings (§17.4). When its active Board isn't in the
+ * A State downloaded, loaded again or changed by another tab, with the device-only settings this tab has
+ * (§17.4). When its active Board isn't in the
  * State, the first Board is opened; when its open Pile isn't, My pile.
  */
 export function withDeviceSettings(state: State, own: Settings): State {

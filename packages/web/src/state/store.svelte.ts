@@ -624,7 +624,7 @@ export class AppStore {
     return true;
   }
 
-  /** Takes in what another tab says it has stored, or looks for it when given `null` (§11.1). */
+  /** Takes in what another tab says it has stored, or looks for it when given `null` (§11.6). */
   takeIn(message: TabMessage): Promise<void> {
     return this.#session.takeIn(message);
   }

@@ -36,6 +36,8 @@ export const FIRST_VERSION: DataVersion = 0;
 export interface VersionStep {
   readonly before: DataVersion;
   readonly after: DataVersion;
+  /** Whether it raised the change count, which tells of Settings that kept the version. */
+  readonly counts: boolean;
 }
 
 /** How this browser and the synced copy last matched (§17.2). */
@@ -97,8 +99,8 @@ export interface Storage {
    */
   write(changes: Changes, options?: WriteOptions): Promise<VersionStep>;
   /**
-   * Whether the data stored is at the version this storage's next write builds on. When it isn't, that
-   * write would be refused.
+   * Whether the data stored is what this storage's caller has, but for fetched data and other writes that
+   * don't count: at the version the next write builds on, with no change counted that it doesn't know of.
    */
   isCurrent(): Promise<boolean>;
   /**
