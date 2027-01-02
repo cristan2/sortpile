@@ -406,6 +406,10 @@ export interface Source extends Entity {
 /** A Pile the user made, to fill by hand (§4.9). My pile has no record: it is always there. */
 export interface OwnPile extends Entity {
   readonly name: string;
+  /** The Type of what is added to it by hand, where its link implies none (§5.5.3). Missing: Mixed. */
+  readonly type?: ItemType;
+  /** What is added to it by hand gets `metadataMode = catalog` (§5.5.3). Missing: off. */
+  readonly useSharedMetadata?: true;
 }
 
 export const themes = ["light", "dark", "system"] as const;

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Board, Filter, Id } from "@sortpile/core";
+  import type { Board, Filter, Id, PileOptions } from "@sortpile/core";
   import {
     MY_PILE_ID,
     NO_OPEN_PILE_ID,
@@ -159,8 +159,8 @@
   const hasSources = $derived(Object.keys(store.state.sources).length > 0);
 
   /** Makes an Own pile (§4.9) and opens it, ready for its first Item. */
-  async function createPile(name: string): Promise<void> {
-    const id = store.do({ kind: "createPile", name })?.createdIds[0];
+  async function createPile(name: string, options: PileOptions): Promise<void> {
+    const id = store.do({ kind: "createPile", name, options })?.createdIds[0];
     if (id === undefined) return;
     // The results of a search would stand in its place.
     query = "";
@@ -321,6 +321,7 @@
             ? () => choosePiles?.hide(pile.id)
             : undefined}
           onsettings={(source) => sourceDialog.edit(source)}
+          onpilesettings={(ownPile) => sourceDialog.editPile(ownPile)}
           ondeletesource={(source) => deleteDialog.show(source)}
           ondeletepile={() => askDelete(pile.id)}
           onboarddefault={(pileId) =>

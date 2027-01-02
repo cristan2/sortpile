@@ -10,6 +10,8 @@
     typeLabels,
     type ItemType,
     type Operation,
+    type OwnPile,
+    type PileOptions,
     type Source,
     type SourceKind,
     type SourceRow,
@@ -33,7 +35,8 @@
   /**
    * The "Add pile" dialog (§4.1, §7.2), also the settings of an existing Source: kind, the kind's fields, name,
    * the import options (§5.5.3) and automatic refresh, each explained under it. Its first choice, "None (empty
-   * pile)", makes an Own pile (§4.9) instead, from a name alone. Changing the import options in
+   * pile)", makes an Own pile (§4.9) instead, which needs only a name and has the Type and shared metadata alone.
+   * Those are also its settings, for one the user made. Changing the import options in
    * the settings changes only Items added later, unless "Save and apply to all Items" is chosen: then one
    * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
@@ -47,8 +50,8 @@
   let {
     oncreatepile,
   }: {
-    /** Makes an Own pile with this name and opens it. Called once the dialog is closed. */
-    oncreatepile: (name: string) => void;
+    /** Makes an Own pile and opens it. Called once the dialog is closed. */
+    oncreatepile: (name: string, options: PileOptions) => void;
   } = $props();
 
   const store = getStore();
@@ -87,6 +90,8 @@
   let nameInput: HTMLInputElement | undefined = $state();
   /** The Source whose settings are open; `null` when adding. */
   let editing = $state.raw<Source | null>(null);
+  /** The Own pile whose settings are open instead. */
+  let editingPile = $state.raw<OwnPile | null>(null);
   /** The Source kind chosen; undefined for an empty Pile. */
   let kind: SourceKind | undefined = $state();
   let name = $state("");
@@ -110,14 +115,16 @@
   let tickedOptions: ReadonlySet<string> = $state.raw(new Set());
   /** Set by "Save and apply to all Items", so that the submit also applies the import options. */
   let applyToAll = false;
-  /** How many Items of the edited Source's Pile are also in other Piles. */
+  /** How many Items of the edited Pile are also in other Piles. */
   let inOtherPiles = $state(0);
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
   );
-  const emptyPile = $derived(editing === null && kind === undefined);
-  const texts = $derived(emptyPile ? EMPTY_PILE_TEXTS : adapter);
+  const adding = $derived(editing === null && editingPile === null);
+  /** Whether the Pile, new or not, is an Own pile. */
+  const ownPile = $derived(editing === null && kind === undefined);
+  const texts = $derived(ownPile ? EMPTY_PILE_TEXTS : adapter);
   const sharedMetadataHint = $derived(
     (adapter?.itemType && SHARED_METADATA[adapter.itemType]) ??
       SHARED_METADATA_ANY,
@@ -128,11 +135,10 @@
    * `mixed`, as the links of such a kind imply its Type.
    */
   const typeOffered = $derived(
-    !emptyPile &&
-      (adapter?.itemType === undefined ||
-        (editing !== null &&
-          editing.type !== "mixed" &&
-          editing.type !== adapter.itemType)),
+    adapter?.itemType === undefined ||
+      (editing !== null &&
+        editing.type !== "mixed" &&
+        editing.type !== adapter.itemType),
   );
   /** Whether the kind offers "Include prices": the Letterboxd kinds and the book kinds don't (§5.7.5). */
   const pricesOffered = $derived(
@@ -194,6 +200,7 @@
 
   export async function add(): Promise<void> {
     editing = null;
+    editingPile = null;
     config = {};
     nameTyped = false;
     choose(undefined);
@@ -204,8 +211,22 @@
     nameInput?.focus();
   }
 
+  /** Opens the settings of an Own pile the user made. */
+  export function editPile(pile: OwnPile): void {
+    editing = null;
+    editingPile = pile;
+    choose(undefined);
+    name = pile.name;
+    nameTyped = true;
+    type = pile.type ?? "mixed";
+    useSharedMetadata = pile.useSharedMetadata === true;
+    inOtherPiles = itemsInOtherPiles(store.state, pile.id);
+    open();
+  }
+
   export function edit(source: Source): void {
     editing = source;
+    editingPile = null;
     tickedOptions = new Set();
     kind = source.kind;
     config = { ...source.config };
@@ -226,6 +247,7 @@
    */
   export function addFromExport(upload: ExportUpload): void {
     editing = null;
+    editingPile = null;
     nameTyped = false;
     choose(upload.file.offeredAs);
     picked = upload.file;
@@ -412,9 +434,13 @@
       problem = "Give the Pile a name.";
       return;
     }
-    if (emptyPile) {
-      dialog.close();
-      oncreatepile(trimmed);
+    if (ownPile) {
+      const options: PileOptions = { type, useSharedMetadata };
+      if (editingPile === null) {
+        dialog.close();
+        oncreatepile(trimmed, options);
+      } else if (savePile(editingPile.id, trimmed, options, apply))
+        dialog.close();
       return;
     }
     const current = adapter;
@@ -503,6 +529,21 @@
     }
   }
 
+  /** Saves an Own pile's settings in one step, with `all` for its Items too. Gives whether that worked. */
+  function savePile(
+    pileId: Id,
+    newName: string,
+    options: PileOptions,
+    all: boolean,
+  ): boolean {
+    const operations: Operation[] = [
+      { kind: "renamePile", pileId, name: newName },
+      { kind: "setPileOptions", pileId, options },
+      ...(all ? [{ kind: "applyPileOptions" as const, pileId }] : []),
+    ];
+    return store.do({ kind: "batch", operations }) !== undefined;
+  }
+
   /** Esc. A fetch under way can't be left, or its result would land unseen. */
   function holdOpen(event: Event): void {
     if (busy) event.preventDefault();
@@ -531,6 +572,39 @@
   </div>
 {/snippet}
 
+{#snippet sourceField()}
+  <div class="field">
+    <label>
+      Source
+      <select
+        value={kind ?? EMPTY_PILE}
+        disabled={editing !== null || busy}
+        aria-describedby="source-dialog-about"
+        onchange={({ currentTarget: { value } }) =>
+          choose(value === EMPTY_PILE ? undefined : (value as SourceKind))}
+      >
+        {#if editing === null}
+          <option value={EMPTY_PILE}>None (empty pile)</option>
+        {/if}
+        {#each groups as group (group.title)}
+          <optgroup label={group.title}>
+            {#each group.kinds as option (option.kind)}
+              <option value={option.kind}>{option.label}</option>
+            {/each}
+          </optgroup>
+        {/each}
+      </select>
+    </label>
+    <div id="source-dialog-about">
+      <!-- A Source there is holds one part of what its kind brings, so its settings leave that out. -->
+      {#if editing === null}
+        <p class="hint">{texts?.about}</p>
+      {/if}
+      <p class="hint">{texts?.refreshes}</p>
+    </div>
+  </div>
+{/snippet}
+
 {#snippet eachOwnPile(id: string, part: string)}
   <p class="hint" {id}>Each {part} you tick becomes its own Pile.</p>
 {/snippet}
@@ -541,39 +615,14 @@
   oncancel={holdOpen}
 >
   <h2 id="source-dialog-title">
-    {editing === null ? "Add pile" : "Source settings"}
+    {adding
+      ? "Add pile"
+      : editing === null
+        ? "Pile settings"
+        : "Source settings"}
   </h2>
   <form onsubmit={submit}>
-    <div class="field">
-      <label>
-        Source
-        <select
-          value={kind ?? EMPTY_PILE}
-          disabled={editing !== null || busy}
-          aria-describedby="source-dialog-about"
-          onchange={({ currentTarget: { value } }) =>
-            choose(value === EMPTY_PILE ? undefined : (value as SourceKind))}
-        >
-          {#if editing === null}
-            <option value={EMPTY_PILE}>None (empty pile)</option>
-          {/if}
-          {#each groups as group (group.title)}
-            <optgroup label={group.title}>
-              {#each group.kinds as option (option.kind)}
-                <option value={option.kind}>{option.label}</option>
-              {/each}
-            </optgroup>
-          {/each}
-        </select>
-      </label>
-      <div id="source-dialog-about">
-        <!-- A Source there is holds one part of what its kind brings, so its settings leave that out. -->
-        {#if editing === null}
-          <p class="hint">{texts?.about}</p>
-        {/if}
-        <p class="hint">{texts?.refreshes}</p>
-      </div>
-    </div>
+    {#if editingPile === null}{@render sourceField()}{/if}
     {#if description !== undefined}
       <p class="hint">
         {description.label}: <strong>{description.value}</strong>
@@ -738,14 +787,12 @@
         </p>
       </div>
     {/if}
-    {#if !emptyPile}
-      {@render check(
-        "Use shared metadata",
-        useSharedMetadata,
-        (on) => (useSharedMetadata = on),
-        sharedMetadataHint,
-      )}
-    {/if}
+    {@render check(
+      "Use shared metadata",
+      useSharedMetadata,
+      (on) => (useSharedMetadata = on),
+      sharedMetadataHint,
+    )}
     {#if pricesOffered}
       {@render check(
         "Include prices",
@@ -754,15 +801,18 @@
         "Shows what each Item costs in its store.",
       )}
     {/if}
-    {#if editing !== null}
+    {#if !adding}
       <p class="hint">
         Save keeps the Items already in this Pile as they are: these choices
-        apply to Items added from now on. “Save and apply to all Items” also
-        applies them to the Items already here{typeOffered ||
-        adapter?.itemType === undefined
+        apply to Items added from now on{ownPile
+          ? ", not to those moved here from another Pile"
+          : ""}. “Save and apply to all Items” also applies them to the Items
+        already here{typeOffered || adapter?.itemType === undefined
           ? ""
           : `, with the Type ${typeLabels[adapter.itemType]}`}, replacing
-        choices made in an Item's editor.
+        choices made in an Item's editor{ownPile
+          ? " and Types their pages gave"
+          : ""}.
         {#if pricesOffered}“Include prices” takes effect at once.{/if}
         {#if inOtherPiles > 0}
           {inOtherPiles}
@@ -771,7 +821,7 @@
         {/if}
       </p>
     {/if}
-    {#if !emptyPile && adapter?.upload !== true}
+    {#if !ownPile && adapter?.upload !== true}
       {@render check(
         "Refresh automatically",
         autoRefresh,
@@ -786,11 +836,11 @@
       <button type="button" disabled={busy} onclick={() => dialog.close()}>
         Cancel
       </button>
-      {#if editing !== null}
+      {#if !adding}
         <!-- Not a submit button: Enter in a field must submit with Save, the form's default button. -->
         <button
           type="button"
-          disabled={busy || adapter === undefined}
+          disabled={busy || (adapter === undefined && !ownPile)}
           onclick={(e) => {
             applyToAll = true;
             e.currentTarget.form?.requestSubmit();
@@ -802,14 +852,14 @@
       <button
         type="submit"
         disabled={busy ||
-          (adapter === undefined && !emptyPile) ||
+          (adapter === undefined && !ownPile) ||
           nothingPicked ||
           (optionsField !== undefined && addCount === 0)}
       >
         {#if busy}{reader !== undefined
             ? "Reading…"
-            : "Fetching…"}{:else if editing !== null}Save{:else if addCount > 1}Add
-          piles{:else}Add pile{/if}
+            : "Fetching…"}{:else if !adding}Save{:else if addCount > 1}Add piles{:else}Add
+          pile{/if}
       </button>
     </div>
   </form>

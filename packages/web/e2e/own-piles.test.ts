@@ -63,6 +63,66 @@ test.beforeEach(async ({ page }) => {
   await makePile(page, "Articles");
 });
 
+test("a Pile's Type is for the lines that don't say what they are, and is there after a reload", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("dialog");
+  const type = dialog.getByRole("combobox", { name: "Type" });
+  const apply = (name: string) =>
+    dialog.getByRole("button", { name, exact: true }).click();
+  await addTo(page, "Articles", "Celeste");
+  await fromMenu(page, "Articles", "Settings…");
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue(
+    "Articles",
+  );
+  await type.selectOption("game");
+  await apply("Save");
+  await expect(
+    panel(page).getByRole("button", { name: "Pile menu: Articles" }),
+  ).toBeFocused();
+  await addTo(
+    page,
+    "Articles",
+    "Hades\nhttps://letterboxd.com/film/heat-1995/",
+  );
+  await page.reload();
+  await expect(rowTitles(page)).toHaveCount(3);
+
+  // The Card editor has no Type for plain text, but a game alone has a completion time.
+  const time = dialog.getByRole("textbox", { name: "Your time in hours" });
+  const expectGame = async (title: string, isGame: boolean) => {
+    await list(page, "Next")
+      .locator(".cards > .card", { hasText: title })
+      .locator(title === "letterboxd" ? ".details" : ".title")
+      .dblclick();
+    await expect(dialog).toBeVisible();
+    await expect(time).toHaveCount(isGame ? 1 : 0);
+    await apply("Cancel");
+  };
+  for (const title of ["Celeste", "Hades", "letterboxd"]) {
+    await panel(page).locator(".items > .item", { hasText: title }).focus();
+    await page.keyboard.press("ArrowRight");
+  }
+  await expect(cardTitles(page)).toHaveCount(3);
+  await expectGame("Celeste", false);
+  await expectGame("Hades", true);
+  await expectGame("letterboxd", false);
+
+  await fromMenu(page, "Articles", "Settings…");
+  await expect(type).toHaveValue("game");
+  await apply("Save and apply to all Items");
+  await expectGame("Celeste", true);
+
+  await panel(page).getByRole("button", { name: "My pile" }).first().click();
+  await panel(page).getByRole("button", { name: "Pile menu: My pile" }).click();
+  await expect(
+    panel(page).getByRole("button", { name: "Colour…" }),
+  ).toBeVisible();
+  await expect(
+    panel(page).getByRole("button", { name: "Settings…" }),
+  ).toHaveCount(0);
+});
+
 test("a new Pile takes links and text, and is there after a reload", async ({
   page,
 }) => {

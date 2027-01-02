@@ -27,13 +27,14 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "+ Add pile…" }).click();
 });
 
-test("starts on an empty Pile, which asks only for a name", async ({
-  page,
-}) => {
+test("starts on an empty Pile, which needs only a name", async ({ page }) => {
   await expect(source(page)).toHaveValue("none");
   await expect(source(page)).toHaveAccessibleDescription(/^Starts empty\./);
   await expect(nameField(page)).toBeFocused();
-  for (const name of OPTIONS) await expect(option(page, name)).toHaveCount(0);
+  for (const [i, name] of OPTIONS.entries())
+    await expect(option(page, name)).toHaveCount(i < 2 ? 1 : 0);
+  await expect(option(page, "Type")).toHaveValue("mixed");
+  await expect(option(page, "Use shared metadata")).not.toBeChecked();
 
   await nameField(page).fill("  ");
   await nameField(page).press("Enter");

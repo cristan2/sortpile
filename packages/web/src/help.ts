@@ -144,7 +144,7 @@ export function helpGroups(platform: string): HelpGroup[] {
         },
         {
           keys: "+ Add pile…",
-          does: "In the Piles panel, make a Pile. Choose the Source that fills it, such as a Steam wishlist or a file, and the dialog says what it brings and how it refreshes. Or leave the Source at None for a Pile of your own, such as Articles, and add links and text to it by hand. The menu of a Pile of your own renames and deletes it, and deleting asks whether its Items move to My pile",
+          does: "In the Piles panel, make a Pile. Choose the Source that fills it, such as a Steam wishlist or a file, and the dialog says what it brings and how it refreshes. Or leave the Source at None for a Pile of your own, such as Articles, and add links and text to it by hand. Such a Pile can have a Type, for the links and text that don't say what they are. The menu of a Pile of your own renames it, changes its settings and deletes it, and deleting asks whether its Items move to My pile",
         },
         {
           keys: "Board settings",

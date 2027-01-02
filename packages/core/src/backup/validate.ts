@@ -385,7 +385,12 @@ const source = object<Source>({
   itemIds: ids,
 });
 
-const ownPile = object<OwnPile>({ ...entity, name: string });
+const ownPile = object<OwnPile>({
+  ...entity,
+  name: string,
+  type: optional(oneOf(...itemTypes)),
+  useSharedMetadata: optional(is((v) => v === true)),
+});
 
 const pileSort = object<NonNullable<Sort>>({
   field: oneOf("title"),

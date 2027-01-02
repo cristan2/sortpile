@@ -173,27 +173,27 @@ export function pileOrder(
   return entries.map((entry) => entry.item);
 }
 
-/** Whether a Pile other than this Source's holds the Item too: an Own pile, or another Source's. */
-function inAnotherPile(item: Item, sourceId: Id): boolean {
+/** Whether a Pile other than this one, an Own pile's or a Source's, holds the Item too. */
+function inAnotherPile(item: Item, pileId: Id): boolean {
   return (
-    item.ownPileId !== undefined ||
-    item.origins.some((origin) => origin.sourceId !== sourceId)
+    (item.ownPileId !== undefined && item.ownPileId !== pileId) ||
+    item.origins.some((origin) => origin.sourceId !== pileId)
   );
 }
 
 /**
- * How many of a Source's Items another Pile holds too (an Own pile, or another Source's after a merge): what
- * "apply import options to all Items" also changes there (§5.5.3), since an Item is shared.
+ * How many of a Pile's Items, an Own pile's or a Source's, another Pile holds too: what "Save and apply to all
+ * Items" also changes there (§5.5.3), since an Item is shared.
  */
-export function itemsInOtherPiles(state: State, sourceId: Id): number {
-  const source = state.sources[sourceId];
-  if (source === undefined) return 0;
-  let count = 0;
-  for (const id of source.itemIds) {
-    const item = state.items[id];
-    if (item !== undefined && inAnotherPile(item, sourceId)) count++;
-  }
-  return count;
+export function itemsInOtherPiles(state: State, pileId: Id): number {
+  const source = state.sources[pileId];
+  const items =
+    source === undefined
+      ? Object.values(state.items).filter((item) => item.ownPileId === pileId)
+      : source.itemIds.map((id) => state.items[id]);
+  return items.filter(
+    (item) => item !== undefined && inAnotherPile(item, pileId),
+  ).length;
 }
 
 /**
