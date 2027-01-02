@@ -15,6 +15,7 @@
   } from "../state/piles.ts";
   import { getDrag } from "../drag/context.ts";
   import { getStore } from "../state/store.svelte.ts";
+  import AddToList from "./AddToList.svelte";
   import PileHeader from "./PileHeader.svelte";
   import PileItem from "./PileItem.svelte";
 
@@ -58,6 +59,9 @@
       filterMatcher(filter, store.state.sources),
     ),
   );
+
+  /** Every match, in the order of the results, those behind "Show all" and in collapsed Piles too. */
+  const matches = $derived(result.groups.flatMap((group) => group.rows));
 
   const rowLimit = (pileId: Id) =>
     searchRowLimit(result.found, inFull.has(pileId));
@@ -148,11 +152,19 @@
   use:drag.autoscroll={{ axis: "vertical" }}
   onkeydown={ignoreHeldEnter}
 >
-  <p class="note" role="status">
-    {result.found} found{result.hiddenPlaced > 0
-      ? ` · ${result.hiddenPlaced} placed, hidden`
-      : ""}
-  </p>
+  <div class="summary">
+    <p class="note" role="status">
+      {result.found} found{result.hiddenPlaced > 0
+        ? ` · ${result.hiddenPlaced} placed, hidden`
+        : ""}
+    </p>
+    <AddToList
+      {board}
+      items={matches}
+      {placed}
+      onadded={() => results?.focus()}
+    />
+  </div>
   {#each result.groups as { pile, found, rows } (pile.id)}
     {@const open = !collapsed.has(pile.id)}
     {@const limit = rowLimit(pile.id)}
@@ -196,6 +208,15 @@
     flex: 0 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    padding-inline-end: var(--space-1);
   }
 
   .note {

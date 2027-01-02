@@ -35,6 +35,10 @@ export function helpGroups(platform: string): HelpGroup[] {
           keys: "↓ / ↑",
           does: "In a List's add box, select one of the Items found in your Piles; Enter or a click puts it on the List",
         },
+        {
+          keys: "Add 5 to list…",
+          does: "In the open Pile, or in the results of the search of all Piles, add every unplaced Item that shows to a List of the Board, or to a new one",
+        },
       ],
     },
     {

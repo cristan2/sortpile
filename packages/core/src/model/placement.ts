@@ -64,6 +64,43 @@ export function placedItemIds(state: State, board: Board | undefined): Set<Id> {
   return placed;
 }
 
+/** What adding several Items to a List of a Board would add (§3.3). */
+export interface ItemsToPlace {
+  /** The Items that get a Card, in the order given. */
+  readonly itemIds: readonly Id[];
+  /** How many were left out as Duplicates of an earlier one. */
+  readonly duplicates: number;
+}
+
+/**
+ * Of `itemIds`, those that get a Card when added together (§3.4): not one in `placed` (`placedItemIds` of the
+ * Board), not one that `items` doesn't hold, each once, and of Duplicates only the first. The operation
+ * `placeItems` adds these, and what offers it counts them, so that the two can't differ.
+ */
+export function itemsToPlace(
+  items: State["items"],
+  placed: ReadonlySet<Id>,
+  itemIds: Iterable<Id>,
+): ItemsToPlace {
+  const index = duplicatesIndex(items);
+  const seen = new Set<Id>();
+  const covered = new Set<Id>();
+  const taken: Id[] = [];
+  let duplicates = 0;
+  for (const itemId of itemIds) {
+    if (seen.has(itemId) || placed.has(itemId)) continue;
+    if (!Object.hasOwn(items, itemId)) continue;
+    seen.add(itemId);
+    if (covered.has(itemId)) {
+      duplicates++;
+      continue;
+    }
+    taken.push(itemId);
+    for (const id of index.withDuplicates(itemId)) covered.add(id);
+  }
+  return { itemIds: taken, duplicates };
+}
+
 /**
  * The Card that places an Item on a Board (§7.2's "find the Card"): the Item's own Card there when it
  * has one, otherwise the first Card of one of its Duplicates, in the Board's order (Lists in reading order,

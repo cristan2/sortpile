@@ -1179,6 +1179,156 @@ describe("moveCards", () => {
   });
 });
 
+describe("placeItems (§3.3)", () => {
+  /**
+   * Adds "a" to "e" to My pile, then gives "a" and "b" one catalog entry. "b" and "c" share a Target URL, so
+   * "a" and "c" are Duplicates only through "b".
+   */
+  function piled() {
+    const f = fixture();
+    const ids = f.step({
+      kind: "addItemsFromLines",
+      text: [
+        "https://example.com/a",
+        "https://example.com/b",
+        "https://example.com/b",
+        "d",
+        "e",
+      ].join("\n"),
+    });
+    const catalogEntry = {
+      catalog: "igdb",
+      id: "1",
+      url: "https://www.igdb.com/games/a",
+    } as const;
+    const base = f.get();
+    const items = { ...base.items };
+    for (const id of ids.slice(0, 2))
+      items[id] = { ...items[id]!, catalogEntry };
+    const [a, b, c, d, e] = ids as [Id, Id, Id, Id, Id];
+    return { ...f, state: { ...base, items }, a, b, c, d, e };
+  }
+
+  const itemsOn = (state: State, listId: Id) =>
+    state.lists[listId]!.cardIds.map((id) => state.cards[id]!.itemId);
+
+  it("puts a Card for each at the end of the List, in the order given, as one step", () => {
+    const f = piled();
+    const first = apply(
+      f.state,
+      { kind: "placeItems", itemIds: [f.d], listId: f.l1 },
+      ctx,
+    ).state;
+    const result = run(first, {
+      kind: "placeItems",
+      itemIds: [f.e, f.a],
+      listId: f.l1,
+    });
+    expect(itemsOn(result.state, f.l1)).toEqual([f.d, f.e, f.a]);
+    expect(result.createdIds).toEqual(
+      result.state.lists[f.l1]!.cardIds.slice(1),
+    );
+  });
+
+  it("skips an Item Placed on the Board, and never moves its Card", () => {
+    const f = piled();
+    const first = apply(
+      f.state,
+      { kind: "placeItems", itemIds: [f.d], listId: f.l2 },
+      ctx,
+    ).state;
+    const next = run(first, {
+      kind: "placeItems",
+      itemIds: [f.d, f.e],
+      listId: f.l1,
+    }).state;
+    expect(itemsOn(next, f.l1)).toEqual([f.e]);
+    expect(next.lists[f.l2]).toBe(first.lists[f.l2]);
+  });
+
+  it("skips a Duplicate of a Placed Item, through a third one too", () => {
+    const f = piled();
+    const first = apply(
+      f.state,
+      { kind: "placeItems", itemIds: [f.a], listId: f.l2 },
+      ctx,
+    ).state;
+    const result = apply(
+      first,
+      { kind: "placeItems", itemIds: [f.c, f.b], listId: f.l1 },
+      ctx,
+    );
+    expect(result.changed).toBe(false);
+  });
+
+  it("adds one Card for an Item given twice, and for Duplicates, through a third one too", () => {
+    const f = piled();
+    const next = run(f.state, {
+      kind: "placeItems",
+      itemIds: [f.c, f.a, f.b, f.c, f.d, f.d],
+      listId: f.l1,
+    }).state;
+    expect(itemsOn(next, f.l1)).toEqual([f.c, f.d]);
+  });
+
+  it("adds an Item that is Placed on another Board only", () => {
+    const f = piled();
+    const first = apply(
+      f.state,
+      { kind: "placeItems", itemIds: [f.d], listId: f.l3 },
+      ctx,
+    ).state;
+    const next = run(first, {
+      kind: "placeItems",
+      itemIds: [f.d],
+      listId: f.l1,
+    }).state;
+    expect(itemsOn(next, f.l1)).toEqual([f.d]);
+  });
+
+  it("placeItemsInNewList makes the List in a Column of its own, undone with its Cards", () => {
+    const f = piled();
+    const result = run(f.state, {
+      kind: "placeItemsInNewList",
+      itemIds: [f.e, f.d],
+      boardId: f.board,
+      title: "New",
+    });
+    const [listId, columnId, ...cardIds] = result.createdIds as Id[];
+    expect(result.state.boards[f.board]!.columns.at(-1)).toEqual({
+      id: columnId,
+      listIds: [listId],
+    });
+    expect(result.state.lists[listId!]).toMatchObject({
+      title: "New",
+      cardIds,
+    });
+    expect(itemsOn(result.state, listId!)).toEqual([f.e, f.d]);
+  });
+
+  it("refuses an unknown Item or List", () => {
+    const f = piled();
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "placeItems", itemIds: [f.d, "no"], listId: f.l1 },
+          ctx,
+        ),
+      "unknown-id",
+    );
+    expectError(
+      () =>
+        apply(
+          f.state,
+          { kind: "placeItems", itemIds: [f.d], listId: "no" },
+          ctx,
+        ),
+      "unknown-id",
+    );
+  });
+});
+
 describe("Items", () => {
   it("editItem changes the text or the Target URL", () => {
     const f = fixture();

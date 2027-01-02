@@ -24,6 +24,7 @@
   import { oldRefresh } from "../state/sources.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
   import AddBox from "./AddBox.svelte";
+  import AddToList from "./AddToList.svelte";
   import ColorDialog from "./ColorDialog.svelte";
   import FilterButton from "./FilterButton.svelte";
   import FilterChips from "./FilterChips.svelte";
@@ -559,6 +560,7 @@
           <option value={sortKey(choice.sort)}>{choice.label}</option>
         {/each}
       </select>
+      <AddToList {board} items={shown} {placed} onadded={focusHeader} />
     </div>
     {#if filter !== null}
       <div class="filters">
