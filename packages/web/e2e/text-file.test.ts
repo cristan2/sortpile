@@ -171,20 +171,22 @@ test("its Type is for the lines that don't say what they are", async ({
   await field.fill("Next");
   await field.press("Enter");
   await field.press("Escape");
-  const edit = async (text: string) => {
+  /** Places the Item and double-clicks a part of its Card that is no link. */
+  const edit = async (text: string, part: string) => {
     await panel(page).locator(".items > .item", { hasText: text }).focus();
     await page.keyboard.press("ArrowRight");
     await page
       .getByRole("region", { name: "Next", exact: true })
       .locator(".cards > .card", { hasText: text })
+      .locator(part)
       .dblclick();
   };
   // The Card editor has no Type for plain text, but a game alone has a completion time.
   const time = dialog.getByRole("textbox", { name: "Your time in hours" });
-  await edit("Hades");
+  await edit("Hades", ".title");
   await expect(time).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await edit("letterboxd");
+  await edit("letterboxd", ".details");
   await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
     "film",
   );
