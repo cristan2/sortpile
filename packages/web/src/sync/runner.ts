@@ -142,6 +142,12 @@ export class SyncRunner {
     return this.#run();
   }
 
+  /** The user asks for a check (§17.6). A choice they put off is asked again if it is still to be made. */
+  checkNow(): Promise<void> {
+    this.#later = false;
+    return this.#run();
+  }
+
   /** Resolves once no download is held back (§17.2.5): at once when none is. */
   async holdOver(): Promise<void> {
     const waiting = this.#afterHold;

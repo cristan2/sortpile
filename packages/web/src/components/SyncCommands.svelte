@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import { isUserBusy } from "../sync/browser.ts";
   import { getSync } from "../sync/sync.svelte.ts";
   import { statusText } from "../sync/text.ts";
 
@@ -14,20 +15,29 @@
 
   /** Whether a sync asked for here has ended, since the menu was opened. */
   let isAnswered = $state(false);
+  let syncButton: HTMLButtonElement | null | undefined = $state();
   let stopButton: HTMLButtonElement | undefined = $state();
 
   async function syncNow(): Promise<void> {
-    await sync.syncNow();
-    isAnswered = true;
+    if (await sync.syncNow()) isAnswered = true;
     await tick();
     // "Sync now" has gone when Sync is paused or refused, and the focus with it.
-    if (document.activeElement === document.body) stopButton?.focus();
+    if (!syncButton && document.activeElement === document.body)
+      stopButton?.focus();
   }
 
   // The dialog that asks which copy to keep opens over the menu. Closing the menu first, and so before the
-  // dialog's own effect, gives the dialog something to hand the focus back to.
+  // dialog's own effect, gives the dialog something to hand the focus back to. Not when the user has gone on to a text field,
+  // which keeps the focus while the dialog waits (§17.5.2).
   $effect.pre(() => {
-    if (sync.syncing && sync.status.kind === "conflict") run(() => {});
+    const { syncing, status } = sync;
+    if (
+      syncing &&
+      status.kind === "conflict" &&
+      !status.later &&
+      !isUserBusy(document)
+    )
+      run(() => {});
   });
 </script>
 
@@ -57,7 +67,9 @@
         Choose which copy to keep…
       </button>
     {:else if sync.status.kind !== "newer-schema"}
-      <button class="plain" onclick={syncNow}>Sync now</button>
+      <button bind:this={syncButton} class="plain" onclick={syncNow}>
+        Sync now
+      </button>
     {/if}
     <button
       bind:this={stopButton}

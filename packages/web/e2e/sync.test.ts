@@ -4,8 +4,10 @@ import {
   test as base,
   type BrowserContext,
   type Page,
+  type Route,
 } from "@playwright/test";
 import { STARTER_LIST_TITLE } from "../src/names.ts";
+import { SYNC_NAME } from "../src/sync/browser.ts";
 import { FakeDropbox } from "./dropbox.ts";
 import { BUILT_PORT } from "./ports.ts";
 
@@ -223,6 +225,10 @@ test("Sync now says that it runs, runs once at a time, and says why it failed", 
   await expect.poll(() => dropbox.calls.slice(length)).toHaveLength(2);
   answer();
   await expect(group(page)).toContainText("Up to date.");
+  // A second check would be waiting for the lock, so it is over once this has had it.
+  await page.evaluate(async (name) => {
+    await navigator.locks.request(name, () => {});
+  }, SYNC_NAME);
   expect(dropbox.calls.slice(length)).toEqual([
     "/2/files/get_metadata",
     "/2/files/upload",
@@ -258,6 +264,46 @@ test("Sync now that finds a conflict closes the menu and asks, and isn't offered
     group(two).getByRole("button", { name: "Choose which copy to keep…" }),
   ).toBeVisible();
   await expect(syncNow(two)).toBeHidden();
+  await two.keyboard.press("Escape");
+
+  // A failed sync hides the choice put off: asking for a sync brings it back.
+  const fail = (route: Route) => route.abort();
+  await two.context().route(/dropboxapi\.com/, fail);
+  await leaveAndReturn(two);
+  await menuButton(two).click();
+  await expect(group(two)).toContainText("The last sync failed");
+  await two.context().unroute(/dropboxapi\.com/, fail);
+  await syncNow(two).click();
+  await expect(dialog(two)).toBeVisible();
+});
+
+test("a conflict that Sync now finds waits while the user types elsewhere", async ({
+  dropbox,
+  openBrowser,
+}) => {
+  const { one, two } = await bothLinked(dropbox, openBrowser);
+  await add(one, "Celeste");
+  await show(one, "hidden");
+  await expect.poll(() => syncedTitles(dropbox)).toHaveLength(2);
+  await add(two, "Gris");
+
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await two.context().route(/files\/download/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await menuButton(two).click();
+  await syncNow(two).click();
+  await two.keyboard.press("/");
+  const search = two.getByRole("searchbox", { name: "Search cards" });
+  await expect(search).toBeFocused();
+  answer();
+  await expect(group(two)).toContainText("Paused until you choose");
+  await expect(search).toBeFocused();
+  await expect(dialog(two)).toBeHidden();
+  await search.blur();
+  await expect(dialog(two)).toBeVisible();
 });
 
 test("Sync now that Dropbox refuses leaves the focus in the menu", async ({

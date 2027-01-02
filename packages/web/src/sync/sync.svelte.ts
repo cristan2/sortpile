@@ -133,14 +133,19 @@ export class Sync {
       };
   }
 
-  /** "Sync now" (§17.2.1). Resolves when it is over; its outcome is the status. One runs at a time. */
-  async syncNow(): Promise<void> {
+  /**
+   * "Sync now" (§17.2.1). One runs at a time. Resolves when it is over, its outcome being the
+   * status, or to `false` when this call ran none or Sync ended meanwhile.
+   */
+  async syncNow(): Promise<boolean> {
     const runner = this.#runner;
-    if (runner === undefined || this.syncing) return;
+    if (runner === undefined || this.syncing) return false;
     this.syncing = true;
-    await runner.check();
-    // Otherwise Sync has ended meanwhile, and perhaps begun again.
-    if (this.#runner === runner) this.syncing = false;
+    await runner.checkNow();
+    // Sync has ended meanwhile, and perhaps begun again with a sync of its own.
+    if (this.#runner !== runner) return false;
+    this.syncing = false;
+    return true;
   }
 
   /** Ends a conflict with the user's choice (§17.5). Resolves when it is carried out, or has failed. */

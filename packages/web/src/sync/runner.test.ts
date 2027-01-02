@@ -729,15 +729,32 @@ describe("when it syncs (§17.2.2)", () => {
 
   it("uploads and downloads at once when the user asks, whenever the last check was", async () => {
     const { remote, here, one, two } = await linked();
-    await two.runner.check();
+    await two.runner.checkNow();
     one.add("b");
-    await one.runner.check();
+    await one.runner.checkNow();
     expect(remoteTexts(remote)).toEqual(["a", "b"]);
     await here.pass(UPLOAD_MAX_DELAY_MS);
-    await two.runner.check();
+    await two.runner.checkNow();
     expect(texts(two.session.state)).toEqual(["a", "b"]);
     // The timer of the change uploaded is gone, so it isn't uploaded twice.
     expect(remote.calls.filter((call) => call === "upload")).toHaveLength(1);
+  });
+
+  it("asks again about a choice put off when the user asks for a check, also after a failed one", async () => {
+    const { remote, one, two } = await linked();
+    one.add("b");
+    await one.runner.check();
+    two.add("c");
+    await two.runner.check();
+    two.runner.decideLater();
+    remote.offline = true;
+    await two.runner.check();
+    expect(two.runner.status.kind).toBe("failed");
+    remote.offline = false;
+    await two.runner.checkNow();
+    expect(two.runner.status).toEqual({ kind: "conflict", later: false });
+    expect(await storedTexts(two)).toEqual(["a", "c"]);
+    expect(remoteTexts(remote)).toEqual(["a", "b"]);
   });
 
   it("tries again at the next check after a failure, and keeps the change", async () => {

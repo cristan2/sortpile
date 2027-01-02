@@ -3,20 +3,25 @@ import type { SyncStatus } from "./runner.ts";
 
 /** What the main menu says of Sync (§17.6). */
 
-/** A moment in the browser's own format, as "at 14:32" after its day: `today`, or the date of another. */
-function dayAndTime(at: number, now: number, today: string): string {
+const isSameDay = (one: number, other: number) =>
+  new Date(one).toDateString() === new Date(other).toDateString();
+
+/** "at 14:32" in the browser's own format, after the date on another day. */
+function dateAndTime(at: number, now: number): string {
   const then = new Date(at);
   const time = then.toLocaleTimeString([], {
     hour: "2-digit",
     minute: "2-digit",
   });
-  const isToday = then.toDateString() === new Date(now).toDateString();
-  return `${isToday ? today : `${then.toLocaleDateString()} `}at ${time}`;
+  return isSameDay(at, now)
+    ? `at ${time}`
+    : `${then.toLocaleDateString()} at ${time}`;
 }
 
 /** "today at 14:32", or with the date on another day. */
 export function timeText(at: number, now: number): string {
-  return dayAndTime(at, now, "today ");
+  const text = dateAndTime(at, now);
+  return isSameDay(at, now) ? `today ${text}` : text;
 }
 
 /** A sync the user asked for with "Sync now", while the menu that shows its answer is open. */
@@ -31,9 +36,7 @@ export function statusText(
 ): string {
   if (asked === "running") return "Syncing…";
   const last =
-    syncedAt === undefined
-      ? ""
-      : `Last synced ${dayAndTime(syncedAt, now, "")}.`;
+    syncedAt === undefined ? "" : `Last synced ${dateAndTime(syncedAt, now)}.`;
   const say = (text: string) => (last === "" ? text : `${text} ${last}`);
   switch (status.kind) {
     case "idle":
