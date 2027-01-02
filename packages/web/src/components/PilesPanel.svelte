@@ -374,10 +374,24 @@
     flex-direction: column;
     box-sizing: border-box;
     position: relative;
+    /* Its shadow falls on the Board, which comes after it. Its menus stack inside it, over the Board too. */
+    z-index: var(--z-piles-panel);
     min-height: 0;
     padding: var(--space-2);
     border-inline-end: 1px solid var(--color-border);
     background: var(--color-surface);
+  }
+
+  /* The shadow on the Board (§7.2). On a box of its own over the panel and its border, so that the clip
+     keeps it from the top bar without cutting the panel's menus. Only its right side shows, and it takes
+     no clicks. */
+  .piles::after {
+    content: "";
+    position: absolute;
+    inset: 0 -1px 0 0;
+    box-shadow: var(--shadow-piles-panel);
+    clip-path: inset(0 -100vmax 0 0);
+    pointer-events: none;
   }
 
   /* No padding: the strip's button fills it, so a click anywhere on the strip opens the panel. */

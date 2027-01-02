@@ -1,4 +1,5 @@
 import type { State, Storage, SyncState } from "@sortpile/core";
+import type { TabMessage } from "../state/tabMessage.ts";
 import type { RemoteFile } from "./remoteFile.ts";
 import { SyncRunner, type SyncStatus } from "./runner.ts";
 
@@ -10,7 +11,10 @@ export const SYNC_NAME = "sortpile-sync";
 /** What Sync needs of the app's store. */
 export interface SyncedStore {
   takeSyncedCopy(state: State, sync: SyncState): Promise<boolean>;
-  reload(): Promise<void>;
+  /** Takes in what another tab says it has stored; given `null`, looks whether the data has changed. */
+  takeIn(message: TabMessage): Promise<void>;
+  /** Gives `announce` what this tab stores from now on. */
+  onStored(announce: (message: TabMessage) => void): void;
   /** Runs `listener` after every change that Sync uploads (§17.3). */
   onCountedChange(listener: () => void): void;
 }
@@ -32,19 +36,31 @@ export function isUserBusy(
 }
 
 /**
- * Loads the data again whenever another tab has replaced it with the synced copy (§17.2.5). Every tab
- * listens, with Sync on or not, since Sync may have been turned on in another. One channel per tab: a
- * second one would hear this tab's own downloads.
+ * Tells the other tabs what this one stores, and takes in what they do (§11.6), their downloads of the
+ * synced copy included (§17.2.5). Every tab listens, with Sync on or not, since Sync may have been turned
+ * on in another. That is why it shares Sync's channel. One channel per tab: a second one would hear this tab's own messages.
+ *
+ * It also looks whether the data has changed at once, for what was stored since it was loaded, and each
+ * time the tab is shown, as the browser may have dropped messages while it slept.
  */
 export function openSyncChannel(
-  store: Pick<SyncedStore, "reload">,
+  store: Pick<SyncedStore, "takeIn" | "onStored">,
+  page: Pick<Document, "addEventListener" | "visibilityState"> = document,
 ): BroadcastChannel {
-  const channel = new BroadcastChannel(SYNC_NAME);
-  channel.addEventListener("message", () => {
-    store.reload().catch((error: unknown) => {
+  const takeIn = (message: TabMessage) => {
+    store.takeIn(message).catch((error: unknown) => {
       console.error("sortpile could not load its data again.", error);
     });
+  };
+  const channel = new BroadcastChannel(SYNC_NAME);
+  channel.addEventListener("message", ({ data }: MessageEvent<TabMessage>) =>
+    takeIn(data),
+  );
+  store.onStored((message) => channel.postMessage(message));
+  page.addEventListener("visibilitychange", () => {
+    if (page.visibilityState === "visible") takeIn(null);
   });
+  takeIn(null);
   return channel;
 }
 

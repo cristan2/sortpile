@@ -50,7 +50,7 @@ const backends: [string, Backend][] = [
 
 /** Applies operations one by one, writing each one's changes, as the app does. */
 function session(storage: Storage, state: State = emptyState()) {
-  const writes: Promise<void>[] = [];
+  const writes: Promise<unknown>[] = [];
   return {
     get state() {
       return state;
@@ -120,11 +120,78 @@ describe.each(backends)("%s", (_name, backend) => {
     expect(await other.isCurrent()).toBe(false);
     await other.load();
     expect(await other.isCurrent()).toBe(true);
-    await other.write({ settings: { theme: "dark" } }, { counts: false });
+    await other.write(
+      { settings: { theme: "dark" } },
+      { counts: false, keepsVersion: true },
+    );
     expect(await own.isCurrent()).toBe(true);
+    // Settings that count: nothing refuses this tab's writes, but it has to hear of them.
+    const step = await other.write(
+      { settings: { pileSorts: {} } },
+      { keepsVersion: true },
+    );
+    expect(await own.isCurrent()).toBe(false);
+    expect(own.follow(step)).toBe(true);
+    expect(await own.isCurrent()).toBe(true);
+    // An automatic refresh: it isn't the user's change, but Lists and Piles hold on to its records.
+    await other.write({ settings: { boardOrder: [] } }, { counts: false });
+    expect(await own.isCurrent()).toBe(false);
+    await own.load();
     await other.replaceAll(s.state);
     expect(await other.isCurrent()).toBe(true);
     expect(await own.isCurrent()).toBe(false);
+  });
+
+  it("refuses a write made from old data, and those that build on it, until the data is loaded", async () => {
+    const open = backend();
+    const [own, other] = [await open(), await open()];
+    await own.load();
+    await other.load();
+    const { before, after } = await own.write({ settings: { boardOrder: [] } });
+    expect(after).not.toBe(before);
+
+    const refused = [
+      other.write({ settings: { theme: "light" } }),
+      other.write({ settings: { theme: "dark" } }),
+      other.write({ settings: { theme: "dark" } }, { keepsVersion: true }),
+    ];
+    for (const write of refused)
+      await expect(write).rejects.toThrow(ReplacedDataError);
+    expect((await other.snapshot()).state).toEqual(emptyState());
+    await other.load();
+    expect(
+      await other.write(
+        { settings: { theme: "dark" } },
+        { keepsVersion: true },
+      ),
+    ).toEqual({ before: after, after, changeCount: 2 });
+    await own.write({ settings: { pileSorts: {} } });
+  });
+
+  it("follows another tab's write, but only from the version before it", async () => {
+    const open = backend();
+    const [own, other] = [await open(), await open()];
+    await own.load();
+    await other.load();
+    const first = await own.write({ settings: { theme: "dark" } });
+    const second = await own.write({ settings: { theme: "light" } });
+    expect(other.follow(second)).toBe(false);
+    expect(await other.isCurrent()).toBe(false);
+    expect(other.follow(first)).toBe(true);
+    expect(other.follow(second)).toBe(true);
+    expect(await other.isCurrent()).toBe(true);
+    await other.write({ settings: { theme: "dark" } });
+  });
+
+  it("goes on from the data it has when a Restore can't be stored", async () => {
+    const storage = await backend()();
+    await storage.load();
+    const bad = { id: "bad", name: () => "" } as never;
+    await expect(
+      storage.replaceAll({ ...emptyState(), boards: { bad } }),
+    ).rejects.toThrow();
+    await storage.write({ settings: { theme: "dark" } });
+    expect((await storage.load()).settings.theme).toBe("dark");
   });
 
   it("stores nothing of a write that fails", async () => {
@@ -317,6 +384,34 @@ describe.each(backends)("%s, for Sync", (_name, backend) => {
 describe("IndexedDbStorage", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  it("goes on from what it loaded when a Restore under way meanwhile fails", async () => {
+    const name = newDatabase();
+    const own = await IndexedDbStorage.open(name);
+    const other = await IndexedDbStorage.open(name);
+    await own.load();
+    await other.load();
+    await own.write({ settings: { boardOrder: [] } });
+    const begun = vi.spyOn(IDBDatabase.prototype, "transaction");
+    const loading = other.load();
+    const restoring = other.replaceAll(emptyState());
+    const failed = expect(restoring).rejects.toThrow();
+    await loading;
+    // As when the disk turns out to be full once all is written.
+    (begun.mock.results[1]!.value as IDBTransaction).abort();
+    await failed;
+    await other.write({ settings: { boardOrder: [] } });
+  });
+
+  it("goes on from a Restore made while a synced copy was being stored", async () => {
+    const storage = await IndexedDbStorage.open(newDatabase());
+    await storage.load();
+    const taking = storage.replaceWithSyncedCopy(emptyState(), syncState(0));
+    const restoring = storage.replaceAll(emptyState());
+    expect(await taking).toBe(true);
+    await restoring;
+    await storage.write({ settings: { boardOrder: [] } });
+  });
+
   it("touches only the records of the operation written", async () => {
     const storage = await IndexedDbStorage.open(newDatabase());
     const s = session(storage);
@@ -332,6 +427,7 @@ describe("IndexedDbStorage", () => {
 
     expect(put.mock.calls).toEqual([
       [s.state.lists[listId]],
+      [expect.any(String), "replacements"],
       [expect.any(Number), "changeCount"],
     ]);
     expect(remove.mock.calls).toEqual([[cardId]]);

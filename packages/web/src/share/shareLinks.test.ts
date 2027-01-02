@@ -267,9 +267,20 @@ describe("a Board that goes", () => {
     expect(server.shares.size).toBe(1);
   });
 
+  it("takes its links along once, though every tab sees it go", async () => {
+    await make(games);
+    const inOther = openAgain();
+    session.do({ kind: "deleteBoard", boardId: games });
+    const { boards } = session.state;
+    await Promise.all([follow(), inOther.follow(boards)]);
+    await inOther.follow(boards);
+    expect(server.deletions).toEqual(["share-1"]);
+    expect(links.of(games)).toEqual([]);
+  });
+
   it("isn't one that another tab made, until that goes too", async () => {
     const snapshot = vi.spyOn(storage, "snapshot");
-    // Another tab's Board, which this one never hears of.
+    // Another tab's Board, which this one hasn't heard of yet.
     const { state, createdIds } = apply(
       session.state,
       { kind: "createBoard", name: "Books" },
