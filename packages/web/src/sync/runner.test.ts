@@ -727,6 +727,19 @@ describe("when it syncs (§17.2.2)", () => {
     expect(remote.calls).toEqual(["revision"]);
   });
 
+  it("uploads and downloads at once when the user asks, whenever the last check was", async () => {
+    const { remote, here, one, two } = await linked();
+    await two.runner.check();
+    one.add("b");
+    await one.runner.check();
+    expect(remoteTexts(remote)).toEqual(["a", "b"]);
+    await here.pass(UPLOAD_MAX_DELAY_MS);
+    await two.runner.check();
+    expect(texts(two.session.state)).toEqual(["a", "b"]);
+    // The timer of the change uploaded is gone, so it isn't uploaded twice.
+    expect(remote.calls.filter((call) => call === "upload")).toHaveLength(1);
+  });
+
   it("tries again at the next check after a failure, and keeps the change", async () => {
     const { remote, here, one } = await linked();
     remote.offline = true;
