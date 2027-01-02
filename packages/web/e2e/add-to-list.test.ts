@@ -229,6 +229,13 @@ test("Esc cancels, from the Lists and from the title", async ({ page }) => {
   // A click in the field stays there.
   await titleField(page).click();
   await expect(titleField(page)).toBeFocused();
+  // A selection dragged out of it cancels nothing.
+  const field = (await titleField(page).boundingBox())!;
+  await page.mouse.move(field.x + 30, field.y + field.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(900, 400);
+  await page.mouse.up();
+  await expect(titleField(page)).toHaveValue("Nope");
   await page.keyboard.press("Escape");
   await expect(popup(page)).toHaveCount(0);
   await expect(addButton(page)).toBeFocused();

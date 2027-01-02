@@ -310,7 +310,8 @@ export class AppStore {
 
   /**
    * Adds the Items picked earlier to a List of the open Board, or to a new one, as one undo step, and says how
-   * many (§7.2). Those deleted, Placed or made Duplicates since they were picked are left out.
+   * many (§7.2). Those deleted, Placed or made Duplicates since they were picked are left out, and with none
+   * left nothing happens.
    */
   addItems(
     picked: ItemsToPlace,
@@ -318,12 +319,14 @@ export class AppStore {
   ): void {
     const { activeBoardId } = this.state.settings;
     if (activeBoardId === null) return;
-    const now = itemsToPlace(
+    const still = itemsToPlace(
       this.state.items,
       placedItemIds(this.state, this.state.boards[activeBoardId]),
       picked.itemIds,
     );
-    const { itemIds } = now;
+    const { itemIds } = still;
+    // Nothing is left: no empty List, and no message.
+    if (itemIds.length === 0) return;
     const before = "listId" in to ? this.state.lists[to.listId] : undefined;
     const added = this.do(
       "listId" in to
@@ -342,7 +345,7 @@ export class AppStore {
     this.#notice = addedText(
       list.cardIds.length - (before?.cardIds.length ?? 0),
       list.title,
-      picked.duplicates + now.duplicates,
+      picked.duplicates + still.duplicates,
     );
   }
 

@@ -62,6 +62,8 @@
   /** Whether the title of a new List is being typed, and its text. */
   let naming = $state(false);
   let title = $state("");
+  /** Whether the press under way began on the dimmed page, not in the popup. */
+  let pressedShade = false;
   /** Whether Enter went down in the popup and is still held. */
   let enterHeld = false;
 
@@ -228,8 +230,12 @@
       // Except in the title's field, where a press places the caret.
       if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
     }}
+    onpointerdown={(event) =>
+      (pressedShade = event.target === event.currentTarget)}
     onclick={(event) => {
-      if (event.target === event.currentTarget) void close(undefined);
+      // A selection dragged out of the title's field ends in a click here too, which cancels nothing.
+      if (pressedShade && event.target === event.currentTarget)
+        void close(undefined);
     }}
     {@attach show}
   >
