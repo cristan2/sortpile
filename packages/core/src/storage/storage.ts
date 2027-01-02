@@ -24,7 +24,7 @@ export interface WriteOptions {
 }
 
 /**
- * Names the data as one operation left it (§11.1): a random id, or a number from before there were ids.
+ * Names the data as one operation left it (§11.6): a random id, or a number from before there were ids.
  * Two are only ever compared.
  */
 export type DataVersion = string | number;
@@ -36,8 +36,8 @@ export const FIRST_VERSION: DataVersion = 0;
 export interface VersionStep {
   readonly before: DataVersion;
   readonly after: DataVersion;
-  /** Whether it raised the change count, which tells of Settings that kept the version. */
-  readonly counts: boolean;
+  /** What it raised the change count to, if it did. That tells of Settings, which keep the version. */
+  readonly changeCount?: number;
 }
 
 /** How this browser and the synced copy last matched (§17.2). */
@@ -105,7 +105,8 @@ export interface Storage {
   isCurrent(): Promise<boolean>;
   /**
    * Says that the caller's data is about to take in the records another tab stored with `step`. Returns
-   * `false`, changing nothing, when this storage isn't at the version before it: then they don't fit.
+   * `false`, changing nothing, when this storage isn't at the version before it, as then they don't fit, or
+   * when what it loaded holds them already.
    */
   follow(step: VersionStep): boolean;
   /** Replaces all data with `state`, which has the shape of `schemaVersion`. It counts as a change. */

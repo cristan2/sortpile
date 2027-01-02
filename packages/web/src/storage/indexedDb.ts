@@ -97,6 +97,10 @@ export class IndexedDbStorage implements Storage {
   #version: DataVersion | undefined;
   /** The change count, as far as this storage knows of the changes: its own writes count from the call on. */
   #seen = 0;
+  /** The change count of the data loaded, or of what this storage replaced it with. */
+  #loadedCount = 0;
+  /** While a Restore is under way, what its caller has until then, which it goes back to if that fails. */
+  #beforeRestore: { version: DataVersion | undefined } | undefined;
 
   private constructor(db: IDBPDatabase, schema: Schema) {
     this.#db = db;
@@ -147,16 +151,14 @@ export class IndexedDbStorage implements Storage {
    * `load` rejects and leaves the data as it is.
    */
   async load(): Promise<State> {
-    const before = this.#version;
     const [state, version, { changeCount }] = await this.#transact(
       allStores,
       (tx) => Promise.all([this.#read(tx), versionOf(tx), positionOf(tx)]),
     );
-    // A write or a Restore called since builds on what was there before it, not on what is loaded.
-    if (this.#version === before) {
-      this.#version = version;
-      this.#seen = changeCount;
-    }
+    // The writes called since a Restore build on that, not on what was there before it.
+    if (this.#beforeRestore === undefined) this.#version = version;
+    else this.#beforeRestore.version = version;
+    this.#seen = this.#loadedCount = changeCount;
     return state;
   }
 
@@ -208,7 +210,7 @@ export class IndexedDbStorage implements Storage {
     );
     if (touched.length === 0 && settings === undefined) {
       const before = expected ?? FIRST_VERSION;
-      return { before, after: before, counts: false };
+      return { before, after: before };
     }
     const renewed = keepsVersion ? undefined : newVersion();
     // At the call, and also when this write isn't stored, so that those after it aren't either.
@@ -225,7 +227,7 @@ export class IndexedDbStorage implements Storage {
       if (expected !== undefined && expected !== before)
         throw new ReplacedDataError();
       if (renewed !== undefined) putVersion(tx, renewed);
-      if (counts) await raiseChangeCount(tx);
+      const changeCount = counts ? await raiseChangeCount(tx) : undefined;
       if (settings !== undefined) {
         const meta = tx.objectStore(META);
         const stored = (await meta.get("settings")) as Settings | undefined;
@@ -233,7 +235,11 @@ export class IndexedDbStorage implements Storage {
           meta.put({ ...(stored ?? defaultSettings), ...settings }, "settings"),
         );
       }
-      return { before, after: renewed ?? before, counts };
+      return {
+        before,
+        after: renewed ?? before,
+        ...(changeCount !== undefined && { changeCount }),
+      };
     });
     try {
       return await written;
@@ -256,15 +262,19 @@ export class IndexedDbStorage implements Storage {
     );
   }
 
-  follow({ before, after, counts }: VersionStep): boolean {
+  follow({ before, after, changeCount }: VersionStep): boolean {
     if (this.#version !== before) return false;
+    if (changeCount !== undefined) {
+      if (changeCount <= this.#loadedCount) return false;
+      this.#seen++;
+    }
     this.#version = after;
-    if (counts) this.#seen++;
     return true;
   }
 
   async replaceAll(state: State): Promise<void> {
-    const previous = this.#version;
+    const before = { version: this.#version };
+    this.#beforeRestore = before;
     const version = newVersion();
     // At the call, for a write made before this is stored.
     this.#version = version;
@@ -274,11 +284,13 @@ export class IndexedDbStorage implements Storage {
         putVersion(tx, version);
         return raiseChangeCount(tx);
       });
-      this.#seen = changeCount;
+      this.#seen = this.#loadedCount = changeCount;
     } catch (error) {
       // What the caller has is still what is stored.
-      if (this.#version === version) this.#version = previous;
+      if (this.#version === version) this.#version = before.version;
       throw error;
+    } finally {
+      this.#beforeRestore = undefined;
     }
   }
 
@@ -311,7 +323,7 @@ export class IndexedDbStorage implements Storage {
     });
     if (!replaced) return false;
     this.#version = version;
-    this.#seen = sync.changeCount;
+    this.#seen = this.#loadedCount = sync.changeCount;
     return true;
   }
 

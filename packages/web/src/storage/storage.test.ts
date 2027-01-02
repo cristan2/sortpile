@@ -164,7 +164,7 @@ describe.each(backends)("%s", (_name, backend) => {
         { settings: { theme: "dark" } },
         { keepsVersion: true },
       ),
-    ).toEqual({ before: after, after, counts: true });
+    ).toEqual({ before: after, after, changeCount: 2 });
     await own.write({ settings: { pileSorts: {} } });
   });
 
@@ -192,6 +192,21 @@ describe.each(backends)("%s", (_name, backend) => {
     ).rejects.toThrow();
     await storage.write({ settings: { theme: "dark" } });
     expect((await storage.load()).settings.theme).toBe("dark");
+  });
+
+  it("goes on from what it loaded when a Restore under way meanwhile fails", async () => {
+    const open = backend();
+    const [own, other] = [await open(), await open()];
+    await own.load();
+    await other.load();
+    await own.write({ settings: { boardOrder: [] } });
+    const loading = other.load();
+    const bad = { id: "bad", name: () => "" } as never;
+    const restoring = other.replaceAll({ ...emptyState(), boards: { bad } });
+    await expect(restoring).rejects.toThrow();
+    await loading;
+    expect(await other.isCurrent()).toBe(true);
+    await other.write({ settings: { boardOrder: [] } });
   });
 
   it("stores nothing of a write that fails", async () => {

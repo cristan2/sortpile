@@ -329,12 +329,44 @@ describe.each(backends)("two tabs that hear nothing, on %s", (_, backend) => {
     const env = await open();
     const { two, list } = env;
     vi.spyOn(two.storage, "write").mockRejectedValueOnce(new Error("Full"));
-    const load = vi.spyOn(two.storage, "load");
+    const load = two.storage.load.bind(two.storage);
+    const during = vi.fn();
+    vi.spyOn(two.storage, "load").mockImplementationOnce(async () => {
+      // The reload has only begun as it calls this.
+      await Promise.resolve();
+      during(add(two, list, "y"));
+      return load();
+    });
     add(two, list, "x");
-    await vi.waitFor(() => expect(load).toHaveBeenCalled(), { interval: 0 });
-    add(two, list, "y");
+    await env.settle();
+    expect(during.mock.calls).toEqual([[undefined]]);
+    expect(two.session.error).toMatch(/Full/);
+  });
+
+  it("say that a change during a later reload wasn't saved, though a setting's write failed before", async () => {
+    const env = await open();
+    const { two, list } = env;
+    vi.spyOn(two.storage, "write").mockRejectedValueOnce(new Error("Full"));
+    two.session.setTheme("dark");
     await env.settle();
     expect(two.session.error).toMatch(/Full/);
+    two.session.dismissError();
+    const loading = two.session.reload();
+    add(two, list, "b");
+    await loading;
+    expect(two.session.error).toMatch(NOT_SAVED);
+  });
+
+  it("don't count a setting twice when the message of it comes after it was loaded", async () => {
+    const env = await open();
+    const { one, two } = env;
+    one.session.addPreferredCurrency("SEK");
+    await env.settle();
+    const loading = two.session.reload();
+    const late = two.session.takeIn(one.sent[0]!);
+    await Promise.all([loading, late]);
+    expect(await two.storage.isCurrent()).toBe(true);
+    expect(two.session.state.settings.preferredCurrencies).toContain("SEK");
   });
 
   it("take a change after a Restore, and a setting made before it, when it overlaps a reload", async () => {
@@ -444,27 +476,29 @@ describe.each(backends)(
       await stored();
     });
 
-    it("load the data again after a Restore, or a message that doesn't follow", async () => {
-      const { one, two, list, settle } = await open();
+    it("load the data again after a Restore, once", async () => {
+      const { one, two, settle } = await open();
       await one.session.restore(one.session.state);
       await settle();
       expect(two.session.replacements).toBe(1);
       // Nothing new: this tab is current.
       await two.session.takeIn(null);
       expect(two.session.replacements).toBe(1);
+    });
 
-      add(one, list, "b");
-      await one.storage.syncPosition();
-      await two.session.takeIn({
-        before: "lost",
-        after: "later",
-        counts: true,
-        schemaVersion: two.storage.schemaVersion,
-        changes: {},
+    it("load the data again after a message that doesn't follow, as one was lost", async () => {
+      const { one, two, list, settle } = await setup(backend(), {
+        messages: false,
       });
-      expect(cards(two.session.state, list)).toEqual(["a", "b"]);
+      add(one, list, "b");
+      add(one, list, "c");
       await settle();
-      expect(two.session.replacements).toBe(2);
+      await two.session.takeIn(one.sent[1]!);
+      expect(cards(two.session.state, list)).toEqual(["a", "b", "c"]);
+      expect(two.session.replacements).toBe(1);
+      // The lost one comes late.
+      await two.session.takeIn(one.sent[0]!);
+      expect(two.session.replacements).toBe(1);
     });
 
     it("don't take in records of another version of the app", async () => {

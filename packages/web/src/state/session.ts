@@ -238,8 +238,9 @@ export class Session {
    */
   #isIgnored(isUsers = true): boolean {
     if (this.#replacing === 0) return false;
-    // A failed write that caused the reload has its own message, which stays.
-    if (isUsers && this.#reloading !== undefined && !this.#unstored) {
+    // The message of a failed write, which may be why the data is loaded, stays while it shows.
+    const isTold = this.#unstored && this.#error !== null;
+    if (isUsers && this.#reloading !== undefined && !isTold) {
       this.#error = NOT_SAVED;
       this.#onChange();
     }
