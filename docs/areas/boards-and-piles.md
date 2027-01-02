@@ -14,7 +14,6 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 | B15 | [Merge a List into another](../build-log/B15.md) | Shared | Agent | — | Ready |
 | B16 | [Merge a Board into another](../build-log/B16.md) | Shared | Agent | — | Ready |
 | B18 | [Damaged data is repaired](../build-log/B18.md) | Shared | Agent | B17 | Ready |
-| B26 | [Own piles have a Type and shared metadata](../build-log/B26.md) | Shared | Agent | U59 | In progress (step/B26-own-piles-have-a) |
 
 ## Ideas
 
