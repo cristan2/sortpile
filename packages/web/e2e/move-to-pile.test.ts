@@ -27,8 +27,8 @@ const popup = (page: Page) =>
 const outline = (page: Page) => page.locator(".drag-indicator.around");
 
 async function makePile(page: Page, name: string): Promise<void> {
-  await panel(page).getByRole("button", { name: "+ New pile" }).click();
-  const field = page.getByRole("textbox", { name: "New pile name" });
+  await panel(page).getByRole("button", { name: "+ Add pile…" }).click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: "Name" });
   await field.fill(name);
   await field.press("Enter");
   await expect(pileHeader(page, name)).toHaveAttribute("aria-expanded", "true");
@@ -189,12 +189,12 @@ test("an undo while the popup asks cancels it", async ({ page }) => {
 });
 
 test("a Source's Pile takes no row and gives none away", async ({ page }) => {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill("Doom");
   await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(rowTitles(page)).toHaveText(["Doom"]);
   await row(page, "Doom").focus();
   await page.keyboard.press("p");

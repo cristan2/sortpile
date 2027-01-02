@@ -439,17 +439,17 @@ test("the keys work on the rows that the search of all Piles finds", async ({
   page,
 }) => {
   await open(page);
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("text-file");
   await dialog.getByLabel("one link or title per line").setInputFiles({
     name: "more.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Zorse\nZander"),
   });
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 
   await page.getByRole("searchbox", { name: "Search all piles" }).fill("z");

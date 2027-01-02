@@ -116,6 +116,10 @@ async function read(file: File): Promise<MultiSourceFile> {
 export const goodreadsAdapter: SourceAdapter = {
   kind: KIND,
   label: "Goodreads export (CSV)",
+  about:
+    "Imports the shelves you pick, with your ratings, and your own shelves as tags.",
+  refreshes:
+    "Refreshes only when you upload a newer CSV file from a Pile's menu.",
   fields: [],
   itemType: "book",
   sharedMetadata: true,

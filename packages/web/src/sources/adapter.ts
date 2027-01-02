@@ -8,7 +8,7 @@ import type {
 } from "@sortpile/core";
 import type { FileRefresh, SourceRefresh } from "../state/session.ts";
 
-/** A kind-specific field of the Add Source dialog (§4.1), stored under `key` in the Source's `config`. */
+/** A kind-specific field of the Add pile dialog (§4.1), stored under `key` in the Source's `config`. */
 export interface SourceField {
   readonly key: string;
   readonly label: string;
@@ -21,6 +21,10 @@ export interface SourceField {
    */
   readonly options?: readonly SourceFieldOption[];
 }
+
+/** `refreshes` of the kinds that `fetch` refreshes in full. */
+export const REFRESHES_BY_FETCH =
+  "Refreshes from its Pile's menu, or by itself if you turn that on below.";
 
 export interface SourceFieldOption {
   readonly value: string;
@@ -39,10 +43,17 @@ export type FetchOperation = "refreshSource" | "topUpSource";
 
 export interface SourceAdapter {
   readonly kind: SourceKind;
-  /** The kind as the Add Source dialog names it. */
+  /** The kind as the Add pile dialog names it. */
   readonly label: string;
+  /** What its Pile gets, as a sentence under the kind in the dialog. Keep it true to `sourceSupport.ts` (§7.11). */
+  readonly about: string;
+  /** How its Pile refreshes (§4.4), as a sentence that follows `about`. */
+  readonly refreshes: string;
   readonly fields: readonly SourceField[];
-  /** The Type of the Items its Sources deliver (§5.5); `mixed` when unset. The default of the Type import option. */
+  /**
+   * The one Type of the Items its Sources deliver (§5.5): the dialog then doesn't ask for a Type. Unset for a kind that
+   * can bring anything, whose Type starts as `mixed`.
+   */
   readonly itemType?: ItemType;
   /**
    * The default of the "use shared metadata" import option (§5.5.3): on for the Letterboxd kinds,
@@ -119,7 +130,7 @@ export interface SingleSourceFile {
 /** An export whose parts each become a Source of their own, and which refreshes them together. */
 export interface MultiSourceFile {
   readonly holds: "several";
-  /** The kind the Add Source dialog offers these files under; a part may be of another kind. */
+  /** The kind the Add pile dialog offers these files under; a part may be of another kind. */
   readonly offeredAs: SourceKind;
   /** The heading of the dialog's tick boxes: "Add from ana's export". */
   readonly title: string;
@@ -145,7 +156,7 @@ export function newParts(
   return file.parts(state).filter((part) => part.added !== true);
 }
 
-/** A part of a file that can become a Source, as the Add Source dialog offers it. */
+/** A part of a file that can become a Source, as the Add pile dialog offers it. */
 export interface SourceFilePart {
   /** Identifies the part among its file's. */
   readonly id: string;

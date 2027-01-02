@@ -61,10 +61,10 @@ const rows = (page: Page) => panel(page).locator(".items > .item");
 async function openDialog(page: Page, user: string) {
   await page.goto("/");
   await startOnBoard(page, "Books");
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("openlibrary-shelf");
   await dialog
     .getByRole("textbox", { name: "Open Library username" })
@@ -100,9 +100,7 @@ test("each shelf ticked becomes a Pile of its books, with covers, in one step", 
     dialog.getByRole("checkbox", { name: /Include prices/ }),
   ).toHaveCount(0);
   await want.uncheck();
-  await expect(
-    dialog.getByRole("button", { name: "Add source" }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Add pile" })).toBeDisabled();
   await want.check();
   // Each is named for its shelf, whatever was in the Name field.
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("");
@@ -110,7 +108,7 @@ test("each shelf ticked becomes a Pile of its books, with covers, in one step", 
   await expect(
     dialog.getByRole("textbox", { name: "Name", exact: true }),
   ).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add sources" }).click();
+  await dialog.getByRole("button", { name: "Add piles" }).click();
   await expect(dialog).toHaveCount(0);
 
   expect(asked).toEqual([`${USER} want-to-read`, `${USER} already-read`]);
@@ -134,7 +132,7 @@ test("a refresh follows the shelf, a part of it or a failure removes nothing, an
   };
   await mockServer(page, shelves);
   const dialog = await openDialog(page, USER);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(rows(page)).toHaveCount(2);
   const refreshed = async (answer: Answer) => {
     shelves["want-to-read"] = answer;
@@ -178,11 +176,11 @@ test("one shelf that fails adds none of them, and the settings change the shelf"
   const dialog = await openDialog(page, USER);
   const current = dialog.getByRole("checkbox", { name: "Currently Reading" });
   await current.check();
-  await dialog.getByRole("button", { name: "Add sources" }).click();
+  await dialog.getByRole("button", { name: "Add piles" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("Open Library is busy.");
   await expect(pileHeader(page, "Open Library")).toHaveCount(0);
   await current.uncheck();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(rows(page)).toHaveCount(1);
 
   shelves["already-read"] = { json: { items: [HOBBIT] } };

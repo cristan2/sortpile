@@ -317,10 +317,10 @@ test("a stored Manual price stays and shows when the Item becomes a film", async
 test("film links in a text file show their film, with shared metadata off", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("text-file");
   await dialog.getByLabel("one link or title per line").setInputFiles({
     name: "films.txt",
@@ -330,7 +330,7 @@ test("film links in a text file show their film, with shared metadata off", asyn
   await expect(
     dialog.getByRole("checkbox", { name: "Use shared metadata" }),
   ).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(
     page
       .getByRole("complementary", { name: "Piles" })

@@ -16,7 +16,7 @@ Every change to what a Source, a link or a file can do also updates the Source s
 
 ## Open steps
 
-M2, M4 and M6 all touch the Add Source dialog, so each one to finish after another merges it first. M3 needs the owner's list from [Legendary](https://github.com/legendary-gl/legendary), an open-source Epic client. The owner doesn't need M6 soon: take another step first.
+M2, M4 and M6 all touch the "Add pile" dialog, so each one to finish after another merges it first. M3 needs the owner's list from [Legendary](https://github.com/legendary-gl/legendary), an open-source Epic client. The owner doesn't need M6 soon: take another step first.
 
 | ID | Step | Track | Owner | Depends on | Status |
 |---|---|---|---|---|---|

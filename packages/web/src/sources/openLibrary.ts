@@ -13,6 +13,7 @@ import {
   type SourceRow,
 } from "@sortpile/core";
 import {
+  REFRESHES_BY_FETCH,
   PartialFetchError,
   type ResolvedConfig,
   type SourceAdapter,
@@ -99,6 +100,8 @@ export function createOpenLibraryAdapter(
   return {
     kind: "openlibrary-shelf",
     label: LABEL,
+    about: "Copies the books on the shelves of a public reading log.",
+    refreshes: REFRESHES_BY_FETCH,
     itemType: "book",
     fields: [
       {

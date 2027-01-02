@@ -1,7 +1,7 @@
 /**
  * The Source support list (SPEC §7.11): what each Source can do and how well, by category.
  * `SourceSupportDialog` renders it. It says what the code does: when a Source's support changes, change
- * its entry here. Where each fact comes from: the kinds the Add Source dialog offers
+ * its entry here. Where each fact comes from: the kinds the Add pile dialog offers
  * (`sources/adapters.ts`, SPEC §6), the links with a key (`core/urls/normalize.ts`, §5.2), the providers
  * (§5.3), catalog matching (§5.5.4) and Prices (§5.7).
  */

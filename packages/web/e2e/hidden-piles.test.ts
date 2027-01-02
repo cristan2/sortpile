@@ -40,12 +40,12 @@ async function addSource(
   name: string,
   titles: string[],
 ): Promise<void> {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill(titles.join("\n"));
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -392,8 +392,10 @@ test.describe("on a phone", () => {
     page,
   }) => {
     for (let index = 0; index < MANY_PILES; index++) {
-      await panel(page).getByRole("button", { name: "+ New pile" }).click();
-      const field = page.getByRole("textbox", { name: "New pile name" });
+      await panel(page).getByRole("button", { name: "+ Add pile…" }).click();
+      const field = page
+        .getByRole("dialog")
+        .getByRole("textbox", { name: "Name" });
       await field.fill(`Pile ${index}`);
       await field.press("Enter");
     }

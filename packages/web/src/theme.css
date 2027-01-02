@@ -37,7 +37,7 @@
   --shadow-piles-panel:
     1px 0 3px light-dark(#00000033, #000000b3),
     6px 0 18px light-dark(#0000002e, #00000099);
-  /* The Piles panel's "Create pile from source" button (SPEC §7.2): a dim green, and its hover. */
+  /* The Piles panel's "+ Add pile…" button (SPEC §7.2): a dim green, and its hover. */
   --color-create-pile: light-dark(#e1efdd, #263a29);
   --color-create-pile-hover: light-dark(#d0e5cb, #2f4833);
   --color-accent: light-dark(#0b57d0, #8ab4f8);

@@ -393,7 +393,7 @@ export type MoveListOperation =
     };
 
 /**
- * What the Add Source dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared
+ * What the Add pile dialog gives (§4.1). Options left out take their defaults: type `mixed`, no shared
  * metadata, no auto-refresh, and "Include prices" as its kind has it (§5.7.5).
  */
 export interface NewSource {

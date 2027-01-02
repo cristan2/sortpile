@@ -250,9 +250,7 @@
         <p><strong>Things you can try</strong></p>
         <ul>
           <li>
-            Import your Steam wishlist with <strong>
-              + Create pile from source
-            </strong>
+            Import your Steam wishlist with <strong> + Add pile… </strong>
           </li>
           <li>Or paste a game's link into a List's box</li>
           <li>Make a few Lists: Strategy games, Games for winter…</li>

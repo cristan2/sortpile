@@ -10,7 +10,7 @@ import { steamLibraryAdapter } from "./steamLibrary.ts";
 import { steamWishlistAdapter } from "./steamWishlist.ts";
 import { textFileAdapter } from "./textFile.ts";
 
-/** The Source kinds the Add Source dialog offers. The `fake` kind exists in development only. */
+/** The Source kinds the Add pile dialog offers. The `fake` kind exists in development only. */
 export const sourceAdapters: readonly SourceAdapter[] = import.meta.env.DEV
   ? [
       steamWishlistAdapter,

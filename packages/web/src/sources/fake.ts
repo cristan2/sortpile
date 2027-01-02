@@ -1,5 +1,5 @@
 import { parseLines, type SourceRow } from "@sortpile/core";
-import type { SourceAdapter } from "./adapter.ts";
+import { REFRESHES_BY_FETCH, type SourceAdapter } from "./adapter.ts";
 
 /** A line starting with this makes the fetch fail, with the rest of the line as its message. */
 export const FAKE_FAILURE_PREFIX = "!fail ";
@@ -37,6 +37,8 @@ function withQuery(row: SourceRow): SourceRow {
 export const fakeAdapter: SourceAdapter = {
   kind: "fake",
   label: "Fake (development)",
+  about: "Makes an Item of each row typed below.",
+  refreshes: REFRESHES_BY_FETCH,
   fields: [{ key: "rows", label: "Rows", multiline: true }],
   defaultName: () => "Fake source",
   fetch(config) {

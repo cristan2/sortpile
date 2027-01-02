@@ -31,13 +31,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function addWishlist(page: Page, profile: string) {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("combobox", { name: "Kind" })).toHaveValue(
-    "steam-wishlist",
-  );
+  await dialog
+    .getByRole("combobox", { name: "Source" })
+    .selectOption("steam-wishlist");
   await dialog.getByRole("textbox", { name: "Steam profile" }).fill(profile);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   return dialog;
 }
 

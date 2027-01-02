@@ -37,16 +37,18 @@ const rows = (page: Page) => panel(page).locator(".items > .item");
 const rowTitles = (page: Page) => rows(page).locator(".title");
 
 async function openDialog(page: Page) {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("imdb-csv");
+  await dialog
+    .getByRole("combobox", { name: "Source" })
+    .selectOption("imdb-csv");
   return dialog;
 }
 
 async function addExport(page: Page, text: string) {
   const dialog = await openDialog(page);
   await dialog.getByLabel("IMDb export CSV").setInputFiles(csv(text));
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 }
 
@@ -106,9 +108,7 @@ test("adds a list with previews for its films and titles for the rest, and sends
 }) => {
   const dialog = await openDialog(page);
   await expect(dialog).toContainText("On imdb.com");
-  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
-    "film",
-  );
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveCount(0);
   await expect(
     dialog.getByRole("checkbox", { name: "Use shared metadata" }),
   ).toBeChecked();
@@ -125,7 +125,7 @@ test("adds a list with previews for its films and titles for the rest, and sends
   await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveValue(
     "IMDb list",
   );
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 
   // The films have TMDB's title and rating; the TV series and the TV movie have their row's title, unwarned.
@@ -210,7 +210,7 @@ test("tells the ratings from a list, and refuses each for the other's Pile", asy
   await expect(dialog.getByRole("status")).toContainText(
     "These are your IMDb ratings.",
   );
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   const ratedTitles = ["Ronin", "The Twilight Zone (1959)", "Heat"];
   await expect(rowTitles(page)).toHaveText(ratedTitles);
 
@@ -238,7 +238,7 @@ test("refuses another CSV file and an empty one, and keeps the Pile", async ({
     await dialog.getByLabel("IMDb export CSV").setInputFiles(csv(text));
     await expect(dialog.getByRole("alert")).toContainText(message);
     await expect(
-      dialog.getByRole("button", { name: "Add source" }),
+      dialog.getByRole("button", { name: "Add pile" }),
     ).toBeDisabled();
   }
   await dialog.getByRole("button", { name: "Cancel" }).click();

@@ -252,14 +252,14 @@ test("a stale fetched Price shows muted, with a clock and why", async ({
 test("a Source with Include prices off shows no fetched Price, and on shows it", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill(SALE);
   await dialog.getByRole("textbox", { name: "Name" }).fill("Shop");
   const include = dialog.getByRole("checkbox", { name: "Include prices" });
   await expect(include).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row(page, "On sale")).toBeVisible();
   await expect(row(page, "On sale").locator(".price")).toHaveCount(0);
