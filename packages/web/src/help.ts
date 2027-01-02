@@ -143,8 +143,8 @@ export function helpGroups(platform: string): HelpGroup[] {
           does: "In a List's menu, delete the List. It asks whether its Cards go back to their Piles, or their Items are deleted from every Board and Pile",
         },
         {
-          keys: "+ New pile",
-          does: "In the Piles panel, make a Pile of your own, such as Articles, and add links and text to it by hand. Its menu renames and deletes it, and deleting asks whether its Items move to My pile",
+          keys: "+ Add pile…",
+          does: "In the Piles panel, make a Pile. Choose the Source that fills it, such as a Steam wishlist or a file, and the dialog says what it brings and how it refreshes. Or leave the Source at None for a Pile of your own, such as Articles, and add links and text to it by hand. The menu of a Pile of your own renames and deletes it, and deleting asks whether its Items move to My pile",
         },
         {
           keys: "Board settings",

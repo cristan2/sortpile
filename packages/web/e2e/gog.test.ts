@@ -89,9 +89,9 @@ async function start(page: Page): Promise<void> {
 }
 
 async function addSource(page: Page, kind: string, profile: string) {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption(kind);
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption(kind);
   await dialog.getByRole("textbox", { name: "GOG profile" }).fill(profile);
   return dialog;
 }
@@ -110,7 +110,7 @@ test("a GOG wishlist becomes a Pile of its games, named after the profile, with 
   await expect(
     dialog.getByRole("checkbox", { name: /Include prices/ }),
   ).toBeChecked();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   expect(requests.users).toEqual([USER]);
   await expect(pileHeader(page, `GOG wishlist: ${USER}`)).toHaveAttribute(
@@ -143,7 +143,7 @@ test("a GOG library keeps the games of one pack apart, and never asks for their 
   await expect(
     dialog.getByRole("checkbox", { name: /Include prices/ }),
   ).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(rows(page)).toHaveCount(3);
   await expect(rows(page).nth(1)).toContainText("Quest for Glory (includes");
@@ -164,7 +164,7 @@ test("a wishlist GOG gave only the first page of still comes, saying so on its P
   await mockServer(page, { items: WISHLIST, total: 156 });
   await start(page);
   const dialog = await addSource(page, "gog-wishlist", USER);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(rows(page)).toHaveCount(2);
   await expect(panel(page).getByRole("alert")).toContainText(
@@ -183,7 +183,7 @@ test("an unknown profile keeps the dialog open with the server's reason", async 
   );
   await start(page);
   const dialog = await addSource(page, "gog-library", "nobody");
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
     'GOG has no public profile called "nobody".',
   );

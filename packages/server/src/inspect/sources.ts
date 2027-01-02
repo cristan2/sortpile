@@ -34,7 +34,7 @@ export interface SourceServices {
 /** What a Letterboxd list or watchlist link answers: nothing of it is fetched (ADR 0004). */
 export const LETTERBOXD_EXPORT_ONLY =
   "Letterboxd lists and watchlists are read from the member's export, so nothing is fetched. " +
-  "Upload the export ZIP in Add Source.";
+  'Upload the export ZIP in "+ Add pile…".';
 
 /** What one kind read: its Items, or why it failed. */
 type Reading =

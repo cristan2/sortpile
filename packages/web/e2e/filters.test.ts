@@ -460,12 +460,12 @@ test("opening another Pile clears the filter of all Piles", async ({
   await expect(results(page)).toBeVisible();
 
   // A new Source's Pile opens.
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill("Juliet");
   await dialog.getByRole("textbox", { name: "Name" }).fill("More");
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(rowTitles(page)).toHaveText(["Juliet"]);
   await expect(results(page)).toHaveCount(0);
   await expect(filterAllButton(page)).not.toHaveText(/\(/);

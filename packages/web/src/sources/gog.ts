@@ -15,6 +15,7 @@ import {
   type SourceRow,
 } from "@sortpile/core";
 import {
+  REFRESHES_BY_FETCH,
   PartialFetchError,
   type ResolvedConfig,
   type SourceAdapter,
@@ -105,11 +106,14 @@ function resolveGogProfile(
 function gogAdapter(
   kind: SourceKind & ("gog-library" | "gog-wishlist"),
   label: string,
+  about: string,
   read: (user: string) => Promise<SourceRow[]>,
 ): SourceAdapter {
   return {
     kind,
     label,
+    about,
+    refreshes: REFRESHES_BY_FETCH,
     itemType: "game",
     fields: [GOG_PROFILE_FIELD],
     defaultName: (config) =>
@@ -123,11 +127,15 @@ function gogAdapter(
 export function createGogLibraryAdapter(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): SourceAdapter {
-  return gogAdapter("gog-library", "GOG library", async (user) =>
-    gogRows(
-      (await getJson<GogLibraryResponse>(fetchFn, GOG_LIBRARY_PATH, { user }))
-        .items,
-    ),
+  return gogAdapter(
+    "gog-library",
+    "GOG library",
+    "Copies the games a public GOG profile owns.",
+    async (user) =>
+      gogRows(
+        (await getJson<GogLibraryResponse>(fetchFn, GOG_LIBRARY_PATH, { user }))
+          .items,
+      ),
   );
 }
 
@@ -138,20 +146,25 @@ export function createGogLibraryAdapter(
 export function createGogWishlistAdapter(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): SourceAdapter {
-  return gogAdapter("gog-wishlist", "GOG wishlist", async (user) => {
-    const response = await getJson<GogWishlistResponse>(
-      fetchFn,
-      GOG_WISHLIST_PATH,
-      { user },
-    );
-    const rows = gogRows(response.items);
-    if (response.total !== undefined && response.total > rows.length)
-      throw new PartialFetchError(
-        partialWishlistMessage(rows.length, response.total),
-        rows,
+  return gogAdapter(
+    "gog-wishlist",
+    "GOG wishlist",
+    "Copies the games on a public GOG wishlist.",
+    async (user) => {
+      const response = await getJson<GogWishlistResponse>(
+        fetchFn,
+        GOG_WISHLIST_PATH,
+        { user },
       );
-    return rows;
-  });
+      const rows = gogRows(response.items);
+      if (response.total !== undefined && response.total > rows.length)
+        throw new PartialFetchError(
+          partialWishlistMessage(rows.length, response.total),
+          rows,
+        );
+      return rows;
+    },
+  );
 }
 
 export const gogLibraryAdapter = createGogLibraryAdapter();

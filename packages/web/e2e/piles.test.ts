@@ -148,12 +148,12 @@ test("placing one copy of an Item hides its Duplicates in every Pile, and deleti
   await addBox(page).blur();
   await expect(header(page)).toContainText("3 items · 3 unplaced");
 
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill(`${url}\nCharlie`);
   await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   const wishlist = panel(page).getByRole("button", { name: /^Wishlist/ });
   await expect(wishlist).toContainText("2 items · 2 unplaced");
@@ -396,14 +396,14 @@ test("clicking the open Pile's header closes it, and a reload keeps it closed; o
 test("a closed Source Pile shows only its name and Item count, and opening it shows its row", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog
     .getByRole("textbox", { name: "Rows" })
     .fill("Alpha\nBravo\nCharlie");
   await dialog.getByRole("textbox", { name: "Name" }).fill("Wishlist");
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 
   const source = panel(page).getByRole("button", { name: /^Wishlist/ });
@@ -525,12 +525,12 @@ async function addSource(
   name: string,
   titles: string[],
 ): Promise<void> {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("combobox", { name: "Kind" }).selectOption("fake");
+  await dialog.getByRole("combobox", { name: "Source" }).selectOption("fake");
   await dialog.getByRole("textbox", { name: "Rows" }).fill(titles.join("\n"));
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 }
 

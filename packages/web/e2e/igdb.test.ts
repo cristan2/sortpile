@@ -110,16 +110,19 @@ const card = (page: Page, text: string) =>
 test("a wishlist game and a hand-added one both get their IGDB entry, and catalog mode shows IGDB's preview", async ({
   page,
 }) => {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("combobox", { name: "Source" })
+    .selectOption("steam-wishlist");
   await dialog.getByRole("textbox", { name: "Steam profile" }).fill(STEAM_ID);
   // Off by default for games: IGDB's preview has no Price and no store facts (§5.5.3).
   await expect(
     dialog.getByRole("checkbox", {
-      name: "Use shared metadata (TMDB for films, IGDB for games, Open Library for books)",
+      name: "Use shared metadata",
     }),
   ).not.toBeChecked();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
 
   const add = page.getByRole("textbox", { name: "Add card to Next" });

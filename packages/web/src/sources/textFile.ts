@@ -27,6 +27,9 @@ function sourceName(fileName: string): string {
 export const textFileAdapter: SourceAdapter = {
   kind: "text-file",
   label: "Text file",
+  about: "Makes an Item of each line of the file, a link or a title.",
+  refreshes:
+    "Refreshes only when you upload a newer file from its Pile's menu.",
   fields: [],
   upload: true,
   file: {

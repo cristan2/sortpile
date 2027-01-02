@@ -14,6 +14,7 @@
     type SourceKind,
     type SourceRow,
   } from "@sortpile/core";
+  import { tick } from "svelte";
   import { reasonOf } from "../errors.ts";
   import {
     PartialFetchError,
@@ -26,11 +27,13 @@
     STEAM_ID_KEY,
     STEAM_PROFILE_FIELD,
   } from "../sources/steamProfile.ts";
+  import { AUTO_REFRESH_AGE_MS } from "../state/sources.ts";
   import { getStore, type ExportUpload } from "../state/store.svelte.ts";
 
   /**
-   * The Add Source dialog (§4.1), also the settings of an existing Source (§7.2): kind, name, the
-   * kind's fields, the import options (§5.5.3) and automatic refresh. Changing the import options in
+   * The "Add pile" dialog (§4.1, §7.2), also the settings of an existing Source: kind, the kind's fields, name,
+   * the import options (§5.5.3) and automatic refresh, each explained under it. Its first kind, "None (empty
+   * pile)", makes an Own pile (§4.9) instead, from a name alone. Changing the import options in
    * the settings changes only Items added later, unless "Save and apply to all Items" is chosen: then one
    * undoable batch also gives every Item of the Pile the new options. Adding fetches first, and only a fetch that works adds the
    * Source, filled. Saving settings doesn't fetch: the Pile menu's refresh does.
@@ -41,11 +44,49 @@
    * whose it is, and says so. A kind whose field has options (Open Library's shelves) adds a Source for each one
    * ticked in the same way.
    */
+  let {
+    oncreatepile,
+  }: {
+    /** Makes an Own pile with this name and opens it. Called once the dialog is closed. */
+    oncreatepile: (name: string) => void;
+  } = $props();
+
   const store = getStore();
 
+  /** The value of the choice that isn't a Source kind. */
+  const EMPTY_PILE = "none";
+  const EMPTY_PILE_ABOUT =
+    "Starts empty. You add links and text to it by hand.";
+  const EMPTY_PILE_REFRESHES =
+    "Never refreshes: only you change what it holds.";
+
+  /** The groups of the Source select, by the Type the kinds bring. */
+  const KIND_GROUPS: readonly {
+    readonly title: string;
+    readonly type: ItemType | undefined;
+  }[] = [
+    { title: "Games", type: "game" },
+    { title: "Films", type: "film" },
+    { title: "Books", type: "book" },
+    { title: "Anything", type: undefined },
+  ];
+
+  const SHARED_METADATA_ANY =
+    "Shows what IGDB (games), TMDB (films) or Open Library (books) says instead of each link's own page, when it has an exact match.";
+  /** What "Use shared metadata" does (§5.5.3), by the one Type a kind brings. */
+  const SHARED_METADATA: Partial<Record<ItemType, string>> = {
+    game: "Shows what IGDB says about a game instead of its store page, when it has an exact match. IGDB has no Prices.",
+    film: "Shows a film's poster and details from TMDB, when it has an exact match.",
+    book: "Shows a book's cover and details from Open Library, when it has an exact match.",
+  };
+
+  const AUTO_REFRESH_HOURS = AUTO_REFRESH_AGE_MS / 3_600_000;
+
   let dialog: HTMLDialogElement;
+  let nameInput: HTMLInputElement | undefined = $state();
   /** The Source whose settings are open; `null` when adding. */
   let editing = $state.raw<Source | null>(null);
+  /** The Source kind chosen; undefined for an empty Pile. */
   let kind: SourceKind | undefined = $state();
   let name = $state("");
   /** Whether the name was typed rather than suggested, so changing the fields keeps it. */
@@ -73,6 +114,16 @@
 
   const adapter: SourceAdapter | undefined = $derived(
     kind === undefined ? undefined : adapterFor(kind),
+  );
+  const emptyPile = $derived(editing === null && kind === undefined);
+  /**
+   * Whether Type is asked for: not for a kind that brings one Type only, as another would only keep its Items from
+   * their Catalog. A Source that was given another before shows it, so that it can be put right.
+   */
+  const typeOffered = $derived(
+    !emptyPile &&
+      (adapter?.itemType === undefined ||
+        (editing !== null && editing.type !== adapter.itemType)),
   );
   /** Whether the kind offers "Include prices": the Letterboxd kinds and the book kinds don't (§5.7.5). */
   const pricesOffered = $derived(
@@ -119,12 +170,16 @@
       : sourceAdapters,
   );
 
-  export function add(): void {
+  export async function add(): Promise<void> {
     editing = null;
     config = {};
-    choose(sourceAdapters[0]?.kind);
+    nameTyped = false;
+    choose(undefined);
     autoRefresh = false;
     open();
+    // An empty Pile needs only its name, so that it is a click, a name and Enter.
+    await tick();
+    nameInput?.focus();
   }
 
   export function edit(source: Source): void {
@@ -149,6 +204,7 @@
    */
   export function addFromExport(upload: ExportUpload): void {
     editing = null;
+    nameTyped = false;
     choose(upload.file.offeredAs);
     picked = upload.file;
     refreshed = upload;
@@ -180,7 +236,8 @@
     tickedOptions = new Set(firstOption === undefined ? [] : [firstOption]);
     if (options !== undefined && firstOption !== undefined)
       config[options.key] = firstOption;
-    nameTyped = false;
+    // A name typed before the Source was chosen stays.
+    nameTyped &&= name.trim() !== "";
     type = adapter?.itemType ?? "mixed";
     useSharedMetadata = adapter?.sharedMetadata ?? false;
     includePrices = next !== undefined && defaultIncludePrices(next);
@@ -327,6 +384,12 @@
       return;
     }
     const trimmed = name.trim();
+    if (emptyPile) {
+      if (trimmed === "") return;
+      dialog.close();
+      oncreatepile(trimmed);
+      return;
+    }
     const current = adapter;
     // Several Sources are named for their options, and the hidden Name field may have been left empty.
     if (current === undefined || (trimmed === "" && addCount < 2)) return;
@@ -426,21 +489,38 @@
   oncancel={holdOpen}
 >
   <h2 id="source-dialog-title">
-    {editing === null ? "Add source" : "Source settings"}
+    {editing === null ? "Add pile" : "Source settings"}
   </h2>
   <form onsubmit={submit}>
-    <label>
-      Kind
-      <select
-        value={kind}
-        disabled={editing !== null || busy}
-        onchange={(event) => choose(event.currentTarget.value as SourceKind)}
-      >
-        {#each kinds as option (option.kind)}
-          <option value={option.kind}>{option.label}</option>
-        {/each}
-      </select>
-    </label>
+    <div class="field">
+      <label>
+        Source
+        <select
+          value={kind ?? EMPTY_PILE}
+          disabled={editing !== null || busy}
+          aria-describedby="source-dialog-about"
+          onchange={({ currentTarget: { value } }) =>
+            choose(value === EMPTY_PILE ? undefined : (value as SourceKind))}
+        >
+          {#if editing === null}
+            <option value={EMPTY_PILE}>None (empty pile)</option>
+          {/if}
+          {#each KIND_GROUPS as group (group.title)}
+            <optgroup label={group.title}>
+              {#each kinds.filter((option) => option.itemType === group.type) as option (option.kind)}
+                <option value={option.kind}>{option.label}</option>
+              {/each}
+            </optgroup>
+          {/each}
+        </select>
+      </label>
+      <div id="source-dialog-about">
+        <p class="hint">{emptyPile ? EMPTY_PILE_ABOUT : adapter?.about}</p>
+        <p class="hint">
+          {emptyPile ? EMPTY_PILE_REFRESHES : adapter?.refreshes}
+        </p>
+      </div>
+    </div>
     {#if description !== undefined}
       <p class="hint">
         {description.label}: <strong>{description.value}</strong>
@@ -450,6 +530,9 @@
       {#if field.options !== undefined && editing === null}
         <fieldset>
           <legend>{field.label}</legend>
+          <p class="hint">
+            Each {field.label.toLowerCase()} you tick becomes its own Pile.
+          </p>
           {#each field.options as option (option.value)}
             <label class="check">
               <input
@@ -536,6 +619,11 @@
       {/if}
       <fieldset>
         <legend>{picked.title}</legend>
+        {#if parts.length > 0}
+          <p class="hint">
+            Each {picked.partName.one} you tick becomes its own Pile.
+          </p>
+        {/if}
         {#each parts as part (part.id)}
           <label class="check">
             <input
@@ -558,6 +646,7 @@
       <label>
         Name
         <input
+          bind:this={nameInput}
           bind:value={name}
           maxlength={MAX_NAME_LENGTH}
           required
@@ -566,31 +655,73 @@
         />
       </label>
     {/if}
-    <label>
-      Type
-      <select bind:value={type} disabled={busy}>
-        {#each itemTypes as option (option)}
-          <option value={option}>{typeLabels[option]}</option>
-        {/each}
-        <option value="mixed">{typeLabels.mixed}</option>
-      </select>
-    </label>
-    <label class="check">
-      <input type="checkbox" bind:checked={useSharedMetadata} disabled={busy} />
-      Use shared metadata (TMDB for films, IGDB for games, Open Library for books)
-    </label>
+    {#if typeOffered}
+      <div class="field">
+        <label>
+          Type
+          <select
+            bind:value={type}
+            disabled={busy}
+            aria-describedby="source-dialog-type"
+          >
+            {#each itemTypes as option (option)}
+              <option value={option}>{typeLabels[option]}</option>
+            {/each}
+            <option value="mixed">{typeLabels.mixed}</option>
+          </select>
+        </label>
+        <p class="hint" id="source-dialog-type">
+          {#if adapter?.itemType === undefined}
+            A hint, not a limit: it is for plain text, and for links that don't
+            say what they are. You can change a link's Type in its Card's
+            editor.
+          {:else}
+            This Source brings Items of the Type {typeLabels[adapter.itemType]}.
+            With another, they get no details from their Catalog.
+          {/if}
+        </p>
+      </div>
+    {/if}
+    {#if !emptyPile}
+      <div class="field">
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={useSharedMetadata}
+            disabled={busy}
+            aria-describedby="source-dialog-metadata"
+          />
+          Use shared metadata
+        </label>
+        <p class="hint under-check" id="source-dialog-metadata">
+          {(adapter?.itemType && SHARED_METADATA[adapter.itemType]) ??
+            SHARED_METADATA_ANY}
+        </p>
+      </div>
+    {/if}
     {#if pricesOffered}
-      <label class="check">
-        <input type="checkbox" bind:checked={includePrices} disabled={busy} />
-        Include prices
-      </label>
+      <div class="field">
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={includePrices}
+            disabled={busy}
+            aria-describedby="source-dialog-prices"
+          />
+          Include prices
+        </label>
+        <p class="hint under-check" id="source-dialog-prices">
+          Shows what each Item costs in its store.
+        </p>
+      </div>
     {/if}
     {#if editing !== null}
       <p class="hint">
-        Save keeps the Items already in this Pile as they are: Type and shared
-        metadata apply to Items added from now on. “Save and apply to all Items”
-        also gives every Item of this Pile this Type and metadata choice,
-        replacing choices made in an Item's editor.
+        Save keeps the Items already in this Pile as they are: these choices
+        apply to Items added from now on. “Save and apply to all Items” also
+        gives every Item of this Pile
+        {typeOffered ? "this Type" : `the Type ${typeLabels[type]}`} and this choice
+        of metadata, replacing choices made in an Item's editor.
         {#if pricesOffered}“Include prices” takes effect at once.{/if}
         {#if inOtherPiles > 0}
           {inOtherPiles}
@@ -599,11 +730,22 @@
         {/if}
       </p>
     {/if}
-    {#if adapter?.upload !== true}
-      <label class="check">
-        <input type="checkbox" bind:checked={autoRefresh} disabled={busy} />
-        Refresh automatically when the app opens
-      </label>
+    {#if !emptyPile && adapter?.upload !== true}
+      <div class="field">
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={autoRefresh}
+            disabled={busy}
+            aria-describedby="source-dialog-refresh"
+          />
+          Refresh automatically
+        </label>
+        <p class="hint under-check" id="source-dialog-refresh">
+          When the app opens, if the last refresh is over {AUTO_REFRESH_HOURS} hours
+          old.
+        </p>
+      </div>
     {/if}
     {#if problem !== ""}
       <p role="alert">{problem}</p>
@@ -628,14 +770,14 @@
       <button
         type="submit"
         disabled={busy ||
-          adapter === undefined ||
+          (adapter === undefined && !emptyPile) ||
           nothingPicked ||
           (optionsField !== undefined && addCount === 0)}
       >
         {#if busy}{reader !== undefined
             ? "Reading…"
             : "Fetching…"}{:else if editing !== null}Save{:else if addCount > 1}Add
-          sources{:else}Add source{/if}
+          piles{:else}Add pile{/if}
       </button>
     </div>
   </form>
@@ -660,6 +802,17 @@
     gap: var(--space-2);
   }
 
+  /* A control with its explanation under it. */
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .hint.under-check {
+    margin-inline-start: calc(var(--space-4) + var(--space-2));
+  }
+
   textarea {
     resize: vertical;
   }
@@ -667,6 +820,7 @@
   .hint {
     margin: 0;
     color: var(--color-text-muted);
+    font-size: var(--font-size-small);
   }
 
   fieldset {

@@ -52,7 +52,7 @@ button.plain:hover {
   background: var(--color-surface-hover);
 }
 
-/* A button that makes something new, on a dim green: "+ Create pile from source", "+ New board". */
+/* A button that makes something new, on a dim green: "+ Add pile…", "+ New board". */
 button.create {
   background: var(--color-create-pile);
 }

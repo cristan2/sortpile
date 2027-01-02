@@ -5,7 +5,7 @@ import {
   type SourceRow,
   type SteamWishlistResponse,
 } from "@sortpile/core";
-import type { SourceAdapter } from "./adapter.ts";
+import { REFRESHES_BY_FETCH, type SourceAdapter } from "./adapter.ts";
 import {
   defaultSteamName,
   getJson,
@@ -38,6 +38,8 @@ export function createSteamWishlistAdapter(
   return {
     kind: "steam-wishlist",
     label: "Steam wishlist",
+    about: "Copies the games on a Steam wishlist, in the wishlist's order.",
+    refreshes: REFRESHES_BY_FETCH,
     itemType: "game",
     fields: [STEAM_PROFILE_FIELD],
     defaultName: (config) => defaultSteamName(NAME_PREFIX, config),

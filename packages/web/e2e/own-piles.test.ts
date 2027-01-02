@@ -21,9 +21,9 @@ const list = (page: Page, title: string) =>
 const cardTitles = (page: Page) =>
   list(page, "Next").locator(".cards > .card .title");
 const newPile = (page: Page) =>
-  panel(page).getByRole("button", { name: "+ New pile" });
+  panel(page).getByRole("button", { name: "+ Add pile…" });
 const nameField = (page: Page) =>
-  page.getByRole("textbox", { name: "New pile name" });
+  page.getByRole("dialog").getByRole("textbox", { name: "Name" });
 
 async function makePile(page: Page, name: string): Promise<void> {
   await newPile(page).click();
@@ -104,8 +104,13 @@ test("its name can be given up, and nothing is made", async ({ page }) => {
   await nameField(page).press("Escape");
   await expect(newPile(page)).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(nameField(page)).toHaveValue("");
   await nameField(page).press("Enter");
-  await expect(newPile(page)).toBeFocused();
+  await expect(nameField(page)).toBeFocused();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
   await expect(pileNames(page)).toHaveText(["My pile", "Articles"]);
 });
 

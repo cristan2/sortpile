@@ -20,10 +20,17 @@ import { getJson } from "./steamProfile.ts";
 export const NEEDS_UPLOAD =
   "Upload a newer Letterboxd export ZIP from this Pile's menu.";
 
-function letterboxdAdapter(kind: SourceKind, label: string): SourceAdapter {
+function letterboxdAdapter(
+  kind: SourceKind,
+  label: string,
+  about: string,
+  refreshes: string,
+): SourceAdapter {
   return {
     kind,
     label,
+    about,
+    refreshes,
     fields: [],
     itemType: "film",
     sharedMetadata: true,
@@ -43,6 +50,8 @@ function letterboxdAdapter(kind: SourceKind, label: string): SourceAdapter {
 export const letterboxdZipAdapter = letterboxdAdapter(
   "letterboxd-zip",
   "Letterboxd export (ZIP)",
+  "Imports your watchlist, diary and lists, with your ratings, likes and diary tags.",
+  "Refreshes only when you upload a newer ZIP file from a Pile's menu, but the diary can also fetch its latest entries.",
 );
 
 /**
@@ -54,7 +63,12 @@ export function createLetterboxdDiaryAdapter(
   fetchFn: typeof fetch = (...args) => fetch(...args),
 ): SourceAdapter {
   return {
-    ...letterboxdAdapter("letterboxd-diary", "Letterboxd diary"),
+    ...letterboxdAdapter(
+      "letterboxd-diary",
+      "Letterboxd diary",
+      "Holds the films you watched, with your ratings, likes and diary tags.",
+      "Fetches its latest entries from its Pile's menu, or by itself if you turn that on below. A newer ZIP file refreshes all of it.",
+    ),
     upload: false,
     topUp: true,
     async fetch(config) {
