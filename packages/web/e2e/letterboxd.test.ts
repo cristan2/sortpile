@@ -52,10 +52,10 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
     await route.fulfill({ json: { previews: {} } });
   });
 
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("letterboxd-zip");
   await dialog
     .getByLabel("Export ZIP")
@@ -65,7 +65,7 @@ test("adds the watchlist and a list from the export, then one newer ZIP refreshe
   ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Watchlist" }).check();
   await dialog.getByRole("checkbox", { name: "Cornetto trilogy" }).check();
-  await dialog.getByRole("button", { name: "Add sources" }).click();
+  await dialog.getByRole("button", { name: "Add piles" }).click();
   await expect(dialog).toHaveCount(0);
 
   await expect(
@@ -221,16 +221,16 @@ async function replayFeed(page: Page): Promise<string[]> {
 
 /** Adds the diary alone from the fixture export. */
 async function addDiary(page: Page): Promise<string> {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("letterboxd-zip");
   await dialog
     .getByLabel("Export ZIP")
     .setInputFiles(zip(readFileSync(FIXTURE)));
   await dialog.getByRole("checkbox", { name: "Diary" }).check();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(rowTitles(page).first()).toHaveText("Dune (2021)");
   await expect(rowTitles(page).last()).toHaveText("Pulp Fiction (1994)");

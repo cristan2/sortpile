@@ -37,10 +37,10 @@ const rows = (page: Page) => panel(page).locator(".items > .item");
 const rowTitles = (page: Page) => rows(page).locator(".title");
 
 async function openDialog(page: Page) {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("goodreads-csv");
   return dialog;
 }
@@ -54,7 +54,7 @@ async function addShelves(page: Page, ...shelves: string[]) {
       .check();
   await dialog
     .getByRole("button", {
-      name: shelves.length > 1 ? "Add sources" : "Add source",
+      name: shelves.length > 1 ? "Add piles" : "Add pile",
     })
     .click();
   await expect(dialog).toHaveCount(0);
@@ -120,9 +120,7 @@ test("adds the chosen shelves with covers, the row's titles and tags, and sends 
 }) => {
   const dialog = await openDialog(page);
   await expect(dialog).toContainText("My Books, Import and export");
-  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
-    "book",
-  );
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveCount(0);
   await expect(
     dialog.getByRole("checkbox", { name: "Use shared metadata" }),
   ).toBeChecked();
@@ -136,7 +134,7 @@ test("adds the chosen shelves with covers, the row's titles and tags, and sends 
   await dialog
     .getByRole("checkbox", { name: "Want to Read (2 books)" })
     .check();
-  await dialog.getByRole("button", { name: "Add sources" }).click();
+  await dialog.getByRole("button", { name: "Add piles" }).click();
   await expect(dialog).toHaveCount(0);
 
   // The matched book has the cover, year and rating of its work, under the row's own title and author.
@@ -413,7 +411,7 @@ test("one shelf can be two people's Piles, and a refresh of one leaves the other
     dialog.getByRole("checkbox", { name: "sand (1 book)", exact: true }),
   ).toBeVisible();
   await again.check();
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(dialog).toHaveCount(0);
   const newer = ["The Hobbit, or There and Back Again", "A New Book"];
   await expect(pile(page, theirs)).toBeVisible();
@@ -491,7 +489,7 @@ test("refuses another CSV file and an empty one, and keeps the Pile", async ({
       "This file isn't a Goodreads library export.",
     );
     await expect(
-      dialog.getByRole("button", { name: "Add source" }),
+      dialog.getByRole("button", { name: "Add pile" }),
     ).toBeDisabled();
   }
   await dialog.getByRole("button", { name: "Cancel" }).click();

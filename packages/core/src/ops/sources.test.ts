@@ -820,6 +820,30 @@ describe("film links in a text file (§5.5.3)", () => {
     expect(state.items[first!]!.type).toBe("film");
   });
 
+  it("keep the Type they imply, and the Source's is for the other lines", () => {
+    const types = (kind: "text-file" | "fake") => {
+      const { state, createdIds } = run(emptyState(), {
+        kind: "addSource",
+        source: { kind, name: "S", config: {}, type: "book" },
+        rows,
+      });
+      const sourceId = createdIds[0]!;
+      const of = (s: State) =>
+        s.sources[sourceId]!.itemIds.map((id) => s.items[id]!.type);
+      const applied = run(state, { kind: "applyImportOptions", sourceId });
+      expect(of(applied.state)).toEqual(of(state));
+      return of(state);
+    };
+    expect(types("text-file")).toEqual([
+      "film",
+      "film",
+      "game",
+      "book",
+      "book",
+    ]);
+    expect(new Set(types("fake"))).toEqual(new Set(["book"]));
+  });
+
   it("don't in a Source of another kind", () => {
     const { state, sourceId } = added("fake");
     expect(new Set(modes(state, sourceId))).toEqual(new Set(["target"]));

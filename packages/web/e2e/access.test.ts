@@ -63,18 +63,18 @@ test("a new Steam Source starts with the signed-in profile, which can be replace
   await signedIn(page, { access: "steam", steamId: STEAM_ID });
   const asked = await mockSteam(page);
   await open(page);
-  const add = page.getByRole("button", { name: "+ Create pile from source" });
-  const submit = dialog(page).getByRole("button", { name: "Add source" });
+  const add = page.getByRole("button", { name: "+ Add pile…" });
+  const submit = dialog(page).getByRole("button", { name: "Add pile" });
+  const source = dialog(page).getByRole("combobox", { name: "Source" });
 
   await add.click();
+  await source.selectOption("steam-wishlist");
   await expect(profile(page)).toHaveValue(STEAM_ID);
   await submit.click();
   await expect(dialog(page)).toHaveCount(0);
 
   await add.click();
-  await dialog(page)
-    .getByRole("combobox", { name: "Kind" })
-    .selectOption("steam-library");
+  await source.selectOption("steam-library");
   await expect(profile(page)).toHaveValue(STEAM_ID);
   await submit.click();
   await expect(dialog(page)).toHaveCount(0);
@@ -85,12 +85,12 @@ test("a new Steam Source starts with the signed-in profile, which can be replace
 
   // A friend's public wishlist, whose settings keep the friend's id. Changing the kind keeps it too.
   await add.click();
+  await source.selectOption("steam-wishlist");
   await expect(profile(page)).toHaveValue(STEAM_ID);
   await profile(page).fill(FRIEND_ID);
-  const kind = dialog(page).getByRole("combobox", { name: "Kind" });
-  await kind.selectOption("steam-library");
+  await source.selectOption("steam-library");
   await expect(profile(page)).toHaveValue(FRIEND_ID);
-  await kind.selectOption("steam-wishlist");
+  await source.selectOption("steam-wishlist");
   await submit.click();
   await expect(dialog(page)).toHaveCount(0);
   await page
@@ -148,9 +148,12 @@ test("an ended session is said once, stops the lookups and stores no error", asy
   await signedIn(page, { access: "password" });
   await mockSteam(page);
   await open(page);
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
+  await dialog(page)
+    .getByRole("combobox", { name: "Source" })
+    .selectOption("steam-wishlist");
   await profile(page).fill(STEAM_ID);
-  await dialog(page).getByRole("button", { name: "Add source" }).click();
+  await dialog(page).getByRole("button", { name: "Add pile" }).click();
   await expect(dialog(page)).toHaveCount(0);
 
   // From here on the server answers as to someone whose session has ended.

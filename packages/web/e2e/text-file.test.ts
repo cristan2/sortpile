@@ -17,10 +17,10 @@ const textFile = (name: string, content: string | Buffer) => ({
 type Upload = ReturnType<typeof textFile>;
 
 async function openDialog(page: Page) {
-  await page.getByRole("button", { name: "+ Create pile from source" }).click();
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
   const dialog = page.getByRole("dialog");
   await dialog
-    .getByRole("combobox", { name: "Kind" })
+    .getByRole("combobox", { name: "Source" })
     .selectOption("text-file");
   return dialog;
 }
@@ -49,7 +49,7 @@ test("adds a Pile from a text file and refreshes it from a newer one, without se
   );
 
   const dialog = await openDialog(page);
-  const add = dialog.getByRole("button", { name: "Add source" });
+  const add = dialog.getByRole("button", { name: "Add pile" });
   await expect(add).toBeDisabled();
   await dialog
     .getByLabel("one link or title per line")
@@ -126,12 +126,10 @@ test("refuses an empty or a binary file, and keeps the Pile", async ({
   await expect(dialog.getByRole("alert")).toContainText(
     "This file has no lines to import.",
   );
-  await expect(
-    dialog.getByRole("button", { name: "Add source" }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Add pile" })).toBeDisabled();
   await input.setInputFiles(good);
   await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add source" }).click();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
   await expect(rowTitles(page)).toHaveText(["Alpha", "Bravo"]);
 
   for (const [file, message] of [
@@ -147,4 +145,50 @@ test("refuses an empty or a binary file, and keeps the Pile", async ({
   await refreshFrom(page, "list", textFile("list.txt", "Bravo"));
   await expect(rowTitles(page)).toHaveText(["Bravo"]);
   await expect(pile(page, "list").getByRole("alert")).toHaveCount(0);
+});
+
+test("its Type is for the lines that don't say what they are", async ({
+  page,
+}) => {
+  await page.route("**/api/previews", (route) =>
+    route.fulfill({ json: { previews: {} } }),
+  );
+  await page.route("**/api/catalog/match", (route) =>
+    route.fulfill({ status: 500 }),
+  );
+  const dialog = await openDialog(page);
+  await dialog
+    .getByLabel("one link or title per line")
+    .setInputFiles(
+      textFile("games.txt", "Hades\nhttps://letterboxd.com/film/heat-1995/"),
+    );
+  await dialog.getByRole("combobox", { name: "Type" }).selectOption("game");
+  await dialog.getByRole("button", { name: "Add pile" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole("button", { name: "+ Add list" }).click();
+  const field = page.getByRole("textbox", { name: "New list title" });
+  await field.fill("Next");
+  await field.press("Enter");
+  await field.press("Escape");
+  /** Places the Item and double-clicks a part of its Card that is no link. */
+  const edit = async (text: string, part: string) => {
+    await panel(page).locator(".items > .item", { hasText: text }).focus();
+    await page.keyboard.press("ArrowRight");
+    await page
+      .getByRole("region", { name: "Next", exact: true })
+      .locator(".cards > .card", { hasText: text })
+      .locator(part)
+      .dblclick();
+  };
+  // The Card editor has no Type for plain text, but a game alone has a completion time.
+  const time = dialog.getByRole("textbox", { name: "Your time in hours" });
+  await edit("Hades", ".title");
+  await expect(time).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await edit("letterboxd", ".details");
+  await expect(dialog.getByRole("combobox", { name: "Type" })).toHaveValue(
+    "film",
+  );
+  await expect(time).toHaveCount(0);
 });

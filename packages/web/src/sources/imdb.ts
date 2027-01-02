@@ -141,6 +141,10 @@ async function read(file: File): Promise<SingleSourceFile> {
 export const imdbAdapter: SourceAdapter = {
   kind: "imdb-csv",
   label: "IMDb export (CSV)",
+  about:
+    "Imports your watchlist, one of your lists or your ratings, with the ratings you gave.",
+  refreshes:
+    "Refreshes only when you upload a newer CSV file from its Pile's menu.",
   fields: [],
   itemType: "film",
   sharedMetadata: true,

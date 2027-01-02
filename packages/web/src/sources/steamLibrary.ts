@@ -4,7 +4,7 @@ import {
   type SourceRow,
   type SteamLibraryResponse,
 } from "@sortpile/core";
-import type { SourceAdapter } from "./adapter.ts";
+import { REFRESHES_BY_FETCH, type SourceAdapter } from "./adapter.ts";
 import {
   defaultSteamName,
   getJson,
@@ -30,6 +30,9 @@ export function createSteamLibraryAdapter(
   return {
     kind: "steam-library",
     label: "Steam library",
+    about:
+      "Copies the games a Steam profile owns. Its game details must be public.",
+    refreshes: REFRESHES_BY_FETCH,
     itemType: "game",
     fields: [STEAM_PROFILE_FIELD],
     defaultName: (config) => defaultSteamName(NAME_PREFIX, config),

@@ -26,8 +26,8 @@ const header = (page: Page, name: string) =>
   pile(page, name).locator("button.header");
 
 async function makePile(page: Page, name: string): Promise<void> {
-  await panel(page).getByRole("button", { name: "+ New pile" }).click();
-  const field = page.getByRole("textbox", { name: "New pile name" });
+  await panel(page).getByRole("button", { name: "+ Add pile…" }).click();
+  const field = page.getByRole("dialog").getByRole("textbox", { name: "Name" });
   await field.fill(name);
   await field.press("Enter");
   await expect(header(page, name)).toHaveAttribute("aria-expanded", "true");

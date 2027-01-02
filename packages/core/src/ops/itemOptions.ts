@@ -24,15 +24,18 @@ export interface ImportedOptions {
   readonly metadataMode: MetadataMode;
 }
 
-/** The Source kinds whose links the user wrote down, so each takes the mode it would if added by hand (§5.5.3). */
+/**
+ * The Source kinds whose links the user wrote down, so each takes the mode it would if added by hand, and the
+ * Source's Type is only for what its links don't say (§5.5.3).
+ */
 const KINDS_OF_HAND_WRITTEN_LINKS: ReadonlySet<SourceKind> = new Set([
   "text-file",
 ]);
 
 /**
  * The import options a Source gives an Item (§5.5.3): the Source's Type, or for a `mixed` Source the Type
- * its URL implies; and `metadataMode = catalog` when the Source uses shared metadata. That mode holds
- * before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
+ * its URL implies, which also comes first for links the user wrote down; and `metadataMode = catalog` when
+ * the Source uses shared metadata. That mode holds before any catalog entry arrives: until one does, the Metadata URL falls back to the Target URL, so a
  * match changes the preview without rewriting the mode. A Plain-text Item has no Metadata URL, so it
  * stays `target`. Without shared metadata, the film and Goodreads links of a text file still take
  * `catalog`, as the same links added by hand do.
@@ -41,18 +44,17 @@ export function importedOptions(
   source: Source,
   content: ItemContent,
 ): ImportedOptions {
-  const type =
-    source.type !== "mixed"
-      ? source.type
-      : content.targetUrl === undefined
-        ? undefined
-        : typeOfUrl(content.targetUrl);
+  const handWritten = KINDS_OF_HAND_WRITTEN_LINKS.has(source.kind);
+  const sourceType = source.type === "mixed" ? undefined : source.type;
+  const urlType =
+    content.targetUrl === undefined ? undefined : typeOfUrl(content.targetUrl);
+  const type = handWritten ? (urlType ?? sourceType) : (sourceType ?? urlType);
   return {
     type,
     metadataMode:
       source.useSharedMetadata && content.targetUrl !== undefined
         ? "catalog"
-        : KINDS_OF_HAND_WRITTEN_LINKS.has(source.kind)
+        : handWritten
           ? handAddedMetadataMode(content.targetUrl)
           : "target",
   };
