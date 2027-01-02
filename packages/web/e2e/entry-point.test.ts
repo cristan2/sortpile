@@ -176,7 +176,7 @@ test("a page already on the Board can be moved, and a locked Board takes none", 
   await expect(page.locator("li.item", { hasText: "Desk" })).toBeVisible();
 });
 
-test("a page isn't added to data that a synced copy has replaced", async ({
+test("a page is added to the data that a synced copy has replaced this tab's with", async ({
   page,
 }) => {
   await page.goto("/");
@@ -198,17 +198,10 @@ test("a page isn't added to data that a synced copy has replaced", async ({
         };
       }),
   );
-  expect(await add(page, handed("Lamp"))).toEqual([
-    { stored: false, reason: "not-stored" },
-  ]);
-  const row = page.locator("li.item", { hasText: "Lamp" });
-  await expect(row).toHaveCount(0);
+  // It loads the copy first, and then takes the page.
+  expect(await add(page, handed("Lamp"))).toMatchObject([{ stored: true }]);
+  await expect(page.locator("li.item", { hasText: "Lamp" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  // Once this tab has loaded the copy, it takes the page.
-  await expect
-    .poll(async () => (await add(page, handed("Lamp")))[0]!.stored)
-    .toBe(true);
-  await expect(row).toBeVisible();
 });
 
 test("a page that arrives as the app opens waits for the synced copy, and causes no conflict", async ({

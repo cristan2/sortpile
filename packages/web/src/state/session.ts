@@ -3,6 +3,7 @@ import {
   changesOf,
   DEFAULT_STORE_COUNTRY_CODE,
   isKnownCurrency,
+  isPile,
   History,
   metadataUrl,
   NO_OPEN_PILE_ID,
@@ -35,6 +36,7 @@ import {
   type Storage,
   type SyncState,
   type Theme,
+  type VersionStep,
   type WriteOptions,
 } from "@sortpile/core";
 import { SessionEndedError } from "../access/access.ts";
@@ -54,6 +56,7 @@ import {
 import { STARTER_BOARD_NAME, STARTER_LIST_TITLE } from "../names.ts";
 import { isDeviceOnly, withDeviceSettings } from "../sync/deviceSettings.ts";
 import { dropOperation } from "./drops.ts";
+import type { TabMessage } from "./tabMessage.ts";
 
 /** A Source an uploaded file refreshes, with its rows. */
 export interface SourceRefresh {
@@ -79,9 +82,23 @@ function withEntry<T>(
   return value === null ? rest : { ...rest, [pileId]: value };
 }
 
-/** How a write is made. A `quiet` one doesn't tell the user when a synced copy taken in another tab refused it. */
+/** How a write is made. */
 interface WriteMode extends WriteOptions {
+  /** Whether the user isn't told when it is refused, as another tab had changed the data. */
   readonly quiet?: boolean;
+  /** Makes the change again on the data loaded after a refusal, for one the user needn't know of. */
+  readonly again?: () => void;
+}
+
+/** What the user reads when a change of theirs was refused, or came while the data was being loaded again. */
+const NOT_SAVED =
+  "Your last change was not saved, because another tab had changed your data. What is stored shows now: make the change again.";
+
+/** Whether Settings hold any that other tabs take in too: not only device-only ones (§17.4). */
+function hasShared(settings: Partial<Settings> | undefined): boolean {
+  return Object.keys(settings ?? {}).some(
+    (key) => !isDeviceOnly(key as keyof Settings),
+  );
 }
 
 /** Whether there are no Boards, Sources, Own piles or Items, as on a first run (§3.1). */
@@ -97,6 +114,9 @@ export function hasNoData(state: State): boolean {
  *
  * Writes are not awaited: `Storage` applies them in order. A failed write or an impossible operation
  * becomes `error`, a message for the user, and the rest of the app keeps going.
+ *
+ * Each tab has a Session of its own on the same stored data. One whose data is old has its writes refused,
+ * and then loads the data again; `takeIn` keeps it from getting old, by taking in what the others store.
  */
 export class Session {
   #history: History;
@@ -106,6 +126,12 @@ export class Session {
    * changes are ignored: they belong to the data replaced.
    */
   #replacing = 0;
+  /** What waits for the replacements under way to end. */
+  #afterReplacing: (() => void)[] = [];
+  /** The reload under way, which is one of them. */
+  #reloading: Promise<void> | undefined;
+  /** The changes to make again once it ends. */
+  #again: (() => void)[] = [];
   #replacements = 0;
   readonly #storage: Storage;
   readonly #onChange: () => void;
@@ -113,9 +139,12 @@ export class Session {
   readonly #wantCatalogEntries: (itemIds: readonly Id[]) => void;
   readonly #onCounted: () => void;
   readonly #wantCompletionTimes: (itemIds: readonly Id[]) => void;
+  readonly #announce: (message: TabMessage) => void;
   #error: string | null = null;
   /** Whether a write failed, so that the data here is ahead of what is stored, until it is loaded or replaced. */
   #unstored = false;
+  /** Whether the reload under way follows a change that failed, whose message says already that it's lost. */
+  #isTold = false;
   /** The Sources whose fetch is under way. */
   #refreshing = new Set<Id>();
   /** Those of them that the user asked for, also when an automatic refresh had begun already (§17.3). */
@@ -129,6 +158,8 @@ export class Session {
    * (§5.5.4): every Item a change touched, and a Source's Items after its refresh. `onCounted` runs after
    * every change that Sync uploads (§17.3). `wantCompletionTimes` is given the Items that may need
    * completion times fetched (§5.8): those that got a catalog entry, and every Item a change touched.
+   * All three are also given the Items that another tab changed, and every Item after a reload. `announce`
+   * tells the other tabs what this one has stored, for their `takeIn`.
    */
   constructor(
     state: State,
@@ -139,6 +170,7 @@ export class Session {
     wantCatalogEntries: (itemIds: readonly Id[]) => void = () => {},
     onCounted: () => void = () => {},
     wantCompletionTimes: (itemIds: readonly Id[]) => void = () => {},
+    announce: (message: TabMessage) => void = () => {},
   ) {
     this.#history = new History(state, ctx);
     this.#ctx = ctx;
@@ -148,13 +180,14 @@ export class Session {
     this.#wantCatalogEntries = wantCatalogEntries;
     this.#onCounted = onCounted;
     this.#wantCompletionTimes = wantCompletionTimes;
+    this.#announce = announce;
   }
 
   get state(): State {
     return this.#history.state;
   }
 
-  /** How many times all data was replaced: by a Restore, a download, or a reload after another tab's. */
+  /** How many times all data was replaced: by a Restore, a download, or a reload (see `reload`). */
   get replacements(): number {
     return this.#replacements;
   }
@@ -187,7 +220,7 @@ export class Session {
 
   /** `do`, saying whether the operation counts as a change (§17.3): an automatic refresh doesn't. */
   #do(op: Operation, counts: boolean, step?: object): ApplyResult | undefined {
-    if (this.#replacing > 0) return undefined;
+    if (this.#isIgnored(counts)) return undefined;
     let result: ApplyResult;
     try {
       result = this.#history.do(op, step);
@@ -199,6 +232,33 @@ export class Session {
     }
     void this.#store(result, { counts });
     return result;
+  }
+
+  /**
+   * Whether a change is ignored, because all data is being replaced. The user is told of one of theirs that
+   * a reload took: they didn't ask for that, as they do for a Restore.
+   */
+  #isIgnored(isUsers = true): boolean {
+    if (this.#replacing === 0) return false;
+    if (isUsers && this.#reloading !== undefined && !this.#isTold) {
+      this.#error = NOT_SAVED;
+      this.#onChange();
+    }
+    return true;
+  }
+
+  /**
+   * Whether a change that isn't an operation can't be made now, as all data is being replaced. Given to a
+   * reload, `again` makes it once that ends.
+   */
+  #isPutOff(again: () => void): boolean {
+    if (this.#reloading !== undefined) this.#again.push(again);
+    return this.#replacing > 0;
+  }
+
+  /** Waits for the reload under way, if there is one. */
+  async #reloaded(): Promise<void> {
+    await this.#reloading?.catch(() => {});
   }
 
   /**
@@ -214,6 +274,8 @@ export class Session {
     operation: (source: Source) => FetchOperation = () => "refreshSource",
     { automatic = false }: { readonly automatic?: boolean } = {},
   ): Promise<void> {
+    // Only then, so that the Source otherwise shows as refreshing at once.
+    if (this.#reloading !== undefined) await this.#reloaded();
     const source = this.state.sources[sourceId];
     if (!automatic && this.#replacing === 0 && source !== undefined)
       this.#askedFor.add(sourceId);
@@ -230,8 +292,10 @@ export class Session {
     let counts: boolean;
     try {
       rows = await fetch(source);
+      await this.#reloaded();
       counts = this.#askedFor.has(sourceId);
     } catch (error) {
+      await this.#reloaded();
       counts = this.#askedFor.has(sourceId);
       this.#setRefreshing(sourceId, false);
       if (error instanceof SessionEndedError) return;
@@ -282,6 +346,7 @@ export class Session {
     let result: FileRefresh;
     try {
       result = await read();
+      await this.#reloaded();
     } finally {
       this.#setRefreshing(sourceId, false);
     }
@@ -320,13 +385,12 @@ export class Session {
    * product id) may then need its catalog entry looked up.
    */
   setPreviews(previews: ReadonlyMap<string, FetchedPreview>): void {
-    if (this.#replacing > 0) return;
+    const again = () => this.setPreviews(previews);
+    if (this.#isPutOff(again)) return;
     const before = this.#history.state;
     const items = itemsWithPreviews(before, previews);
     if (Object.keys(items).length === 0) return;
-    this.#replaceItems(items);
-    void this.#write({ items }, { counts: false });
-    this.#onChange();
+    this.#storeFetched(items, again);
     const queried = Object.values(items)
       .filter(
         (item) => before.items[item.id]?.catalogQuery !== item.catalogQuery,
@@ -341,14 +405,13 @@ export class Session {
    * then has the entry's Metadata URL, so its preview is fetched from there.
    */
   setCatalogEntries(entries: ReadonlyMap<string, CatalogEntry>): void {
-    if (this.#replacing > 0) return;
+    const again = () => this.setCatalogEntries(entries);
+    if (this.#isPutOff(again)) return;
     const before = this.#history.state;
     const items = itemsWithEntries(before, entries);
     const ids = Object.keys(items);
     if (ids.length === 0) return;
-    this.#replaceItems(items);
-    void this.#write({ items }, { counts: false });
-    this.#onChange();
+    this.#storeFetched(items, again);
     const moved = ids.filter(
       (id) => metadataUrl(before.items[id]!) !== metadataUrl(items[id]!),
     );
@@ -361,11 +424,16 @@ export class Session {
    * is not an operation (§9.2), so this isn't undone.
    */
   setCompletionTimes(times: ReadonlyMap<string, FetchedCompletionTimes>): void {
-    if (this.#replacing > 0) return;
+    const again = () => this.setCompletionTimes(times);
+    if (this.#isPutOff(again)) return;
     const items = itemsWithCompletionTimes(this.#history.state, times);
-    if (Object.keys(items).length === 0) return;
+    if (Object.keys(items).length > 0) this.#storeFetched(items, again);
+  }
+
+  /** Puts Items with fetched data on them in place of the same ones. `again` does so on other data. */
+  #storeFetched(items: Readonly<Record<Id, Item>>, again: () => void): void {
     this.#replaceItems(items);
-    void this.#write({ items }, { counts: false });
+    void this.#write({ items }, { counts: false, keepsVersion: true, again });
     this.#onChange();
   }
 
@@ -403,18 +471,72 @@ export class Session {
   }
 
   /**
-   * Loads the data again first when another tab has changed it: a List written from the old data would lose
-   * the other tab's Cards. Resolves to whether a change can be stored now.
+   * Loads the data again first when another tab has changed it: a change made to the old data would be
+   * refused. Resolves to whether a change can be stored now.
    */
   async catchUp(): Promise<boolean> {
+    await this.#reloaded();
     if (!this.#canStore) return false;
     try {
-      if (!(await this.#storage.isCurrent())) await this.reload();
+      await this.#reloadIfOld();
     } catch (error) {
       console.error("sortpile could not read its data.", error);
       return false;
     }
     return this.#canStore;
+  }
+
+  async #reloadIfOld(): Promise<void> {
+    if (!(await this.#storage.isCurrent())) await this.reload();
+  }
+
+  /**
+   * Takes in what another tab says it has stored (§11.6). When its records fit the data here, they are put
+   * into it. Otherwise, or given `null`, the data is loaded again, unless it is what is stored already.
+   *
+   * It doesn't wait for a drag or an open editor: the user's own change would only be refused then.
+   */
+  async takeIn(message: TabMessage): Promise<void> {
+    // The data under way may be from before or after what the message tells of.
+    while (this.#replacing > 0)
+      await new Promise<void>((resolve) => this.#afterReplacing.push(resolve));
+    if (
+      message === null ||
+      message.schemaVersion !== this.#storage.schemaVersion ||
+      !this.#storage.follow(message)
+    )
+      return this.#reloadIfOld();
+    const { before, after, changes } = message;
+    const { state } = this;
+    if (before === after) {
+      // Settings outside an operation: they leave the undo history valid.
+      const settings = { ...state.settings, ...changes.settings };
+      this.#history.replaceState(
+        withDeviceSettings({ ...state, settings }, state.settings),
+      );
+      this.#onChange();
+      return;
+    }
+    const changed = apply(
+      state,
+      { kind: "restore", patch: changes },
+      this.#ctx,
+    );
+    // A new History: undo puts whole records back, and would take the other tab's change away again.
+    this.#history = new History(
+      withDeviceSettings(changed.state, state.settings),
+      this.#ctx,
+    );
+    this.#onChange();
+    // Fetched data isn't told of, so this tab asks for what the Items lack.
+    this.#wantFetched(Object.keys(changes.items ?? {}));
+  }
+
+  #wantFetched(itemIds: readonly Id[]): void {
+    if (itemIds.length === 0) return;
+    this.#wantCatalogEntries(itemIds);
+    this.#wantPreviews(itemIds);
+    this.#wantCompletionTimes(itemIds);
   }
 
   get #canStore(): boolean {
@@ -423,7 +545,7 @@ export class Session {
 
   /**
    * Applies an operation that another program asked for, and resolves to whether the data then holds it,
-   * stored. One that is impossible, or refused because a synced copy came in between (§17.2.5), leaves no
+   * stored. One that is impossible, or refused because another tab's change came in between, leaves no
    * error for the user: the program is told.
    */
   async #doStored(op: Operation): Promise<boolean> {
@@ -438,7 +560,10 @@ export class Session {
     const stored = result.changed
       ? this.#store(result, { quiet: true })
       : // Writes nothing, but is refused as any write is when this tab's data has been replaced.
-        this.#write({ settings: {} }, { counts: false, quiet: true });
+        this.#write(
+          { settings: {} },
+          { counts: false, keepsVersion: true, quiet: true },
+        );
     // A write before it may have failed meanwhile.
     return (await stored) && !this.#unstored;
   }
@@ -450,13 +575,13 @@ export class Session {
   }
 
   undo(): void {
-    if (this.#replacing > 0) return;
+    if (this.#isIgnored()) return;
     const before = this.#history.state;
     void this.#store(this.#history.undo(), { before });
   }
 
   redo(): void {
-    if (this.#replacing > 0) return;
+    if (this.#isIgnored()) return;
     const before = this.#history.state;
     void this.#store(this.#history.redo(), { before });
   }
@@ -470,43 +595,53 @@ export class Session {
 
   /** Opens a Board. Switching isn't an operation (§9.2), so it isn't undone. */
   openBoard(boardId: Id): void {
-    this.#setSettings({ activeBoardId: boardId });
+    this.#setSettings(({ boards }) =>
+      Object.hasOwn(boards, boardId) ? { activeBoardId: boardId } : {},
+    );
   }
 
   /** Opens or collapses the Piles panel (§7.1). */
   setPilesPanelOpen(pilesPanelOpen: boolean): void {
-    this.#setSettings({ pilesPanelOpen });
+    this.#setSettings(() => ({ pilesPanelOpen }));
   }
 
   /** Sets the open Piles panel's width, within its limits (§7.1). A view setting, so not undone. */
   setPilesPanelWidth(width: number): void {
-    this.#setSettings({
+    this.#setSettings(() => ({
       pilesPanelWidth: Math.round(
         Math.min(PILES_WIDTH_MAX, Math.max(PILES_WIDTH_MIN, width)),
       ),
-    });
+    }));
   }
 
   /** Opens a Pile in the Piles panel, which shows one at a time (§7.2). */
   openPile(openPileId: Id): void {
-    this.#setSettings({ openPileId });
+    this.#setSettings((state) =>
+      isPile(state, openPileId) ? { openPileId } : {},
+    );
   }
 
   /** Closes the open Pile, so that none is open (§7.2). */
   closePile(): void {
-    this.#setSettings({ openPileId: NO_OPEN_PILE_ID });
+    this.#setSettings(() => ({ openPileId: NO_OPEN_PILE_ID }));
   }
 
   /** Sorts a Pile, or puts it back in its Initial order with `null`. A view setting, so not undone (§10.4). */
   setPileSort(pileId: Id, sort: Sort): void {
-    const { pileSorts } = this.#history.state.settings;
-    this.#setSettings({ pileSorts: withEntry(pileSorts, pileId, sort) });
+    this.#setSettings((state) =>
+      isPile(state, pileId)
+        ? { pileSorts: withEntry(state.settings.pileSorts, pileId, sort) }
+        : {},
+    );
   }
 
   /** Filters a Pile, or shows all of it with `null`. A view setting like its sort, so not undone (§10.3). */
   setPileFilter(pileId: Id, filter: Filter): void {
-    const { pileFilters } = this.#history.state.settings;
-    this.#setSettings({ pileFilters: withEntry(pileFilters, pileId, filter) });
+    this.#setSettings((state) =>
+      isPile(state, pileId)
+        ? { pileFilters: withEntry(state.settings.pileFilters, pileId, filter) }
+        : {},
+    );
   }
 
   /**
@@ -527,32 +662,38 @@ export class Session {
       )
       .map((item) => ({ kind: "editItem", itemId: item.id, type }));
     if (operations.length > 0) this.do({ kind: "batch", operations });
-    this.#setSettings({
-      typeMappings: { ...state.settings.typeMappings, [pageType]: type },
-    });
+    this.#setSettings(({ settings }) => ({
+      typeMappings: { ...settings.typeMappings, [pageType]: type },
+    }));
   }
 
   setTheme(theme: Theme): void {
-    this.#setSettings({ theme });
+    this.#setSettings(() => ({ theme }));
   }
 
   /** Sets the Store country (§5.7.3), a code of core's table. A setting, so not undone. */
   setStoreCountry(storeCountry: string): void {
-    this.#setSettings({ storeCountry: storeCountryOf(storeCountry).code });
+    this.#setSettings(() => ({
+      storeCountry: storeCountryOf(storeCountry).code,
+    }));
   }
 
   /** Replaces the Preferred currencies (§5.7.4), without repeats. A setting, so not undone. */
   setPreferredCurrencies(currencies: readonly string[]): void {
-    this.#setSettings({
+    this.#setSettings(() => ({
       preferredCurrencies: [...new Set(currencies)].filter(isKnownCurrency),
-    });
+    }));
   }
 
   /** Adds a currency to the Preferred currencies if it isn't there (§5.7.4). Not undone. */
   addPreferredCurrency(currency: string): void {
-    const current = preferredCurrenciesOf(this.#history.state.settings);
-    if (current.includes(currency) || !isKnownCurrency(currency)) return;
-    this.setPreferredCurrencies([...current, currency]);
+    if (!isKnownCurrency(currency)) return;
+    this.#setSettings(({ settings }) => {
+      const current = preferredCurrenciesOf(settings);
+      return current.includes(currency)
+        ? {}
+        : { preferredCurrencies: [...current, currency] };
+    });
   }
 
   /**
@@ -561,9 +702,11 @@ export class Session {
    * doesn't count as a change (§17.3): every browser fills in the same.
    */
   fillStoreCountry(): void {
-    if (this.#history.state.settings.storeCountry !== undefined) return;
     this.#setSettings(
-      { storeCountry: DEFAULT_STORE_COUNTRY_CODE },
+      ({ settings }) =>
+        settings.storeCountry === undefined
+          ? { storeCountry: DEFAULT_STORE_COUNTRY_CODE }
+          : {},
       { counts: false },
     );
   }
@@ -622,8 +765,9 @@ export class Session {
       this.#error = null;
       this.#onChange();
     } finally {
-      this.#replacing--;
+      this.#endReplacing();
     }
+    this.#announce(null);
     this.#onCounted();
   }
 
@@ -653,15 +797,33 @@ export class Session {
       this.#onChange();
       return true;
     } finally {
-      this.#replacing--;
+      this.#endReplacing();
     }
   }
 
+  #endReplacing(): void {
+    this.#replacing--;
+    if (this.#replacing > 0) return;
+    const again = this.#again;
+    this.#again = [];
+    for (const change of again) change();
+    const waiting = this.#afterReplacing;
+    this.#afterReplacing = [];
+    for (const resolve of waiting) resolve();
+  }
+
   /**
-   * Loads the stored data again after another tab has replaced it with the synced copy (§17.2.5), and
-   * starts a new History. This tab's open Board and Pile stay as they are, if they still exist.
+   * Loads the stored data again, after another tab has changed it or a write failed, and starts a new
+   * History. This tab's open Board and Pile stay as they are, if they still exist. The fetched data and the
+   * Settings that were refused, or came meanwhile, are then stored on it. Joins a reload under way: no write
+   * is made meanwhile, so that one loads all that the caller knows of.
    */
-  async reload(): Promise<void> {
+  reload(): Promise<void> {
+    this.#reloading ??= this.#reload();
+    return this.#reloading;
+  }
+
+  async #reload(): Promise<void> {
     this.#replacing++;
     try {
       const state = await this.#storage.load();
@@ -672,9 +834,16 @@ export class Session {
       this.#unstored = false;
       this.#replacements++;
       this.#onChange();
+    } catch (error) {
+      // There is nothing to store them on.
+      this.#again = [];
+      throw error;
     } finally {
-      this.#replacing--;
+      this.#reloading = undefined;
+      this.#isTold = false;
+      this.#endReplacing();
     }
+    this.#wantFetched(Object.keys(this.state.items));
   }
 
   dismissError(): void {
@@ -684,16 +853,20 @@ export class Session {
 
   /**
    * Changes Settings outside the history, and stores the fields changed. Unchanged fields do nothing.
-   * It counts as a change unless every field changed is device-only (§17.4), or `counts` says so.
+   * It counts as a change unless every field changed is device-only (§17.4), or `counts` says so. `change`
+   * gives the fields for a State, which is another one when they are stored `again` after a reload. That
+   * stores unchanged ones too: a reload keeps this tab's device-only ones, which aren't stored yet.
    */
   #setSettings(
-    fields: Partial<Settings>,
-    { counts = true }: WriteOptions = {},
+    change: (state: State) => Partial<Settings>,
+    { counts = true, again = false } = {},
   ): void {
-    if (this.#replacing > 0) return;
+    const retry = () => this.#setSettings(change, { counts, again: true });
+    if (this.#isPutOff(retry)) return;
     const state = this.#history.state;
+    const fields = change(state);
     const changed = (Object.keys(fields) as (keyof Settings)[]).filter(
-      (key) => !Object.is(fields[key], state.settings[key]),
+      (key) => again || !Object.is(fields[key], state.settings[key]),
     );
     if (changed.length === 0) return;
     this.#history.replaceState({
@@ -702,7 +875,11 @@ export class Session {
     });
     void this.#write(
       { settings: fields },
-      { counts: counts && !changed.every(isDeviceOnly) },
+      {
+        counts: counts && !changed.every(isDeviceOnly),
+        keepsVersion: true,
+        again: retry,
+      },
     );
     this.#onChange();
   }
@@ -728,7 +905,8 @@ export class Session {
 
   /** Stores a failed fetch's message on its Source, outside the history, as a fetch isn't an operation (§9.2). */
   #setSourceError(sourceId: Id, lastError: string): void {
-    if (this.#replacing > 0) return;
+    const again = () => this.#setSourceError(sourceId, lastError);
+    if (this.#isPutOff(again)) return;
     const state = this.#history.state;
     const current = state.sources[sourceId];
     if (current === undefined) return;
@@ -737,7 +915,10 @@ export class Session {
       ...state,
       sources: { ...state.sources, [sourceId]: source },
     });
-    void this.#write({ sources: { [sourceId]: source } }, { counts: false });
+    void this.#write(
+      { sources: { [sourceId]: source } },
+      { counts: false, keepsVersion: true, again },
+    );
     this.#onChange();
   }
 
@@ -816,33 +997,67 @@ export class Session {
   }
 
   /**
-   * Writes changes, and resolves to whether they are stored; it never rejects.
+   * Writes changes, tells the other tabs of them, and resolves to whether they are stored; it never rejects.
    */
-  async #write(
-    changes: Changes,
-    { counts = true, quiet = false }: WriteMode,
-  ): Promise<boolean> {
-    const written = this.#storage.write(changes, { counts });
+  async #write(changes: Changes, mode: WriteMode): Promise<boolean> {
+    const { counts = true, keepsVersion = false } = mode;
+    const whole = this.#withOpenBoard(changes);
+    const written = this.#storage.write(whole, { counts, keepsVersion });
     if (counts) this.#onCounted();
+    let step: VersionStep;
     try {
-      await written;
-      return true;
+      step = await written;
     } catch (error) {
-      // This tab shows data that is gone, so it loads what replaced it. Fetched data is fetched again
-      // when due; a change of the user's is lost, and the message below says so.
-      if (error instanceof ReplacedDataError) {
-        this.reload().catch((reason: unknown) =>
-          console.error("sortpile could not load its data again.", reason),
-        );
-        if (!counts || quiet) return false;
-      } else this.#unstored = true;
-      // The screen is now ahead of what is stored, and a reload would lose the change.
-      this.#error =
-        error instanceof ReplacedDataError
-          ? "Your last change was not saved, because another tab had just taken the synced copy. The copy shows now: make the change again."
-          : `A change could not be saved${reasonOf(error)}. Reloading shows what is stored.`;
-      this.#onChange();
+      this.#notStored(error, mode);
       return false;
     }
+    // Every tab fetches fetched data for itself.
+    if (!keepsVersion || hasShared(changes.settings)) {
+      const { schemaVersion } = this.#storage;
+      this.#announce({ ...step, schemaVersion, changes: whole });
+    }
+    return true;
+  }
+
+  /**
+   * Changes that delete a Board, with the Board open here. The one stored as open may be one that another
+   * tab opened, and if that is the one deleted, the stored data would name a Board it doesn't have.
+   */
+  #withOpenBoard(changes: Changes): Changes {
+    if (!Object.values(changes.boards ?? {}).includes(null)) return changes;
+    const { activeBoardId } = this.state.settings;
+    return { ...changes, settings: { ...changes.settings, activeBoardId } };
+  }
+
+  /**
+   * After a write that wasn't stored, this tab shows what isn't there. So it loads the data again, also
+   * because the writes after it would all be refused.
+   */
+  #notStored(
+    error: unknown,
+    { counts = true, keepsVersion = false, quiet = false, again }: WriteMode,
+  ): void {
+    if (error instanceof ReplacedDataError) {
+      if (again !== undefined) this.#again.push(again);
+      if (counts && !quiet && again === undefined && !this.#isTold)
+        this.#error = NOT_SAVED;
+    } else {
+      this.#unstored = true;
+      // Fetched data and Settings that failed leave the version as it was, so the app goes on without.
+      this.#error = keepsVersion
+        ? `A change could not be saved${reasonOf(error)}. Reloading shows what is stored.`
+        : `A change could not be saved${reasonOf(error)}. What is stored shows now: make the change again.`;
+      if (keepsVersion) {
+        this.#onChange();
+        return;
+      }
+      this.#isTold = true;
+    }
+    this.reload().catch((reason: unknown) => {
+      console.error("sortpile could not load its data again.", reason);
+      this.#error = `sortpile could not load its data again${reasonOf(reason)}. Reload the page to see what is stored: your last changes may not be.`;
+      this.#onChange();
+    });
+    this.#onChange();
   }
 }

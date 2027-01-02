@@ -13,8 +13,7 @@ What the user can do with Boards, Lists, Cards and Piles. How that looks and fee
 | B14 | [Select several Items in the Piles](../build-log/B14.md) | Shared | Agent | B11, B12 | Blocked |
 | B15 | [Merge a List into another](../build-log/B15.md) | Shared | Agent | — | Ready |
 | B16 | [Merge a Board into another](../build-log/B16.md) | Shared | Agent | — | Ready |
-| B17 | [Two open tabs keep each other's changes](../build-log/B17.md) | Shared | Agent | — | In progress (step/B17-two-tabs) |
-| B18 | [Damaged data is repaired](../build-log/B18.md) | Shared | Agent | B17 | Blocked |
+| B18 | [Damaged data is repaired](../build-log/B18.md) | Shared | Agent | B17 | Ready |
 
 ## Ideas
 

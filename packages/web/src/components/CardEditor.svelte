@@ -81,7 +81,8 @@
     const others = pilesToMoveTo(store.state, item.id, own);
     return others.length === 0 ? [] : [own, ...others];
   });
-  let ownPileId = $state(untrack(() => item.ownPileId));
+  const pileBefore = untrack(() => item.ownPileId);
+  let ownPileId = $state(pileBefore);
   const inspector = getInspector();
   /** What "Inspect" inspects (§16.3.5): the saved Item's Metadata URL, in debug mode only. Never a Share link (§13.2.2). */
   const inspectUrl = $derived.by(() => {
@@ -276,7 +277,8 @@
             titleOverride: keptText,
           });
     }
-    if (ownPileId !== undefined && ownPileId !== item.ownPileId)
+    // Untouched, it stays where another tab may have moved it meanwhile.
+    if (ownPileId !== undefined && ownPileId !== pileBefore)
       operations.push({
         kind: "moveItemsToPile",
         itemIds: [item.id],

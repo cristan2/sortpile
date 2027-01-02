@@ -58,6 +58,11 @@
   );
   setDrag(drag);
   onDestroy(() => drag.destroy());
+  // Another tab's change, or a fetched preview, can move what a drag has measured.
+  $effect(() => {
+    void store.state;
+    drag.remeasure();
+  });
 
   const settings = $derived(store.state.settings);
   const board = $derived(

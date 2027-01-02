@@ -254,6 +254,12 @@
     const item = card && store.state.items[card.itemId];
     return card && item ? { card, item } : undefined;
   });
+  // Deleted in another tab, the Card takes its editor along: it doesn't open again should the Card come back.
+  $effect(() => {
+    if (editingId === null || editing !== undefined) return;
+    editingId = null;
+    cardPreview = null;
+  });
 
   /**
    * Set after an add, or a pick, of what was Placed on the Board already (§7.4): the question under the add

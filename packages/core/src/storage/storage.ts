@@ -15,6 +15,29 @@ export interface WriteOptions {
    * write counts, so that a forgotten case uploads too often rather than never.
    */
   readonly counts?: boolean;
+  /**
+   * Pass `true` for fetched data and for Settings outside an operation: they break no link between records,
+   * and a new version would refuse what the user changes meanwhile in another tab. When it is left out the
+   * data gets a new version, so that a forgotten case refuses too much rather than loses something.
+   */
+  readonly keepsVersion?: boolean;
+}
+
+/**
+ * Names the data as one operation left it (§11.6): a random id, or a number from before there were ids.
+ * Two are only ever compared.
+ */
+export type DataVersion = string | number;
+
+/** The version of data that no write has given one. */
+export const FIRST_VERSION: DataVersion = 0;
+
+/** What a write did to the data's version: both are the same when it kept it. */
+export interface VersionStep {
+  readonly before: DataVersion;
+  readonly after: DataVersion;
+  /** What it raised the change count to, if it did. That tells of Settings, which keep the version. */
+  readonly changeCount?: number;
 }
 
 /** How this browser and the synced copy last matched (§17.2). */
@@ -43,12 +66,12 @@ export interface SyncSnapshot extends SyncPosition {
 }
 
 /**
- * A write was refused because the synced copy has replaced the data since this storage loaded it, in
- * another tab: the write's records belong to the old data.
+ * A write was refused because the data stored isn't what its records were made from: another tab has
+ * changed or replaced that, or this storage's write before it wasn't stored.
  */
 export class ReplacedDataError extends Error {
   constructor() {
-    super("another tab has replaced the data with the synced copy");
+    super("the stored data has changed");
     this.name = "ReplacedDataError";
   }
 }
@@ -67,15 +90,25 @@ export interface Storage {
   load(): Promise<State>;
   /**
    * Stores one operation's changes, touching no other record, and raises the change count with them
-   * unless `options` says otherwise. Call `load` before the first write. Rejects with a
-   * `ReplacedDataError` when the synced copy has replaced the data since `load`.
+   * unless `options` says otherwise. Call `load` before the first write. Resolves to what it did to the
+   * data's version.
+   *
+   * Each write builds on the one before it, whether that is stored yet or not. It rejects with a
+   * `ReplacedDataError` when the data stored is at another version than the one it builds on. So when one
+   * that gives a new version isn't stored, neither are those after it, until `load`.
    */
-  write(changes: Changes, options?: WriteOptions): Promise<void>;
+  write(changes: Changes, options?: WriteOptions): Promise<VersionStep>;
   /**
-   * Whether the data stored has only this storage's own changes since `load`. When it hasn't, another tab has
-   * changed it, and a write made from this one's data could overwrite that.
+   * Whether the data stored is what this storage's caller has, but for fetched data and other writes that
+   * don't count: at the version the next write builds on, with no change counted that it doesn't know of.
    */
   isCurrent(): Promise<boolean>;
+  /**
+   * Says that the caller's data is about to take in the records another tab stored with `step`. Returns
+   * `false`, changing nothing, when this storage isn't at the version before it, as then they don't fit, or
+   * when what it loaded holds them already.
+   */
+  follow(step: VersionStep): boolean;
   /** Replaces all data with `state`, which has the shape of `schemaVersion`. It counts as a change. */
   replaceAll(state: State): Promise<void>;
 

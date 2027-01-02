@@ -7,6 +7,7 @@ import {
   SYNC_NAME,
   type SyncedStore,
 } from "./browser.ts";
+import type { TabMessage } from "../state/tabMessage.ts";
 import type { RemoteFile } from "./remoteFile.ts";
 
 const page = (fields: {
@@ -40,22 +41,59 @@ describe("Sync in a page", () => {
 
   function setup() {
     let changed: () => void = () => {};
+    let announce: (message: TabMessage) => void = () => {};
+    const shown = Object.assign(new EventTarget(), {
+      visibilityState: "visible",
+    }) as unknown as Document;
     const store = {
       takeSyncedCopy: vi.fn(async () => true),
-      reload: vi.fn(async () => {}),
+      takeIn: vi.fn<(message: TabMessage) => Promise<void>>(async () => {}),
+      onStored: (listener: typeof announce) => void (announce = listener),
       onCountedChange: (listener: () => void) => void (changed = listener),
     } satisfies SyncedStore;
-    const channel = openSyncChannel(store);
+    const channel = openSyncChannel(store, shown);
+    // It looks at once for what was stored before it listened.
+    expect(store.takeIn.mock.calls).toEqual([[null]]);
+    store.takeIn.mockClear();
     channels.push(channel);
-    return { store, channel, change: () => changed() };
+    return {
+      store,
+      channel,
+      shown,
+      change: () => changed(),
+      announce: (message: TabMessage) => announce(message),
+    };
   }
 
-  it("loads the data again when another tab has taken the synced copy", async () => {
-    const { store } = setup();
+  it("takes in what another tab stored, and tells the others what this one did", async () => {
+    const { store, announce } = setup();
     const other = new BroadcastChannel(SYNC_NAME);
     channels.push(other);
+    const heard = vi.fn();
+    other.addEventListener("message", ({ data }: MessageEvent) => heard(data));
+    const message: TabMessage = {
+      before: "a",
+      after: "b",
+      changeCount: 1,
+      schemaVersion: 1,
+      changes: {},
+    };
+    other.postMessage(message);
     other.postMessage(null);
-    await vi.waitFor(() => expect(store.reload).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(store.takeIn).toHaveBeenCalledTimes(2));
+    expect(store.takeIn.mock.calls).toEqual([[message], [null]]);
+    announce(message);
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledWith(message));
+    expect(store.takeIn).toHaveBeenCalledTimes(2);
+  });
+
+  it("looks for changes when the tab is shown again", () => {
+    const { store, shown } = setup();
+    shown.dispatchEvent(new Event("visibilitychange"));
+    expect(store.takeIn.mock.calls).toEqual([[null]]);
+    Object.assign(shown, { visibilityState: "hidden" });
+    shown.dispatchEvent(new Event("visibilitychange"));
+    expect(store.takeIn).toHaveBeenCalledOnce();
   });
 
   it("uploads when the user leaves the tab with a change waiting", async () => {

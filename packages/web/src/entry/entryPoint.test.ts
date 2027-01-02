@@ -372,10 +372,12 @@ describe("adding pages (§18.3, §18.9)", () => {
     });
   });
 
-  it("answers as not stored, with no error, when a synced copy came in between", async () => {
-    const { add, disk, session, buy } = await setup();
+  it("answers as not stored, with no error, when another tab's change came in between", async () => {
+    const { add, disk, storage, session, buy } = await setup();
     await settle();
-    disk.replacements = 1;
+    disk.version = "another tab's";
+    // As it was when the app looked.
+    vi.spyOn(storage, "isCurrent").mockResolvedValueOnce(true);
     expect(await add(page("lamp", { destination: { listId: buy } }))).toEqual({
       stored: false,
       reason: "not-stored",
@@ -383,24 +385,40 @@ describe("adding pages (§18.3, §18.9)", () => {
     await settle();
     expect(session.error).toBeNull();
     expect(session.state.items).toEqual({});
-    // Handed over again, it is stored in the copy.
+    // Handed over again, it is stored in the new data.
     expect(await add(page("lamp"))).toMatchObject({ stored: true });
   });
 
-  it("doesn't take a page for stored because an earlier try left it on the screen", async () => {
+  it("doesn't take a page for stored because an earlier try showed it", async () => {
     const { add, storage, session } = await setup();
-    const write = vi
-      .spyOn(storage, "write")
-      .mockRejectedValueOnce(new Error("Quota exceeded"));
+    vi.spyOn(storage, "write").mockRejectedValueOnce(
+      new Error("Quota exceeded"),
+    );
     expect(await add(page("lamp"))).toMatchObject({ stored: false });
     expect(session.error).toMatch(/Quota exceeded/);
-    write.mockRestore();
-    expect(await add(page("lamp"))).toMatchObject({ stored: false });
-    await session.reload();
     expect(await add(page("lamp"))).toMatchObject({
       stored: true,
       outcome: { item: { change: "added" } },
     });
+  });
+});
+
+describe("a page while what is shown isn't stored", () => {
+  it("isn't taken until the data is loaded again", async () => {
+    const { add, storage, session } = await setup();
+    await settle();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(storage, "write").mockRejectedValueOnce(new Error("closed"));
+    const load = vi
+      .spyOn(storage, "load")
+      .mockRejectedValueOnce(new Error("closed"));
+    expect(await add(page("lamp"))).toMatchObject({ stored: false });
+    expect(await add(page("lamp"))).toMatchObject({ stored: false });
+    expect(session.error).toMatch(/could not load its data again/);
+    load.mockRestore();
+    await session.reload();
+    expect(await add(page("lamp"))).toMatchObject({ stored: true });
+    log.mockRestore();
   });
 });
 
