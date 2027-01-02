@@ -38,6 +38,7 @@ function sample(): State {
   const ctx = { newId: sequentialIds(), now: () => 1 };
   let state = emptyState();
   for (const op of [
+    { kind: "createPile", name: "Articles" },
     { kind: "createBoard", name: "Games" },
     { kind: "createBoard", name: "Films" },
     { kind: "addItemsFromLines", text: "https://example.com/a" },
@@ -101,6 +102,17 @@ describe("sameData (§17.5.3)", () => {
       false,
     );
     expect(sameData(state, { ...state, items: {} })).toBe(false);
+    const [articles] = Object.values(state.piles);
+    for (const option of [
+      { type: "game" },
+      { useSharedMetadata: true },
+    ] as const)
+      expect(
+        sameData(state, {
+          ...state,
+          piles: { [articles!.id]: { ...articles!, ...option } },
+        }),
+      ).toBe(false);
     expect(
       sameData(state, withSettings(state, { boardOrder: [second, first] })),
     ).toBe(false);

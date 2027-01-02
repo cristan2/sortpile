@@ -113,13 +113,28 @@ export type Operation =
     }
   /** Chooses the main default (§4.9): the Own pile for what is added on a Board without its own. */
   | { readonly kind: "setDefaultPile"; readonly pileId: Id }
-  /** Makes an Own pile, empty (§4.9). */
-  | { readonly kind: "createPile"; readonly name: string }
+  | {
+      /** Makes an Own pile, empty (§4.9). Options left out take their defaults: Mixed, and no shared metadata. */
+      readonly kind: "createPile";
+      readonly name: string;
+      readonly options?: PileOptions;
+    }
   | {
       /** Renames an Own pile the user made. My pile keeps its name. */
       readonly kind: "renamePile";
       readonly pileId: Id;
       readonly name: string;
+    }
+  | {
+      /** Changes the options of an Own pile the user made, for what is added to it from now on (§5.5.3). */
+      readonly kind: "setPileOptions";
+      readonly pileId: Id;
+      readonly options: PileOptions;
+    }
+  | {
+      /** Gives every Item of an Own pile the Pile's options, as `applyImportOptions` does for a Source's. */
+      readonly kind: "applyPileOptions";
+      readonly pileId: Id;
     }
   | {
       /**
@@ -404,6 +419,12 @@ export interface NewSource {
   readonly useSharedMetadata?: boolean;
   readonly includePrices?: boolean;
   readonly autoRefresh?: boolean;
+}
+
+/** The options of an Own pile the user made (§5.5.3). Absent leaves one as it is. */
+export interface PileOptions {
+  readonly type?: ItemType | "mixed";
+  readonly useSharedMetadata?: boolean;
 }
 
 /**

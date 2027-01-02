@@ -22,6 +22,7 @@ import {
   type Item,
   type ItemContent,
   type List,
+  type OwnPile,
   type Settings,
   type Source,
 } from "../model/types.ts";
@@ -50,6 +51,7 @@ import type {
   CardMove,
   MoveListOperation,
   Operation,
+  PileOptions,
   RestoreOperation,
   RestorePatch,
   SourceOptions,
@@ -57,7 +59,9 @@ import type {
 import {
   defaultIncludePrices,
   offersIncludePrices,
+  ownPileOptions,
   withCustomMetadataUrl,
+  withImportedOptions,
   withManualCompletionTime,
   withManualPrice,
   withManualPreview,
@@ -252,13 +256,29 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
     case "createPile": {
       checkName(op.name, "A Pile name");
       const id = tx.newId("piles");
-      tx.put("piles", { id, createdAt: now, updatedAt: now, name: op.name });
+      const pile = { id, createdAt: now, updatedAt: now, name: op.name };
+      tx.put("piles", withPileOptions(pile, op.options ?? {}));
       created.push(id);
       return;
     }
     case "renamePile": {
       checkName(op.name, "A Pile name");
       tx.update("piles", { ...tx.require("piles", op.pileId), name: op.name });
+      return;
+    }
+    case "setPileOptions": {
+      const pile = tx.require("piles", op.pileId);
+      tx.update("piles", withPileOptions(pile, op.options));
+      return;
+    }
+    case "applyPileOptions": {
+      const pile = tx.require("piles", op.pileId);
+      for (const item of tx.all("items"))
+        if (item.ownPileId === pile.id)
+          tx.update(
+            "items",
+            withImportedOptions(item, ownPileOptions(pile, item)),
+          );
       return;
     }
     case "deletePile": {
@@ -326,6 +346,7 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         ),
       } = op;
       requireOwnPile(tx, pileId);
+      const pile = tx.get("piles", pileId);
       const contents = parseLines(op.text);
       // Sorted, so that the ids of one operation, which share a `createdAt`, keep the lines' order:
       // an Own pile lists Items by `createdAt`, then id. Plain string order, as `piles.ts` compares them.
@@ -334,15 +355,11 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
       const placed =
         list === undefined ? undefined : placedKeys(tx, list.boardId);
       contents.forEach((content, index) => {
-        const type =
-          content.targetUrl === undefined
-            ? undefined
-            : typeOfUrl(content.targetUrl);
-        tx.put("items", {
-          ...newItem(itemIds[index] as Id, now, content, pileId),
-          metadataMode: handAddedMetadataMode(content.targetUrl),
-          ...(type === undefined ? {} : { type }),
-        });
+        const item = newItem(itemIds[index] as Id, now, content, pileId);
+        tx.put(
+          "items",
+          withImportedOptions(item, ownPileOptions(pile, content)),
+        );
       });
       created.push(...itemIds);
       if (list === undefined || placed === undefined) return;
@@ -461,7 +478,16 @@ function run(tx: Transaction, op: Operation, created: Id[]): void {
         }
         content = { targetUrl: op.targetUrl };
       }
-      let next = content === undefined ? item : withContent(item, content);
+      let next =
+        content === undefined
+          ? item
+          : withContent(
+              item,
+              content,
+              item.ownPileId === undefined
+                ? undefined
+                : tx.get("piles", item.ownPileId),
+            );
       if (op.type !== undefined) next = withType(next, op.type ?? undefined);
       if (op.customMetadataUrl !== undefined)
         next = withCustomMetadataUrl(next, op.customMetadataUrl);
@@ -647,17 +673,15 @@ function addPage(tx: Transaction, op: AddPageOperation, created: Id[]): void {
     const { itemId, change } = outcome.item;
     const { typeMappings } = tx.settings;
     if (change === "added") {
-      const item = newItem(
-        itemId,
-        tx.now,
-        { targetUrl },
-        pileOfPage(state, op),
-      );
-      const metadataMode = handAddedMetadataMode(targetUrl);
-      tx.put(
-        "items",
-        withPage({ ...item, metadataMode }, op, tx.now, typeMappings),
-      );
+      const content = { targetUrl };
+      const pileId = pileOfPage(state, op);
+      const pile = tx.get("piles", pileId);
+      const { metadataMode } = ownPileOptions(pile, content);
+      const item = {
+        ...newItem(itemId, tx.now, content, pileId),
+        metadataMode,
+      };
+      tx.put("items", withPage(item, op, tx.now, typeMappings, pile?.type));
       created.push(itemId);
     } else if (change === "updated") {
       const item = tx.require("items", itemId);
@@ -997,9 +1021,14 @@ function editCard(
  * The Item with new content. When the content really changes, what was read from the old one goes:
  * the fetched preview, the catalog entry and its completion times (all belong to the old URL), and for a
  * Plain-text Item also the custom Metadata URL. So do the title and the ISBN or id a Source row gave a book,
- * which would name and look up the old one. What was typed by hand and the tags stay.
+ * which would name and look up the old one. What was typed by hand and the tags stay. `pile` is the Own pile
+ * that holds it, if the user made that.
  */
-function withContent(item: Item, content: ItemContent): Item {
+function withContent(
+  item: Item,
+  content: ItemContent,
+  pile: OwnPile | undefined,
+): Item {
   if (item.text === content.text && item.targetUrl === content.targetUrl)
     return item;
   const shared = omit(
@@ -1017,16 +1046,24 @@ function withContent(item: Item, content: ItemContent): Item {
     : shared;
   if (content.text !== undefined)
     return { ...kept, metadataMode: "target", text: content.text };
+  // A Plain-text Item's first link is as one added to its Own pile by hand (§5.5.3). The Type the text took from
+  // the Pile gives way to the link's, as it was only for want of one.
+  if (item.text !== undefined) {
+    const { type, metadataMode } = ownPileOptions(pile, content);
+    const own = item.type === pile?.type ? undefined : item.type;
+    return withType(
+      { ...kept, metadataMode, targetUrl: content.targetUrl },
+      own ?? type,
+    );
+  }
   // A URL Item keeps the custom Metadata URL the user typed; otherwise the mode is a new link's (§5.5.3).
   const custom = item.customMetadataUrl;
   const mode = handAddedMetadataMode(content.targetUrl);
-  // A Plain-text Item's first link gives the Type a link added by hand gets. Otherwise only a link shown by
-  // its catalog entry gives one: its entry is looked up by Type, and its page can't be read to give one (§5.5.1).
+  // Only a link shown by its catalog entry gives a Type: its entry is looked up by Type, and its page can't be
+  // read to give one (§5.5.1).
   const type =
     item.type ??
-    (item.text !== undefined || mode === "catalog"
-      ? typeOfUrl(content.targetUrl)
-      : undefined);
+    (mode === "catalog" ? typeOfUrl(content.targetUrl) : undefined);
   return {
     ...kept,
     ...(type === undefined ? {} : { type }),
@@ -1048,6 +1085,21 @@ function checkIncludePrices(
       "This kind of Source has no prices to include.",
     );
   }
+}
+
+/** The Own pile with its options changed, each left out at its default. */
+function withPileOptions(
+  pile: OwnPile,
+  {
+    type = pile.type ?? "mixed",
+    useSharedMetadata = pile.useSharedMetadata === true,
+  }: PileOptions,
+): OwnPile {
+  return {
+    ...omit(pile, "type", "useSharedMetadata"),
+    ...(type === "mixed" ? {} : { type }),
+    ...(useSharedMetadata ? { useSharedMetadata } : {}),
+  };
 }
 
 function withOptions(source: Source, options: SourceOptions): Source {

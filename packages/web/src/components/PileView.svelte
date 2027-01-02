@@ -9,6 +9,7 @@
     type CardColor,
     type Filter,
     type Id,
+    type OwnPile,
     type Source,
     type Sort,
   } from "@sortpile/core";
@@ -37,8 +38,8 @@
   /**
    * One Pile of the panel: its header row (name, Item count, unplaced count) in its Pile colour (§7.7),
    * and, when it is the open one, a menu and its Items, without the placed ones unless `showPlaced`. An
-   * Own pile has an add box on top, and its Items get no Card (§4.9, §7.4); one the user made also has rename
-   * and delete in its menu. A Source's Pile also has the time
+   * Own pile has an add box on top, and its Items get no Card (§4.9, §7.4); one the user made also has rename,
+   * settings and delete in its menu. A Source's Pile also has the time
    * of its last refresh or the error of its last fetch (§4.7), and in its menu, besides the colour and
    * hiding it on the open Board, rename, refresh, settings and delete (§7.2). A Source read from a file
    * refreshes from a newer file (§4.4), and the Letterboxd diary from its RSS feed or from an export.
@@ -60,6 +61,7 @@
     onheaderkeydown,
     onhide,
     onsettings,
+    onpilesettings,
     ondeletesource,
     ondeletepile,
     onboarddefault,
@@ -82,6 +84,8 @@
     /** Hides the Pile on the open Board. None when there is no Board, or no other Pile. */
     onhide: (() => void) | undefined;
     onsettings: (source: Source) => void;
+    /** Opens the settings of this Own pile, which the user made. */
+    onpilesettings: (pile: OwnPile) => void;
     ondeletesource: (source: Source) => void;
     /** Deletes this Own pile, which the user made. */
     ondeletepile: () => void;
@@ -236,8 +240,8 @@
     timeStyle: "short",
   });
 
-  /** An Own pile the user made, which they can rename and delete; My pile is neither (§4.9). */
-  const made = $derived(source === undefined && pile.id !== MY_PILE_ID);
+  /** The Own pile's record, for one the user made, which they can rename, set up and delete; My pile has none (§4.9). */
+  const made: OwnPile | undefined = $derived(store.state.piles[pile.id]);
 
   /** What this Pile is for what is added on a Board; none for a Source's, which takes nothing by hand (§4.9). */
   const role = $derived(
@@ -370,7 +374,7 @@
               oncancel={() => (renaming = false)}
             />
           {:else}
-            {#if source !== undefined || made}
+            {#if source !== undefined || made !== undefined}
               <button class="plain command" onclick={() => (renaming = true)}>
                 Rename
               </button>
@@ -425,6 +429,18 @@
                   Inspect Source
                 </button>
               {/if}
+            {:else if made !== undefined}
+              <button
+                class="plain command"
+                onclick={() => {
+                  close();
+                  // For the dialog to give the focus back to, once the entry is gone.
+                  menu?.focus();
+                  onpilesettings(made);
+                }}
+              >
+                Settings…
+              </button>
             {/if}
             <button
               class="plain command"
@@ -472,7 +488,7 @@
               >
                 Delete source…
               </button>
-            {:else if made}
+            {:else if made !== undefined}
               <button
                 class="plain command danger"
                 onclick={() => {

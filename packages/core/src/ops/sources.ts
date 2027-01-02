@@ -474,8 +474,13 @@ function newSourceItem(
  * Piles included.
  */
 export function applyImportOptions(tx: Transaction, source: Source): void {
-  for (const id of source.itemIds)
-    tx.update("items", withImportedOptions(tx.require("items", id), source));
+  for (const id of source.itemIds) {
+    const item = tx.require("items", id);
+    tx.update(
+      "items",
+      withImportedOptions(item, importedOptions(source, item)),
+    );
+  }
 }
 
 /**

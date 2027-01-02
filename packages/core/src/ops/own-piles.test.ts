@@ -4,6 +4,7 @@ import { sequentialIds, type Context } from "../model/ids.ts";
 import { pileIdsInOrder } from "../model/pile-order.ts";
 import { emptyState, type State } from "../model/state.ts";
 import { DEFAULT_PILE_ID, MY_PILE_ID, type Id } from "../model/types.ts";
+import { itemsInOtherPiles } from "../sources/rows.ts";
 import { OperationError } from "./errors.ts";
 import { History } from "./history.ts";
 import type { AddPageOperation, Operation } from "./operation.ts";
@@ -295,8 +296,193 @@ describe("the Pile of a saved page (§18.3)", () => {
   });
 });
 
+describe("the options of an Own pile (§5.5.3)", () => {
+  const STEAM = "https://store.steampowered.com/app/620/";
+  const FILM = "https://letterboxd.com/film/heat-1995/";
+  const SHOP = "https://shop.example/lamp";
+
+  /** The setup, with the Own pile "Games" of the Type Game, on shared metadata. */
+  function setupGames() {
+    const base = setup();
+    const { step, history } = base;
+    const [games] = step({
+      kind: "createPile",
+      name: "Games",
+      options: { type: "game", useSharedMetadata: true },
+    }) as [Id];
+    const optionsOf = (item: Id) => {
+      const { type, metadataMode } = history.state.items[item]!;
+      return [type, metadataMode];
+    };
+    return { ...base, games, optionsOf };
+  }
+
+  it("are left out at their defaults", () => {
+    const { history, step, articles } = setup();
+    const plain = history.state.piles[articles]!;
+    const options = { type: "book", useSharedMetadata: true } as const;
+    step({ kind: "setPileOptions", pileId: articles, options });
+    expect(history.state.piles[articles]).toMatchObject(options);
+    step({
+      kind: "setPileOptions",
+      pileId: articles,
+      options: { useSharedMetadata: false },
+    });
+    expect(history.state.piles[articles]!.type).toBe("book");
+    step({
+      kind: "setPileOptions",
+      pileId: articles,
+      options: { type: "mixed" },
+    });
+    expect({ ...history.state.piles[articles], updatedAt: 0 }).toEqual({
+      ...plain,
+      updatedAt: 0,
+    });
+  });
+
+  it("are for what is added by hand, where its link implies no Type", () => {
+    const { add, games, articles, optionsOf } = setupGames();
+    expect(optionsOf(add("Hades", games))).toEqual(["game", "target"]);
+    expect(optionsOf(add(SHOP, games))).toEqual(["game", "catalog"]);
+    expect(optionsOf(add(FILM, games))).toEqual(["film", "catalog"]);
+    expect(optionsOf(add(STEAM, games))).toEqual(["game", "catalog"]);
+    expect(optionsOf(add("Hades", articles))).toEqual([undefined, "target"]);
+    expect(optionsOf(add(STEAM))).toEqual(["game", "target"]);
+  });
+
+  it("hold for a List's box too, when the Pile is its Board's default", () => {
+    const { add, step, games, board, list, optionsOf } = setupGames();
+    step({ kind: "setBoardDefaultPile", boardId: board, pileId: games });
+    expect(optionsOf(add(SHOP, undefined, list))).toEqual(["game", "catalog"]);
+  });
+
+  it("give a saved page its Type only when neither the user, its link nor the page does", () => {
+    const { step, games, optionsOf, history } = setupGames();
+    let count = 0;
+    const save = (fields: Partial<AddPageOperation>) => {
+      const id = `page-${count++}`;
+      step({
+        kind: "addPage",
+        id,
+        targetUrl: `${SHOP}/${id}`,
+        pileId: games,
+        ...fields,
+      });
+      return id;
+    };
+    expect(optionsOf(save({}))).toEqual(["game", "catalog"]);
+    expect(optionsOf(save({ pageType: "Product" }))[0]).toBe("product");
+    expect(optionsOf(save({ type: "other" }))[0]).toBe("other");
+    expect(optionsOf(save({ targetUrl: FILM }))[0]).toBe("film");
+    // A page type sortpile doesn't know brings none, and the chip has nothing left to ask.
+    const unknown = save({ pageType: "Thing" });
+    expect(optionsOf(unknown)[0]).toBe("game");
+    expect(history.state.items[unknown]).not.toHaveProperty("pageType");
+  });
+
+  it("change nothing on an Item that moves there, or that a saved page finds there", () => {
+    const { add, step, games, articles, history } = setupGames();
+    const item = add(SHOP, articles);
+    step({ kind: "moveItemsToPile", itemIds: [item], pileId: games });
+    step({ kind: "addPage", id: "page", targetUrl: SHOP, pileId: games });
+    expect(history.state.items).not.toHaveProperty("page");
+    expect(history.state.items[item]).not.toHaveProperty("type");
+    expect(history.state.items[item]!.metadataMode).toBe("target");
+  });
+
+  it("hold for the first link of a text there, whose own Type stays", () => {
+    const { add, step, games, optionsOf } = setupGames();
+    const linked = (type?: "other") => {
+      const itemId = add("Heat", games);
+      if (type !== undefined) step({ kind: "editItem", itemId, type });
+      return (targetUrl: string) => {
+        step({ kind: "editItem", itemId, targetUrl });
+        return optionsOf(itemId);
+      };
+    };
+    expect(linked()(FILM)).toEqual(["film", "catalog"]);
+    expect(linked()(SHOP)).toEqual(["game", "catalog"]);
+    expect(linked("other")(STEAM)).toEqual(["other", "catalog"]);
+  });
+
+  it("are given to all its Items at once, undone in one step, and to no others", () => {
+    const { add, step, articles, history, optionsOf } = setupGames();
+    const [text, shop, film] = ["Heat", SHOP, FILM].map((line) =>
+      add(line, articles),
+    ) as [Id, Id, Id];
+    step({ kind: "editItem", itemId: film, type: "other" });
+    const elsewhere = add(SHOP);
+    const before = history.state;
+    step({
+      kind: "setPileOptions",
+      pileId: articles,
+      options: { type: "book", useSharedMetadata: true },
+    });
+    expect(history.state.items).toBe(before.items);
+    history.undo();
+    step({
+      kind: "batch",
+      operations: [
+        {
+          kind: "setPileOptions",
+          pileId: articles,
+          options: { type: "game", useSharedMetadata: true },
+        },
+        { kind: "applyPileOptions", pileId: articles },
+      ],
+    });
+    expect(optionsOf(text)).toEqual(["game", "target"]);
+    expect(optionsOf(shop)).toEqual(["game", "catalog"]);
+    expect(optionsOf(film)).toEqual(["film", "catalog"]);
+    expect(history.state.items[elsewhere]).toBe(before.items[elsewhere]);
+    history.undo();
+    expect(history.state).toEqual(before);
+  });
+
+  it("count the Items a Source delivers too, which change there as well", () => {
+    const { source, add, articles, history } = setup();
+    const [wishlist, x] = source("x", "y") as [Id, Id];
+    add("a", articles);
+    const shared = moved(history.state, x, articles);
+    expect(itemsInOtherPiles(shared, articles)).toBe(1);
+    expect(itemsInOtherPiles(shared, wishlist)).toBe(1);
+  });
+
+  it("are refused for My pile and a Source's", () => {
+    const { step, source } = setup();
+    const [wishlist] = source("x") as [Id];
+    for (const pileId of [MY_PILE_ID, wishlist, "gone"]) {
+      const options = { type: "game" } as const;
+      expect(() => step({ kind: "setPileOptions", pileId, options })).toThrow(
+        OperationError,
+      );
+      expect(() => step({ kind: "applyPileOptions", pileId })).toThrow(
+        OperationError,
+      );
+    }
+  });
+});
+
 describe("a Backup with Own piles (§11.4)", () => {
   const read = (state: State) => fromBackup(toBackup(state));
+
+  it("keeps their options, and refuses damaged ones", () => {
+    const { history, step, articles } = setup();
+    const withOptions = (options: object): State => ({
+      ...history.state,
+      piles: {
+        [articles]: { ...history.state.piles[articles]!, ...options },
+      },
+    });
+    step({
+      kind: "setPileOptions",
+      pileId: articles,
+      options: { type: "game", useSharedMetadata: true },
+    });
+    expect(read(history.state)).toEqual(history.state);
+    expect(() => read(withOptions({ type: "mixed" }))).toThrow();
+    expect(() => read(withOptions({ useSharedMetadata: 1 }))).toThrow();
+  });
 
   it("keeps them", () => {
     const { history, add, articles } = setup();

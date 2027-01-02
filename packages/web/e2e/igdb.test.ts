@@ -166,6 +166,55 @@ test("a wishlist game and a hand-added one both get their IGDB entry, and catalo
   expect(requests.previews).toContain(IGDB_PORTAL_2);
 });
 
+test("an Own pile of games on shared metadata shows IGDB's preview of a Steam link, set when made or later", async ({
+  page,
+}) => {
+  const dialog = page.getByRole("dialog");
+  const type = dialog.getByRole("combobox", { name: "Type" });
+  const shared = dialog.getByRole("checkbox", { name: "Use shared metadata" });
+  const rows = page.locator(".items > .item");
+  const openSettings = async () => {
+    await page.getByRole("button", { name: "Pile menu: To play" }).click();
+    await page.getByRole("button", { name: "Settings…" }).click();
+  };
+  const add = async (text: string) => {
+    const box = page.getByRole("textbox", { name: "Add to To play" });
+    await box.fill(text);
+    await box.press("Enter");
+  };
+  await page.getByRole("button", { name: "+ Add pile…" }).click();
+  await dialog.getByRole("textbox", { name: "Name" }).fill("To play");
+  await type.selectOption("game");
+  await shared.check();
+  await dialog.getByRole("button", { name: "Add pile" }).click();
+  await add("https://store.steampowered.com/app/620/");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.locator(".title")).toHaveText("Portal 2");
+
+  // Off again: what is there stays, until the settings are applied to all.
+  await openSettings();
+  await expect(dialog).toHaveAccessibleName("Pile settings");
+  await expect(type).toHaveValue("game");
+  await shared.uncheck();
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Played");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(rows.locator(".title")).toHaveText("Portal 2");
+  await page.keyboard.press("Control+z");
+
+  await openSettings();
+  await expect(shared).toBeChecked();
+  await shared.uncheck();
+  await dialog
+    .getByRole("button", { name: "Save and apply to all Items" })
+    .click();
+  await expect(rows.locator(".title")).toHaveText("Portal 2 (Steam)");
+  await page.keyboard.press("Control+z");
+  await expect(rows.locator(".title")).toHaveText("Portal 2");
+  await openSettings();
+  await expect(shared).toBeChecked();
+});
+
 test("About credits IGDB", async ({ page }) => {
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   await page.getByRole("button", { name: "About" }).click();

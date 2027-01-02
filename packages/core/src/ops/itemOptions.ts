@@ -1,4 +1,4 @@
-// An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the import options a Source gives it, and the
+// An Item's Type and metadata mode (SPEC §5.4, §5.5.3): the options its Source or Own pile gives it, and the
 // overrides of the Item editor.
 import { handAddedMetadataMode, typeOfUrl } from "../model/catalog.ts";
 import { isUrl, metadataUrl } from "../model/item.ts";
@@ -8,6 +8,7 @@ import type {
   ItemType,
   ManualPreview,
   MetadataMode,
+  OwnPile,
   Price,
   Source,
   SourceKind,
@@ -18,7 +19,7 @@ import { isCurrencyCode, isMinorAmount } from "../model/price.ts";
 import { OperationError } from "./errors.ts";
 import { omit } from "./helpers.ts";
 
-/** What a Source's import options give an Item with this content. */
+/** What the options of a Source or an Own pile give an Item with its content. */
 export interface ImportedOptions {
   readonly type: ItemType | undefined;
   readonly metadataMode: MetadataMode;
@@ -44,20 +45,50 @@ export function importedOptions(
   source: Source,
   content: ItemContent,
 ): ImportedOptions {
-  const handWritten = KINDS_OF_HAND_WRITTEN_LINKS.has(source.kind);
   const sourceType = source.type === "mixed" ? undefined : source.type;
-  const urlType =
-    content.targetUrl === undefined ? undefined : typeOfUrl(content.targetUrl);
-  const type = handWritten ? (urlType ?? sourceType) : (sourceType ?? urlType);
+  if (KINDS_OF_HAND_WRITTEN_LINKS.has(source.kind))
+    return handAddedOptions(sourceType, source.useSharedMetadata, content);
   return {
-    type,
+    type: sourceType ?? typeOfContent(content),
     metadataMode:
       source.useSharedMetadata && content.targetUrl !== undefined
         ? "catalog"
-        : handWritten
-          ? handAddedMetadataMode(content.targetUrl)
-          : "target",
+        : "target",
   };
+}
+
+/**
+ * What an Item added by hand gets in an Own pile (§5.5.3): the Type its URL implies, or else the Pile's, and
+ * `metadataMode = catalog` as a text file's links take it. My pile has no record, and so no options.
+ */
+export function ownPileOptions(
+  pile: OwnPile | undefined,
+  content: ItemContent,
+): ImportedOptions {
+  return handAddedOptions(
+    pile?.type,
+    pile?.useSharedMetadata === true,
+    content,
+  );
+}
+
+/** The options of an Item the user wrote down, where `type` is only for what its link doesn't say. */
+function handAddedOptions(
+  type: ItemType | undefined,
+  useSharedMetadata: boolean,
+  content: ItemContent,
+): ImportedOptions {
+  return {
+    type: typeOfContent(content) ?? type,
+    metadataMode:
+      useSharedMetadata && content.targetUrl !== undefined
+        ? "catalog"
+        : handAddedMetadataMode(content.targetUrl),
+  };
+}
+
+function typeOfContent({ targetUrl }: ItemContent): ItemType | undefined {
+  return targetUrl === undefined ? undefined : typeOfUrl(targetUrl);
 }
 
 /** The Item with its own Type, or none. */
@@ -219,8 +250,10 @@ function without(item: Item, key: "type" | "preview"): Item {
   return omit(item, key) as Item;
 }
 
-/** The Item with a Source's import options (§5.5.3), for "apply import options to all Items". */
-export function withImportedOptions(item: Item, source: Source): Item {
-  const { type, metadataMode } = importedOptions(source, item);
+/** The Item with the options its Source or Own pile gives it (§5.5.3), for "apply to all Items". */
+export function withImportedOptions(
+  item: Item,
+  { type, metadataMode }: ImportedOptions,
+): Item {
   return withMetadataMode(withType(item, type), metadataMode);
 }
